@@ -11,6 +11,7 @@ import {
   type CaseMaterials,
 } from './caseMaterials';
 import { detectGpuOsProfile, type GpuOsProfile } from './gpuProfile';
+import { applyRailOffset, chooseMount, seatPart, type Adapter } from './variableMounting';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -125,6 +126,7 @@ interface SocketAnchor {
 
 /** One part instance the current selection needs on one socket. */
 interface PlannedMount {
+  adapter?: Adapter;
   item: HardwareCatalogItem;
   kind: ProceduralKind;
   socketId: SocketId;
@@ -291,7 +293,7 @@ export class StudioEngine {
   /** `socket_*` frames of the mounted motherboard (or the datum defaults while none is mounted) */
   private boardSocketFrames = new Map<SocketId, SocketFrame>();
   private mountWarnings: string[] = [];
-  private mountedHardware = new Map<SocketId, { group: THREE.Group; pooled: boolean }>();
+  private mountedHardware = new Map<SocketId, { group: THREE.Group; pooled: boolean; plate?: THREE.Group }>();
   private readonly dimmContacts: THREE.Object3D[] = [];
   private glbHardwarePool = new Map<string, THREE.Group>();
   private glbLoadingPromises = new Map<string, Promise<THREE.Group>>();
@@ -610,6 +612,13 @@ export class StudioEngine {
       // Read the case's 6-DoF `socket_*` Empties (datum v2) BEFORE reparenting the shell groups
       gltf.scene.updateMatrixWorld(true);
       const caseFrames = extractSocketFrames(gltf.scene);
+      if (resolvedId === 'lp-p8') {
+        caseFrames.set('socket_gpu_vertical', {
+          name: 'socket_gpu_vertical', mountInterface: 'gpu.vertical.v1', compatibleInterfaces: [],
+          position: new THREE.Vector3(-.018, .009, -.082), quaternion: new THREE.Quaternion(),
+          spineFactor: 0, extraTravel: [-.04, 0, 0],
+        });
+      }
 
       let triCount = 0;
       let meshCount = 0;
@@ -786,11 +795,12 @@ export class StudioEngine {
       if (sock.parentSocket) continue;
       const { frame, anchor } = sock;
       anchor.position.copy(sock.basePosition);
+      applyRailOffset(anchor.position, frame, this.config.mountOptions.fanRailOffsetMm);
       anchor.quaternion.copy(frame.quaternion);
       if (frame.spineFactor) anchor.position.x += this.currentSpineDeltaX * frame.spineFactor;
       if (explode > 0) {
         const followed = frame.followPartPrefix
-          ? this.caseNodes.find((n) => n.label.startsWith(frame.followPartPrefix!))
+          ? this.caseNodes.find((n) => n.object.name.startsWith(frame.followPartPrefix!) || n.label.startsWith(frame.followPartPrefix!))
           : undefined;
         if (followed) anchor.position.addScaledVector(followed.travelMeters, explode);
         anchor.position.add(new THREE.Vector3(...frame.extraTravel).multiplyScalar(explode));
@@ -989,6 +999,11 @@ export class StudioEngine {
       limit = Number.POSITIVE_INFINITY,
       isAioRadiator = false
     ) => {
+      const choice = chooseMount(frames, item, mountInterface, this.config.mountOptions);
+      if (choice) {
+        mounts.push({ item, kind, isAioRadiator, ...choice });
+        return;
+      }
       const family = socketFramesByPrefix(frames, prefix);
       if (family.length === 0) return; // the case simply has no such slot
       const hosts = matchSockets(frames, prefix, mountInterface).slice(0, limit);
@@ -1009,6 +1024,10 @@ export class StudioEngine {
     for (const category of categories) {
       const item = getCatalogItem(selection[category]);
       if (!item) continue;
+      if (selection.mobo && !mounts.some(m => m.kind === 'mobo') &&
+          (category === 'cooler' || category === 'ram' ||
+           (category === 'gpu' && !this.caseSocketFrames.has('socket_gpu_pcie') &&
+            this.config.mountOptions.gpuMountMode === 'horizontal'))) continue;
       // When an AIO is active, the top sockets belong to its radiator, not to a standalone fan
       if (category === 'fan_top' && aioActive) continue;
       const mountInterface = item.mountInterface ?? deriveMountInterface(category, item.formFactor ?? item.specs.formFactor);
@@ -1016,7 +1035,9 @@ export class StudioEngine {
         : category === 'fan_rear' ? Math.max(1, item.fanCount ?? 1) : 1;
       claim(item, CATEGORY_SOCKET_PREFIX[category], mountInterface, category, limit);
     }
-    if (aioActive && cooler) claim(cooler, RAD_SOCKET_PREFIX, MOUNT_INTERFACES.rad, 'aio_radiator', 1, true);
+    if (aioActive && cooler && mounts.some(m => m.kind === 'cooler')) {
+      claim(cooler, RAD_SOCKET_PREFIX, MOUNT_INTERFACES.rad, 'aio_radiator', 1, true);
+    }
     return { mounts, warnings };
   }
 
@@ -1030,6 +1051,14 @@ export class StudioEngine {
     return this.mountWarnings;
   }
 
+  private seatHardware(mount: PlannedMount, socket: SocketAnchor, group: THREE.Group, pooled: boolean) {
+    const plate = mount.adapter && this.glbHardwarePool.get(mount.adapter.glbUrl);
+    if (mount.isAioRadiator) mountToSocket(socket.anchor, group);
+    else seatPart(socket.anchor, group, mount.item, this.config.mountOptions,
+      isAioCooler(mount.item), mount.adapter, plate);
+    this.mountedHardware.set(mount.socketId, { group, pooled, plate });
+  }
+
   private mountProcedural(mount: PlannedMount): void {
     const socket = this.sockets.get(mount.socketId);
     if (!socket || this.mountedHardware.has(mount.socketId)) return;
@@ -1040,8 +1069,7 @@ export class StudioEngine {
       this.config.partFinishes,
       getCatalogItem(this.selection.fan_top)
     );
-    mountToSocket(socket.anchor, group);
-    this.mountedHardware.set(mount.socketId, { group, pooled: false });
+    this.seatHardware(mount, socket, group, false);
     if (mount.kind === 'mobo') {
       this.setBoardFrames(group);
       this.attachSocketCpu(group, mount.item);
@@ -1055,8 +1083,7 @@ export class StudioEngine {
     const inUse = new Set<THREE.Object3D>();
     for (const entry of this.mountedHardware.values()) inUse.add(entry.group);
     const group = inUse.has(pooled) ? pooled.clone(true) : pooled;
-    mountToSocket(socket.anchor, group);
-    this.mountedHardware.set(mount.socketId, { group, pooled: true });
+    this.seatHardware(mount, socket, group, true);
     if (mount.kind === 'mobo') {
       this.setBoardFrames(group);
       this.attachSocketCpu(group, mount.item);
@@ -1116,6 +1143,17 @@ export class StudioEngine {
 
     const { mounts, warnings } = this.planMounts(this.selection);
     this.updateMountWarnings(warnings);
+    const options = this.config.mountOptions;
+    this.airflow.top = options.fanTopDirection;
+    this.airflow.rear = options.fanRearDirection;
+    this.releaseAirflowCache();
+    const bay = mounts.find(m => m.kind === 'psu')?.socketId;
+    const bracket = bay === 'socket_psu_atx' ? 'ATX' : bay === 'socket_psu_sfx_side' ? 'Side' : 'SFX';
+    for (const node of this.caseNodes) {
+      if (/^S01_(ATX|Side|SFX)_Bracket/.test(node.label)) {
+        for (const mesh of node.object.children) mesh.visible = node.label.startsWith('S01_' + bracket);
+      }
+    }
     const glbUrlOf = (m: PlannedMount) => (m.isAioRadiator ? m.item.radiatorGlbUrl : m.item.glbUrl);
 
     // 1. Mount synchronous procedural parts and already-cached GLBs immediately (no flicker on part swaps).
@@ -1126,6 +1164,10 @@ export class StudioEngine {
     const toFetch: PlannedMount[] = [];
     for (const mount of [...mounts].sort((x, y) => order[x.kind] - order[y.kind])) {
       const url = glbUrlOf(mount);
+      if (mount.adapter && !this.glbHardwarePool.has(mount.adapter.glbUrl)) {
+        toFetch.push(mount);
+        continue;
+      }
       if (!url || this.glbFailedIds.has(mount.item.id)) {
         this.mountProcedural(mount);
         continue;
@@ -1150,10 +1192,16 @@ export class StudioEngine {
     this.callbacks.onHardwareLoadingChange?.(remaining);
 
     for (const mount of toFetch) {
-      void this.loadPooledHardwareGlb(mount.item, { urlOverride: glbUrlOf(mount)!, isAioRadiator: mount.isAioRadiator })
-        .then((group) => {
+      const url = glbUrlOf(mount);
+      const adapter = mount.adapter;
+      void Promise.all([
+        url ? this.loadPooledHardwareGlb(mount.item, { urlOverride: url, isAioRadiator: mount.isAioRadiator }) : null,
+        adapter ? this.loadPooledHardwareGlb({ ...mount.item, id: adapter.mountInterface }, { urlOverride: adapter.glbUrl }) : null,
+      ])
+        .then(([group]) => {
           if (this.disposed || this.selectionVersion !== version) return;
-          this.mountPooledGlb(mount, group);
+          if (group) this.mountPooledGlb(mount, group);
+          else this.mountProcedural(mount);
           this.applyRgbToggle(this.config.rgbEnabled);
           this.rebuildPowerCables();
           this.recomputeHardwareMetrics();
@@ -1161,6 +1209,11 @@ export class StudioEngine {
         })
         .catch((err) => {
           if (this.disposed || this.selectionVersion !== version) return;
+          if (adapter && !this.glbHardwarePool.get(adapter.glbUrl)?.getObjectByName(adapter.childSocket)) {
+            this.updateMountWarnings([...warnings, adapter.glbUrl + ' 장착 실패']);
+            this.callbacks.onError?.(err instanceof Error ? err : new Error(String(err)));
+            return;
+          }
           this.glbFailedIds.add(mount.item.id);
           for (const sibling of mounts) {
             if (sibling.item.id === mount.item.id && sibling.isAioRadiator === mount.isAioRadiator) {
@@ -1411,7 +1464,7 @@ export class StudioEngine {
     }
     let hwTris = 0;
     for (const entry of this.mountedHardware.values()) {
-      hwTris += countTriangles(entry.group).triangles;
+      hwTris += countTriangles(entry.plate ?? entry.group).triangles;
     }
     if (this.config.showPowerCables && this.cableRoot.children.length > 0) {
       hwTris += countTriangles(this.cableRoot).triangles;
@@ -1521,9 +1574,9 @@ export class StudioEngine {
   }
 
   private clearMountedHardware(): void {
-    for (const [socketId, entry] of this.mountedHardware.entries()) {
-      const sock = this.sockets.get(socketId);
-      sock?.anchor.remove(entry.group);
+    for (const entry of this.mountedHardware.values()) {
+      entry.group.removeFromParent();
+      entry.plate?.removeFromParent();
       // Only dispose procedural hardware; pooled real GLBs stay cached until engine.dispose()
       if (!entry.pooled) {
         disposeObject3D(entry.group, this.sharedEngineTextures);
@@ -1583,8 +1636,8 @@ export class StudioEngine {
       this.setSpineSlotMode(patch.spineSlotMode);
     }
     if (
-      patch.partFinishes !== undefined &&
-      JSON.stringify(patch.partFinishes) !== JSON.stringify(prev.partFinishes)
+      (patch.mountOptions && JSON.stringify(patch.mountOptions) !== JSON.stringify(prev.mountOptions)) ||
+      (patch.partFinishes && JSON.stringify(patch.partFinishes) !== JSON.stringify(prev.partFinishes))
     ) {
       this.setBuildSelection(this.selection);
     }

@@ -674,6 +674,28 @@ body,
   letter-spacing: 0.04em;
 }
 
+.mount-controls summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mount-controls label {
+  margin-top: 9px;
+}
+
+.mount-controls select {
+  width: 62%;
+}
+
+.mount-controls p,
+.mount-warning {
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+
 .case-card {
   padding: 9px 10px;
   border-radius: 8px;

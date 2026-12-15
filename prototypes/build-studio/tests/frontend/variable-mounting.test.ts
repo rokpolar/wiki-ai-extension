@@ -1,0 +1,170 @@
+import { expect, it, vi } from 'vitest';
+import * as THREE from 'three';
+import { loadModel, mountBuild, worldBoxMm } from './datum-scene';
+import { getCaseDefinition } from '../../src/engine/caseRegistry';
+import { evaluateCompatibility, getCatalogItem } from '../../src/engine/hardwareCatalog';
+import { DEFAULT_STUDIO_CONFIG } from '../../src/engine/presets';
+import { extractSocketFrames, matchSockets } from '../../src/engine/matingSystem';
+import { applyRailOffset, chooseMount, seatPart } from '../../src/engine/variableMounting';
+import { buildAioCoolantTubes } from '../../src/engine/aioBuilder';
+import { analyzeAirflow } from '../../src/engine/airflowAnalyzer';
+import { parseInitialStateFromUrl, sanitizeRestoredStudioConfig } from '../../src/utils/studioConfig';
+
+const defaults = DEFAULT_STUDIO_CONFIG.mountOptions;
+const m2 = getCaseDefinition('ncase-m2-round');
+const loadFrames = async () => extractSocketFrames(await loadModel(m2.glbUrl));
+
+it('round trips URL and saved settings and safely clamps untrusted offsets', () => {
+  expect(defaults).toEqual({ psuPosition: 'front', psuFlip: false, gpuMountMode: 'horizontal',
+    fanTopDirection: 'exhaust', fanRearDirection: 'exhaust', fanRailOffsetMm: 0,
+    aioHoseOrientationDeg: 0, coolerOrientationDeg: 0 });
+  const mountOptions = { psuPosition: 'side', psuFlip: true, gpuMountMode: 'vertical',
+    fanTopDirection: 'intake', fanRearDirection: 'intake', fanRailOffsetMm: -18,
+    aioHoseOrientationDeg: 270, coolerOrientationDeg: 90 };
+  const params = new URLSearchParams({ case: 'dan-a4-h2o', mountOptions: JSON.stringify(mountOptions) });
+  const { config } = parseInitialStateFromUrl(params.toString(), () => false);
+  expect(config.caseId).toBe('dan-a4-h2o');
+  expect(config.mountOptions).toEqual(mountOptions);
+  expect(sanitizeRestoredStudioConfig(JSON.parse(JSON.stringify(config)), config.caseId).mountOptions).toEqual(mountOptions);
+  expect(sanitizeRestoredStudioConfig({ mountOptions: { fanRailOffsetMm: 99, coolerOrientationDeg: 45 } },
+    m2.id).mountOptions).toEqual({ ...defaults, fanRailOffsetMm: 30 });
+});
+
+it('selects mutually exclusive front and side sockets and flips around local Z', async () => {
+  const frames = await loadFrames();
+  const item = getCatalogItem('sf1000')!;
+  const front = matchSockets(frames, 'socket_psu_', item.mountInterface!)[0];
+  const side = chooseMount(frames, item, item.mountInterface!, { ...defaults, psuPosition: 'side' })!;
+  expect(front.name).toBe('socket_psu_sfx');
+  expect(side.socketId).toBe('socket_psu_sfx_side');
+  expect(front.position.x * frames.get(side.socketId)!.position.x).toBeLessThan(0);
+  const part = await loadModel(item.glbUrl!);
+  const anchor = new THREE.Group();
+  seatPart(anchor, part, item, { ...defaults, psuFlip: true }, false);
+  expect(new THREE.Vector3(0, 1, 0).applyQuaternion(part.quaternion).y).toBeCloseTo(-1);
+  seatPart(anchor, part, item, defaults, false);
+  expect(part.quaternion.w).toBe(1);
+  frames.delete(front.name);
+  expect(chooseMount(frames, item, item.mountInterface!, defaults)?.adapter?.childSocket).toBe('socket_psu_sfx');
+});
+
+it.each([
+  ['sf1000', 'socket_psu_atx', 'socket_psu_sfx'],
+  ['loki-1000-sfxl', 'socket_psu_atx', 'socket_psu_sfx'],
+  ['rtx-5090-fe', 'socket_gpu_vertical', 'socket_gpu_pcie'],
+])('mounts %s through its actual plate and child frame', async (id, socket, child) => {
+  const frames = await loadFrames();
+  const item = getCatalogItem(id)!;
+  expect(chooseMount(frames, item, item.mountInterface!, defaults)).toBeUndefined();
+  const options = { ...defaults, psuPosition: 'atx-adapter', gpuMountMode: 'vertical' } as const;
+  const choice = chooseMount(frames, item, item.mountInterface!, options)!;
+  expect(choice.socketId).toBe(socket);
+  const plate = await loadModel(choice.adapter!.glbUrl);
+  const part = await loadModel(item.glbUrl!);
+  const anchor = new THREE.Group();
+  anchor.position.copy(frames.get(socket)!.position);
+  anchor.quaternion.copy(frames.get(socket)!.quaternion);
+  seatPart(anchor, part, item, options, false, choice.adapter, plate);
+  expect(plate.parent).toBe(anchor);
+  expect(part.parent).toBe(plate.getObjectByName(child));
+  expect(part.position.length()).toBe(0);
+  if (item.category === 'gpu') {
+    const size = worldBoxMm(part).getSize(new THREE.Vector3());
+    expect(size.y).toBeGreaterThan(size.x);
+  }
+});
+
+it.each(['top', 'rear'])('reverses %s fan flow, keeps screw faces and clamps the rail', async side => {
+  const frame = (await loadFrames()).get('socket_fan_' + side + '_1')!;
+  const position = frame.position.clone();
+  applyRailOffset(position, frame, 100);
+  expect(position.sub(frame.position).length()).toBeCloseTo(.03);
+  expect(side === 'top' ? position.z : position.y).toBeCloseTo(.03);
+  const item = getCatalogItem(side === 'top' ? 'phanteks-t30' : 'nf-a9x14-black')!;
+  const part = item.glbUrl ? await loadModel(item.glbUrl) : new THREE.Group();
+  const options = { ...defaults, fanTopDirection: 'intake', fanRearDirection: 'intake' } as const;
+  seatPart(new THREE.Group(), part, item, options, false);
+  expect(part.position.y).toBeCloseTo(item.specs.heightMm! / 1000);
+  expect(new THREE.Vector3(0, 1, 0).applyQuaternion(part.quaternion).y).toBeCloseTo(-1);
+  const analysis = analyzeAirflow({ ...m2.defaultSelection, fan_rear: 'nf-a9x14-black' },
+    { top: options.fanTopDirection, rear: options.fanRearDirection, fanRpm: 1200,
+      showArrows: false, showParticles: true }, m2.id);
+  expect(analysis.intakeCfm).toBeGreaterThan(0);
+  expect(analysis.exhaustCfm).toBe(0);
+});
+
+it('assembles DAN with native GPU and routes both hoses at every block angle', async () => {
+  const dan = getCaseDefinition('dan-a4-h2o');
+  const build = await mountBuild(dan.id, dan.defaultSelection);
+  expect(build.unmounted).toEqual([]);
+  expect(build.mounted.has('socket_gpu_pcie')).toBe(true);
+  const block = build.mounted.get('socket_cooler_cpu')! as THREE.Group;
+  const item = getCatalogItem(dan.defaultSelection.cooler)!;
+  const positions = new Set<string>();
+  for (const aioHoseOrientationDeg of [0, 90, 180, 270] as const) {
+    seatPart(build.anchors.get('socket_cooler_cpu')!, block, item, { ...defaults, aioHoseOrientationDeg }, true);
+    build.caseRoot.updateMatrixWorld(true);
+    const port = block.getObjectByName('port_tube_1')!.getWorldPosition(new THREE.Vector3());
+    positions.add(port.toArray().map(v => v.toFixed(4)).join());
+    const tubes = buildAioCoolantTubes({ ...build, mountedHardware: build.mounted });
+    const routes = tubes.children.filter(node => node.userData.route);
+    expect(routes).toHaveLength(2);
+    expect(routes.some(n => [0, 1].some(t => n.userData.route.curve.getPointAt(t).distanceTo(port) < .0005))).toBe(true);
+  }
+  expect(positions.size).toBe(4);
+}, 30000);
+
+it('rotates an air cooler around Y without moving its contact plane', async () => {
+  const item = getCatalogItem('pa120-mini')!;
+  const part = await loadModel(item.glbUrl!);
+  for (const coolerOrientationDeg of [90, 0] as const) {
+    seatPart(new THREE.Group(), part, item, { ...defaults, coolerOrientationDeg }, false);
+    expect(part.position.length()).toBe(0);
+    expect(part.quaternion.angleTo(new THREE.Quaternion())).toBeCloseTo(coolerOrientationDeg * Math.PI / 180);
+  }
+});
+
+it.each(['lp-p8', 'ncase-m2-round', 'formd-t1', 'dan-a4-h2o'] as const)('checks board and PSU interfaces for %s', async id => {
+  const def = getCaseDefinition(id);
+  const frames = extractSocketFrames(await loadModel(def.glbUrl));
+  for (const name of ['matx-b850m', 'atx-x870e', 'tfx-500w']) {
+    const item = getCatalogItem(name)!;
+    const fits = id === m2.id && name === 'matx-b850m';
+    const notices = evaluateCompatibility({ ...def.defaultSelection, [item.category]: name }, id);
+    expect(notices.some(n => n.level === 'warn' && n.message.includes(item.formFactor!))).toBe(!fits);
+    expect(matchSockets(frames, 'socket_' + item.category + '_', item.mountInterface!)).toHaveLength(fits ? 1 : 0);
+  }
+});
+
+it('remounts cached hardware, detaches plates and invalidates cable routes on option changes', async () => {
+  const { StudioEngine } = await import('../../src/engine/StudioEngine');
+  const pool = new Map<string, THREE.Group>();
+  const psu = getCatalogItem('sf1000')!.glbUrl!;
+  const gpu = getCatalogItem('rtx-5090-fe')!.glbUrl!;
+  const plate = '/models/ATX-to-SFX-Bracket.glb';
+  const riser = '/models/Vertical-GPU-Riser.glb';
+  for (const url of [psu, gpu, plate, riser]) pool.set(url, await loadModel(url));
+  const rebuildPowerCables = vi.fn();
+  const socketRoot = new THREE.Group();
+  // Exercise the actual selection lifecycle without constructing a WebGL renderer.
+  const engine: StudioEngine = Object.assign(Object.create(StudioEngine.prototype), {
+    caseDef: m2, caseSocketFrames: await loadFrames(), caseNodes: [], socketRoot,
+    sockets: new Map(), mountedHardware: new Map(), glbHardwarePool: pool, glbFailedIds: new Set(),
+    mountWarnings: [], callbacks: {}, airflow: {}, selectionVersion: 0, currentSpineDeltaX: 0,
+    config: { ...DEFAULT_STUDIO_CONFIG, caseId: m2.id }, mateMarkerRoot: new THREE.Group(),
+    invalidate: vi.fn(), applyRgbToggle: vi.fn(), recomputeHardwareMetrics: vi.fn(),
+    rebuildPowerCables, rebuildAirflow: vi.fn(),
+  });
+  engine.setBuildSelection({ ...m2.defaultSelection, mobo: null, ram: null, cooler: null, fan_top: null });
+  expect(pool.get(psu)!.parent?.name).toBe('socket_psu_sfx');
+  engine.updateConfig({ mountOptions: { ...defaults, psuPosition: 'side' } });
+  expect(pool.get(psu)!.parent?.name).toBe('socket_psu_sfx_side');
+  engine.updateConfig({ mountOptions: { ...defaults, psuPosition: 'atx-adapter', gpuMountMode: 'vertical' } });
+  expect(pool.get(psu)!.parent).toBe(pool.get(plate)!.getObjectByName('socket_psu_sfx'));
+  expect(pool.get(gpu)!.parent).toBe(pool.get(riser)!.getObjectByName('socket_gpu_pcie'));
+  engine.updateConfig({ mountOptions: defaults });
+  expect(pool.get(plate)!.parent).toBeNull();
+  expect(pool.get(riser)!.parent).toBeNull();
+  expect(pool.get(gpu)!.parent).toBe(socketRoot.getObjectByName('socket_gpu_pcie'));
+  expect(rebuildPowerCables).toHaveBeenCalledTimes(4);
+});

@@ -65,7 +65,9 @@ const face = new T.ExtrudeGeometry(profile,{depth:258,bevelEnabled:false});
 face.rotateX(Math.PI/2);
 add(front,shell,face,0,262,0);
 disk(front,black,0,16,183,6.4,0.5).rotation.x = Math.PI/2;
-disk(front,rail,0,16,183.3,5.6,0.4).rotation.x = Math.PI/2;
+const button = disk(front,rail,0,16,183.3,5.6,0.4);
+button.name = 'case_power_button';
+button.rotation.x = Math.PI/2;
 for (const sign of [-1,1]) {
   box(front,black,sign*32,16,183,5.8,14,0.6,0.3);
   box(front,nickel,sign*33,16,183.4,1.1,11,0.3);
@@ -112,11 +114,50 @@ for (const y of [81,238]) {
   for (const z of [-170,-13]) disk(tray,nickel,74,y,z,3,5).rotation.z = Math.PI/2;
 }
 for (const z of [-174,-14]) box(tray,rail,78,159,z,3,145,10);
-// S01 PSU bracket (top-front). AC-inlet mounting face = underside of the plate at Y = 244mm.
-// Plate spans X[-9,81] Z[24,176]; the lips sit OUTSIDE the PSU envelope (ATX X[-7,79], SFX X[15.5,79]).
-const bracket = part('S01_SFX_Bracket',8);
-box(bracket,rail,36,245,100,90,2,152);
-for (const x of [-8,80]) box(bracket,rail,x,242,100,2,8,152);
+// Reuse the expansion adapter's hole patterns. Rail travel and folds are estimates.
+const coating = finish('Powder coated steel', 0x303239);
+coating.roughness = .61;
+function sheet(parent, x, z, w, d, holes, y = 244) {
+  const outline = new T.Shape();
+  outline.moveTo(-w/2,-d/2);
+  outline.lineTo(w/2,-d/2);
+  outline.lineTo(w/2,d/2);
+  outline.lineTo(-w/2,d/2);
+  outline.closePath();
+  outline.holes.push(...holes);
+  const g = new T.ExtrudeGeometry(outline,{depth:1,bevelEnabled:false,curveSegments:8});
+  add(parent,coating,g.rotateX(-Math.PI/2),x,y,z);
+}
+function bracket(name,x,z,w,d,pattern) {
+  const group = part('S01_'+name+'_Bracket',8);
+  const opening = new T.Path();
+  const a = w/2-10, b = d/2-11;
+  opening.moveTo(-a,-b);
+  opening.lineTo(a,-b);
+  opening.lineTo(a,b);
+  opening.lineTo(-a,b);
+  opening.closePath();
+  const holes = pattern.map(([u,v]) => new T.Path().absarc(-v,-u,1.9,0,2*Math.PI));
+  sheet(group,x,z,w+3,d+2,[opening,...holes]);
+  for (const sign of [-1,1]) box(group,coating,x+sign*(w/2+1),241,z,1,8,d+2,.4);
+}
+const sfx = [[-58,-26.4],[58,-26.4],[-58,26.4],[58,26.4]];
+bracket('SFX',47.25,113.5,63.5,125,sfx);
+bracket('Side',-47.25,107,63.5,125,sfx);
+bracket('ATX',36,101,86,150,[[-69,-36],[69,-36],[-69,36],[62,36]]);
+const rails = part('S04_Adjustable_Rails',2);
+for (const x of [-52.5,52.5]) {
+  const slots = [];
+  for (const center of [-52.5,52.5]) {
+    const slot = new T.Path();
+    slot.absarc(0,center-30,2,Math.PI,2*Math.PI);
+    slot.absarc(0,center+30,2,0,Math.PI);
+    slot.closePath();
+    slots.push(slot);
+  }
+  for (const z of [-94,0,94]) slots.push(new T.Path().absarc(0,z,1.8,0,2*Math.PI));
+  sheet(rails,x,-60,10,202,slots,259);
+}
 
 const size = new T.Box3().setFromObject(scene,true).getSize(new T.Vector3());
 assert.deepEqual(size.toArray().map(v=>Math.round(v*1000)),[166,262,372]);
@@ -139,6 +180,10 @@ const Q_RAD = q(0,0,1,0);                  // RotZ(pi): long axis Z, body grows 
 const psu = { exclusiveGroup:'psu_main', followPartPrefix:'S01', spineFactor:0, extraTravel:[0,-0.02,0.03] };
 const sockets = [
   manifest.cases['M2-Round.glb'].derived.socket_mobo_itx,
+  { name:'socket_gpu_vertical', translation:[.004,.009,-.105], rotation:q(0,0,0,1),
+    extras:{ mountInterface:'gpu.vertical.v1', exclusiveGroup:'gpu_main' } },
+  { name:'socket_psu_sfx_side', translation:[-.04725,.244,.107], rotation:q(.5,.5,-.5,.5),
+    extras:{ mountInterface:IF.psuSfx, ...psu } },
   // SFX / SFX-L: 125 x 63.5 face, flush to the right panel (X<=79) and the front inner face (Z<=176)
   { name:'socket_psu_sfx', translation:[0.04725,0.244,0.1135], rotation:Q_PSU,
     extras:{ mountInterface:IF.psuSfx, compatibleInterfaces:[IF.psuSfx,IF.psuFlex], ...psu } },
@@ -146,11 +191,11 @@ const sockets = [
   { name:'socket_psu_atx', translation:[0.036,0.244,0.101], rotation:Q_PSU,
     extras:{ mountInterface:IF.psuAtx, ...psu } },
   { name:'socket_fan_top_1', translation:[0,0.259,-0.06], rotation:Q_FAN_TOP,
-    extras:{ mountInterface:IF.fan, followPartPrefix:'S04', spineFactor:0, extraTravel:[0,0.025,0] } },
+    extras:{ mountInterface:IF.fan, compatibleInterfaces:['fan.140.v1'], rail_axis:[0,0,1], rail_min_mm:-30, rail_max_mm:30, followPartPrefix:'S04', spineFactor:0, extraTravel:[0,0.025,0] } },
   { name:'socket_rad_top', translation:[0,0.259,-0.01], rotation:Q_RAD,
     extras:{ mountInterface:IF.rad, followPartPrefix:'S04', spineFactor:0, extraTravel:[0,0.025,0] } },
   { name:'socket_fan_rear_1', translation:[-0.031,0.16,-0.18], rotation:Q_FAN_REAR,
-    extras:{ mountInterface:IF.fan, followPartPrefix:'P07', spineFactor:0, extraTravel:[0,0,-0.03] } },
+    extras:{ mountInterface:IF.fan, rail_axis:[0,1,0], rail_min_mm:-30, rail_max_mm:30, followPartPrefix:'P07', spineFactor:0, extraTravel:[0,0,-0.03] } },
 ];
 const normalized = normalizeGlbBuffer(Buffer.from(bytes), { mountInterface: IF.case, sockets, mateExtras:{ category:'case' } });
 await writeFile(new URL('../public/models/M2-Round.glb',import.meta.url),normalized);

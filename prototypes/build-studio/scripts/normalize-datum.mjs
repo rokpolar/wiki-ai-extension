@@ -32,8 +32,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MODELS = path.join(ROOT, 'public', 'models');
 const SEED = path.join(ROOT, 'backend', 'data', 'sffwiki_seed.json');
 const MANIFEST_PATH = path.join(ROOT, 'scripts', 'datum-manifest.json');
-const KNOWN_INTERFACES = new Set(Object.values(MOUNT_INTERFACES));
-const KNOWN_SOCKETS = /^socket_(mobo_itx|psu_(sfx|atx)|gpu_pcie|fan_(top|rear|front)_\d+|rad_top|cooler_cpu|dimm_\d+)$/;
+const KNOWN_INTERFACES = new Set([...Object.values(MOUNT_INTERFACES),
+  'mobo.itx.v1', 'mobo.matx.v1', 'mobo.atx.v1', 'psu.tfx.v1', 'gpu.vertical.v1',
+  'cooler.am5.v1', 'gpu.pcie.v1', 'ram.ddr5.v1', 'fan.140.v1']);
+const KNOWN_SOCKETS = /^socket_(mobo_itx|cpu|psu_(sfx|sfx_side|atx)|gpu_(pcie|vertical)|fan_(top|rear|front)_\d+|rad_top|cooler_cpu|dimm_\d+)$/;
 
 // ---------------------------------------------------------------------------------------------
 // Audit
@@ -198,7 +200,7 @@ async function apply(opts) {
   const manifest = readManifest();
   const srcDir = opts.from ? path.resolve(opts.from) : MODELS;
   const only = opts.only ? new Set(opts.only.split(',')) : null;
-  const files = [...Object.keys(manifest.assets), ...Object.keys(manifest.cases).filter((f) => manifest.cases[f].sockets)];
+  const files = [...Object.keys(manifest.assets).filter(f => !manifest.assets[f].preNormalized), ...Object.keys(manifest.cases).filter((f) => manifest.cases[f].sockets)];
   const rows = [];
   for (const file of files) {
     if (only && !only.has(file)) continue;
@@ -239,10 +241,18 @@ async function audit(opts) {
   let errorCount = 0; let warnCount = 0;
   const report = [];
   const caseSockets = {
+    'Dan-A4-H2O.glb': ['socket_mobo_itx', 'socket_gpu_pcie', 'socket_psu_sfx', 'socket_fan_top_1', 'socket_fan_top_2', 'socket_rad_top'],
     'LP-P8.glb': ['socket_mobo_itx', 'socket_psu_sfx', 'socket_fan_top_1', 'socket_fan_rear_1', 'socket_rad_top'],
     'T1.glb': ['socket_mobo_itx', 'socket_gpu_pcie', 'socket_psu_sfx', 'socket_fan_top_1', 'socket_fan_top_2', 'socket_rad_top'],
-    'M2-Round.glb': ['socket_mobo_itx', 'socket_psu_sfx', 'socket_psu_atx', 'socket_fan_top_1', 'socket_fan_rear_1', 'socket_rad_top'],
+    'M2-Round.glb': ['socket_psu_sfx_side', 'socket_gpu_vertical', 'socket_mobo_itx', 'socket_psu_sfx', 'socket_psu_atx', 'socket_fan_top_1', 'socket_fan_rear_1', 'socket_rad_top'],
   };
+  for (const adapter of seed.adapters) {
+    const f = path.basename(adapter.glbUrl);
+    referenced.add(f);
+    categoryByFile.set(f, 'adapter');
+    ifaceByFile.set(f, adapter.mountInterface);
+    caseSockets[f] = [adapter.childSocket];
+  }
   const boardSockets = ['socket_cooler_cpu', 'socket_dimm_1', 'socket_dimm_2', 'socket_gpu_pcie'];
   for (const file of [...referenced].sort()) {
     const p = path.join(MODELS, file);

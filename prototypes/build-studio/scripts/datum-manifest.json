@@ -577,6 +577,72 @@
       },
       "baselineBytes": 1002232,
       "note": "screw contact face y=0, body grows +Y 0..27mm"
+    },
+    "NH-L9a-AM5-chromax-black.glb": {
+      "category": "cooler",
+      "mountInterface": "cooler.am5.v1",
+      "baselineBytes": 235984,
+      "preNormalized": true
+    },
+    "AXP90-X53-Black.glb": {
+      "category": "cooler",
+      "mountInterface": "cooler.am5.v1",
+      "baselineBytes": 265352,
+      "preNormalized": true
+    },
+    "Phanteks-T30-120.glb": {
+      "category": "fan",
+      "mountInterface": "fan.120.v1",
+      "baselineBytes": 141000,
+      "preNormalized": true
+    },
+    "NF-A12x15-chromax-black.glb": {
+      "category": "fan",
+      "mountInterface": "fan.120.v1",
+      "baselineBytes": 137424,
+      "preNormalized": true
+    },
+    "NF-A14x25-G2.glb": {
+      "category": "fan",
+      "mountInterface": "fan.140.v1",
+      "baselineBytes": 140312,
+      "preNormalized": true
+    },
+    "ProArt-RTX-4080-SUPER.glb": {
+      "category": "gpu",
+      "mountInterface": "gpu.pcie.v1",
+      "baselineBytes": 345848,
+      "preNormalized": true
+    },
+    "ATX-to-SFX-Bracket.glb": {
+      "category": "adapter",
+      "mountInterface": "psu.atx.v1",
+      "baselineBytes": 70040,
+      "preNormalized": true
+    },
+    "Vertical-GPU-Riser.glb": {
+      "category": "adapter",
+      "mountInterface": "gpu.vertical.v1",
+      "baselineBytes": 141012,
+      "preNormalized": true
+    },
+    "MATX-B850M.glb": {
+      "category": "mobo",
+      "mountInterface": "mobo.matx.v1",
+      "baselineBytes": 889944,
+      "preNormalized": true
+    },
+    "ATX-X870E.glb": {
+      "category": "mobo",
+      "mountInterface": "mobo.atx.v1",
+      "baselineBytes": 894856,
+      "preNormalized": true
+    },
+    "TFX-500W.glb": {
+      "category": "psu",
+      "mountInterface": "psu.tfx.v1",
+      "baselineBytes": 230916,
+      "preNormalized": true
     }
   },
   "cases": {
@@ -925,10 +991,20 @@
               -0.015,
               0,
               0
+            ],
+            "compatibleInterfaces": [
+              "mobo.itx.v1",
+              "mobo.matx.v1"
             ]
           }
         }
       }
+    },
+    "Dan-A4-H2O.glb": {
+      "category": "case",
+      "mountInterface": "case.chassis.v1",
+      "baselineBytes": 160312,
+      "preNormalized": true
     }
   },
   "legacyUnused": [

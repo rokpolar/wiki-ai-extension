@@ -1,3 +1,4 @@
+import { MountControls } from './components/MountControls';
 import { cases as seedCases, parts as seedParts } from '../backend/data/sffwiki_seed.json';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -87,7 +88,7 @@ function retainModeledParts(
   const next = { ...selection };
   for (const category of Object.keys(next) as PartCategory[]) {
     const id = next[category];
-    if (id && !catalog.some((item) => item.id === id && item.category === category && item.glbUrl)) {
+    if (id && !catalog.some((item) => item.id === id && item.category === category && (item.glbUrl || category === 'fan_rear'))) {
       next[category] = fallback?.[category] ?? null;
     }
   }
@@ -102,6 +103,13 @@ export default function App() {
   const loadSeqRef = useRef(0);
 
   const [config, setConfig] = useState<StudioConfig>(initialUrlRef.current.config);
+  const [mountWarnings, setMountWarnings] = useState<string[]>([]);
+  const [showParticles, setShowParticles] = useState(false);
+  const airflow = useMemo(() => ({
+    top: config.mountOptions.fanTopDirection,
+    rear: config.mountOptions.fanRearDirection,
+    showArrows: false, showParticles, fanRpm: 1200,
+  }), [config.mountOptions.fanTopDirection, config.mountOptions.fanRearDirection, showParticles]);
   const [selection, setSelection] = useState<BuildSelection>(initialUrlRef.current.selection);
   const [catalogParts, setCatalogParts] = useState<HardwareCatalogItem[]>(HARDWARE_CATALOG);
   const sandboxParts = useMemo(() => catalogParts.map(part => {
@@ -166,7 +174,7 @@ export default function App() {
     }];
   }), [remoteCases]);
   const activeCaseWikiUrl = activeRemoteCase?.wikiUrl;
-  const modeledParts = useMemo(() => catalogParts.filter((item) => Boolean(item.glbUrl)), [catalogParts]);
+  const modeledParts = useMemo(() => catalogParts.filter((item) => item.glbUrl || item.category === 'fan_rear'), [catalogParts]);
   const spineModes = getCaseSpineModes(config.caseId);
   const activeSpineLimits = getCaseSpineLimits(config.caseId, config.spineSlotMode);
   const activeSpineSlot = spineModes.length ? activeSpineLimits.mode : undefined;
@@ -185,6 +193,9 @@ export default function App() {
           setMetrics(nextMetrics);
           setLoading(false);
         }
+      },
+      onMountWarnings: warnings => {
+        if (!cancelled) setMountWarnings(warnings);
       },
       onHardwareLoadingChange: (count) => {
         if (!cancelled) setHwLoadingCount(count);
@@ -291,12 +302,20 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    engineRef.current?.setAirflowConfig(airflow);
+  }, [airflow]);
+
+  useEffect(() => {
     if (activeSpineSlot === undefined || activeSpineSlot === config.spineSlotMode) return;
     setConfig((prev) => ({ ...prev, spineSlotMode: activeSpineSlot }));
     engineRef.current?.setSpineSlotMode(activeSpineSlot);
   }, [activeSpineSlot, config.spineSlotMode]);
 
   const patchConfig = (patch: Partial<StudioConfig>) => {
+    if (patch.mountOptions) {
+      setSavedBuildId(null);
+      setShareUrl(null);
+    }
     setConfig((prev) => ({ ...prev, ...patch }));
     engineRef.current?.updateConfig(patch);
   };
@@ -328,6 +347,7 @@ export default function App() {
     const nextConfig: StudioConfig = {
       ...config,
       caseId: nextCaseId,
+      mountOptions: DEFAULT_STUDIO_CONFIG.mountOptions,
       caseFinish: nextFinish,
       spineSlotMode: nextSpine,
       partFinishes: {},
@@ -427,6 +447,7 @@ export default function App() {
       const nextUrl = `${window.location.origin}${window.location.pathname}?build=${encodeURIComponent(rec.id)}`;
       window.history.replaceState(null, '', `?build=${encodeURIComponent(rec.id)}`);
       setConfig(restoredConfig);
+      setShowParticles(p.airflow?.showParticles === true);
       setSelection(restoredSelection);
       setSavedBuildId(rec.id);
       setShareUrl(nextUrl);
@@ -477,13 +498,7 @@ export default function App() {
         selection,
         partFinishes: config.partFinishes,
         studioConfig: config,
-        airflow: {
-          top: 'exhaust',
-          rear: 'exhaust',
-          showArrows: false,
-          showParticles: false,
-          fanRpm: 1200,
-        },
+        airflow,
         cameraPose: engine.getCameraPose(),
       });
       const url = `${window.location.origin}${window.location.pathname}?build=${encodeURIComponent(rec.id)}`;
@@ -886,6 +901,11 @@ export default function App() {
               );
             })}
           </div>
+          {mountWarnings.map(message => <div role="status" key={message} className="mount-warning">{message}</div>)}
+          <MountControls showParticles={showParticles} onParticlesChange={setShowParticles}
+            caseId={config.caseId} selection={selection} aio={isAioSelected}
+            sfx={catalogParts.some(p => p.id === selection.psu && p.mountInterface === 'psu.sfx.v1')}
+            value={config.mountOptions} onChange={mountOptions => patchConfig({ mountOptions })} />
         </aside>
 
         {/* CENTER: 3D Viewport + Mode Dock */}

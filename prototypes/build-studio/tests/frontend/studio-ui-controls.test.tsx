@@ -2,6 +2,8 @@
 import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MountControls } from '../../src/components/MountControls';
+import { DEFAULT_STUDIO_CONFIG } from '../../src/engine/presets';
 import { SearchableSelect } from '../../src/components/SearchableSelect';
 import { CASE_REGISTRY } from '../../src/engine/caseRegistry';
 import { HARDWARE_CATALOG } from '../../src/engine/hardwareCatalog';
@@ -46,6 +48,26 @@ describe('SearchableSelect', () => {
     act(() => root.unmount());
     host.remove();
     vi.unstubAllGlobals();
+  });
+
+  it('shows the M2 rail and adapter controls, then switches to the native DAN riser and hose selector', () => {
+    const onChange = vi.fn();
+    const render = (caseId: 'ncase-m2-round' | 'dan-a4-h2o') => act(() => root.render(
+      <MountControls caseId={caseId} value={DEFAULT_STUDIO_CONFIG.mountOptions}
+        selection={CASE_REGISTRY[caseId].defaultSelection} aio={caseId === 'dan-a4-h2o'} sfx onChange={onChange}/>
+    ));
+    render('ncase-m2-round');
+    expect(host.textContent).toContain('팬 레일 이동');
+    const psu = host.querySelector<HTMLSelectElement>('[aria-label="PSU 위치"]')!;
+    act(() => {
+      psu.value = 'atx-adapter';
+      psu.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_STUDIO_CONFIG.mountOptions, psuPosition: 'atx-adapter' });
+    render('dan-a4-h2o');
+    expect(host.textContent).toContain('샌드위치 기본 라이저');
+    expect(host.querySelector('[aria-label="PSU 위치"]')).toBeNull();
+    expect(host.querySelectorAll('[aria-label="AIO 호스 방향"] option')).toHaveLength(4);
   });
 
   it('opens, focuses search and matches tokens across brand, label, subtitle and aliases', () => {
@@ -106,7 +128,7 @@ describe('deployed studio configuration', () => {
   it('preserves GLB-backed part deep links, including models from the API catalog', () => {
     const cooler = HARDWARE_CATALOG.find((item) => item.id === 'axp90-x47-cu')!;
     expect(parseInitialStateFromUrl('?part=axp90-x47-cu', () => false).selection.cooler).toBe(cooler.id);
-    expect(parseInitialStateFromUrl('?part=nh-l9a-am5', () => false).selection.cooler).toBe('pa120-mini');
+    expect(parseInitialStateFromUrl('?part=nh-l9a-am5', () => false).selection.cooler).toBe('nh-l9a-am5');
     expect(parseInitialStateFromUrl('?part=community-cooler', () => false, [
       ...HARDWARE_CATALOG,
       { ...cooler, id: 'community-cooler' },

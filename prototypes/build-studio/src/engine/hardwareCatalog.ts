@@ -1,3 +1,4 @@
+import { parts as seedParts } from '../../backend/data/sffwiki_seed.json';
 import {
   FORMD_T1_LIMITS,
   LP_P8_LIMITS,
@@ -19,10 +20,12 @@ import type {
 export { LP_P8_LIMITS };
 
 /**
- * Fallback catalog (30 parts). `setRuntimeCatalog()` can replace it with the backend/DB catalog.
+ * Fallback catalog. `setRuntimeCatalog()` can replace it with the backend/DB catalog.
  * Specs for parametric parts are approximate reference values, not verified datasheets.
  */
 export const HARDWARE_CATALOG: HardwareCatalogItem[] = [
+  ...seedParts.filter(p => ['matx-b850m', 'atx-x870e', 'tfx-500w'].includes(p.id))
+    .map(p => ({ ...p, formFactor: p.specs.formFactor } as HardwareCatalogItem)),
   // ------------------------------- Motherboards -------------------------------
   {
     id: 'rog-b850i',
@@ -245,11 +248,12 @@ export const HARDWARE_CATALOG: HardwareCatalogItem[] = [
     id: 'proart-4080s',
     category: 'gpu',
     brand: 'ASUS',
-    name: 'ProArt RTX 4080 SUPER OC (간이)',
-    subtitle: '300mm · 2.5슬롯 · 파라미터 간이 모델',
+    name: 'ProArt RTX 4080 SUPER OC',
+    subtitle: '300mm · 2.5슬롯 · 실물 3D GLB',
     socketId: 'socket_gpu_pcie',
-    mountInterface: 'pcie.x16.v1',
-    modelTier: 'parametric',
+    mountInterface: 'gpu.pcie.v1',
+    modelTier: 'glb',
+    glbUrl: '/models/ProArt-RTX-4080-SUPER.glb',
     tdpW: 320,
     recommendedPsuW: 750,
     fanCount: 3,
@@ -430,8 +434,9 @@ export const HARDWARE_CATALOG: HardwareCatalogItem[] = [
     name: 'NH-L9a-AM5 chromax.black',
     subtitle: '높이 37mm · 92mm 슬림 팬 · 로우프로파일',
     socketId: 'socket_cooler_cpu',
-    mountInterface: 'cooler.cpu.v1',
-    modelTier: 'parametric',
+    mountInterface: 'cooler.am5.v1',
+    modelTier: 'glb',
+    glbUrl: '/models/NH-L9a-AM5-chromax-black.glb',
     coolerStyle: 'low-profile',
     fanCount: 1,
     specs: { widthMm: 95, lengthMm: 92, heightMm: 37, fanSizeMm: 92 },
@@ -459,8 +464,9 @@ export const HARDWARE_CATALOG: HardwareCatalogItem[] = [
     name: 'AXP90-X53 Black',
     subtitle: '높이 53mm · 블랙 로우프로파일',
     socketId: 'socket_cooler_cpu',
-    mountInterface: 'cooler.cpu.v1',
-    modelTier: 'parametric',
+    mountInterface: 'cooler.am5.v1',
+    modelTier: 'glb',
+    glbUrl: '/models/AXP90-X53-Black.glb',
     coolerStyle: 'low-profile',
     fanCount: 1,
     specs: { widthMm: 95, lengthMm: 95, heightMm: 53, fanSizeMm: 92 },
@@ -649,7 +655,8 @@ export const HARDWARE_CATALOG: HardwareCatalogItem[] = [
     subtitle: '120×15mm · 슬림 팬',
     socketId: 'socket_fan_top_1',
     mountInterface: 'fan.120.v1',
-    modelTier: 'parametric',
+    modelTier: 'glb',
+    glbUrl: '/models/NF-A12x15-chromax-black.glb',
     specs: { fanSizeMm: 120, heightMm: 15 },
     accentColor: '#1f242c',
   },
@@ -661,7 +668,8 @@ export const HARDWARE_CATALOG: HardwareCatalogItem[] = [
     subtitle: '120×30mm · 두꺼운 고정압 팬 · 두께 경고 테스트용',
     socketId: 'socket_fan_top_1',
     mountInterface: 'fan.120.v1',
-    modelTier: 'parametric',
+    modelTier: 'glb',
+    glbUrl: '/models/Phanteks-T30-120.glb',
     specs: { fanSizeMm: 120, heightMm: 30 },
     accentColor: '#e2e8f0',
   },
@@ -672,8 +680,9 @@ export const HARDWARE_CATALOG: HardwareCatalogItem[] = [
     name: 'NF-A14x25 G2 (140mm)',
     subtitle: '140×25mm · 보드 상단 여유 확인 필요',
     socketId: 'socket_fan_top_1',
-    mountInterface: 'fan.120.v1',
-    modelTier: 'parametric',
+    mountInterface: 'fan.140.v1',
+    modelTier: 'glb',
+    glbUrl: '/models/NF-A14x25-G2.glb',
     specs: { fanSizeMm: 140, heightMm: 25 },
     accentColor: '#784830',
   },
@@ -777,9 +786,15 @@ export function evaluateCompatibility(
   caseId: CaseId = 'lp-p8',
   spineSlotMode: SpineSlotMode = 3.0
 ): CompatibilityNotice[] {
-  return caseId === 'formd-t1'
+  const notices = caseId === 'formd-t1'
     ? evaluateT1(selection, spineSlotMode)
     : evaluateDirect(selection, caseId);
+  const board = getCatalogItem(selection.mobo);
+  const ff = board?.formFactor ?? board?.specs.formFactor;
+  if (ff === 'ATX' || (ff === 'Micro-ATX' && caseId !== 'ncase-m2-round')) {
+    notices.push({ level: 'warn', message: ff + ' 메인보드 미지원 · ' + getCaseDefinition(caseId).name });
+  }
+  return notices;
 }
 
 function psuNotices(selection: BuildSelection, notices: CompatibilityNotice[], caseId: CaseId): void {

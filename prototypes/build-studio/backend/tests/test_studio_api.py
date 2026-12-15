@@ -55,12 +55,12 @@ def test_relative_db_path_resolves_against_studio_root(monkeypatch, tmp_path):
 
 def test_health(client):
     d = client.get("/api/studio/health").json()
-    assert d["status"] == "ok" and d["storageBackend"] == "sqlite" and d["cases"] == 3 and d["parts"] >= 28
+    assert d["status"] == "ok" and d["storageBackend"] == "sqlite" and d["cases"] == 4 and d["parts"] >= 28
 
 
 def test_catalog_full_and_glb_bindings(client):
     d = client.get("/api/studio/catalog").json()
-    assert d["source"] == "seed" and len(d["cases"]) == 3
+    assert d["source"] == "seed" and len(d["cases"]) == 4
     parts = {p["id"]: p for p in d["parts"]}
     gpu = parts["rtx-5090-fe"]
     assert gpu["modelTier"] == "glb" and gpu["glbUrl"] == "/models/RTX5090FE.glb"
@@ -71,6 +71,7 @@ def test_catalog_full_and_glb_bindings(client):
     assert parts["enhance-enp-7660l"]["mountInterface"] == "psu.flex_atx.v1"
     assert {c["id"]: c["supportedPsuInterfaces"] for c in d["cases"]} == {
         "lp-p8": ["psu.flex_atx.v1", "psu.sfx.v1"], "formd-t1": ["psu.flex_atx.v1", "psu.sfx.v1"],
+        "dan-a4-h2o": ["psu.sfx.v1"],
         "ncase-m2-round": ["psu.atx.v1", "psu.sfx.v1"],
     }
     assert {p["id"] for p in d["parts"] if p["modelTier"] == "glb"} == {
@@ -79,7 +80,8 @@ def test_catalog_full_and_glb_bindings(client):
         "enhance-enp-7660l", "seasonic-focus-gx-750", "seasonic-focus-gx-850", "seasonic-focus-gx-1000",
         "rog-astral-5090", "sf1000", "loki-1000-sfxl",
         "pa120-mini", "axp90-x47-cu", "nh-d12l", "cm-atmos-240", "cm-atmos-240-white",
-        "nf-a12x25-brown",
+        "nf-a12x25-brown", "nh-l9a-am5", "axp90-x53-black", "nf-a12x15-slim", "nf-a14x25",
+        "phanteks-t30", "proart-4080s", "matx-b850m", "atx-x870e", "tfx-500w",
     }
     royal = parts["trident-z5-royal-silver"]
     assert royal["wikiTitle"] == "G.SKILL Trident Z5 Royal DDR5"
@@ -930,7 +932,7 @@ def test_p0_catalog_build_exception_falls_back_and_caches(tmp_path):
     c1 = adapter.get_catalog()
     c2 = adapter.get_catalog()
     assert c1.source == "seed"
-    assert len(c1.cases) == 3
+    assert len(c1.cases) == 4
     assert calls["n"] == 1  # failure cached for FAILURE_TTL_SEC
     assert c2.source == "seed"
 
@@ -1218,3 +1220,23 @@ def test_resolve_parts_matches_case_part_aliases_and_reports_misses(client):
         "wikiTitle": "NVIDIA GeForce RTX 5090 Founders Edition",
     }
     assert data["unresolved"] == ["Missing Product"]
+
+
+def test_mount_options_build_roundtrip(client):
+    options = {"psuPosition": "atx-adapter", "psuFlip": True, "gpuMountMode": "vertical",
+               "fanTopDirection": "intake", "fanRearDirection": "exhaust", "fanRailOffsetMm": -17,
+               "aioHoseOrientationDeg": 270, "coolerOrientationDeg": 90}
+    payload = build_payload(caseId="ncase-m2-round", studioConfig={"mountOptions": options})
+    record = client.post("/api/studio/builds", json=payload).json()
+    saved = client.get(f"/api/studio/builds/{record['id']}").json()
+    assert saved["payload"]["studioConfig"]["mountOptions"] == options
+    options["aioHoseOrientationDeg"] = 45
+    assert client.post("/api/studio/builds", json=payload).status_code == 422
+
+
+@pytest.mark.parametrize("case", ["lp-p8", "formd-t1", "dan-a4-h2o", "ncase-m2-round"])
+def test_multi_form_factor_compatibility(client, case):
+    warnings = msgs(compat(client, case, {"mobo": "matx-b850m", "psu": "tfx-500w"}), "warn")
+    assert any("Micro-ATX" in w for w in warnings) == (case != "ncase-m2-round")
+    assert any("TFX" in w for w in warnings)
+    assert any("ATX 메인보드" in w for w in msgs(compat(client, case, {"mobo": "atx-x870e"}), "warn"))

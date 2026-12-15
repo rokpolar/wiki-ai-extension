@@ -48,7 +48,7 @@ export function parseInitialStateFromUrl(
 } {
   const params = new URLSearchParams(search);
   const caseParam = params.get('case');
-  const caseId: CaseId = caseParam === 'ncase-m2-round' || caseParam === 'formd-t1' || caseParam === 'lp-p8' ? caseParam : 'lp-p8';
+  const caseId: CaseId = caseParam === 'dan-a4-h2o' || caseParam === 'ncase-m2-round' || caseParam === 'formd-t1' || caseParam === 'lp-p8' ? caseParam : 'lp-p8';
   const caseDef = getCaseDefinition(caseId);
 
   const spineRaw = Number(params.get('spine'));
@@ -78,8 +78,13 @@ export function parseInitialStateFromUrl(
       ? finishParam
       : caseDef.defaultFinish;
 
+  let mountOptions = DEFAULT_STUDIO_CONFIG.mountOptions;
+  try {
+    mountOptions = sanitizeMountOptions(JSON.parse(params.get('mountOptions') ?? '{}'));
+  } catch { /* Ignore malformed links. */ }
   const config: StudioConfig = {
     ...DEFAULT_STUDIO_CONFIG,
+    mountOptions,
     qualityTier,
     caseId,
     caseFinish: validInitialFinish,
@@ -118,12 +123,30 @@ export function parseInitialStateFromUrl(
 }
 
 
+export function sanitizeMountOptions(raw: unknown): StudioConfig['mountOptions'] {
+  const out = { ...DEFAULT_STUDIO_CONFIG.mountOptions };
+  if (!raw || typeof raw !== 'object') return out;
+  const v = raw as Record<string, unknown>;
+  if (v.psuPosition === 'side' || v.psuPosition === 'atx-adapter') out.psuPosition = v.psuPosition;
+  if (v.psuFlip === true) out.psuFlip = true;
+  if (v.gpuMountMode === 'vertical') out.gpuMountMode = 'vertical';
+  if (v.fanTopDirection === 'intake') out.fanTopDirection = 'intake';
+  if (v.fanRearDirection === 'intake') out.fanRearDirection = 'intake';
+  if (typeof v.fanRailOffsetMm === 'number' && Number.isFinite(v.fanRailOffsetMm))
+    out.fanRailOffsetMm = Math.max(-30, Math.min(30, v.fanRailOffsetMm));
+  const angle = v.aioHoseOrientationDeg;
+  if (angle === 90 || angle === 180 || angle === 270) out.aioHoseOrientationDeg = angle;
+  if (v.coolerOrientationDeg === 90) out.coolerOrientationDeg = 90;
+  return out;
+}
+
 export function sanitizeRestoredStudioConfig(
   raw: Record<string, unknown> | undefined,
   caseId: CaseId
 ): Partial<StudioConfig> {
   if (!raw || typeof raw !== 'object') return {};
   const out: Partial<StudioConfig> = {};
+  if (raw.mountOptions) out.mountOptions = sanitizeMountOptions(raw.mountOptions);
   if (typeof raw.preset === 'string' && Object.hasOwn(STUDIO_PRESETS, raw.preset)) {
     out.preset = raw.preset as StudioPresetId;
   }

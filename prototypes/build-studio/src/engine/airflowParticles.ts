@@ -136,8 +136,9 @@ export class AirflowParticleSystem {
     const spineDeltaX = options?.spineDeltaX ?? 0;
     const analysis = analyzeAirflow(selection, airflow, caseId);
 
-    if (caseId === 'formd-t1') {
-      this.buildFormDT1Streamlines(
+    if (caseId === 'formd-t1' || caseId === 'dan-a4-h2o') {
+      this.buildSandwichStreamlines(
+        caseId === 'dan-a4-h2o',
         airflow,
         selection,
         socketPositions,
@@ -434,7 +435,8 @@ export class AirflowParticleSystem {
     }
   }
 
-  private buildFormDT1Streamlines(
+  private buildSandwichStreamlines(
+    topMounted: boolean,
     airflow: AirflowConfig,
     selection: BuildSelection,
     socketPositions: ReadonlyMap<string, THREE.Vector3>,
@@ -443,7 +445,7 @@ export class AirflowParticleSystem {
   ): void {
     const fanPos = socketPositions.get('socket_fan_top_1');
     const coolerPos = socketPositions.get('socket_cooler_cpu');
-    const bottomIntake = airflow.top === 'intake';
+    const intake = airflow.top === 'intake';
     const fanY = fanPos?.y ?? 0.03;
     // One lane per top-fan socket (T1 authors two: socket_fan_top_1 / socket_fan_top_2).
     const fanLanesZ = [...socketPositions]
@@ -454,11 +456,21 @@ export class AirflowParticleSystem {
 
     const gpuX = -0.038 + spineDeltaX * 0.45;
     const cpuX = 0.038 + spineDeltaX * 0.45;
-    const hasBottomCooling = Boolean(selection.fan_top) || analysis.coolerRole === 'aio';
+    const hasFanCooling = Boolean(selection.fan_top) || analysis.coolerRole === 'aio';
     const isAio = analysis.coolerRole === 'aio';
 
-    if (bottomIntake) {
-      if (hasBottomCooling) {
+    if (topMounted && hasFanCooling) {
+      for (const z of fanLanesZ) {
+        for (const x of [gpuX, cpuX]) {
+          const points: [number, number, number][] = [
+            [x * 2.6, .095, z], [x, .115, z], [x, fanY - .036, z],
+            [x, fanY, z], [x, fanY + .082, z],
+          ];
+          this.addCurve(intake ? points.reverse() : points, 0, isAio ? .98 : .85, 1, 1);
+        }
+      }
+    } else if (intake) {
+      if (hasFanCooling) {
         for (const laneZ of fanLanesZ) {
           for (const [sideX, sideOutX, zJitter] of [
             [gpuX, -0.108, -0.018],
@@ -492,7 +504,7 @@ export class AirflowParticleSystem {
           [0.112, cpuX, 0.02],
         ] as [number, number, number][]) {
           const z = laneZ + zJitter;
-          if (hasBottomCooling) {
+          if (hasFanCooling) {
             this.addCurve(
               [
                 [sideInX, 0.155, z],

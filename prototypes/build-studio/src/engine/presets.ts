@@ -355,6 +355,11 @@ export function kelvinToTintRgb(kelvin: number): [number, number, number] {
 }
 
 export const DEFAULT_STUDIO_CONFIG: StudioConfig = {
+  mountOptions: {
+    psuPosition: 'front', psuFlip: false, gpuMountMode: 'horizontal',
+    fanTopDirection: 'exhaust', fanRearDirection: 'exhaust', fanRailOffsetMm: 0,
+    aioHoseOrientationDeg: 0, coolerOrientationDeg: 0,
+  },
   preset: 'white-studio',
   caseFinish: 'obsidian',
   exposure: 1.05,

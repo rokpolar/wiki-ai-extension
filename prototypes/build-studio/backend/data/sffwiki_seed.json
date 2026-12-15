@@ -115,13 +115,13 @@
         "fan_top"
       ],
       "defaultFinish": "two-tone",
-      "defaultSpineSlot": 3.0,
+      "defaultSpineSlot": 3,
       "spineModes": [
         {
-          "spineSlot": 2.0,
+          "spineSlot": 2,
           "maxCoolerHeightMm": 73,
           "maxGpuThicknessMm": 40,
-          "maxGpuSlots": 2.0
+          "maxGpuSlots": 2
         },
         {
           "spineSlot": 2.25,
@@ -142,10 +142,10 @@
           "maxGpuSlots": 2.75
         },
         {
-          "spineSlot": 3.0,
+          "spineSlot": 3,
           "maxCoolerHeightMm": 53,
           "maxGpuThicknessMm": 60,
-          "maxGpuSlots": 3.0
+          "maxGpuSlots": 3
         },
         {
           "spineSlot": 3.25,
@@ -250,7 +250,7 @@
       "id": "ncase-m2-round",
       "name": "NCASE M2 Round",
       "brand": "NCASE",
-      "subtitle": "Classic · 15.67L · Mini-ITX",
+      "subtitle": "Classic · 15.67L · Mini-ITX / Micro-ATX",
       "layout": "direct",
       "volumeL": 15.67,
       "dimensionsMm": [
@@ -327,6 +327,83 @@
       "mountInterface": "case.chassis.v1",
       "supportedPsuInterfaces": [
         "psu.atx.v1",
+        "psu.sfx.v1"
+      ]
+    },
+    {
+      "id": "dan-a4-h2o",
+      "name": "DAN A4-H2O",
+      "brand": "Lian Li / DAN",
+      "subtitle": "샌드위치 · 11L · 240mm AIO",
+      "layout": "sandwich",
+      "volumeL": 11,
+      "dimensionsMm": [
+        140,
+        244,
+        326
+      ],
+      "maxGpuLengthMm": 322,
+      "maxGpuSlots": 3,
+      "maxCoolerHeightMm": 55,
+      "radSupportMm": [
+        240
+      ],
+      "maxRadiatorStackMm": 55,
+      "supportedPsuFormFactors": [
+        "SFX",
+        "SFX-L"
+      ],
+      "supportedCategories": [
+        "mobo",
+        "ram",
+        "gpu",
+        "psu",
+        "cooler",
+        "fan_top"
+      ],
+      "defaultFinish": "silver",
+      "defaultSelection": {
+        "mobo": "rog-b850i",
+        "ram": "trident-z5-rgb",
+        "gpu": "proart-4080s",
+        "psu": "sf1000",
+        "cooler": "cm-atmos-240",
+        "fan_top": null,
+        "fan_rear": null
+      },
+      "glbUrl": "/models/Dan-A4-H2O.glb",
+      "wikiTitle": "DAN A4-H2O",
+      "wikiAliases": [
+        "Lian Li A4-H2O"
+      ],
+      "finishes": [
+        {
+          "id": "obsidian",
+          "label": "Anodized Black",
+          "swatchHex": "#252932",
+          "albedoHex": "#2a2f38",
+          "secondaryHex": "#20242b",
+          "railHex": "#3f4550",
+          "metalness": 0.76,
+          "roughness": 0.31,
+          "isTwoTone": false
+        },
+        {
+          "id": "silver",
+          "label": "Anodized Silver",
+          "swatchHex": "#c9cfd8",
+          "albedoHex": "#cfd5de",
+          "secondaryHex": "#b9c0ca",
+          "railHex": "#a5adb8",
+          "metalness": 0.84,
+          "roughness": 0.26,
+          "isTwoTone": false
+        }
+      ],
+      "fixedParts": [],
+      "defaultLed": null,
+      "mountInterface": "case.chassis.v1",
+      "supportedPsuInterfaces": [
         "psu.sfx.v1"
       ]
     }
@@ -533,7 +610,7 @@
         "lengthMm": 304,
         "widthMm": 137,
         "heightMm": 40,
-        "slots": 2.0,
+        "slots": 2,
         "tdpW": 575,
         "recommendedPsuW": 1000
       },
@@ -636,7 +713,7 @@
         "lengthMm": 304,
         "widthMm": 137,
         "heightMm": 40,
-        "slots": 2.0,
+        "slots": 2,
         "tdpW": 360,
         "recommendedPsuW": 850
       },
@@ -647,9 +724,9 @@
       "id": "proart-4080s",
       "category": "gpu",
       "brand": "ASUS",
-      "name": "ProArt RTX 4080 SUPER OC (간이)",
-      "subtitle": "300mm · 2.5슬롯 · 파라미터 간이 모델",
-      "modelTier": "parametric",
+      "name": "ProArt RTX 4080 SUPER OC",
+      "subtitle": "300mm · 2.5슬롯 · 실물 3D GLB",
+      "modelTier": "glb",
       "socketId": "socket_gpu_pcie",
       "specs": {
         "lengthMm": 300,
@@ -660,7 +737,9 @@
         "recommendedPsuW": 750
       },
       "accentColor": "#d4a359",
-      "mountInterface": "pcie.x16.v1"
+      "mountInterface": "gpu.pcie.v1",
+      "glbUrl": "/models/ProArt-RTX-4080-SUPER.glb",
+      "wikiTitle": "ProArt RTX 4080 SUPER OC"
     },
     {
       "id": "inno3d-5070ti-x3",
@@ -674,7 +753,7 @@
         "lengthMm": 300,
         "widthMm": 120,
         "heightMm": 40,
-        "slots": 2.0,
+        "slots": 2,
         "tdpW": 300,
         "recommendedPsuW": 750
       },
@@ -693,7 +772,7 @@
         "lengthMm": 320,
         "widthMm": 136,
         "heightMm": 60,
-        "slots": 3.0,
+        "slots": 3,
         "tdpW": 360,
         "recommendedPsuW": 850
       },
@@ -931,7 +1010,7 @@
       "brand": "Noctua",
       "name": "NH-L9a-AM5 chromax.black",
       "subtitle": "높이 37mm · 로우프로파일",
-      "modelTier": "parametric",
+      "modelTier": "glb",
       "socketId": "socket_cooler_cpu",
       "specs": {
         "widthMm": 92,
@@ -940,7 +1019,9 @@
         "coolerStyle": "low-profile"
       },
       "accentColor": "#1f242c",
-      "mountInterface": "cooler.cpu.v1"
+      "mountInterface": "cooler.am5.v1",
+      "glbUrl": "/models/NH-L9a-AM5-chromax-black.glb",
+      "wikiTitle": "NH-L9a-AM5 chromax.black"
     },
     {
       "id": "axp90-x47-cu",
@@ -972,7 +1053,7 @@
       "brand": "Thermalright",
       "name": "AXP90-X53 Black",
       "subtitle": "높이 53mm · 로우프로파일",
-      "modelTier": "parametric",
+      "modelTier": "glb",
       "socketId": "socket_cooler_cpu",
       "specs": {
         "widthMm": 95,
@@ -981,7 +1062,9 @@
         "coolerStyle": "low-profile"
       },
       "accentColor": "#111827",
-      "mountInterface": "cooler.cpu.v1"
+      "mountInterface": "cooler.am5.v1",
+      "glbUrl": "/models/AXP90-X53-Black.glb",
+      "wikiTitle": "AXP90-X53 Black"
     },
     {
       "id": "nh-l12s",
@@ -1184,14 +1267,16 @@
       "brand": "Noctua",
       "name": "NF-A12x15 PWM chromax.black (슬림)",
       "subtitle": "120×15mm · 슬림",
-      "modelTier": "parametric",
+      "modelTier": "glb",
       "socketId": "socket_fan_top_1",
       "specs": {
         "fanSizeMm": 120,
         "heightMm": 15
       },
       "accentColor": "#1f242c",
-      "mountInterface": "fan.120.v1"
+      "mountInterface": "fan.120.v1",
+      "glbUrl": "/models/NF-A12x15-chromax-black.glb",
+      "wikiTitle": "NF-A12x15 PWM chromax.black"
     },
     {
       "id": "phanteks-t30",
@@ -1199,14 +1284,16 @@
       "brand": "Phanteks",
       "name": "T30-120 (120×30mm)",
       "subtitle": "120×30mm · 고정압 · 두께 주의",
-      "modelTier": "parametric",
+      "modelTier": "glb",
       "socketId": "socket_fan_top_1",
       "specs": {
         "fanSizeMm": 120,
         "heightMm": 30
       },
       "accentColor": "#374151",
-      "mountInterface": "fan.120.v1"
+      "mountInterface": "fan.120.v1",
+      "glbUrl": "/models/Phanteks-T30-120.glb",
+      "wikiTitle": "T30-120"
     },
     {
       "id": "nf-a14x25",
@@ -1214,14 +1301,16 @@
       "brand": "Noctua",
       "name": "NF-A14x25 G2 (140mm)",
       "subtitle": "140×25mm · 보드 상단 여유 확인 필요",
-      "modelTier": "parametric",
+      "modelTier": "glb",
       "socketId": "socket_fan_top_1",
       "specs": {
         "fanSizeMm": 140,
         "heightMm": 25
       },
       "accentColor": "#784830",
-      "mountInterface": "fan.120.v1"
+      "mountInterface": "fan.140.v1",
+      "glbUrl": "/models/NF-A14x25-G2.glb",
+      "wikiTitle": "NF-A14x25 G2"
     },
     {
       "id": "nf-a9x14-black",
@@ -1252,6 +1341,74 @@
       },
       "accentColor": "#784830",
       "mountInterface": "fan.120.v1"
+    },
+    {
+      "id": "matx-b850m",
+      "category": "mobo",
+      "brand": "SFF Wiki",
+      "name": "MATX-B850M",
+      "subtitle": "Micro-ATX · 3D GLB",
+      "modelTier": "glb",
+      "socketId": "socket_mobo_itx",
+      "specs": {
+        "widthMm": 244,
+        "heightMm": 244,
+        "formFactor": "Micro-ATX"
+      },
+      "accentColor": "#64748b",
+      "glbUrl": "/models/MATX-B850M.glb",
+      "mountInterface": "mobo.matx.v1",
+      "wikiTitle": "MATX-B850M"
+    },
+    {
+      "id": "atx-x870e",
+      "category": "mobo",
+      "brand": "SFF Wiki",
+      "name": "ATX-X870E",
+      "subtitle": "ATX · 3D GLB",
+      "modelTier": "glb",
+      "socketId": "socket_mobo_itx",
+      "specs": {
+        "widthMm": 244,
+        "heightMm": 305,
+        "formFactor": "ATX"
+      },
+      "accentColor": "#64748b",
+      "glbUrl": "/models/ATX-X870E.glb",
+      "mountInterface": "mobo.atx.v1",
+      "wikiTitle": "ATX-X870E"
+    },
+    {
+      "id": "tfx-500w",
+      "category": "psu",
+      "brand": "SFF Wiki",
+      "name": "TFX-500W",
+      "subtitle": "TFX · 3D GLB",
+      "modelTier": "glb",
+      "socketId": "socket_psu_tfx",
+      "specs": {
+        "widthMm": 85,
+        "heightMm": 65,
+        "formFactor": "TFX",
+        "lengthMm": 175,
+        "wattage": 500
+      },
+      "accentColor": "#64748b",
+      "glbUrl": "/models/TFX-500W.glb",
+      "mountInterface": "psu.tfx.v1",
+      "wikiTitle": "TFX-500W"
+    }
+  ],
+  "adapters": [
+    {
+      "glbUrl": "/models/ATX-to-SFX-Bracket.glb",
+      "mountInterface": "psu.atx.v1",
+      "childSocket": "socket_psu_sfx"
+    },
+    {
+      "glbUrl": "/models/Vertical-GPU-Riser.glb",
+      "mountInterface": "gpu.vertical.v1",
+      "childSocket": "socket_gpu_pcie"
     }
   ]
 }

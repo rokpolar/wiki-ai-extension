@@ -27,6 +27,7 @@ export const MOUNT_INTERFACES = {
 } as const;
 
 const PSU_INTERFACE_BY_FORM_FACTOR: Record<string, string> = {
+  TFX: 'psu.tfx.v1',
   SFX: MOUNT_INTERFACES.psuSfx,
   'SFX-L': MOUNT_INTERFACES.psuSfx,
   ATX: MOUNT_INTERFACES.psuAtx,
@@ -44,6 +45,8 @@ const INTERFACE_BY_CATEGORY: Record<Exclude<PartCategory, 'psu'>, string> = {
 
 /** Default `mountInterface` of a part that does not state one (PSUs depend on their form factor). */
 export function deriveMountInterface(category: PartCategory, formFactor?: string): string {
+  if (category === 'mobo' && formFactor === 'Micro-ATX') return 'mobo.matx.v1';
+  if (category === 'mobo' && formFactor === 'ATX') return 'mobo.atx.v1';
   if (category === 'psu') return PSU_INTERFACE_BY_FORM_FACTOR[formFactor ?? 'SFX'] ?? MOUNT_INTERFACES.psuSfx;
   return INTERFACE_BY_CATEGORY[category];
 }
@@ -74,6 +77,7 @@ export interface SocketFrame {
   mountInterface: string;
   /** Extra interfaces accepted on top of `mountInterface` (e.g. Flex ATX on an SFX bracket) */
   compatibleInterfaces: readonly string[];
+  rail?: { axis: THREE.Vector3; min: number; max: number };
   exclusiveGroup?: string;
   /** Case part label prefix whose explode travel this socket follows */
   followPartPrefix?: string;
@@ -114,6 +118,9 @@ export function extractSocketFrames(root: THREE.Object3D): Map<string, SocketFra
       name: node.name,
       mountInterface: typeof extras.mountInterface === 'string' ? extras.mountInterface : '',
       compatibleInterfaces: compatible,
+      rail: Array.isArray(extras.rail_axis) && Number.isFinite(extras.rail_min_mm) && Number.isFinite(extras.rail_max_mm)
+        ? { axis: new THREE.Vector3(...asVec3(extras.rail_axis)).normalize(), min: extras.rail_min_mm, max: extras.rail_max_mm }
+        : undefined,
       exclusiveGroup: typeof extras.exclusiveGroup === 'string' ? extras.exclusiveGroup : undefined,
       followPartPrefix: typeof extras.followPartPrefix === 'string' ? extras.followPartPrefix : undefined,
       spineFactor: typeof extras.spineFactor === 'number' ? extras.spineFactor : 0,
@@ -125,8 +132,15 @@ export function extractSocketFrames(root: THREE.Object3D): Map<string, SocketFra
   return frames;
 }
 
+// Alternate names in the expansion GLBs refer to the same physical datum.
+const aliases: Record<string, string> = {
+  'gpu.pcie.v1': MOUNT_INTERFACES.gpu, 'ram.ddr5.v1': MOUNT_INTERFACES.ram,
+  'cooler.am5.v1': MOUNT_INTERFACES.cooler, 'mobo.itx.v1': MOUNT_INTERFACES.mobo,
+};
 export function socketAcceptsInterface(frame: SocketFrame, mountInterface: string): boolean {
-  return frame.mountInterface === mountInterface || frame.compatibleInterfaces.includes(mountInterface);
+  return [frame.mountInterface, ...frame.compatibleInterfaces].some(
+    id => (aliases[id] ?? id) === (aliases[mountInterface] ?? mountInterface)
+  );
 }
 
 const naturalOrder = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
@@ -145,7 +159,14 @@ export function matchSockets(
   prefix: string,
   mountInterface: string,
 ): SocketFrame[] {
-  return socketFramesByPrefix(frames, prefix).filter((f) => socketAcceptsInterface(f, mountInterface));
+  const claimed = new Set<string>();
+  return socketFramesByPrefix(frames, prefix).filter(f => {
+    if (!socketAcceptsInterface(f, mountInterface)) return false;
+    if (!f.exclusiveGroup) return true;
+    if (claimed.has(f.exclusiveGroup)) return false;
+    claimed.add(f.exclusiveGroup);
+    return true;
+  });
 }
 
 /**

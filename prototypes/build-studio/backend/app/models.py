@@ -8,7 +8,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, FiniteFloat, PrivateAttr, field_validator, model_validator
 
-CaseId = Literal["lp-p8", "formd-t1", "ncase-m2-round"]
+CaseId = Literal["lp-p8", "formd-t1", "ncase-m2-round", "dan-a4-h2o"]
 SpineSlotMode = Literal[2.0, 2.25, 2.5, 2.75, 3.0, 3.25]
 PartCategory = Literal["mobo", "ram", "gpu", "psu", "cooler", "fan_top", "fan_rear"]
 GallerySort = Literal["latest", "popular"]
@@ -133,7 +133,7 @@ class PartSpecs(BaseModel):
 
 
 PSU_INTERFACE_BY_FORM_FACTOR = {
-    "SFX": "psu.sfx.v1", "SFX-L": "psu.sfx.v1", "ATX": "psu.atx.v1", "Flex ATX": "psu.flex_atx.v1",
+    "TFX": "psu.tfx.v1", "SFX": "psu.sfx.v1", "SFX-L": "psu.sfx.v1", "ATX": "psu.atx.v1", "Flex ATX": "psu.flex_atx.v1",
 }
 MOUNT_INTERFACE_BY_CATEGORY = {
     "mobo": "mobo.atx_family.v1", "ram": "dimm.ddr5.v1", "gpu": "pcie.x16.v1",
@@ -143,6 +143,8 @@ MOUNT_INTERFACE_BY_CATEGORY = {
 
 def derive_mount_interface(category: str, form_factor: Optional[str] = None) -> Optional[str]:
     """Default v2 mountInterface for a part (PSUs depend on their form factor; unknown → SFX like the legacy default)."""
+    if category == "mobo" and form_factor in ("Micro-ATX", "ATX"):
+        return "mobo.matx.v1" if form_factor == "Micro-ATX" else "mobo.atx.v1"
     if category == "psu":
         return PSU_INTERFACE_BY_FORM_FACTOR.get(form_factor or "SFX", "psu.sfx.v1")
     return MOUNT_INTERFACE_BY_CATEGORY.get(category)
@@ -275,6 +277,17 @@ _STUDIO_BOOL_KEYS = frozenset({
 })
 
 
+class MountOptions(BaseModel):
+    psuPosition: Literal["front", "side", "atx-adapter"] = "front"
+    psuFlip: bool = False
+    gpuMountMode: Literal["horizontal", "vertical"] = "horizontal"
+    fanTopDirection: Literal["exhaust", "intake"] = "exhaust"
+    fanRearDirection: Literal["exhaust", "intake"] = "exhaust"
+    fanRailOffsetMm: float = Field(default=0, ge=-30, le=30)
+    aioHoseOrientationDeg: Literal[0, 90, 180, 270] = 0
+    coolerOrientationDeg: Literal[0, 90] = 0
+
+
 class SavedBuildPayload(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -297,6 +310,8 @@ class SavedBuildPayload(BaseModel):
         if not isinstance(v, dict):
             raise ValueError("studioConfig must be an object")
         cleaned = dict(v)
+        if "mountOptions" in cleaned:
+            cleaned["mountOptions"] = MountOptions.model_validate(cleaned["mountOptions"]).model_dump()
         if "preset" in cleaned:
             if not isinstance(cleaned["preset"], str) or cleaned["preset"] not in _ALLOWED_PRESETS:
                 raise ValueError(f"invalid studioConfig.preset: {cleaned['preset']!r}")

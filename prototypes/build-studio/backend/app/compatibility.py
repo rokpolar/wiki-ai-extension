@@ -70,6 +70,12 @@ def evaluate(req: CompatibilityRequest, case: CaseSpec,
         else:
             chosen[cat] = part
 
+    board = chosen.get("mobo")
+    if board:
+        ff = board.specs.formFactor
+        if ff == "ATX" or (ff == "Micro-ATX" and case.id != "ncase-m2-round"):
+            add("warn", f"{ff} 메인보드 미지원 · {case.name}")
+
     cooler, gpu, psu = chosen.get("cooler"), chosen.get("gpu"), chosen.get("psu")
     fan_top, fan_rear = chosen.get("fan_top"), chosen.get("fan_rear")
     cooler_h = cooler.specs.heightMm if cooler else None

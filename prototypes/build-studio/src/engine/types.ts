@@ -5,7 +5,7 @@ export type StudioPresetId =
   | 'dark-gaming'
   | 'product-rim';
 
-export type CaseId = 'lp-p8' | 'formd-t1' | 'ncase-m2-round';
+export type CaseId = 'lp-p8' | 'formd-t1' | 'ncase-m2-round' | 'dan-a4-h2o';
 
 /** FormD T1 sliding spine position (GPU chamber thickness in slots). LP-P8 ignores it. */
 export type SpineSlotMode = 2.0 | 2.25 | 2.5 | 2.75 | 3.0 | 3.25;
@@ -69,7 +69,19 @@ export type ViewMode = 'assemble' | 'studio' | 'airflow' | 'explode';
 
 export type CableStyleId = 'carbon-black' | 'titanium-grey' | 'black-vermilion';
 
+export interface MountOptions {
+  psuPosition: 'front' | 'side' | 'atx-adapter';
+  psuFlip: boolean;
+  gpuMountMode: 'horizontal' | 'vertical';
+  fanTopDirection: 'exhaust' | 'intake';
+  fanRearDirection: 'exhaust' | 'intake';
+  fanRailOffsetMm: number;
+  aioHoseOrientationDeg: 0 | 90 | 180 | 270;
+  coolerOrientationDeg: 0 | 90;
+}
+
 export interface StudioConfig {
+  mountOptions: MountOptions;
   preset: StudioPresetId;
   caseFinish: CaseFinishId;
   exposure: number; // 0.6 .. 1.8

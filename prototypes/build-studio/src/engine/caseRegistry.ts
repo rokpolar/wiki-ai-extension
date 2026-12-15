@@ -20,6 +20,7 @@ function getSeedCase(id: CaseId) {
   return seedCase;
 }
 
+const dan = getSeedCase('dan-a4-h2o');
 const m2 = getSeedCase('ncase-m2-round');
 const lpP8Seed = getSeedCase('lp-p8');
 const formdT1Seed = getSeedCase('formd-t1');
@@ -175,6 +176,38 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
       radSupportMm: m2.radSupportMm,
       psuFormFactors: m2.supportedPsuFormFactors,
       psuInterfaces: m2.supportedPsuInterfaces,
+      supportsSpine: false,
+    },
+  },
+  'dan-a4-h2o': {
+    id: 'dan-a4-h2o',
+    name: dan.name,
+    glbUrl: dan.glbUrl,
+    fallbackGroupTravelMm: {
+      1: [0, 0, 95], 2: [0, 105, 0], 3: [0, -85, 0],
+      4: [-145, 0, 0], 5: [145, 0, 0], 6: [0, 0, -80], 8: [0, 0, 45],
+    },
+    sidePanelGroups: [{ group: 4, dirX: -1 }, { group: 5, dirX: 1 }],
+    sidePanelTravelM: 0.145,
+    cameraTarget: [0, 0.122, 0],
+    cameraDistanceScale: 1.1,
+    defaultFinish: dan.defaultFinish,
+    finishes: dan.finishes,
+    fixedParts: dan.fixedParts,
+    supportedCategories: dan.supportedCategories as PartCategory[],
+    defaultSelection: dan.defaultSelection,
+    summary: {
+      id: 'dan-a4-h2o',
+      name: dan.name,
+      glbUrl: dan.glbUrl,
+      dimensionsMm: dan.dimensionsMm as [number, number, number],
+      maxGpuLengthMm: dan.maxGpuLengthMm,
+      maxGpuSlots: dan.maxGpuSlots,
+      maxCoolerHeightMm: dan.maxCoolerHeightMm,
+      radSupportMm: dan.radSupportMm,
+      psuFormFactors: dan.supportedPsuFormFactors,
+      psuInterfaces: dan.supportedPsuInterfaces,
+      maxRadiatorStackMm: dan.maxRadiatorStackMm ?? undefined,
       supportsSpine: false,
     },
   },

@@ -50,7 +50,7 @@ function estimateFanCfm(
   const thicknessMm = item.specs.fanThicknessMm ?? item.specs.heightMm ?? 25;
   const count =
     overrideCount ??
-    (item.category === 'fan_top' && caseId === 'formd-t1'
+    (item.category === 'fan_top' && (caseId === 'formd-t1' || caseId === 'dan-a4-h2o')
       ? 2
       : item.fanCount ?? (item.id.includes('dual') ? 2 : 1));
 
@@ -93,7 +93,7 @@ export function analyzeAirflow(
   const cooler = getCatalogItem(selection.cooler);
   const psu = getCatalogItem(selection.psu);
   const topFan = getCatalogItem(selection.fan_top);
-  const rearFan = caseId === 'formd-t1' ? null : getCatalogItem(selection.fan_rear);
+  const rearFan = caseId === 'formd-t1' || caseId === 'dan-a4-h2o' ? null : getCatalogItem(selection.fan_rear);
 
   const gpuRole = classifyGpuRole(gpu);
   const coolerRole = classifyCoolerRole(cooler);

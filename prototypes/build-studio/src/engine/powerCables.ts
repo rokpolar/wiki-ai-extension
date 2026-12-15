@@ -1,3 +1,7 @@
+import { renderedRouteFits, caseLocalGeometryBounds, collectCableObstacles, routeCableAvoidingObstacles, type CablePort, type CableRoute, type PowerCableSceneContext } from './cableRouter3D';
+export * from './cableRouter3D';
+import { disposeObject3D } from './disposeThree';
+import { getCatalogItem } from './hardwareCatalog';
 import * as THREE from 'three';
 import type { BuildSelection, CableStyleId, CaseId } from './types';
 
@@ -118,8 +122,7 @@ function computeParallelRibbonFrames(
 }
 
 interface RibbonBundleParams {
-  controlPoints?: THREE.Vector3[];
-  curve?: THREE.Curve<THREE.Vector3>;
+  curve: THREE.Curve<THREE.Vector3>;
   initialWidthAxis: THREE.Vector3;
   cols: number;
   rows: number;
@@ -137,12 +140,12 @@ interface RibbonBundleParams {
  */
 function buildCombedRibbonCable(params: RibbonBundleParams): THREE.Group {
   const group = new THREE.Group();
-  const curve = params.curve ?? new THREE.CatmullRomCurve3(params.controlPoints!, false, 'centripetal', 0.5);
-  const samples = params.curve ? Math.max(44, Math.ceil(curve.getLength() / 0.001)) : 44;
+  const curve = params.curve;
+  const samples = Math.max(44, Math.ceil(curve.getLength() / 0.001));
   const frames = computeParallelRibbonFrames(curve, samples, params.initialWidthAxis);
 
   for (let r = 0; r < params.rows; r++) {
-    const rowOff = (r - (params.rows - 1) / 2) * (params.strandPitch * 0.92);
+    const rowOff = (r - (params.rows - 1) / 2) * params.strandPitch;
     for (let c = 0; c < params.cols; c++) {
       const colOff = (c - (params.cols - 1) / 2) * params.strandPitch;
       const pts: THREE.Vector3[] = [];
@@ -150,7 +153,7 @@ function buildCombedRibbonCable(params: RibbonBundleParams): THREE.Group {
         pts.push(
           f.pos
             .clone()
-            .addScaledVector(f.widthAxis, colOff)
+            .addScaledVector(params.rows === 1 ? params.initialWidthAxis : f.widthAxis, colOff)
             .addScaledVector(f.thickAxis, rowOff)
         );
       }
@@ -166,9 +169,9 @@ function buildCombedRibbonCable(params: RibbonBundleParams): THREE.Group {
 
   // Add machined cable combs at specified curve parameters
   if (!params.combTs.length) return group;
-  const combW = params.cols * params.strandPitch + 0.0024;
-  const combH = params.rows * params.strandPitch * 0.95 + 0.0024;
-  const combLen = 0.0042;
+  const combW = params.cols * params.strandPitch + 0.0005;
+  const combH = params.rows * params.strandPitch * 0.95 + 0.0005;
+  const combLen = 0.002;
   const combGeo = new THREE.BoxGeometry(combW, combH, combLen);
 
   for (const t of params.combTs) {
@@ -186,253 +189,15 @@ function buildCombedRibbonCable(params: RibbonBundleParams): THREE.Group {
   return group;
 }
 
-function addConnectorPlug(
-  parent: THREE.Object3D,
-  w: number,
-  h: number,
-  d: number,
-  pos: [number, number, number],
-  mat: THREE.Material,
-  rot?: [number, number, number]
-): void {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  m.position.set(...pos);
-  if (rot) m.rotation.set(...rot);
-  m.castShadow = true;
-  m.receiveShadow = true;
-  parent.add(m);
-}
-
-/** Routes mounted hardware when a scene context is available and retains preview routes for legacy callers. */
 export function buildPowerCables(
   selection: BuildSelection,
   styleId: CableStyleId,
-  mountedSockets?: ReadonlySet<string>,
-  caseId: CaseId = 'lp-p8',
-  spineDeltaX = 0,
+  _mountedSockets?: ReadonlySet<string>,
+  _caseId?: CaseId,
+  _spineDeltaX = 0,
   context?: PowerCableSceneContext
 ): THREE.Group {
-  if (context) return buildScenePowerCables(styleId, context);
-  const root = new THREE.Group();
-  root.name = 'power_cables_root';
-
-  const hasPsu = selection.psu === 'sf1000' && (!mountedSockets || mountedSockets.has('socket_psu_sfx'));
-  const wantAtx =
-    hasPsu &&
-    selection.mobo === 'rog-b850i' &&
-    (!mountedSockets || mountedSockets.has('socket_mobo_itx'));
-  const wantGpu =
-    hasPsu &&
-    selection.gpu === 'rtx-5090-fe' &&
-    (!mountedSockets || mountedSockets.has('socket_gpu_pcie'));
-
-  // Early return BEFORE any texture/material allocation
-  if (!wantAtx && !wantGpu) return root;
-  const isT1 = caseId === 'formd-t1';
-
-  const style = CABLE_STYLES[styleId];
-  const weaveTex = createBraidedSleeveTexture();
-
-  const primaryMat = new THREE.MeshStandardMaterial({
-    color: style.primaryHex,
-    roughness: 0.86,
-    metalness: 0.06,
-    bumpMap: weaveTex,
-    bumpScale: 0.00055,
-    fog: false,
-  });
-  const accentMat = new THREE.MeshStandardMaterial({
-    color: style.accentHex,
-    roughness: 0.84,
-    metalness: 0.08,
-    bumpMap: weaveTex,
-    bumpScale: 0.00055,
-    fog: false,
-  });
-  const plugMat = new THREE.MeshStandardMaterial({
-    color: '#12151b',
-    roughness: 0.46,
-    metalness: 0.16,
-    fog: false,
-  });
-  const combMat = new THREE.MeshStandardMaterial({
-    color: style.combHex,
-    roughness: 0.38,
-    metalness: 0.45,
-    fog: false,
-  });
-
-  // ---------------------------------------------------------------------------
-  // 1. Motherboard 24-Pin ATX Cable (B850-I 12__ATX_24_pin <-> SF1000 D10/D11)
-  //    Routes strictly through the open corridor behind SF1000 (X > +22mm) and
-  //    below SF1000 bottom (Y < 132.38mm) above GPU top (Y > 84.9mm) — ZERO clipping!
-  // ---------------------------------------------------------------------------
-  if (wantAtx) {
-    const atxGroup = new THREE.Group();
-    atxGroup.name = 'cable_atx_24pin';
-
-    let atxPoints: THREE.Vector3[];
-    if (isT1) {
-      // FormD T1: SF1000 bottom (Y=82mm) -> stays strictly in front (+X) of B850-I PCB -> turns into 24-pin header.
-      const hx = 0.0216 + spineDeltaX;
-      addConnectorPlug(atxGroup, 0.013, 0.052, 0.011, [hx, 0.0845, 0.0074], plugMat);
-      addConnectorPlug(atxGroup, 0.012, 0.012, 0.044, [0.0244, 0.0765, 0.0846], plugMat);
-      atxPoints = [
-        new THREE.Vector3(0.0244, 0.082, 0.0846),
-        new THREE.Vector3(0.029, 0.064, 0.064),
-        new THREE.Vector3(0.033 + spineDeltaX * 0.4, 0.058, 0.034),
-        new THREE.Vector3(0.031 + spineDeltaX * 0.8, 0.074, 0.011),
-        new THREE.Vector3(hx, 0.0845, 0.0074),
-      ];
-    } else {
-      // 24-pin plug seated onto B850-I header at World [0.0497, 0.1940, +0.0054]
-      addConnectorPlug(atxGroup, 0.013, 0.052, 0.011, [0.045, 0.194, 0.0054], plugMat);
-
-      // Type-5 modular plug seated into SF1000 bottom ATX bank at World [-0.0004, 0.1324, +0.095]
-      addConnectorPlug(atxGroup, 0.012, 0.012, 0.044, [-0.0005, 0.1265, 0.095], plugMat);
-
-      atxPoints = [
-        new THREE.Vector3(0.041, 0.194, 0.0054),
-        new THREE.Vector3(0.032, 0.192, 0.01),
-        new THREE.Vector3(0.031, 0.17, 0.018),
-        new THREE.Vector3(0.031, 0.142, 0.022),
-        new THREE.Vector3(0.026, 0.114, 0.036),
-        new THREE.Vector3(0.012, 0.106, 0.068),
-        new THREE.Vector3(0.001, 0.112, 0.093),
-        new THREE.Vector3(-0.0005, 0.124, 0.095),
-      ];
-    }
-
-    const atxBundle = buildCombedRibbonCable({
-      controlPoints: atxPoints,
-      initialWidthAxis: isT1 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0),
-      cols: 10,
-      rows: 2,
-      strandRadius: 0.0014,
-      strandPitch: 0.0032,
-      combTs: [0.24, 0.56, 0.82],
-      primaryMat,
-      accentMat,
-      combMat,
-      accentCols: new Set([4, 5]),
-    });
-    atxGroup.add(atxBundle);
-    root.add(atxGroup);
-  }
-
-  // ---------------------------------------------------------------------------
-  // 2. GPU 12V-2x6 Power Cable (RTX 5090 FE 19__12V-2x6 <-> SF1000 D02/D03)
-  //    GPU outer wall sits at X = -74.95mm, P05 smoke glass inner face = -81.15mm (6.2mm gap).
-  //    Cable exits cleanly outside GPU (X ~ -77.6mm), rises ABOVE GPU top (Y > 88.5mm)
-  //    before turning inward (+X) into SF1000 bottom modular socket — ZERO clipping!
-  // ---------------------------------------------------------------------------
-  if (wantGpu) {
-    const gpuCableGroup = new THREE.Group();
-    gpuCableGroup.name = 'cable_gpu_12v2x6';
-
-    let gpuPoints: THREE.Vector3[];
-    if (isT1) {
-      // FormD T1: GPU top 12V-2x6 (Y~198.5mm) -> safely below P01 (212mm) -> down fixed corridor -> SF1000 PCIe bank
-      addConnectorPlug(gpuCableGroup, 0.017, 0.016, 0.011, [-0.0411, 0.201, 0.0327], plugMat);
-      addConnectorPlug(gpuCableGroup, 0.012, 0.012, 0.022, [0.0525, 0.0765, 0.0786], plugMat);
-      gpuPoints = [
-        new THREE.Vector3(-0.0411, 0.1975, 0.0327),
-        new THREE.Vector3(-0.033, 0.2065, 0.043),
-        new THREE.Vector3(-0.013, 0.205, 0.054),
-        new THREE.Vector3(-0.011, 0.14, 0.068),
-        new THREE.Vector3(-0.009, 0.062, 0.074),
-        new THREE.Vector3(0.024, 0.058, 0.077),
-        new THREE.Vector3(0.0525, 0.082, 0.0786),
-      ];
-    } else {
-      // Low-profile 12V-2x6 plug seated inside RTX 5090 FE's recessed angled port (X = -71.7..-49.3mm)
-      addConnectorPlug(
-        gpuCableGroup,
-        0.013,
-        0.011,
-        0.017,
-        [-0.0685, 0.065, 0.042],
-        plugMat,
-        [0, -0.42, 0]
-      );
-
-      // SF1000 Type-5 12V-2x6 modular plug at bottom of PSU [-0.0285, 0.1324, +0.105]
-      addConnectorPlug(gpuCableGroup, 0.012, 0.012, 0.022, [-0.0285, 0.1265, 0.105], plugMat);
-
-      gpuPoints = [
-        new THREE.Vector3(-0.07, 0.065, 0.046),
-        new THREE.Vector3(-0.0776, 0.067, 0.056),
-        new THREE.Vector3(-0.0779, 0.08, 0.064),
-        new THREE.Vector3(-0.0774, 0.092, 0.072),
-        new THREE.Vector3(-0.064, 0.101, 0.088),
-        new THREE.Vector3(-0.042, 0.107, 0.101),
-        new THREE.Vector3(-0.029, 0.116, 0.105),
-        new THREE.Vector3(-0.0285, 0.124, 0.105),
-      ];
-    }
-
-    const gpuBundle = buildCombedRibbonCable({
-      controlPoints: gpuPoints,
-      initialWidthAxis: new THREE.Vector3(0, 0, 1),
-      cols: 6,
-      rows: 2,
-      strandRadius: 0.0012,
-      strandPitch: 0.0026,
-      combTs: [0.46, 0.7, 0.87],
-      primaryMat,
-      accentMat,
-      combMat,
-      accentCols: new Set([2, 3]),
-    });
-    gpuCableGroup.add(gpuBundle);
-    root.add(gpuCableGroup);
-  }
-
-  return root;
-}
-
-export interface CableObstacle {
-  key: string;
-  box: THREE.Box3;
-}
-
-export interface PowerCableSceneContext {
-  caseRoot: THREE.Object3D;
-  /** Closed case interior in caseRoot coordinates, in meters. */
-  caseBox: THREE.Box3;
-  mountedHardware: ReadonlyMap<string, THREE.Object3D>;
-  obstacles?: readonly CableObstacle[];
-}
-
-export interface CablePort {
-  position: THREE.Vector3;
-  normal: THREE.Vector3;
-  host: string;
-}
-
-export function caseLocalGeometryBounds(root: THREE.Object3D, worldToCase: THREE.Matrix4): THREE.Box3 {
-  const box = new THREE.Box3();
-  const vertex = new THREE.Vector3();
-  const matrix = new THREE.Matrix4();
-  root.traverse(node => {
-    if (!(node instanceof THREE.Mesh)) return;
-    const positions = node.geometry.getAttribute('position');
-    if (!positions) return;
-    matrix.multiplyMatrices(worldToCase, node.matrixWorld);
-    for (let i = 0; i < positions.count; i++) {
-      box.expandByPoint(node.getVertexPosition(i, vertex).applyMatrix4(matrix));
-    }
-  });
-  return box;
-}
-
-export function collectCableObstacles(context: PowerCableSceneContext): CableObstacle[] {
-  context.caseRoot.updateMatrixWorld(true);
-  const inverse = context.caseRoot.matrixWorld.clone().invert();
-  return Array.from(context.mountedHardware, ([key, group]) => ({
-    key,
-    box: caseLocalGeometryBounds(group, inverse),
-  })).filter(({ box }) => !box.isEmpty());
+  return context ? buildScenePowerCables(styleId, context, selection) : new THREE.Group();
 }
 
 type Axis = 'x' | 'y' | 'z';
@@ -463,13 +228,15 @@ interface ResolvedCablePorts {
 export function resolveCablePorts(
   context: PowerCableSceneContext,
   obstacles = context.obstacles ?? collectCableObstacles(context),
+  gpuType?: string,
 ): ResolvedCablePorts {
-  context.caseRoot.updateMatrixWorld(true);
+  context.caseRoot.updateWorldMatrix(true, true);
   const inverse = context.caseRoot.matrixWorld.clone().invert();
   const port = (host: string, standard: RegExp, legacy: RegExp, namedOnly = false): CablePort | undefined => {
     const object = context.mountedHardware.get(host);
-    const body = obstacles.find(o => o.key === host)?.box;
-    if (!object || !body) return undefined;
+    const body = new THREE.Box3();
+    for (const obstacle of obstacles) if (obstacle.key === host) body.union(obstacle.box);
+    if (!object || body.isEmpty()) return undefined;
 
     let marker: THREE.Object3D | undefined;
     const bank = new THREE.Box3();
@@ -484,6 +251,12 @@ export function resolveCablePorts(
         bank.union(caseLocalGeometryBounds(node, inverse));
       }
     });
+    // A modular panel can expose several banks in arbitrary traversal order.
+    if (host === 'psu' && standard.test('portgpupwr') && gpuType) {
+      marker = object.getObjectByName('port_' + gpuType)
+        ?? object.getObjectByName('port_' + gpuType + '_1')
+        ?? object.getObjectByName('port_gpu_pwr') ?? marker;
+    }
     if (namedOnly && !marker && bank.isEmpty()) return undefined;
     const bodyCenter = body.getCenter(new THREE.Vector3());
     const center = marker
@@ -537,10 +310,10 @@ export function resolveCablePorts(
   };
 
   const board = port('mobo', /^portatx24$/, /^12atx24pin$/);
-  const card = port('gpu', /^port(?:12v2x6|pcie8)$/, /^1912v2x6$/);
+  const card = port('gpu', /^port(?:12v2x6|pcie8\d*)$/, /^1912v2x6$/);
   const psuAtx = port('psu', /^portatx24$/, /^(?:d10atx18p|d11atx10p|socket001)$/);
-  const psuGpu = port('psu', /^portgpupwr$/, /^(?:d02(?:pciecpu8p|12v2x6)|socket004)$/);
-  const alternate = port('psu', /^portgpupwr$/, /^(?:d03(?:pciecpu8p|12v2x6)|socket005)$/, true);
+  const psuGpu = port('psu', /^port(?:gpupwr|12v2x6|pcie8)\d*$/, /^(?:d02(?:pciecpu8p|12v2x6)|socket004)$/);
+  const alternate = port('psu', /^port(?:gpupwr|12v2x6|pcie8)\d*$/, /^(?:d03(?:pciecpu8p|12v2x6)|socket005)$/, true);
   return {
     atx: board && psuAtx ? [board, psuAtx] : undefined,
     gpu: card && psuGpu ? [card, psuGpu] : undefined,
@@ -549,303 +322,138 @@ export function resolveCablePorts(
   };
 }
 
-export interface CableRoute {
-  curve: THREE.Curve<THREE.Vector3>;
-  samples: THREE.Vector3[];
-  radius: number;
-  ports: readonly [CablePort, CablePort];
+interface GpuPowerSpec {
+  name?: string;
+  tdpW?: number;
+  recommendedPsuW?: number;
+  specs?: { tdpW?: number; recommendedPsuW?: number };
 }
 
-interface SearchNode { id: number; cost: number; priority: number }
-
-class RouteQueue {
-  private items: SearchNode[] = [];
-
-  push(node: SearchNode) {
-    let i = this.items.length;
-    this.items.push(node);
-    while (i > 0) {
-      const parent = (i - 1) >> 1;
-      if (this.items[parent].priority <= node.priority) break;
-      this.items[i] = this.items[parent];
-      i = parent;
-    }
-    this.items[i] = node;
-  }
-
-  pop(): SearchNode | undefined {
-    const first = this.items[0];
-    const last = this.items.pop();
-    if (!last || !this.items.length) return first;
-    let i = 0;
-    while (i * 2 + 1 < this.items.length) {
-      let child = i * 2 + 1;
-      if (this.items[child + 1]?.priority < this.items[child].priority) child++;
-      if (this.items[child].priority >= last.priority) break;
-      this.items[i] = this.items[child];
-      i = child;
-    }
-    this.items[i] = last;
-    return first;
-  }
-}
-
-function gridPath(
-  start: THREE.Vector3,
-  end: THREE.Vector3,
-  bounds: THREE.Box3,
-  clear: (a: THREE.Vector3, b: THREE.Vector3) => boolean,
-  step: number,
-): THREE.Vector3[] | undefined {
-  const coordinates = axes.map(axis => {
-    const min = bounds.min[axis];
-    const max = bounds.max[axis];
-    const count = Math.ceil((max - min) / step);
-    const ticks = Array.from({ length: count + 1 }, (_, i) => min + (max - min) * i / count);
-    return [...new Set([...ticks, start[axis], end[axis]])].sort((a, b) => a - b);
+export function gpuPowerPlan(gpu: THREE.Object3D, spec?: GpuPowerSpec | null) {
+  let modern = false;
+  let legacy = 0;
+  gpu.traverse(node => {
+    modern ||= /^port_12v2x6/i.test(node.name);
+    if (/^port_pcie8/i.test(node.name)) legacy++;
   });
-  const [xs, ys, zs] = coordinates;
-  const strides = [1, xs.length, xs.length * ys.length];
-  const index = (p: THREE.Vector3) => axes.reduce((id, a, axis) =>
-    id + coordinates[axis].indexOf(p[a]) * strides[axis], 0);
-  const source = index(start);
-  const target = index(end);
-  const count = strides[2] * zs.length;
-  if (count > 500_000) return undefined;
-  const costs = new Float64Array(count).fill(Infinity);
-  const parents = new Int32Array(count).fill(-1);
-  const blocked = new Uint8Array(count);
-  const queue = new RouteQueue();
-  const point = (id: number) => new THREE.Vector3(xs[id % xs.length],
-    ys[Math.floor(id / strides[1]) % ys.length], zs[Math.floor(id / strides[2])]);
-
-  costs[source] = 0;
-  queue.push({ id: source, cost: 0, priority: 0 });
-  for (let current = queue.pop(); current; current = queue.pop()) {
-    const { id, cost } = current;
-    if (cost !== costs[id]) continue;
-    if (id === target) {
-      const path = [];
-      for (let i = target; i !== -1; i = parents[i]) path.push(point(i));
-      return path.reverse();
-    }
-    const p = point(id);
-    for (let axis = 0; axis < 3; axis++) {
-      const ticks = coordinates[axis];
-      const stride = strides[axis];
-      const coordinate = Math.floor(id / stride) % ticks.length;
-      for (const dir of [-1, 1]) {
-        const next = id + dir * stride;
-        if (coordinate + dir < 0 || coordinate + dir >= ticks.length || blocked[next]) continue;
-        const q = point(next);
-        if (!clear(q, q)) {
-          blocked[next] = 1;
-          continue;
-        }
-        const turn = parents[id] >= 0 && id - parents[id] !== dir * stride ? 0.0002 : 0;
-        const nextCost = cost + p.distanceTo(q) + turn;
-        if (nextCost >= costs[next] || !clear(p, q)) continue;
-        costs[next] = nextCost;
-        parents[next] = id;
-        const remaining = Math.abs(end.x - q.x) + Math.abs(end.y - q.y) + Math.abs(end.z - q.z);
-        queue.push({ id: next, cost: nextCost, priority: nextCost + remaining });
-      }
-    }
+  const watts = spec?.tdpW ?? spec?.specs?.tdpW;
+  if (modern || (!legacy && /12v(?:hpwr|2[x×]6)|RTX\s*[45]0[89]0/i.test(spec?.name ?? gpu.name))) {
+    return { type: '12v2x6', count: 1 };
   }
-  return undefined;
+  const demand = watts ?? ((spec?.recommendedPsuW ?? spec?.specs?.recommendedPsuW ?? 0) >= 750 ? 250 : 150);
+  return { type: 'pcie8', count: Math.max(legacy, demand < 75 ? 0 : demand <= 150 ? 1 : demand <= 300 ? 2 : 3) };
 }
 
-const SOCKET_RADIUS = 0.012;
-const SAMPLE_STEP = 0.0004;
-
-export function routeCableAvoidingObstacles(
-  ports: readonly [CablePort, CablePort],
-  caseBox: THREE.Box3,
-  obstacles: readonly CableObstacle[],
-  radius: number,
-  previous: readonly CableRoute[] = [],
-): CableRoute | undefined {
-  const bounds = caseBox.clone().expandByScalar(-radius - 0.0002);
-  if (bounds.isEmpty() || ports.some(port => !bounds.containsPoint(port.position))) return undefined;
-
-  // Tight installations can trade service clearance for fit. The swept bundle
-  // envelope and sampling allowance are mandatory in both passes.
-  for (const margin of [0.0025, 0.00025]) {
-    const inflated = obstacles.map(({ key, box }) => ({
-      box: box.clone().expandByScalar(radius + margin),
-      surface: box.clone().expandByScalar(SAMPLE_STEP / 2),
-      sockets: ports.filter(port => port.host === key),
-    }));
-    const cellSize = 0.008;
-    const cell = (value: number) => Math.floor(value / cellSize);
-    const cellKey = (x: number, y: number, z: number) => (x * 73856093) ^ (y * 19349663) ^ (z * 83492791);
-    const reservations = new Map<number, Array<{ line: THREE.Line3; separationSq: number }>>();
-    for (const route of previous) {
-      const separation = Math.max(0.006, route.radius + radius + 0.0008);
-      for (let i = 1; i < route.samples.length; i++) {
-        const line = new THREE.Line3(route.samples[i - 1], route.samples[i]);
-        const box = new THREE.Box3().setFromPoints([line.start, line.end]).expandByScalar(separation);
-        const segment = { line, separationSq: separation ** 2 };
-        for (let x = cell(box.min.x); x <= cell(box.max.x); x++) {
-          for (let y = cell(box.min.y); y <= cell(box.max.y); y++) {
-            for (let z = cell(box.min.z); z <= cell(box.max.z); z++) {
-              const key = cellKey(x, y, z);
-              const bucket = reservations.get(key);
-              if (bucket) bucket.push(segment);
-              else reservations.set(key, [segment]);
-            }
-          }
-        }
-      }
-    }
-    const probe = new THREE.Vector3();
-    const nearest = new THREE.Vector3();
-    const clear = (a: THREE.Vector3, b: THREE.Vector3) => {
-      const steps = Math.ceil(a.distanceTo(b) / SAMPLE_STEP);
-      for (let i = 0; i <= steps; i++) {
-        probe.lerpVectors(a, b, steps ? i / steps : 0);
-        if (!bounds.containsPoint(probe)) return false;
-        for (const { box, surface, sockets } of inflated) {
-          if (!box.containsPoint(probe)) continue;
-          const fitsSocket = sockets.some(socket => {
-            if (probe.distanceToSquared(socket.position) > (SOCKET_RADIUS + radius + margin) ** 2) return false;
-            // Bound the portion of the swept bundle that actually enters the
-            // host. The part outside the host can span beyond the socket sphere.
-            let farthestSq = 0;
-            for (const axis of axes) {
-              const min = Math.max(surface.min[axis], probe[axis] - radius);
-              const max = Math.min(surface.max[axis], probe[axis] + radius);
-              if (min > max) return true;
-              farthestSq += Math.max((min - socket.position[axis]) ** 2, (max - socket.position[axis]) ** 2);
-            }
-            return farthestSq < SOCKET_RADIUS ** 2;
-          });
-          if (!fitsSocket) return false;
-        }
-        const bucket = reservations.get(cellKey(cell(probe.x), cell(probe.y), cell(probe.z)));
-        if (bucket?.some(({ line, separationSq }) =>
-          line.closestPointToPoint(probe, true, nearest).distanceToSquared(probe) <= separationSq)) return false;
-      }
-      return true;
-    };
-    const lead = (port: CablePort) => {
-      for (let distance = 0.014; distance >= 0.001; distance -= 0.001) {
-        const point = port.position.clone().addScaledVector(port.normal, distance);
-        if (clear(port.position, point)) return point;
-      }
-      return undefined;
-    };
-    const [start, end] = ports.map(lead);
-    if (!start || !end) continue;
-    const grid = clear(start, end) ? [start, end] : gridPath(start, end, bounds, clear, 0.008)
-      ?? gridPath(start, end, bounds, clear, 0.004);
-    if (!grid) continue;
-
-    const anchors = [ports[0].position];
-    for (let i = 0; i < grid.length - 1;) {
-      anchors.push(grid[i]);
-      let next = grid.length - 1;
-      while (next > i + 1 && !clear(grid[i], grid[next])) next--;
-      i = next;
-    }
-    anchors.push(end, ports[1].position);
-
-    // Preserve the validated straight lead-outs. Shrink rounded corners until
-    // each replacement segment clears the same obstacles as the original path.
-    const curve = new THREE.CurvePath<THREE.Vector3>();
-    let last = anchors[0];
-    for (let i = 1; i < anchors.length - 1; i++) {
-      const corner = anchors[i];
-      const next = anchors[i + 1];
-      let entry = corner;
-      let exit = corner;
-      let bend: THREE.CatmullRomCurve3 | undefined;
-      for (const fraction of [0.35, 0.18, 0.09]) {
-        const before = corner.clone().lerp(anchors[i - 1], fraction);
-        const after = corner.clone().lerp(next, fraction);
-        const candidate = new THREE.CatmullRomCurve3([before, corner, after], false, 'centripetal', 0.5);
-        const samples = candidate.getPoints(Math.max(16, Math.ceil(candidate.getLength() / SAMPLE_STEP)));
-        if (samples.every((point, index) => clear(samples[Math.max(0, index - 1)], point))) {
-          entry = before;
-          exit = after;
-          bend = candidate;
-          break;
-        }
-      }
-      if (!last.equals(entry)) curve.add(new THREE.LineCurve3(last, entry));
-      if (bend) curve.add(bend);
-      last = exit;
-    }
-    curve.add(new THREE.LineCurve3(last, anchors[anchors.length - 1]));
-    const samples = curve.getSpacedPoints(Math.ceil(curve.getLength() / SAMPLE_STEP));
-    if (samples.every((point, index) => clear(samples[Math.max(0, index - 1)], point))) {
-      return { curve, samples, radius, ports };
-    }
-  }
-  return undefined;
-}
-
-function buildScenePowerCables(styleId: CableStyleId, context: PowerCableSceneContext): THREE.Group {
+function buildScenePowerCables(styleId: CableStyleId, context: PowerCableSceneContext, selection: BuildSelection) {
   const root = new THREE.Group();
   root.name = 'power_cables_root';
   const obstacles = context.obstacles ?? collectCableObstacles(context);
-  const ports = resolveCablePorts(context, obstacles);
   const style = CABLE_STYLES[styleId];
-  const routeAtx = (gpu?: CableRoute) => ports.atx && routeCableAvoidingObstacles(
-    ports.atx, context.caseBox, obstacles, 0.002, gpu ? [gpu] : [],
-  );
-  const routeGpu = (atx?: CableRoute) => {
-    for (const pair of [ports.gpu, ports.alternateGpu]) {
-      if (!pair) continue;
-      const route = routeCableAvoidingObstacles(pair, context.caseBox, obstacles, 0.0015, atx ? [atx] : []);
-      if (route) return route;
-    }
-    return undefined;
-  };
-  let atxRoute = routeAtx();
-  let gpuRoute = routeGpu(atxRoute);
-  if (ports.atx && ports.gpu && (!atxRoute || !gpuRoute)) {
-    const gpuFirst = gpuRoute ?? routeGpu();
-    const atxSecond = gpuFirst && routeAtx(gpuFirst);
-    if (atxSecond) {
-      atxRoute = atxSecond;
-      gpuRoute = gpuFirst;
+  const previous: CableRoute[] = [...(context.previous ?? [])];
+  const gpu = context.mountedHardware.get('gpu');
+  const plan = gpu && gpuPowerPlan(gpu, getCatalogItem(selection.gpu));
+
+  const ports = resolveCablePorts(context, obstacles, plan?.type);
+
+  function bundle(name: string, pairs: [CablePort, CablePort][], pins: number) {
+    // Fold the 24-wire ribbon into shorter rows in narrow SFF passages.
+    for (const [cols, pitch] of pins === 24 ? [[12, .00185], [8, .0025], [6, .0028], [6, .002], [6, .0018]]
+      : [[pins / 2, .0036], [pins / 2, .0032], [pins / 2, .0028], [pins / 2, .0022], [pins / 2, .0018], [4, .0018], [pins, .0018]]) {
+      const rows = pins / cols;
+      const width = cols * pitch;
+      const height = rows * pitch;
+      const radius = rows === 1 ? .0015 : Math.hypot(width + .0006, height + .0006, .002) / 2;
+      for (const pair of pairs) {
+        let route = routeCableAvoidingObstacles(pair, context.caseBox, obstacles, radius, previous, .012, true);
+        if (!route) continue;
+        const widthAxis = rows === 1
+          ? pair[0].normal.clone().cross(route.curve.getPointAt(.08).sub(pair[0].position)).normalize()
+          : axisNormal(Math.abs(pair[0].normal.y) > .8 ? 'x' : 'y', 1);
+        if (rows === 1) {
+          // For a flat ribbon the radius covers thickness. Sweep the full
+          // width separately along a fixed axis, including through turns.
+          if (widthAxis.lengthSq() < .99) continue;
+          const extent = widthAxis.clone().multiplyScalar(width / 2);
+          extent.set(Math.abs(extent.x), Math.abs(extent.y), Math.abs(extent.z));
+          const swept = obstacles.map(({key, box}) => ({key, box: box.clone().expandByVector(extent)}));
+          route = routeCableAvoidingObstacles(pair, context.caseBox.clone().expandByVector(extent.negate()), swept, radius, previous);
+          if (!route) continue;
+        }
+        const group = new THREE.Group();
+        group.name = name;
+        group.userData.route = route;
+        const weave = typeof document === 'undefined' ? null : createBraidedSleeveTexture();
+        const sleeve = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: .86, bumpMap: weave, bumpScale: .00015 });
+        const plugMat = new THREE.MeshStandardMaterial({ color: style.combHex, roughness: .46 });
+        for (const port of pair) {
+          const depth = Math.min(.008, ...axes.map(a => Math.abs(port.normal[a]) < 1e-6 ? Infinity :
+            ((port.normal[a] > 0 ? context.caseBox.max[a] : context.caseBox.min[a]) - port.position[a]) / port.normal[a] - .0003));
+          const plug = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), plugMat);
+          plug.position.copy(port.position).addScaledVector(port.normal, depth / 2);
+          plug.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), port.normal);
+          if (rows === 1) {
+            const axis = widthAxis.clone().addScaledVector(port.normal, -widthAxis.dot(port.normal)).normalize();
+            plug.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(axis, port.normal.clone().cross(axis), port.normal));
+          }
+          plug.castShadow = true;
+          const latch = new THREE.Mesh(new THREE.BoxGeometry(width * .32, .0008, depth * .55), plugMat);
+          latch.position.set(0, -height / 2, depth * .06);
+          plug.add(latch);
+          if (pins === 12) {
+            const collar = new THREE.Mesh(new THREE.BoxGeometry(width * .45, .001, depth * .7), plugMat);
+            collar.position.y = height / 2;
+            plug.add(collar);
+            for (let sense = 0; sense < 4; sense++) {
+              const pin = new THREE.Mesh(new THREE.BoxGeometry(width * .065, .0005, depth * .15), plugMat);
+              pin.position.set((sense - 1.5) * width * .1, height / 2, depth * .415);
+              plug.add(pin);
+            }
+          }
+          group.add(plug);
+        }
+        group.add(buildCombedRibbonCable({
+          curve: route.curve, initialWidthAxis: widthAxis,
+          cols, rows, strandRadius: pitch / 2 - .000025, strandPitch: pitch,
+          combTs: rows === 1 ? [.24, .48] : [.24, .72], primaryMat: sleeve(style.primaryHex), accentMat: sleeve(style.accentHex),
+          combMat: plugMat, accentCols: new Set([cols / 2 - 1, cols / 2]),
+        }));
+        if (!renderedRouteFits(group, route, context.caseBox, obstacles, previous)) {
+          disposeObject3D(group);
+          continue;
+        }
+        if (rows === 1) {
+          // Reserve the entire strip for subsequent leads.
+          for (let i = 0; i < cols; i++) {
+            const offset = (i - (cols - 1) / 2) * pitch;
+            previous.push({ ...route, samples: route.samples.map(p => p.clone().addScaledVector(widthAxis, offset)) });
+          }
+        } else previous.push(route);
+        root.add(group);
+        return;
+      }
     }
   }
-  for (const route of [atxRoute, gpuRoute]) {
-    if (!route) continue;
-    const atx = route === atxRoute;
-    const radius = route.radius;
-    const group = new THREE.Group();
-    group.name = atx ? 'cable_atx_24pin' : 'cable_gpu_12v2x6';
-    group.userData.route = route;
-    const weave = typeof document === 'undefined' ? null : createBraidedSleeveTexture();
-    const primaryMat = new THREE.MeshStandardMaterial({ color: style.primaryHex, roughness: 0.86, bumpMap: weave, bumpScale: 0.00015 });
-    const accentMat = new THREE.MeshStandardMaterial({ color: style.accentHex, roughness: 0.84, bumpMap: weave, bumpScale: 0.00015 });
-    const plugMat = new THREE.MeshStandardMaterial({ color: style.combHex, roughness: 0.46 });
-    for (const port of route.ports) {
-      const size = radius * 1.35;
-      const depth = radius * 1.8;
-      const plug = new THREE.Mesh(new THREE.BoxGeometry(size, size, depth), plugMat);
-      plug.position.copy(port.position).addScaledVector(port.normal, depth / 2);
-      plug.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), port.normal);
-      plug.castShadow = true;
-      group.add(plug);
+  if (ports.atx) bundle('cable_atx_24pin', [ports.atx], 24);
+  if (ports.gpu && plan) {
+    const inverse = context.caseRoot.matrixWorld.clone().invert();
+    const connector = (base: CablePort, index: number) => {
+      if (!index) return base;
+      const host = context.mountedHardware.get(base.host)!;
+      const marker = host.getObjectByName('port_pcie8_' + (index + 1)) ?? host.getObjectByName('port_gpu_pwr_' + (index + 1));
+      if (marker) {
+        const normal = marker.getWorldDirection(new THREE.Vector3()).transformDirection(inverse);
+        if (Math.abs(marker.quaternion.w) > .999999 && normal.dot(base.normal) < 0) normal.negate();
+        return { host: base.host, position: marker.getWorldPosition(new THREE.Vector3()).applyMatrix4(inverse), normal };
+      }
+      const side = axisNormal(Math.abs(base.normal.x) < .8 ? 'x' : 'z', 1);
+      side.addScaledVector(base.normal, -side.dot(base.normal)).normalize();
+      return { ...base, position: base.position.clone().addScaledVector(side, index * .019) };
+    };
+    for (let i = 0; i < plan.count; i++) {
+      const pair: [CablePort, CablePort] = [connector(ports.gpu[0], i), connector(ports.gpu[1], i)];
+      bundle('cable_gpu_' + plan.type + (i ? '_' + (i + 1) : ''),
+        !i && ports.alternateGpu ? [pair, ports.alternateGpu] : [pair], plan.type === '12v2x6' ? 12 : 8);
     }
-    group.add(buildCombedRibbonCable({
-      curve: route.curve,
-      initialWidthAxis: axisNormal(Math.abs(route.ports[0].normal.y) > 0.8 ? 'x' : 'y', 1),
-      cols: atx ? 8 : 6,
-      rows: 2,
-      strandRadius: atx ? 0.00020 : 0.00019,
-      strandPitch: atx ? 0.00044 : 0.00041,
-      combTs: [],
-      primaryMat,
-      accentMat,
-      combMat: plugMat,
-      accentCols: new Set(atx ? [3, 4] : [2, 3]),
-    }));
-    root.add(group);
   }
   return root;
 }

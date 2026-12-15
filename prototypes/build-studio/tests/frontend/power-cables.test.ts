@@ -1,9 +1,8 @@
-import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { expect, test, vi } from 'vitest';
-import { buildPowerCables, collectCableObstacles, resolveCablePorts, routeCableAvoidingObstacles, type CableRoute, type PowerCableSceneContext } from '../../src/engine/powerCables';
+import { buildPowerCables, gpuPowerPlan, collectCableObstacles, resolveCablePorts, routeCableAvoidingObstacles, type CableRoute, type PowerCableSceneContext } from '../../src/engine/powerCables';
 import { CASE_REGISTRY } from '../../src/engine/caseRegistry';
 import { makeGlb } from './glb-fixture';
 import { mountBuild } from './datum-scene';
@@ -17,10 +16,11 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 /** Datum v2: sockets come from the GLBs; every part is mounted with the single mountToSocket() rule. */
 async function mount(caseId: CaseId, psu: string, cooler: string, spine: SpineSlotMode, gpu = 'rtx-5090-fe') {
-  const { caseRoot, caseBox, byCategory } = await mountBuild(caseId, {
+  const { caseRoot, caseBox, byCategory, mounted } = await mountBuild(caseId, {
     mobo: 'rog-b850i', ram: 'trident-z5-rgb', gpu, psu, cooler,
   }, spine);
   const mountedHardware = new Map<string, THREE.Object3D>(byCategory);
+  for (const [socket,part] of mounted) if (![...byCategory.values()].includes(part)) mountedHardware.set(socket,part);
   return { caseRoot, caseBox, mountedHardware };
 }
 
@@ -30,6 +30,7 @@ const combinations = [
   ['lp-p8', 'sf1000', 'pa120-mini', 3, 'msi-rtx-5080-inspire-3x-oc'],
   ['lp-p8', 'loki-1000-sfxl', 'pa120-mini', 3, 'msi-rtx-5080-inspire-3x-oc'],
   ...([2, 2.5, 3, 3.25] as const).map(spine => ['formd-t1', 'sf1000', 'axp90-x47-cu', spine, 'rtx-5090-fe'] as const),
+  ['ncase-m2-round', 'seasonic-focus-gx-750', 'pa120-mini', 3, 'msi-rtx-5080-inspire-3x-oc'],
   ['ncase-m2-round', 'sf1000', 'pa120-mini', 3, 'msi-rtx-5080-inspire-3x-oc'],
   ['ncase-m2-round', 'loki-1000-sfxl', 'axp90-x47-cu', 3, 'msi-rtx-5080-inspire-3x-oc'],
 ] as const;
@@ -39,6 +40,15 @@ function verifyClearance(context: PowerCableSceneContext, label: string) {
   const root = buildPowerCables(CASE_REGISTRY['lp-p8'].defaultSelection, 'carbon-black', undefined, undefined, 0,
     { ...context, obstacles });
   expect(root.children.map(child => child.name)).toEqual(['cable_atx_24pin', 'cable_gpu_12v2x6']);
+  root.children.forEach((group, index) => {
+    const strands = group.children.at(-1)!.children.filter(node => node instanceof THREE.Mesh && node.geometry instanceof THREE.TubeGeometry);
+    expect(strands).toHaveLength(index === 0 ? 24 : 12);
+    const housing = (group.children[0] as THREE.Mesh<THREE.BoxGeometry>).geometry.parameters;
+    expect(housing.width).toBeGreaterThanOrEqual(index === 0 ? .0108 : .0072);
+    console.log(label, group.name, 'section mm', (housing.width * 1000).toFixed(1), (housing.height * 1000).toFixed(1));
+    for (const strand of strands) expect((strand as THREE.Mesh<THREE.TubeGeometry>).geometry.parameters.radius).toBeGreaterThanOrEqual(.00087);
+    expect(group.children.at(-1)!.children.length).toBe(strands.length + 2);
+  });
   const routes = root.children.map(group => group.userData.route as CableRoute);
   const hardwareGap = [Infinity, Infinity];
   let wallGap = Infinity;
@@ -150,4 +160,62 @@ test('omits a route when a non-host obstacle seals the chamber', () => {
     { position: new THREE.Vector3(0.04, 0, 0), normal: new THREE.Vector3(-1, 0, 0), host: 'psu' },
   ], box, [{ key: 'cooler', box: partition }], 0.002);
   expect(route).toBeUndefined();
+});
+
+test.each([[70,0], [75,1], [150,1], [151,2], [300,2], [301,3]])('PCIe demand at %i W', (tdpW,count) => {
+  expect(gpuPowerPlan(new THREE.Group(), { specs: { tdpW } })).toEqual({ type: 'pcie8', count });
+});
+
+test('GPU markers and high-power names select the connector', () => {
+  const gpu = new THREE.Group();
+  expect(gpuPowerPlan(gpu,{ name: 'RTX 4090' })).toEqual({ type: '12v2x6', count: 1 });
+  const port = new THREE.Object3D();
+  gpu.add(port);
+  port.name = 'port_pcie8';
+  expect(gpuPowerPlan(gpu,{tdpW:320})).toEqual({ type:'pcie8', count:3 });
+  port.name = 'port_12v2x6';
+  expect(gpuPowerPlan(gpu,{tdpW:320})).toEqual({ type:'12v2x6', count:1 });
+});
+
+test('routes three distinct 8-pin leads to numbered GPU and PSU connectors', () => {
+  const caseRoot = new THREE.Group();
+  const mountedHardware = new Map<string, THREE.Object3D>();
+  for (const host of ['gpu','psu']) {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(.12,.04,.02));
+    body.position.z = host === 'gpu' ? -.09 : .09;
+    if (host === 'psu') {
+      const other = new THREE.Object3D();
+      other.name = 'port_12v2x6';
+      other.position.set(.04,0,-.01);
+      body.add(other);
+    }
+    for (let i=1; i<=3; i++) {
+      const marker = new THREE.Object3D();
+      marker.name = 'port_pcie8_' + i;
+      marker.position.set((i-2)*.025,0,host === 'gpu' ? .01 : -.01);
+      if (host === 'psu') marker.rotation.y = Math.PI;
+      body.add(marker);
+    }
+    mountedHardware.set(host,body);
+    caseRoot.add(body);
+  }
+  const caseBox = new THREE.Box3(new THREE.Vector3(-.12,-.1,-.14),new THREE.Vector3(.12,.1,.14));
+  const root = buildPowerCables({ ...CASE_REGISTRY['lp-p8'].defaultSelection, gpu: null }, 'carbon-black',
+    undefined, undefined, 0, { caseRoot, mountedHardware, caseBox });
+  expect(root.children).toHaveLength(3);
+  for (const lead of root.children) {
+    const route: CableRoute = lead.userData.route;
+    expect(route.ports[0].position.x).toBeCloseTo(route.ports[1].position.x);
+    const strands = lead.children.at(-1)!.children.filter(o => (o as THREE.Mesh).geometry instanceof THREE.TubeGeometry);
+    expect(strands).toHaveLength(8);
+    expect((strands[0] as THREE.Mesh<THREE.TubeGeometry>).geometry.parameters.radius).toBeGreaterThan(.0017);
+  }
+});
+
+test.each(['rtx-4000-sff-ada','radeon-pro-w7500'])('%s draws slot power only', async gpu => {
+  const context = await mount('lp-p8','sf1000','pa120-mini',3,gpu);
+  expect(context.mountedHardware.has('gpu')).toBe(true);
+  const root = buildPowerCables({ ...CASE_REGISTRY['lp-p8'].defaultSelection, gpu }, 'carbon-black',
+    undefined, undefined, 0, context);
+  expect(root.children.map(group => group.name)).toEqual(['cable_atx_24pin']);
 });

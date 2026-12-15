@@ -43,7 +43,7 @@ import { buildStudioRoom, type StudioRoomHandle } from './studioRooms';
 import { applyPhotographicFinish } from './snapshotPostProcess';
 import { buildAirflowArrows, buildProceduralPart, buildSocketCpuMount, type ProceduralKind } from './proceduralHardware';
 import { AirflowParticleSystem } from './airflowParticles';
-import { buildPowerCables, caseLocalGeometryBounds } from './powerCables';
+import { buildPowerCables, caseLocalGeometryBounds, collectCableObstacles, type PowerCableSceneContext } from './powerCables';
 import {
   AIO_PORT_BLOCK_1,
   AIO_PORT_BLOCK_2,
@@ -1311,7 +1311,7 @@ export class StudioEngine {
     }
     const moving = this.currentExplode > 0.00001 || this.spineAnimating;
     this.cableRoot.userData.routesPending = this.config.showPowerCables && moving;
-    if (this.config.showPowerCables && !moving && this.caseNodes.length) {
+    if (!moving && this.caseNodes.length && (this.config.showPowerCables || isAioCooler(getCatalogItem(this.selection.cooler)))) {
       this.caseRoot.updateMatrixWorld(true);
       const inverse = this.caseRoot.matrixWorld.clone().invert();
       const caseBox = new THREE.Box3();
@@ -1327,14 +1327,20 @@ export class StudioEngine {
       const hardware = new Map<string, THREE.Object3D>();
       for (const [socket, { group }] of this.mountedHardware) {
         const key = categoryOfSocket(socket) ?? socket;
-        if (!hardware.has(key)) hardware.set(key, group);
+        hardware.set(hardware.has(key) ? socket : key, group);
       }
-      this.cableRoot.add(buildPowerCables(
-        this.selection, this.config.cableStyle, undefined, this.caseDef.id, this.currentSpineDeltaX,
-        { caseRoot: this.caseRoot, caseBox, mountedHardware: hardware }
-      ));
+      const context: PowerCableSceneContext = { caseRoot: this.caseRoot, caseBox, mountedHardware: hardware };
+      context.obstacles = collectCableObstacles(context);
+      this.rebuildAioTubes(context);
+      if (this.config.showPowerCables) {
+        this.cableRoot.add(buildPowerCables(
+          this.selection, this.config.cableStyle, undefined, undefined, 0, context
+        ));
+      }
+    } else {
+      this.clearAioTubes();
+      this.aioTubesDirty = moving && isAioCooler(getCatalogItem(this.selection.cooler));
     }
-    this.rebuildAioTubes();
     this.syncCableVisibility();
   }
 
@@ -1346,7 +1352,7 @@ export class StudioEngine {
     }
   }
 
-  private rebuildAioTubes(): void {
+  private rebuildAioTubes(context: PowerCableSceneContext): void {
     this.clearAioTubes();
     const cooler = getCatalogItem(this.selection.cooler);
     if (!isAioCooler(cooler)) {
@@ -1357,29 +1363,6 @@ export class StudioEngine {
       this.aioTubesDirty = true;
       return;
     }
-    const mountedAt = (prefix: string) =>
-      [...this.mountedHardware].find(([socketId]) => socketId.startsWith(prefix))?.[1].group;
-    const blockGroup = mountedAt(CATEGORY_SOCKET_PREFIX.cooler);
-    const radGroup = mountedAt(RAD_SOCKET_PREFIX);
-    if (!blockGroup || !radGroup) {
-      this.aioTubesDirty = false;
-      return;
-    }
-    const bp1 = findPort(blockGroup, AIO_PORT_BLOCK_1, 'port_tube_1');
-    const bp2 = findPort(blockGroup, AIO_PORT_BLOCK_2, 'port_tube_2');
-    const rp1 = findPort(radGroup, AIO_PORT_RAD_1, 'port_rad_1');
-    const rp2 = findPort(radGroup, AIO_PORT_RAD_2, 'port_rad_2');
-    if (!bp1 || !bp2 || !rp1 || !rp2) {
-      this.aioTubesDirty = false;
-      return;
-    }
-
-    this.caseRoot.updateMatrixWorld(true);
-    const toCaseLocal = (obj: THREE.Object3D): THREE.Vector3 => {
-      const v = new THREE.Vector3();
-      obj.getWorldPosition(v);
-      return this.caseRoot.worldToLocal(v);
-    };
     if (!this.epdmSleeveTex) {
       this.epdmSleeveTex = createEpdmSleeveTexture();
       this.sharedEngineTextures.add(this.epdmSleeveTex);
@@ -1388,24 +1371,21 @@ export class StudioEngine {
       cooler && (cooler.id.includes('white') || cooler.name.toLowerCase().includes('white'))
     );
     const tubes = buildAioCoolantTubes(
-      toCaseLocal(bp1),
-      toCaseLocal(bp2),
-      toCaseLocal(rp1),
-      toCaseLocal(rp2),
-      this.caseDef.id,
+      context,
       this.config.cableStyle,
       this.epdmSleeveTex,
       isWhiteAio
     );
-    this.aioTubeRoot.add(tubes);
+    context.previous = tubes.children.flatMap(child => child.userData.route ? [child.userData.route] : []);
+    if (tubes.children.length) this.aioTubeRoot.add(tubes);
     this.aioTubesDirty = false;
   }
 
   private syncCableVisibility(): void {
     const canShow =
       this.isolatedUuid === null && !this.spineAnimating && this.currentExplode <= 0.03;
-    if (canShow && this.aioTubesDirty) {
-      this.rebuildAioTubes();
+    if (canShow && this.currentExplode <= 0.00001 && this.aioTubesDirty) {
+      this.rebuildPowerCables();
       this.recomputeHardwareMetrics();
     }
     if (canShow && this.currentExplode <= 0.00001 && this.cableRoot.userData.routesPending) {

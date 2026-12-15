@@ -1,3 +1,5 @@
+import { createTemperedGlass } from './interiorLighting';
+import type { QualityTier } from './types';
 import * as THREE from 'three';
 import { disposeObject3D, TEXTURE_MAP_KEYS } from './disposeThree';
 import type { AluminumGrainSet, PerforatedMeshTextureSet, PerforatedVariant } from './pbrTextures';
@@ -56,7 +58,8 @@ export function prepareCaseMaterials(
   nodes: ReadonlyArray<{ object: THREE.Object3D; partGroup: number }>,
   caseId: string,
   getPerfTextures: (variant: PerforatedVariant) => PerforatedMeshTextureSet,
-  sharedTextures: ReadonlySet<THREE.Texture>
+  sharedTextures: ReadonlySet<THREE.Texture>,
+  tier: QualityTier = 'high'
 ): CaseMaterials {
   const byKey = new Map<string, CaseMaterialEntry>();
   const originals = new Set<THREE.Material>();
@@ -68,7 +71,9 @@ export function prepareCaseMaterials(
       if (!(obj instanceof THREE.Mesh)) return;
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       const entries = mats.map((original: THREE.Material) => {
-        const key = `${original.uuid}:${bucket}`;
+        const windowPanel = /glass/i.test(obj.name) ||
+          (original.transparent && /window|side.?panel|panel.?side/i.test(obj.name + ' ' + original.name));
+        const key = `${original.uuid}:${bucket}:${windowPanel}`;
         const existing = byKey.get(key);
         if (existing) return existing;
 
@@ -81,21 +86,10 @@ export function prepareCaseMaterials(
         const name = original.name;
         const perf = name.startsWith('T1 Perf') || name === 'SFF_Perf_Mesh' ||
           name.startsWith('SFF_Case_Fixed_Mesh');
-        const role = classifySource(name, perf, caseId);
+        const role = windowPanel ? 'glass' : classifySource(name, perf, caseId);
         const source: CaseMaterialSource = { name, role, perf };
         const material = role === 'glass'
-          ? new THREE.MeshPhysicalMaterial({
-              name,
-              color: '#8da2b3',
-              metalness: 0,
-              roughness: 0.05,
-              ior: 1.5,
-              transparent: true,
-              opacity: 0.16,
-              envMapIntensity: 1.3,
-              depthWrite: false,
-              fog: false,
-            })
+          ? createTemperedGlass(name, tier)
           : original.clone();
 
         if (role !== 'glass' && material instanceof THREE.MeshStandardMaterial) {

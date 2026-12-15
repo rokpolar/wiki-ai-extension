@@ -400,6 +400,7 @@ export const DEFAULT_STUDIO_CONFIG: StudioConfig = {
   focalLengthMm: 50,
   shadowsEnabled: true,
   rgbEnabled: true,
+  rtLightingEnabled: true,
   systemPowerOn: true,
   rgbConfig: DEFAULT_RGB_CONFIG,
   sidePanelOpen: false,

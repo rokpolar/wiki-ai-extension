@@ -1,3 +1,4 @@
+import { configureGlass, InteriorRgbLighting } from './interiorLighting';
 import { AirflowFrameCache } from './AirflowFrameCache';
 import { assetUrl } from './assetUrl';
 import { blenderMmToThree, countTriangles, ensureBoxUVs } from './geometryUtils';
@@ -10,7 +11,7 @@ import {
   reclassifyCaseMaterials,
   type CaseMaterials,
 } from './caseMaterials';
-import { detectGpuOsProfile, type GpuOsProfile } from './gpuProfile';
+import { QUALITY_SETTINGS, detectGpuOsProfile, type GpuOsProfile } from './gpuProfile';
 import { applyRailOffset, chooseMount, seatPart, type Adapter } from './variableMounting';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -307,6 +308,7 @@ export class StudioEngine {
   private mountWarnings: string[] = [];
   private mountedHardware = new Map<SocketId, { group: THREE.Group; pooled: boolean; plate?: THREE.Group }>();
   private fanAnimator!: FanAnimator;
+  private interiorLighting: InteriorRgbLighting;
   private rgbController!: RgbController;
   private powerClick!: PowerButtonController;
   private powerLedFactor = 1;
@@ -444,7 +446,14 @@ export class StudioEngine {
     // Controls
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.08;
+    const touch = navigator.maxTouchPoints > 0;
+    this.controls.dampingFactor = touch ? 0.12 : 0.08;
+    this.controls.touches.ONE = THREE.TOUCH.ROTATE;
+    this.controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
+    if (touch) {
+      this.controls.rotateSpeed = 0.72;
+      this.controls.zoomSpeed = 0.85;
+    }
     this.controls.maxPolarAngle = Math.PI * 0.495;
     this.controls.enabled = !this.config.cameraLocked;
     this.updateOrbitDistanceLimits(this.config.focalLengthMm);
@@ -509,6 +518,7 @@ export class StudioEngine {
     this.caseRoot = new THREE.Group();
     this.caseRoot.name = 'case_root';
     this.scene.add(this.caseRoot);
+    this.interiorLighting = new InteriorRgbLighting(this.caseRoot);
 
     this.socketRoot = new THREE.Group();
     this.socketRoot.name = 'socket_root';
@@ -704,7 +714,8 @@ export class StudioEngine {
         this.caseNodes,
         resolvedId,
         (variant) => this.getPerfTextures(variant),
-        this.sharedEngineTextures
+        this.sharedEngineTextures,
+        this.config.qualityTier
       );
 
       const caseBox = new THREE.Box3();
@@ -1522,8 +1533,7 @@ export class StudioEngine {
 
   private syncEffectivePixelRatio(): void {
     const dpr = window.devicePixelRatio || 1;
-    const tierMax =
-      this.config.qualityTier === 'high' ? 2 : this.config.qualityTier === 'standard' ? 1.5 : 1;
+    const tierMax = QUALITY_SETTINGS[this.config.qualityTier].dprCap;
     const baseDpr = Math.min(dpr, tierMax);
     // Cap pixel ratio during continuous airflow animation to cut fragment fill-rate by ~60% on Retina displays
     const effective = this.airflow.showParticles ? Math.min(baseDpr, 1.25) : baseDpr;
@@ -1704,7 +1714,7 @@ export class StudioEngine {
     if (patch.systemPowerOn !== undefined || patch.rgbEnabled !== undefined || patch.rgbConfig) {
       this.paintPowerLed();
     }
-    if (patch.caseOpacity !== undefined) {
+    if (patch.caseOpacity !== undefined || patch.rtLightingEnabled !== undefined) {
       this.applyCaseOpacity(this.config.caseOpacity, false);
     }
     if (patch.showMatePoints !== undefined && patch.showMatePoints !== prev.showMatePoints) {
@@ -2389,13 +2399,9 @@ export class StudioEngine {
   }
 
   private applyQualityTier(tier: QualityTier): void {
-    if (tier === 'high') {
-      this.keyLight.shadow.mapSize.set(2048, 2048);
-    } else if (tier === 'standard') {
-      this.keyLight.shadow.mapSize.set(1024, 1024);
-    } else {
-      this.keyLight.shadow.mapSize.set(512, 512);
-    }
+    const { shadowMapSize } = QUALITY_SETTINGS[tier];
+    this.keyLight.shadow.mapSize.setScalar(shadowMapSize);
+    this.applyCaseOpacity(this.config.caseOpacity, true);
     this.syncEffectivePixelRatio();
 
     if (this.keyLight.shadow.map) {
@@ -2551,7 +2557,10 @@ export class StudioEngine {
     this.isCurrentlyXray = nextIsXray;
 
     for (const entry of this.caseMaterials?.entries ?? []) {
-      if (entry.role === 'glass') continue;
+      if (entry.role === 'glass' && entry.material instanceof THREE.MeshPhysicalMaterial) {
+        configureGlass(entry.material, this.config.qualityTier, opacity, this.config.rtLightingEnabled);
+        continue;
+      }
       const mat = entry.material;
       // Avoid Three's separate back/front transparent draws on the X-ray shell.
       mat.forceSinglePass = nextIsXray || entry.origSinglePass;
@@ -2644,11 +2653,15 @@ export class StudioEngine {
 
   private onPointerDown = (event: PointerEvent): void => {
     if (event.button !== 0 || this.isCapturing) return;
+    if (event.pointerType === 'touch' && !event.isPrimary) {
+      this.powerClick?.cancel();
+      return;
+    }
     this.powerClick?.pointerDown(event.clientX, event.clientY);
   };
 
   private onPointerMove = (event: PointerEvent): void => {
-    if (this.isCapturing || !this.powerClick) return;
+    if (event.pointerType === 'touch' || this.isCapturing || !this.powerClick) return;
     const hit = this.pointerHitsPower(event);
     if (hit === this.powerHover) return;
     this.powerHover = hit;
@@ -2864,7 +2877,11 @@ export class StudioEngine {
     }
     if (this.rgbController) {
       const lightsLive = this.rgbController.update(dtSec, this.rgbDriveState());
-      if (lightsLive) animating = true;
+      const { systemPowerOn: powerOn, rgbEnabled, rtLightingEnabled, qualityTier } = this.config;
+      const samples = powerOn && rgbEnabled && rtLightingEnabled
+        ? this.rgbController.getActiveInteriorRgbColors() : [];
+      const fading = this.interiorLighting.sync(samples, { powerOn, rgbEnabled, rtLightingEnabled, qualityTier }, dtSec);
+      if (lightsLive || fading) animating = true;
     }
     if (this.powerClick) {
       const target = this.config.systemPowerOn ? 1 : 0;

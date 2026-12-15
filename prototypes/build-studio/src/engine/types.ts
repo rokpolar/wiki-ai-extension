@@ -116,6 +116,7 @@ export interface StudioConfig {
   focalLengthMm: FocalLengthMm;
   shadowsEnabled: boolean;
   rgbEnabled: boolean;
+  rtLightingEnabled: boolean;
   /** Chassis power. Fans spin up and RGB / the power LED fade with this flag. */
   systemPowerOn: boolean;
   rgbConfig: RgbConfig;

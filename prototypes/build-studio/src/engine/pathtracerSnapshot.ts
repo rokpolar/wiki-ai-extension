@@ -1,3 +1,4 @@
+import { preparePathtraceLighting } from './interiorLighting';
 import * as THREE from 'three';
 import { CENTER } from 'three-mesh-bvh';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
@@ -66,80 +67,6 @@ type SavedAttrEntry = {
   name: string;
   orig: THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
 };
-
-type SavedGlassMatEntry = {
-  mat: THREE.MeshPhysicalMaterial;
-  color: THREE.Color;
-  metalness: number;
-  roughness: number;
-  opacity: number;
-  transparent: boolean;
-  transmission: number;
-  ior: number;
-  clearcoat: number;
-  clearcoatRoughness: number;
-  envMapIntensity: number;
-};
-
-/**
- * Temporarily converts ONLY tempered glass case panels (`userData._isGlass` or explicit glass
- * material name) to Architectural Dark-Tinted Thin Glass during path tracing (audit M9).
- * Avoids touching translucent ARGB diffusers or acrylic fan blades.
- */
-function overrideGlassMaterialsForPathtrace(
-  scene: THREE.Scene,
-  savedGlass: SavedGlassMatEntry[],
-  glassMeshes: THREE.Mesh[]
-): void {
-  const seenMats = new Set<THREE.Material>();
-
-  scene.traverseVisible((obj) => {
-    if (!(obj instanceof THREE.Mesh)) return;
-    const matList = Array.isArray(obj.material) ? obj.material : [obj.material];
-    let meshIsGlass = Boolean(obj.userData?._isGlass);
-
-    for (const mat of matList) {
-      if (!(mat instanceof THREE.MeshPhysicalMaterial)) continue;
-      const lowerName = (mat.name || '').toLowerCase();
-      const isGlassMat = meshIsGlass || lowerName.includes('glass');
-      if (!isGlassMat) continue;
-      meshIsGlass = true;
-
-      if (seenMats.has(mat)) continue;
-      seenMats.add(mat);
-
-      savedGlass.push({
-        mat,
-        color: mat.color.clone(),
-        metalness: mat.metalness,
-        roughness: mat.roughness,
-        opacity: mat.opacity,
-        transparent: mat.transparent,
-        transmission: mat.transmission,
-        ior: mat.ior,
-        clearcoat: mat.clearcoat,
-        clearcoatRoughness: mat.clearcoatRoughness,
-        envMapIntensity: mat.envMapIntensity,
-      });
-
-      mat.color.set('#05070a');
-      mat.metalness = 0.0;
-      mat.roughness = 0.02;
-      mat.transmission = 0.0;
-      mat.transparent = true;
-      mat.opacity = Math.min(mat.opacity, 0.045);
-      mat.ior = 1.52;
-      mat.clearcoat = 1.0;
-      mat.clearcoatRoughness = 0.02;
-      mat.envMapIntensity = 1.55;
-      mat.needsUpdate = true;
-    }
-
-    if (meshIsGlass) {
-      glassMeshes.push(obj);
-    }
-  });
-}
 
 /**
  * Temporarily dequantizes Meshopt-compressed attributes (position, normal, uv, tangent, color)
@@ -396,8 +323,6 @@ export async function capturePathtracedSnapshot(
     }
   };
 
-  const savedGlassMats: SavedGlassMatEntry[] = [];
-  const glassMeshes: THREE.Mesh[] = [];
   const out = document.createElement('canvas');
   out.width = width;
   out.height = height;
@@ -506,8 +431,6 @@ export async function capturePathtracedSnapshot(
       gen.bvhOptions = { strategy: CENTER, maxLeafTris: 12 };
     }
 
-    overrideGlassMaterialsForPathtrace(scene, savedGlassMats, glassMeshes);
-
     let tileLadderIdx = TILE_SUBDIVISION_LADDER.findIndex(
       ([c, r]) => c === gpuProfile.initialPtTiles[0] && r === gpuProfile.initialPtTiles[1]
     );
@@ -517,7 +440,7 @@ export async function capturePathtracedSnapshot(
     // Reset the stratified sequence on camera changes (missing in upstream typings).
     (tracer as WebGLPathTracer & { stableNoise: boolean }).stableNoise = true;
     tracer.pausePathTracing = false;
-    tracer.bounces = isMobile ? 2 : 3;
+    tracer.bounces = isMobile ? 2 : 4;
     tracer.transmissiveBounces = 6;
     tracer.multipleImportanceSampling = true;
     tracer.filterGlossyFactor = 0.5;
@@ -539,7 +462,12 @@ export async function capturePathtracedSnapshot(
     await nextFrame();
 
     dequantizeVisibleGeometries(scene, dequantizedAttrs);
-    tracer.setScene(scene, ptCam);
+    const { glassMeshes, restore } = preparePathtraceLighting(scene, config);
+    try {
+      tracer.setScene(scene, ptCam);
+    } finally {
+      restore();
+    }
     // Restore original compressed Meshopt BufferAttributes immediately after BVH CPU build
     // so the subsequent G-Buffer raster pass never uploads temporary Float32 VBOs to VRAM (audit M4).
     restoreDequantizedAttrs();
@@ -907,21 +835,6 @@ export async function capturePathtracedSnapshot(
     out.height = 0;
     throw err;
   } finally {
-    // Restore original raster glass material properties
-    for (const item of savedGlassMats) {
-      item.mat.color.copy(item.color);
-      item.mat.metalness = item.metalness;
-      item.mat.roughness = item.roughness;
-      item.mat.opacity = item.opacity;
-      item.mat.transparent = item.transparent;
-      item.mat.transmission = item.transmission;
-      item.mat.ior = item.ior;
-      item.mat.clearcoat = item.clearcoat;
-      item.mat.clearcoatRoughness = item.clearcoatRoughness;
-      item.mat.envMapIntensity = item.envMapIntensity;
-      item.mat.needsUpdate = true;
-    }
-
     // Idempotent safety net if an error occurred before restoreDequantizedAttrs() ran
     restoreDequantizedAttrs();
 

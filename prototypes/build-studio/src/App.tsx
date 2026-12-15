@@ -46,7 +46,6 @@ import {
 import { CABLE_STYLES } from './engine/powerCables';
 import { isAioCooler } from './engine/aioBuilder';
 import {
-  isLikelyMobileViewport,
   parseInitialStateFromUrl,
   sanitizeRestoredStudioConfig,
 } from './utils/studioConfig';
@@ -98,6 +97,36 @@ function retainModeledParts(
   return next;
 }
 
+const tierLabels = { high: '고품질', standard: '표준', mobile: '모바일 최적화' };
+
+function updateBuildLocation(id: string) {
+  const query = new URLSearchParams({ build: id });
+  const override = new URLSearchParams(window.location.search).get('tier');
+  if (override) query.set('tier', override);
+  window.history.replaceState(null, '', '?' + query);
+}
+
+function SheetHandle({ label, close }: { label: string; close: () => void }) {
+  const startY = useRef<number | null>(null);
+  return (
+    <button type="button" className="mobile-drawer-header icon-close-btn"
+      aria-label={label + ' 접기'}
+      onPointerDown={event => {
+        startY.current = event.clientY;
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerCancel={() => { startY.current = null; }}
+      onPointerUp={event => {
+        if (startY.current !== null && event.clientY - startY.current > 48) close();
+        startY.current = null;
+      }}
+      onClick={close}>
+      <span>{label} 접기</span>
+      <X size={18} />
+    </button>
+  );
+}
+
 export default function App() {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<StudioEngine | null>(null);
@@ -106,6 +135,12 @@ export default function App() {
   const loadSeqRef = useRef(0);
 
   const [config, setConfig] = useState<StudioConfig>(initialUrlRef.current.config);
+  const [automatic, setAutomatic] = useState(!initialUrlRef.current.hasExplicitTier);
+  const activeTier = useRef(config.qualityTier);
+  const preview = useRef<HTMLDialogElement>(null);
+  const previewAbort = useRef<AbortController | null>(null);
+  const [previewStatus, setPreviewStatus] = useState('');
+  const [previewImage, setPreviewImage] = useState('');
   const [filterTemplate, setFilterTemplate] = useState<string | null>(
     () => new URLSearchParams(initialSearch.current).get('filter')?.trim() || null,
   );
@@ -233,9 +268,8 @@ export default function App() {
     engineRef.current = engine;
     // Sync hardware-recommended qualityTier to BOTH React state AND StudioEngine unless URL explicitly set ?tier= (H1 + L4)
     if (!init.hasExplicitTier) {
-      const targetTier = isLikelyMobileViewport()
-        ? 'mobile'
-        : engine.getGpuProfile().recommendedQualityTier;
+      const targetTier = engine.getGpuProfile().recommendedQualityTier;
+      activeTier.current = targetTier;
       if (targetTier !== init.config.qualityTier) {
         engine.updateConfig({ qualityTier: targetTier });
         setConfig((prev) => ({ ...prev, qualityTier: targetTier }));
@@ -254,14 +288,14 @@ export default function App() {
           await applySavedBuildRecord(engine, rec, {
             isCancelled: () => cancelled,
             catalog: catalog?.parts,
-            preserveMobileTier: isLikelyMobileViewport(),
           });
           return;
         } catch (err) {
           if (!cancelled) {
             // Reset any partially mutated config before falling back to the default scene
-            engine.updateConfig({ ...DEFAULT_STUDIO_CONFIG, viewMode: 'assemble', caseId: undefined });
-            setConfig(init.config);
+            const reset = { ...init.config, qualityTier: activeTier.current };
+            engine.updateConfig(reset);
+            setConfig(reset);
             const msg = err instanceof Error ? err.message : String(err);
             showToast(`빌드 #${init.buildId} 로드 실패 (${msg}) · 기본 구성 사용`);
           }
@@ -314,6 +348,7 @@ export default function App() {
     return () => {
       cancelled = true;
       unmountedRef.current = true;
+      previewAbort.current?.abort();
       engine.clearSandboxPreview(false);
       sandboxReportRef.current?.dispose(engine.getSandboxProtectedTextures());
       sandboxReportRef.current = null;
@@ -339,6 +374,55 @@ export default function App() {
     }
     setConfig((prev) => ({ ...prev, ...patch }));
     engineRef.current?.updateConfig(patch);
+  };
+
+  const chooseTier = (tier?: QualityTier) => {
+    const url = new URL(window.location.href);
+    if (tier) url.searchParams.set('tier', tier);
+    else url.searchParams.delete('tier');
+    window.history.replaceState(window.history.state, '', url);
+    setAutomatic(!tier);
+    activeTier.current = tier ?? engineRef.current!.getGpuProfile().recommendedQualityTier;
+    patchConfig({ qualityTier: activeTier.current });
+  };
+
+  const closePreview = () => {
+    if (previewAbort.current) {
+      previewAbort.current.abort();
+      setPreviewStatus('렌더링 취소 중…');
+    } else {
+      preview.current?.close();
+    }
+  };
+
+  const renderPreview = async () => {
+    const engine = engineRef.current;
+    if (!engine || previewAbort.current) return;
+    const controller = new AbortController();
+    previewAbort.current = controller;
+    setPreviewImage('');
+    setPreviewStatus('렌더링 준비 중…');
+    preview.current?.showModal();
+    let fallback = false;
+    try {
+      const canvas = await engine.captureStudioSnapshotAsync(960, 540, {
+        qualityMode: 'pathtrace', pathtraceSamples: 24, resolution: 'fhd', aspect: '16:9',
+        transparentBg: false, includeBuildCard: false, enableDof: false, enableOpticalBloom: true,
+      }, ({ detail, percent }) => {
+        if (controller.signal.aborted) return;
+        fallback ||= detail.includes('SSAA');
+        setPreviewStatus(Math.round(percent) + '% · ' + detail);
+      }, controller.signal);
+      if (!controller.signal.aborted) {
+        setPreviewImage(canvas.toDataURL());
+        setPreviewStatus(fallback ? '패스트레이싱 불가 · 스튜디오 SSAA' : 'RT 패스트레이싱 · 24 샘플');
+      }
+    } catch (err) {
+      if (!controller.signal.aborted) setPreviewStatus(String(err));
+    } finally {
+      previewAbort.current = null;
+      if (controller.signal.aborted) preview.current?.close();
+    }
   };
 
   const handleCaseSwitch = async (nextCaseId: CaseId) => {
@@ -435,7 +519,7 @@ export default function App() {
   const applySavedBuildRecord = async (
     engine: StudioEngine,
     rec: SavedBuildRecord,
-    opts?: { isCancelled?: () => boolean; preserveMobileTier?: boolean; catalog?: HardwareCatalogItem[] }
+    opts?: { isCancelled?: () => boolean; catalog?: HardwareCatalogItem[] }
   ) => {
     const seq = ++loadSeqRef.current;
     const p = rec.payload;
@@ -448,7 +532,7 @@ export default function App() {
       caseId: p.caseId,
       spineSlotMode: getCaseSpineLimits(p.caseId, requestedSpine).mode,
       partFinishes: p.partFinishes ?? {},
-      ...(opts?.preserveMobileTier ? { qualityTier: 'mobile' as QualityTier } : {}),
+      qualityTier: activeTier.current,
     };
     const restoredSelection = retainModeledParts(
       { ...nextCaseDef.defaultSelection, ...p.selection },
@@ -466,7 +550,7 @@ export default function App() {
       if (opts?.isCancelled?.() || seq !== loadSeqRef.current) return;
 
       const nextUrl = `${window.location.origin}${window.location.pathname}?build=${encodeURIComponent(rec.id)}`;
-      window.history.replaceState(null, '', `?build=${encodeURIComponent(rec.id)}`);
+      updateBuildLocation(rec.id);
       setConfig(restoredConfig);
       setShowParticles(p.airflow?.showParticles === true);
       setSelection(restoredSelection);
@@ -523,7 +607,7 @@ export default function App() {
         cameraPose: engine.getCameraPose(),
       });
       const url = `${window.location.origin}${window.location.pathname}?build=${encodeURIComponent(rec.id)}`;
-      window.history.replaceState(null, '', `?build=${encodeURIComponent(rec.id)}`);
+      updateBuildLocation(rec.id);
       setSavedBuildId(rec.id);
       setShareUrl(url);
       setApiConnected(true);
@@ -554,9 +638,7 @@ export default function App() {
     if (!engine || savingBuild) return;
     try {
       const rec = await loadBuild(buildId, true);
-      await applySavedBuildRecord(engine, rec, {
-        preserveMobileTier: isLikelyMobileViewport(),
-      });
+      await applySavedBuildRecord(engine, rec);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       showToast(`빌드 불러오기 실패: ${msg}`);
@@ -674,6 +756,13 @@ export default function App() {
 
   return (
     <div className="studio-shell">
+      <dialog ref={preview} className="rt-preview" aria-label="RT 패스트레이싱 프리뷰"
+        onCancel={event => { event.preventDefault(); closePreview(); }}
+        onClose={() => setPreviewImage('')}>
+        {previewImage && <img src={previewImage} alt="렌더링한 조립 PC" />}
+        <p role="status">{previewStatus}</p>
+        <button className="top-btn" onClick={closePreview}>{previewImage ? '닫기' : '취소 · 닫기'}</button>
+      </dialog>
       <header className="studio-topbar">
         <div className="brand">
           <a
@@ -799,18 +888,8 @@ export default function App() {
         )}
 
         {/* LEFT PANEL: Case and Hardware Selection */}
-        <aside className={`studio-sidebar left ${mobileDrawer === 'parts' ? 'mobile-open' : ''}`}>
-          <div className="mobile-drawer-header">
-            <span>부품 구성</span>
-            <button
-              type="button"
-              className="icon-close-btn"
-              onClick={() => setMobileDrawer('none')}
-              aria-label="부품 패널 닫기"
-            >
-              <X size={16} />
-            </button>
-          </div>
+        <aside id="parts-sheet" className={`studio-sidebar left ${mobileDrawer === 'parts' ? 'mobile-open' : ''}`}>
+          <SheetHandle label="조립 · 설정" close={() => setMobileDrawer('none')} />
           <div className="panel-section">
             <h3 className="case-picker-heading">
               <Cpu size={14} /> 케이스 & 마감
@@ -885,7 +964,9 @@ export default function App() {
 
           <div className="panel-section">
             <h3>
-              <Wrench size={14} /> 부품 장착 (3D 모델 {modeledParts.length}종)
+              <Wrench size={14} /> 조립 · 설정
+              <span className="case-chip">{activeCaseDef.name}</span>
+              <span className="warning-count" aria-label={`경고 ${mountWarnings.length}개`}>⚠ {mountWarnings.length}</span> 장착 (3D 모델 {modeledParts.length}종)
             </h3>
 
             {visibleCategories.map((category) => {
@@ -1056,13 +1137,21 @@ export default function App() {
           <div className="mobile-drawer-bar">
             <button
               type="button"
+              aria-controls="parts-sheet"
+              aria-expanded={mobileDrawer === 'parts'}
+              aria-label={mobileDrawer === 'parts' ? '조립 · 설정 접기' : '조립 · 설정 열기'}
               className={mobileDrawer === 'parts' ? 'active' : ''}
               onClick={() => setMobileDrawer((prev) => (prev === 'parts' ? 'none' : 'parts'))}
             >
-              <Wrench size={14} /> 부품
+              <Wrench size={14} /> 조립 · 설정
+              <span className="case-chip">{activeCaseDef.name}</span>
+              <span className="warning-count" aria-label={`경고 ${mountWarnings.length}개`}>⚠ {mountWarnings.length}</span>
             </button>
             <button
               type="button"
+              aria-controls="studio-sheet"
+              aria-expanded={mobileDrawer === 'studio'}
+              aria-label={mobileDrawer === 'studio' ? '스튜디오 접기' : '스튜디오 열기'}
               className={mobileDrawer === 'studio' ? 'active' : ''}
               onClick={() => setMobileDrawer((prev) => (prev === 'studio' ? 'none' : 'studio'))}
             >
@@ -1082,18 +1171,8 @@ export default function App() {
         </section>
 
         {/* RIGHT PANEL: Studio Lighting, Camera and Case Controls */}
-        <aside className={`studio-sidebar right ${mobileDrawer === 'studio' ? 'mobile-open' : ''}`}>
-          <div className="mobile-drawer-header">
-            <span>스튜디오 설정</span>
-            <button
-              type="button"
-              className="icon-close-btn"
-              onClick={() => setMobileDrawer('none')}
-              aria-label="스튜디오 패널 닫기"
-            >
-              <X size={16} />
-            </button>
-          </div>
+        <aside id="studio-sheet" className={`studio-sidebar right ${mobileDrawer === 'studio' ? 'mobile-open' : ''}`}>
+          <SheetHandle label="스튜디오" close={() => setMobileDrawer('none')} />
           <div className="panel-section">
             <h3>
               <Sun size={14} /> 스튜디오 환경 & 광원
@@ -1151,14 +1230,18 @@ export default function App() {
               ))}
             </div>
 
+            <button className="quality-badge" aria-pressed={automatic} onClick={() => chooseTier()}>
+              {automatic ? '자동: ' : '자동으로 전환 · 현재 '}{tierLabels[config.qualityTier]}
+            </button>
             <div className="segmented">
               {(['high', 'standard', 'mobile'] as QualityTier[]).map((tier) => (
                 <button
                   key={tier}
                   className={config.qualityTier === tier ? 'active' : ''}
-                  onClick={() => patchConfig({ qualityTier: tier })}
+                  aria-pressed={config.qualityTier === tier}
+                  onClick={() => chooseTier(tier)}
                 >
-                  {tier}
+                  {tierLabels[tier]}
                 </button>
               ))}
             </div>
@@ -1175,6 +1258,16 @@ export default function App() {
           </div>
 
           <div className="panel-section">
+            <label className="toggle-row">
+              <span>실사 RT 조명 · 유리 반사</span>
+              <input type="checkbox" checked={config.rtLightingEnabled}
+                onChange={e => patchConfig({ rtLightingEnabled: e.target.checked })} />
+            </label>
+            <button className="top-btn" onClick={renderPreview}
+              disabled={loading || hwLoadingCount > 0 || contextLost || config.qualityTier === 'mobile'
+                || !engineRef.current?.getGpuProfile().pathtraceSupported}>
+              RT 패스트레이싱 프리뷰
+            </button>
             <PowerRgbControls
               powerOn={config.systemPowerOn}
               rgbEnabled={config.rgbEnabled}

@@ -1,3 +1,33 @@
+import type { QualityTier } from './types';
+
+export const QUALITY_SETTINGS = {
+  mobile: { dprCap: 1.25, shadowMapSize: 512, maxInteriorLights: 1, glassTransmission: false },
+  standard: { dprCap: 1.5, shadowMapSize: 1024, maxInteriorLights: 2, glassTransmission: true },
+  high: { dprCap: 2, shadowMapSize: 2048, maxInteriorLights: 3, glassTransmission: true },
+} as const;
+
+interface QualityHints {
+  isMobileViewport?: boolean;
+  hardwareConcurrency?: number;
+  deviceMemoryGb?: number;
+  maxTextureSize?: number;
+  rendererString?: string;
+}
+
+export function detectRecommendedQualityTier(hints: QualityHints) {
+  const result = (tier: QualityTier, reason: string) => ({ tier, reason, ...QUALITY_SETTINGS[tier] });
+  const renderer = hints.rendererString ?? '';
+  if (SOFTWARE_RENDERER_RE.test(renderer) || /software renderer/i.test(renderer))
+    return result('mobile', 'software');
+  if (hints.isMobileViewport || /adreno|mali|powervr/i.test(renderer))
+    return result('mobile', 'mobile');
+  if ((hints.hardwareConcurrency ?? Infinity) <= 4 || (hints.deviceMemoryGb ?? Infinity) <= 4 ||
+      (hints.maxTextureSize ?? Infinity) <= 4096) return result('mobile', 'limited hardware');
+  if (/nvidia|geforce|rtx|gtx|quadro|titan|rx\s*[456789]\d{2,3}|radeon pro|radeon vii|arc\s+[ab]\d{3}/i.test(renderer))
+    return result('high', 'discrete GPU');
+  return result('standard', 'integrated or unknown GPU');
+}
+
 export type DetectedOs =
   | 'windows'
   | 'macos'
@@ -220,12 +250,14 @@ export function detectGpuOsProfile(
   // caveat-only GPU blocklist entries remain selectable with a UI warning.
   const pathtraceSupported = !isConfirmedSoftwareRenderer && !isMobileOrTablet;
   const airflowMaxFps = isSoftwareRenderer ? 15 : isMobileOrTablet ? 24 : 30;
-  const recommendedQualityTier: GpuOsProfile['recommendedQualityTier'] =
-    isSoftwareRenderer || isMobileOrTablet
-      ? 'mobile'
-      : gpuTier === 'integrated'
-        ? 'standard'
-        : 'high';
+  const device = typeof navigator === 'undefined' ? undefined : navigator as Navigator & { deviceMemory?: number };
+  const recommendedQualityTier = detectRecommendedQualityTier({
+    isMobileViewport: isMobileOrTablet || (typeof window !== 'undefined' && window.innerWidth <= 768),
+    hardwareConcurrency: device?.hardwareConcurrency,
+    deviceMemoryGb: device?.deviceMemory,
+    maxTextureSize: gl?.getParameter(gl.MAX_TEXTURE_SIZE),
+    rendererString: isSoftwareRenderer ? 'software renderer' : rendererString,
+  }).tier;
 
   const recommendedPtMaxLongEdge =
     gpuTier === 'discrete'

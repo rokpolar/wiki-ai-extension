@@ -183,6 +183,7 @@ export function sanitizeRestoredStudioConfig(
     out.cableStyle = raw.cableStyle;
   }
   if (typeof raw.shadowsEnabled === 'boolean') out.shadowsEnabled = raw.shadowsEnabled;
+  if (typeof raw.rtLightingEnabled === 'boolean') out.rtLightingEnabled = raw.rtLightingEnabled;
   if (typeof raw.rgbEnabled === 'boolean') out.rgbEnabled = raw.rgbEnabled;
   if (typeof raw.systemPowerOn === 'boolean') out.systemPowerOn = raw.systemPowerOn;
   const rgb = sanitizeRgbConfig(raw.rgbConfig);

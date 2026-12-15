@@ -5,10 +5,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 
 # Runtime-only dependencies (tests/fakeredis excluded)
 RUN pip install --no-cache-dir \
-    "fastapi" "uvicorn[standard]" "pydantic>=2" "pydantic-settings" "httpx" "redis"
+    "pillow" "boto3" "fastapi" "python-multipart" "uvicorn[standard]" "pydantic>=2" "pydantic-settings" "httpx" "redis"
 
 COPY backend/app ./app
 COPY backend/data/sffwiki_seed.json ./data/sffwiki_seed.json
+COPY backend/data/asset_compat_rules.json ./data/asset_compat_rules.json
 COPY dist /srv/studio/dist
 
 ENV STUDIO_STATIC_DIR=/srv/studio/dist \

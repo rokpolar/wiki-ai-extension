@@ -1,3 +1,4 @@
+import type { AssetCompatRules, GlbValidationCheck, GlbValidationMetrics, SandboxAssetCategory } from '../engine/glbValidator';
 import { assetUrl } from '../engine/assetUrl';
 import type {
   AirflowConfig,
@@ -144,7 +145,7 @@ export interface AssetLookupResponse {
 
 const REQUEST_TIMEOUT_MS = 6000;
 
-async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+async function fetchJson<T>(url: string, init?: RequestInit, timeout = REQUEST_TIMEOUT_MS): Promise<T> {
   const controller = new AbortController();
   const externalSignal = init?.signal;
   const onExternalAbort = () => controller.abort();
@@ -155,25 +156,29 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
       externalSignal.addEventListener('abort', onExternalAbort, { once: true });
     }
   }
-  const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = window.setTimeout(() => controller.abort(), timeout);
   try {
     const res = await fetch(assetUrl(url), {
       ...init,
       signal: controller.signal,
       headers: {
-        'Content-Type': 'application/json',
+        ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
         ...(init?.headers ?? {}),
       },
     });
     if (!res.ok) {
       let detail = `${res.status} ${res.statusText}`;
+      let structured: ErrorDetail | undefined;
       try {
         const body = (await res.json()) as { detail?: unknown };
         if (typeof body.detail === 'string') detail = body.detail;
+        else if (body.detail && typeof body.detail === 'object' && !Array.isArray(body.detail)) {
+          structured = body.detail as ErrorDetail;
+        }
       } catch {
         // ignore JSON parse failure on error body
       }
-      throw new Error(detail);
+      throw new StudioApiError(structured?.message || detail, structured);
     }
     return (await res.json()) as T;
   } finally {
@@ -247,4 +252,165 @@ export async function lookupAssetByPage(
 ): Promise<AssetLookupResponse> {
   const qs = new URLSearchParams({ title }).toString();
   return await fetchJson<AssetLookupResponse>(`/api/studio/asset-by-page?${qs}`, { signal });
+}
+
+type Vector = [number, number, number];
+
+interface WikiMatch {
+  wikiTitle: string;
+  source: string;
+  matchedId?: string | null;
+  hasExistingModel: boolean;
+  specs: Record<string, unknown>;
+}
+
+export interface WikiPageVerification extends WikiMatch {
+  exists: boolean;
+  wikiUrl?: string | null;
+  createUrl?: string | null;
+  reason?: string | null;
+  matchedKind?: 'case' | 'part' | null;
+}
+
+export interface WikiSearchItem extends WikiMatch {
+  wikiUrl: string;
+  category?: SandboxAssetCategory | null;
+  kind: 'case' | 'part' | 'page';
+  brand: string;
+}
+
+export interface WikiSearchResponse { items: WikiSearchItem[] }
+
+export interface WikiModelAuditResponse {
+  totalModels: number;
+  validModels: number;
+  missingWikiCount: number;
+  allLinked: boolean;
+  items: Array<{
+    id: string;
+    kind: 'case' | 'part';
+    wikiTitle: string | null;
+    wikiUrl: string | null;
+    valid: boolean;
+  }>;
+}
+
+export type SubmissionStatus = 'pending' | 'approved' | 'rejected';
+
+interface ServerValidation {
+  category: SandboxAssetCategory;
+  verdict: 'pass' | 'warn' | 'fail';
+  eligibleForSubmission: boolean;
+  checks: GlbValidationCheck[];
+  metrics: Omit<GlbValidationMetrics, 'maxTexturePx'> & {
+    standardMaterialCount: number;
+    materialIssues: string[];
+    nonUnitScaleNodes: number;
+  };
+}
+
+export interface ModelSubmission {
+  id: string;
+  status: SubmissionStatus;
+  createdAt: string;
+  reviewedAt?: string | null;
+  reviewNote: string;
+  publishedGlbUrl?: string | null;
+  sha256: string;
+  fileName: string;
+  fileSizeBytes: number;
+  category: SandboxAssetCategory;
+  wikiTitle: string;
+  wikiUrl: string;
+  partId?: string | null;
+  author: string;
+  verifiedAuthor?: boolean;
+  note: string;
+  license: string;
+  previewThumbnail?: string | null;
+  suggestedRotDeg?: Vector | null;
+  suggestedOffsetMm?: Vector | null;
+  validation: ServerValidation;
+}
+
+export interface SubmissionListResponse {
+  items: ModelSubmission[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface SubmitCommunityModelParams {
+  file: File;
+  category: SandboxAssetCategory;
+  wikiTitle: string;
+  author?: string;
+  note?: string;
+  license?: string;
+  partId?: string;
+  previewThumbnail?: string;
+  suggestedRotDeg?: Vector;
+  suggestedOffsetMm?: Vector;
+}
+
+interface ErrorDetail {
+  code?: string;
+  message?: string;
+  createUrl?: string;
+  validation?: Partial<ServerValidation>;
+}
+
+export class StudioApiError extends Error {
+  readonly code?: string;
+  readonly createUrl?: string;
+  readonly validation?: Partial<ServerValidation>;
+
+  constructor(message: string, detail?: ErrorDetail) {
+    super(message);
+    this.code = detail?.code;
+    this.createUrl = detail?.createUrl;
+    this.validation = detail?.validation;
+  }
+}
+
+function query(params: Record<string, string | number | undefined>) {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined) search.set(key, String(value));
+  }
+  return search.size ? '?' + search : '';
+}
+
+export function searchWikiPages(q: string, category?: SandboxAssetCategory, limit = 15, signal?: AbortSignal) {
+  return fetchJson<WikiSearchResponse>('/api/studio/wiki/search' + query({ q, category, limit }), { signal });
+}
+
+export function verifyWikiPage(title: string, category?: SandboxAssetCategory, signal?: AbortSignal) {
+  return fetchJson<WikiPageVerification>('/api/studio/wiki/verify' + query({ title, category }), { signal });
+}
+
+export function fetchSpecRules(signal?: AbortSignal) {
+  return fetchJson<AssetCompatRules>('/api/studio/spec-rules', { signal });
+}
+
+export function submitCommunityModel(params: SubmitCommunityModelParams) {
+  const body = new FormData();
+  for (const [key, value] of Object.entries(params)) {
+    if (value != null) body.append(key, Array.isArray(value) ? JSON.stringify(value) : value);
+  }
+  return fetchJson<ModelSubmission>('/api/studio/submissions', { method: 'POST', body }, 30000);
+}
+
+export function listModelSubmissions(params: {
+  status?: SubmissionStatus; category?: SandboxAssetCategory; q?: string; limit?: number; offset?: number;
+} = {}, signal?: AbortSignal) {
+  return fetchJson<SubmissionListResponse>('/api/studio/submissions' + query(params), { signal });
+}
+
+export function reviewModelSubmission(id: string, action: 'approve' | 'reject', adminToken: string, reviewNote = '') {
+  return fetchJson<ModelSubmission>(`/api/studio/submissions/${encodeURIComponent(id)}/${action}`, {
+    method: 'POST',
+    headers: { 'X-Studio-Admin-Token': adminToken },
+    body: JSON.stringify({ reviewNote }),
+  });
 }

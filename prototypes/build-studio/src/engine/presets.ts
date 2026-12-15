@@ -4,7 +4,6 @@ import type {
   CameraAngleId,
   CaseFinishId,
   FocalLengthMm,
-  SocketId,
   StudioConfig,
   StudioPresetId,
 } from './types';
@@ -321,90 +320,6 @@ export const CAMERA_PRESETS: Record<CameraAngleId, CameraPresetDef> = {
     direction: [-0.94, 0.2, 0.24],
     baseDistance: 0.66,
     target: [0.005, 0.125, -0.01],
-  },
-};
-
-export interface SocketFallbackDef {
-  id: SocketId;
-  /** Three.js Y-up position in meters (derived from LP-P8 build.py ground truth) */
-  position: [number, number, number];
-  /** Case part label whose explode travel this socket follows */
-  followPartPrefix?: string;
-  /** Extra hardware explode offset in Three.js meters */
-  extraTravel: [number, number, number];
-  /** Socket orientation quaternion [x, y, z, w] (identity when omitted) */
-  quaternion?: [number, number, number, number];
-  /** 1 = rides with the sliding spine (FormD T1), 0/undefined = fixed to the shell */
-  spineFactor?: 0 | 1;
-  /** Replaces a GLB's own `glbTransform.position` plug tweak for this socket (meters) */
-  plugExtraOverride?: [number, number, number];
-  /** Mount two fans side-by-side at z = ±value (meters) */
-  dualFanOffsetZ?: number;
-}
-
-/**
- * Verified LP-P8 mount-face socket coordinates (Opus 5.5 audit M9).
- * Used as fallback until LP-P8.glb exports native `socket_*` Empty nodes.
- */
-export const LP_P8_SOCKETS: Record<SocketId, SocketFallbackDef> = {
-  socket_mobo_itx: {
-    id: 'socket_mobo_itx',
-    // Real B850-I PCB bottom (-1.7mm) sits flush on M01..M04 standoff tops (X=64mm), IO flush at Z=-157mm
-    position: [0.0623, 0.148, -0.072],
-    followPartPrefix: 'C05',
-    extraTravel: [-0.015, 0, 0],
-  },
-  socket_ram_ddr5: {
-    id: 'socket_ram_ddr5',
-    // Exact B850-I DDR5 A/B slot midpoint transformed into LP-P8 world space
-    position: [0.0578, 0.1585, -0.016],
-    followPartPrefix: 'C05',
-    extraTravel: [-0.045, 0, 0],
-  },
-  socket_cooler_cpu: {
-    id: 'socket_cooler_cpu',
-    // Exact B850-I AM5 load plate top (local 3, 8, -13mm) transformed into LP-P8 world space
-    position: [0.0543, 0.161, -0.069],
-    followPartPrefix: 'C05',
-    extraTravel: [-0.085, 0, 0],
-  },
-  socket_psu_sfx: {
-    id: 'socket_psu_sfx',
-    // Official SF1000/install.py mount coordinate inside LP-P8 (Blender 0.022, -0.087, 0.1829)
-    position: [0.022, 0.1829, 0.087],
-    followPartPrefix: 'S01',
-    extraTravel: [-0.06, -0.01, 0.02],
-  },
-  socket_gpu_pcie: {
-    id: 'socket_gpu_pcie',
-    // Mated dynamically to B850-I's 11__PCIe_50_x16 slot [0.0553, 0.074, -0.0685]; unplugs along -X during explode
-    position: [0.0553, 0.074, -0.0685],
-    followPartPrefix: 'C05',
-    extraTravel: [-0.075, -0.015, 0],
-  },
-  socket_fan_top_1: {
-    id: 'socket_fan_top_1',
-    position: [0, 0.254, -0.069],
-    followPartPrefix: 'S04',
-    extraTravel: [0, 0.025, 0],
-  },
-  socket_fan_front_1: {
-    id: 'socket_fan_front_1',
-    position: [0, 0.152, 0.153],
-    followPartPrefix: 'S06',
-    extraTravel: [0, 0, 0.025],
-  },
-  socket_fan_rear_1: {
-    id: 'socket_fan_rear_1',
-    position: [-0.026, 0.12, -0.157],
-    followPartPrefix: 'P07',
-    extraTravel: [0, 0, -0.03],
-  },
-  socket_fan_rear_2: {
-    id: 'socket_fan_rear_2',
-    position: [-0.026, 0.212, -0.157],
-    followPartPrefix: 'P07',
-    extraTravel: [0, 0, -0.03],
   },
 };
 

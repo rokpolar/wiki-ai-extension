@@ -1,219 +1,187 @@
 import * as THREE from 'three';
-import type { SocketId } from './types';
-
-export type MatePointId =
-  | 'case:mobo_standoffs'
-  | 'case:sfx_psu_mount'
-  | 'case:fan_top_1'
-  | 'case:fan_front_1'
-  | 'case:fan_rear_1'
-  | 'case:fan_rear_2'
-  | 'mobo:am5_cpu'
-  | 'mobo:ddr5_slots'
-  | 'mobo:pcie_x16';
-
-export interface LocalConnectorDef {
-  id: MatePointId;
-  label: string;
-  /** Position in parent component's local GLB coordinates (meters) */
-  localPosition: [number, number, number];
-}
-
-export interface MateSolveResult {
-  worldPosition: THREE.Vector3;
-  worldQuaternion: THREE.Quaternion;
-}
+import type { PartCategory } from './types';
 
 /**
- * Explicit mating connectors exposed by ASUS ROG STRIX B850-I (B850-I.glb local space, meters).
- * Derived directly from measured Three.js node bounds:
- * - 06__AM5_load_plate top:  [3.0, 8.0, -13.0] mm
- * - 09/10__DDR5_A/B seated:  [56.0, 4.5, -10.5] mm
- * - 11__PCIe_50_x16 center:  [3.5, 7.0, 74.0] mm
+ * Mechanical Datum Contract v2 — single rigid-body mating.
+ *
+ *  - Every part GLB carries a `mate_primary` Empty at its local origin (identity rotation, unit scale).
+ *  - Every parent GLB (case, motherboard) carries 6-DoF `socket_*` Empties (translation + rotation + extras).
+ *  - Mounting is therefore one operation: parent the part to the socket anchor and zero its local transform.
+ *    No dimensions, categories or product names take part in the maths (see {@link mountToSocket}).
  */
-export const B850I_MATE_POINTS: Record<
-  'mobo:am5_cpu' | 'mobo:ddr5_slots' | 'mobo:pcie_x16',
-  LocalConnectorDef
-> = {
-  'mobo:am5_cpu': {
-    id: 'mobo:am5_cpu',
-    label: 'AM5 CPU 소켓',
-    localPosition: [0.003, 0.008, -0.013],
-  },
-  'mobo:ddr5_slots': {
-    id: 'mobo:ddr5_slots',
-    label: 'DDR5 DIMM 슬롯',
-    localPosition: [0.056, 0.0045, -0.0105],
-  },
-  'mobo:pcie_x16': {
-    id: 'mobo:pcie_x16',
-    label: 'PCIe 5.0 x16 슬롯',
-    localPosition: [0.0035, 0.007, 0.074],
-  },
+
+export const SPEC_VERSION = '2.0';
+export const MATE_NODE = 'mate_primary';
+
+export const MOUNT_INTERFACES = {
+  case: 'case.chassis.v1',
+  mobo: 'mobo.atx_family.v1',
+  gpu: 'pcie.x16.v1',
+  psuSfx: 'psu.sfx.v1',
+  psuAtx: 'psu.atx.v1',
+  psuFlex: 'psu.flex_atx.v1',
+  cooler: 'cooler.cpu.v1',
+  ram: 'dimm.ddr5.v1',
+  fan: 'fan.120.v1',
+  rad: 'rad.240.v1',
+} as const;
+
+const PSU_INTERFACE_BY_FORM_FACTOR: Record<string, string> = {
+  SFX: MOUNT_INTERFACES.psuSfx,
+  'SFX-L': MOUNT_INTERFACES.psuSfx,
+  ATX: MOUNT_INTERFACES.psuAtx,
+  'Flex ATX': MOUNT_INTERFACES.psuFlex,
 };
 
-/** Maps each hardware socket to its logical mating point */
-export const SOCKET_TO_MATE_ID: Record<SocketId, MatePointId> = {
-  socket_mobo_itx: 'case:mobo_standoffs',
-  socket_ram_ddr5: 'mobo:ddr5_slots',
-  socket_cooler_cpu: 'mobo:am5_cpu',
-  socket_gpu_pcie: 'mobo:pcie_x16',
-  socket_psu_sfx: 'case:sfx_psu_mount',
-  socket_fan_top_1: 'case:fan_top_1',
-  socket_fan_front_1: 'case:fan_front_1',
-  socket_fan_rear_1: 'case:fan_rear_1',
-  socket_fan_rear_2: 'case:fan_rear_2',
+const INTERFACE_BY_CATEGORY: Record<Exclude<PartCategory, 'psu'>, string> = {
+  mobo: MOUNT_INTERFACES.mobo,
+  ram: MOUNT_INTERFACES.ram,
+  gpu: MOUNT_INTERFACES.gpu,
+  cooler: MOUNT_INTERFACES.cooler,
+  fan_top: MOUNT_INTERFACES.fan,
+  fan_rear: MOUNT_INTERFACES.fan,
 };
 
-/** Build a proper right-handed quaternion from orthonormal basis columns [X, Y, Z] */
-export function basisToQuaternion(
-  basis: [[number, number, number], [number, number, number], [number, number, number]]
-): THREE.Quaternion {
-  const [bx, by, bz] = basis;
-  const mat4 = new THREE.Matrix4().makeBasis(
-    new THREE.Vector3(...bx),
-    new THREE.Vector3(...by),
-    new THREE.Vector3(...bz)
-  );
-  return new THREE.Quaternion().setFromRotationMatrix(mat4);
+/** Default `mountInterface` of a part that does not state one (PSUs depend on their form factor). */
+export function deriveMountInterface(category: PartCategory, formFactor?: string): string {
+  if (category === 'psu') return PSU_INTERFACE_BY_FORM_FACTOR[formFactor ?? 'SFX'] ?? MOUNT_INTERFACES.psuSfx;
+  return INTERFACE_BY_CATEGORY[category];
 }
 
-/**
- * Given a motherboard's world position and orientation, computes the exact world-space
- * coordinates of its AM5, DDR5, and PCIe x16 mating slots.
- */
-export function computeMoboMateWorldPositions(
-  moboWorldPos: THREE.Vector3,
-  moboWorldQuat: THREE.Quaternion
-): Map<MatePointId, THREE.Vector3> {
-  const out = new Map<MatePointId, THREE.Vector3>();
-  for (const def of Object.values(B850I_MATE_POINTS)) {
-    const worldPos = new THREE.Vector3(...def.localPosition)
-      .applyQuaternion(moboWorldQuat)
-      .add(moboWorldPos);
-    out.set(def.id, worldPos);
+/** Naming vocabulary: which `socket_*` family hosts each part category. */
+export const CATEGORY_SOCKET_PREFIX: Record<PartCategory, string> = {
+  mobo: 'socket_mobo_',
+  ram: 'socket_dimm_',
+  gpu: 'socket_gpu_',
+  psu: 'socket_psu_',
+  cooler: 'socket_cooler_',
+  fan_top: 'socket_fan_top_',
+  fan_rear: 'socket_fan_rear_',
+};
+export const RAD_SOCKET_PREFIX = 'socket_rad_';
+
+/** Inverse of {@link CATEGORY_SOCKET_PREFIX} (radiator sockets belong to the cooler). */
+export function categoryOfSocket(socketName: string): PartCategory | null {
+  if (socketName.startsWith(RAD_SOCKET_PREFIX)) return 'cooler';
+  for (const [category, prefix] of Object.entries(CATEGORY_SOCKET_PREFIX)) {
+    if (socketName.startsWith(prefix)) return category as PartCategory;
   }
-  return out;
+  return null;
 }
 
-/**
- * Solves the child component's local offset inside a socket centered at the parent mate point,
- * so that `childPlugLocal` (in child's native GLB space) lands on `0,0,0` of the mate point
- * after `childQuat` is applied:
- *   R_child * plugLocal + childOffset = 0  =>  childOffset = -(R_child * plugLocal)
- */
-export function solvePlugOffset(
-  plugLocalMeters: [number, number, number],
-  childQuat: THREE.Quaternion,
-  extraOffsetMeters: [number, number, number] = [0, 0, 0]
-): THREE.Vector3 {
-  return new THREE.Vector3(...plugLocalMeters)
-    .applyQuaternion(childQuat)
-    .negate()
-    .add(new THREE.Vector3(...extraOffsetMeters));
+export interface SocketFrame {
+  name: string;
+  mountInterface: string;
+  /** Extra interfaces accepted on top of `mountInterface` (e.g. Flex ATX on an SFX bracket) */
+  compatibleInterfaces: readonly string[];
+  exclusiveGroup?: string;
+  /** Case part label prefix whose explode travel this socket follows */
+  followPartPrefix?: string;
+  /** 1 = rides with the sliding spine */
+  spineFactor: number;
+  /** Explode travel in the parent's axes (meters) */
+  extraTravel: [number, number, number];
+  /** Pose relative to the extraction root */
+  position: THREE.Vector3;
+  quaternion: THREE.Quaternion;
 }
 
+const asVec3 = (value: unknown): [number, number, number] =>
+  Array.isArray(value) && value.length === 3 && value.every((n) => typeof n === 'number' && Number.isFinite(n))
+    ? [value[0], value[1], value[2]]
+    : [0, 0, 0];
+
 /**
- * Converts a mirrored GPU GLB (where Y was left-handed in source export) to true ATX
- * horizontal chirality (exhaust backplate +Y UP, intake fans -Y DOWN, Display I/O -X,
- * PCIe edge -Z, GEFORCE RTX +Z) by baking a clean Y-mirror into non-text geometries
- * with reversed triangle winding so normals and FrontSide culling stay 100% physically valid
- * while keeping side/backplate branding logos legible and upright.
+ * Reads every `socket_*` Empty below `root` as a 6-DoF frame relative to `root`'s own space
+ * (the node's glTF `extras` arrive as `userData`).
  */
-export function normalizeGpuHorizontalChirality(root: THREE.Object3D): void {
-  if (root.userData._gpuChiralityNormalized) return;
-  root.userData._gpuChiralityNormalized = true;
-  root.updateMatrixWorld(true);
-  const replacedGeometries = new Set<THREE.BufferGeometry>();
-
-  root.traverse((obj) => {
-    const isText = /^text/i.test(obj.name);
-    if (isText) {
-      // Keep text geometry un-mirrored so "GEFORCE RTX" reads left-to-right & right-side-up!
-      obj.position.y = -obj.position.y;
-      if (obj.name === 'Text' || obj.name === 'Text001' || obj.name === 'Text.001') {
-        // Flip top/bottom face inlay texts around X so they face outward after Y mirror
-        obj.rotation.x += Math.PI;
-      }
-      return;
-    }
-
-    if (obj !== root) {
-      obj.position.y = -obj.position.y;
-      obj.quaternion.set(
-        -obj.quaternion.x,
-        obj.quaternion.y,
-        -obj.quaternion.z,
-        obj.quaternion.w
-      );
-    }
-
-    if (obj instanceof THREE.Mesh) {
-      if (obj.userData._yMirrored) return;
-      const oldGeo = obj.geometry;
-      const geo = oldGeo.clone();
-      replacedGeometries.add(oldGeo);
-      obj.geometry = geo;
-      obj.userData._yMirrored = true;
-
-      const pos = geo.attributes.position;
-      if (pos) {
-        for (let i = 0; i < pos.count; i++) {
-          pos.setY(i, -pos.getY(i));
-        }
-        pos.needsUpdate = true;
-      }
-
-      const norm = geo.attributes.normal;
-      if (norm) {
-        for (let i = 0; i < norm.count; i++) {
-          norm.setY(i, -norm.getY(i));
-        }
-        norm.needsUpdate = true;
-      }
-
-      // Reverse triangle winding so FrontSide culling & shadow maps stay 100% valid
-      if (geo.index) {
-        const arr = geo.index.array as Uint16Array | Uint32Array;
-        for (let i = 0; i < arr.length; i += 3) {
-          const tmp = arr[i + 1];
-          arr[i + 1] = arr[i + 2];
-          arr[i + 2] = tmp;
-        }
-        geo.index.needsUpdate = true;
-      } else if (pos) {
-        for (let i = 0; i < pos.count; i += 3) {
-          for (const attrName of Object.keys(geo.attributes)) {
-            const attr = geo.attributes[attrName];
-            const itemSize = attr.itemSize;
-            for (let k = 0; k < itemSize; k++) {
-              const a = attr.array[(i + 1) * itemSize + k];
-              const b = attr.array[(i + 2) * itemSize + k];
-              attr.array[(i + 1) * itemSize + k] = b;
-              attr.array[(i + 2) * itemSize + k] = a;
-            }
-            attr.needsUpdate = true;
-          }
-        }
-      }
-
-      geo.computeBoundingBox();
-      geo.computeBoundingSphere();
-    }
+export function extractSocketFrames(root: THREE.Object3D): Map<string, SocketFrame> {
+  root.updateWorldMatrix(true, true);
+  const inverse = root.matrixWorld.clone().invert();
+  const frames = new Map<string, SocketFrame>();
+  const matrix = new THREE.Matrix4();
+  const scale = new THREE.Vector3();
+  root.traverse((node) => {
+    if (!node.name.startsWith('socket_') || frames.has(node.name)) return;
+    const extras = node.userData ?? {};
+    const position = new THREE.Vector3();
+    const quaternion = new THREE.Quaternion();
+    matrix.multiplyMatrices(inverse, node.matrixWorld).decompose(position, quaternion, scale);
+    const compatible = Array.isArray(extras.compatibleInterfaces)
+      ? extras.compatibleInterfaces.filter((v: unknown): v is string => typeof v === 'string')
+      : [];
+    frames.set(node.name, {
+      name: node.name,
+      mountInterface: typeof extras.mountInterface === 'string' ? extras.mountInterface : '',
+      compatibleInterfaces: compatible,
+      exclusiveGroup: typeof extras.exclusiveGroup === 'string' ? extras.exclusiveGroup : undefined,
+      followPartPrefix: typeof extras.followPartPrefix === 'string' ? extras.followPartPrefix : undefined,
+      spineFactor: typeof extras.spineFactor === 'number' ? extras.spineFactor : 0,
+      extraTravel: asVec3(extras.extraTravel),
+      position,
+      quaternion: quaternion.normalize(),
+    });
   });
+  return frames;
+}
 
-  for (const oldGeo of replacedGeometries) {
-    oldGeo.dispose();
-  }
+export function socketAcceptsInterface(frame: SocketFrame, mountInterface: string): boolean {
+  return frame.mountInterface === mountInterface || frame.compatibleInterfaces.includes(mountInterface);
+}
+
+const naturalOrder = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
+
+/** Frames whose name starts with `prefix`, in natural order (`socket_fan_top_1`, `socket_fan_top_2`, ...). */
+export function socketFramesByPrefix(frames: ReadonlyMap<string, SocketFrame>, prefix: string): SocketFrame[] {
+  return [...frames.values()].filter((f) => f.name.startsWith(prefix)).sort((a, b) => naturalOrder(a.name, b.name));
 }
 
 /**
- * Builds clean glowing 3D connector markers at each active mating point (AM5, DDR5, PCIe x16, etc.)
- * so users can visually inspect exact part-to-part seating alignment.
+ * Sockets of one family that physically accept `mountInterface`. A mismatching interface yields an empty list,
+ * so an ATX PSU is never force-mounted on an SFX bracket.
  */
-export function buildMatePointMarkers(
-  positions: Map<MatePointId, THREE.Vector3>
-): THREE.Group {
+export function matchSockets(
+  frames: ReadonlyMap<string, SocketFrame>,
+  prefix: string,
+  mountInterface: string,
+): SocketFrame[] {
+  return socketFramesByPrefix(frames, prefix).filter((f) => socketAcceptsInterface(f, mountInterface));
+}
+
+/**
+ * The only mounting operation: the part's `mate_primary` (== its local origin) coincides with the socket frame.
+ * Call sites must not add dimension maths, category branches or product-name branches around it.
+ */
+export function mountToSocket(socketAnchor: THREE.Object3D, partGroup: THREE.Object3D): void {
+  socketAnchor.add(partGroup);
+  partGroup.position.set(0, 0, 0);
+  partGroup.quaternion.identity();
+  partGroup.scale.setScalar(1);
+}
+
+/** Composes a child socket (authored in its parent GLB's local space) with the parent's world-space pose. */
+export function composeChildFrame(
+  parentPosition: THREE.Vector3,
+  parentQuaternion: THREE.Quaternion,
+  child: Pick<SocketFrame, 'position' | 'quaternion'>,
+): { position: THREE.Vector3; quaternion: THREE.Quaternion } {
+  return {
+    position: child.position.clone().applyQuaternion(parentQuaternion).add(parentPosition),
+    quaternion: parentQuaternion.clone().multiply(child.quaternion),
+  };
+}
+
+export interface MatePointMarkerInput {
+  name: string;
+  position: THREE.Vector3;
+  /** true for sockets inherited from the motherboard (cyan), false for case sockets (green) */
+  fromBoard: boolean;
+}
+
+/**
+ * Builds glowing markers at each active socket so users can visually inspect part-to-part seating alignment.
+ */
+export function buildMatePointMarkers(points: Iterable<MatePointMarkerInput>): THREE.Group {
   const root = new THREE.Group();
   root.name = 'mate_point_markers';
 
@@ -237,11 +205,11 @@ export function buildMatePointMarkers(
   const sphereGeo = new THREE.SphereGeometry(0.005, 16, 12);
   const ringGeo = new THREE.TorusGeometry(0.01, 0.0014, 10, 24);
 
-  for (const [id, pos] of positions.entries()) {
-    const isMoboMate = id.startsWith('mobo:');
-    const mat = isMoboMate ? moboMat : caseMat;
+  for (const point of points) {
+    const mat = point.fromBoard ? moboMat : caseMat;
     const marker = new THREE.Group();
-    marker.position.copy(pos);
+    marker.name = `mate_marker_${point.name}`;
+    marker.position.copy(point.position);
 
     const dot = new THREE.Mesh(sphereGeo, mat);
     dot.renderOrder = 999;

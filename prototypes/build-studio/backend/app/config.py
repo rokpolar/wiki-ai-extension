@@ -5,6 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Optional
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent  # prototypes/build-studio/backend
@@ -20,6 +21,15 @@ class StudioSettings(BaseSettings):
     STUDIO_DB_PATH: str = "backend/data/studio_builds.db"
     REDIS_URL: str = "redis://localhost:6379/0"
     SFFWIKI_FILTER_API_URL: Optional[str] = None
+    SFFWIKI_MEDIAWIKI_API_URL: Optional[str] = None
+    STUDIO_JOBS_DIR: Path = BACKEND_DIR / "data" / "jobs"
+    STUDIO_SUBMISSIONS_DIR: str = "backend/data/submissions"
+    STUDIO_MAX_UPLOAD_BYTES: int = 15 * 1024 * 1024
+    STUDIO_UPLOAD_RATE_LIMIT_PER_MIN: int = 10
+    STUDIO_R2_ACCOUNT: str = ""
+    STUDIO_R2_BUCKET: str = ""
+    STUDIO_R2_PUBLIC_URL: str = "https://models.sffwiki.org"
+    STUDIO_ADMIN_TOKEN: Optional[str] = None
     SFFWIKI_CACHE_TTL_SEC: int = 300
     STUDIO_APPEARANCE_LLM_ENABLED: bool = False
     STUDIO_APPEARANCE_LLM_MODEL: str = "gemini-2.5-flash-lite"
@@ -34,12 +44,22 @@ class StudioSettings(BaseSettings):
         "http://127.0.0.1:4178,http://localhost:4178"
     )
 
+    @model_validator(mode="after")
+    def check_r2(self):
+        if bool(self.STUDIO_R2_ACCOUNT) != bool(self.STUDIO_R2_BUCKET):
+            raise ValueError("Configure both STUDIO_R2_ACCOUNT and STUDIO_R2_BUCKET")
+        return self
+
     @property
     def cors_origins(self) -> list[str]:
         raw = self.STUDIO_CORS_ORIGINS.strip()
         if raw == "*":
             return ["*"]
         return [o.strip() for o in raw.split(",") if o.strip()]
+
+    @property
+    def submissions_dir(self) -> Path:
+        return (STUDIO_ROOT / Path(self.STUDIO_SUBMISSIONS_DIR).expanduser()).resolve()
 
     @property
     def db_path(self) -> Path:

@@ -6,15 +6,16 @@ import math
 import re
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, FiniteFloat, field_validator, model_validator
 
-CaseId = Literal["lp-p8", "formd-t1"]
+CaseId = Literal["lp-p8", "formd-t1", "ncase-m2-round"]
 SpineSlotMode = Literal[2.0, 2.25, 2.5, 2.75, 3.0, 3.25]
 PartCategory = Literal["mobo", "ram", "gpu", "psu", "cooler", "fan_top", "fan_rear"]
 GallerySort = Literal["latest", "popular"]
 
 _THUMBNAIL_RE = re.compile(r"^data:image/(webp|jpeg);base64,([A-Za-z0-9+/]+=*)$")
 MAX_THUMBNAIL_CHARS = 36_000
+CASE_MOUNT_INTERFACE = "case.chassis.v1"
 
 
 class SpineModeLimits(BaseModel):
@@ -59,7 +60,24 @@ class CaseAppearanceProfile(BaseModel):
     notes: Optional[str] = None
 
 
-class CaseSpec(BaseModel):
+class WikiLinkedModel(BaseModel):
+    wikiTitle: Optional[str] = None
+    wikiUrl: Optional[str] = None
+    glbUrl: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _require_document(self):
+        from .wiki_verifier import build_wiki_page_url
+
+        if self.glbUrl or getattr(self, "modelTier", None) == "glb":
+            if not (self.wikiTitle or "").strip():
+                raise ValueError("3D model requires a linked SFFWiki wikiTitle")
+        if self.wikiTitle and self.wikiUrl is None:
+            self.wikiUrl = build_wiki_page_url(self.wikiTitle)
+        return self
+
+
+class CaseSpec(WikiLinkedModel):
     id: str
     name: str
     brand: str
@@ -71,6 +89,9 @@ class CaseSpec(BaseModel):
     maxGpuSlots: float
     maxCoolerHeightMm: float
     supportedPsuFormFactors: list[str]
+    # Mechanical Datum Contract v2 — case-level interface and the PSU interfaces its sockets accept.
+    mountInterface: str = CASE_MOUNT_INTERFACE
+    supportedPsuInterfaces: list[str] = Field(default_factory=list)
     supportedCategories: list[PartCategory]
     defaultFinish: str
     finishes: list[CaseFinishSpec] = Field(default_factory=list)
@@ -82,10 +103,7 @@ class CaseSpec(BaseModel):
     defaultSpineSlot: Optional[SpineSlotMode] = None
     radSupportMm: list[int] = Field(default_factory=list)
     maxRadiatorStackMm: Optional[float] = None
-    glbUrl: Optional[str] = None
-    wikiTitle: Optional[str] = None
     wikiAliases: list[str] = Field(default_factory=list)
-    wikiUrl: Optional[str] = None
 
 
 class PartSpecs(BaseModel):
@@ -105,25 +123,44 @@ class PartSpecs(BaseModel):
     coolerStyle: Optional[str] = None
 
 
-class HardwarePartSpec(BaseModel):
+PSU_INTERFACE_BY_FORM_FACTOR = {
+    "SFX": "psu.sfx.v1", "SFX-L": "psu.sfx.v1", "ATX": "psu.atx.v1", "Flex ATX": "psu.flex_atx.v1",
+}
+MOUNT_INTERFACE_BY_CATEGORY = {
+    "mobo": "mobo.atx_family.v1", "ram": "dimm.ddr5.v1", "gpu": "pcie.x16.v1",
+    "cooler": "cooler.cpu.v1", "fan_top": "fan.120.v1", "fan_rear": "fan.120.v1",
+}
+
+
+def derive_mount_interface(category: str, form_factor: Optional[str] = None) -> Optional[str]:
+    """Default v2 mountInterface for a part (PSUs depend on their form factor; unknown → SFX like the legacy default)."""
+    if category == "psu":
+        return PSU_INTERFACE_BY_FORM_FACTOR.get(form_factor or "SFX", "psu.sfx.v1")
+    return MOUNT_INTERFACE_BY_CATEGORY.get(category)
+
+
+class HardwarePartSpec(WikiLinkedModel):
     id: str
     category: PartCategory
     brand: str
     name: str
     subtitle: str
     modelTier: Literal["glb", "parametric"]
-    source: Literal["seed", "sffwiki"] = "seed"
+    source: Literal["seed", "sffwiki", "community"] = "seed"
     socketId: str
     specs: PartSpecs = Field(default_factory=PartSpecs)
     accentColor: Optional[str] = None
-    wikiTitle: Optional[str] = None
     wikiAliases: list[str] = Field(default_factory=list)
-    wikiUrl: Optional[str] = None
-    glbUrl: Optional[str] = None
-    glbTransform: Optional[dict[str, Any]] = None
+    # Mechanical Datum Contract v2: GLBs carry `mate_primary` at their local origin, so no per-part transform exists.
+    mountInterface: Optional[str] = None
     radiatorGlbUrl: Optional[str] = None
-    radiatorGlbTransform: Optional[dict[str, Any]] = None
     defaultLed: Optional[LedProfileSpec] = None
+
+    @model_validator(mode="after")
+    def _fill_mount_interface(self):
+        if not self.mountInterface:
+            self.mountInterface = derive_mount_interface(self.category, self.specs.formFactor)
+        return self
 
 
 class AssetLookupResponse(BaseModel):
@@ -312,3 +349,132 @@ class BuildLikeResponse(BaseModel):
     id: str
     likes: int
     alreadyLiked: bool = False
+
+
+AssetCategory = Literal["case", "aio", PartCategory]
+SubmissionStatus = Literal["pending", "approved", "rejected"]
+Vector = tuple[FiniteFloat, FiniteFloat, FiniteFloat]
+
+
+class GlbValidationCheck(BaseModel):
+    id: str
+    label: str
+    severity: Literal["pass", "warn", "fail", "info"]
+    detail: str
+
+
+class GlbValidationMetrics(BaseModel):
+    fileName: str
+    fileBytes: int
+    triangles: int
+    meshes: int
+    materialCount: int
+    textureCount: int
+    standardMaterialCount: int
+    materialNames: list[str]
+    materialIssues: list[str]
+    dimensionsMm: Vector
+    bboxMinMm: Vector
+    bboxMaxMm: Vector
+    detectedNodes: list[str]
+    hasNegativeScale: bool
+    nonUnitScaleNodes: int
+
+
+class GlbValidationResult(BaseModel):
+    category: AssetCategory
+    verdict: Literal["pass", "warn", "fail"]
+    eligibleForSubmission: bool
+    metrics: GlbValidationMetrics
+    checks: list[GlbValidationCheck]
+
+
+class WikiPageVerification(BaseModel):
+    exists: bool
+    source: str
+    wikiTitle: str
+    wikiUrl: Optional[str] = None
+    createUrl: Optional[str] = None
+    reason: Optional[str] = None
+    matchedKind: Optional[Literal["case", "part"]] = None
+    matchedId: Optional[str] = None
+    hasExistingModel: bool = False
+    specs: dict[str, Any] = Field(default_factory=dict)
+
+
+class WikiSearchItem(BaseModel):
+    wikiTitle: str
+    wikiUrl: str
+    category: Optional[AssetCategory] = None
+    kind: Literal["case", "part", "page"]
+    matchedId: Optional[str] = None
+    brand: str = ""
+    hasExistingModel: bool = False
+    specs: dict[str, Any] = Field(default_factory=dict)
+    source: str
+
+
+class WikiSearchResponse(BaseModel):
+    items: list[WikiSearchItem]
+
+
+class WikiModelAuditItem(BaseModel):
+    id: str
+    kind: Literal["case", "part"]
+    wikiTitle: Optional[str]
+    wikiUrl: Optional[str]
+    valid: bool
+
+
+class WikiModelAuditResponse(BaseModel):
+    totalModels: int
+    validModels: int
+    missingWikiCount: int
+    allLinked: bool
+    items: list[WikiModelAuditItem]
+
+
+class SubmissionReview(BaseModel):
+    reviewNote: str = Field(default="", max_length=1000, validation_alias=AliasChoices("reviewNote", "note"))
+
+
+class ModelSubmission(BaseModel):
+    id: str
+    status: SubmissionStatus = "pending"
+    createdAt: str
+    reviewedAt: Optional[str] = None
+    reviewNote: str = ""
+    publishedGlbUrl: Optional[str] = None
+    sha256: str
+    fileName: str
+    fileSizeBytes: int
+    category: AssetCategory
+    wikiTitle: str
+    wikiUrl: str
+    partId: Optional[str] = None
+    author: str = Field(default="", max_length=80)
+    note: str = Field(default="", max_length=2000)
+    license: str = Field(default="CC-BY-4.0", max_length=80)
+    previewThumbnail: Optional[str] = Field(default=None, max_length=350100)
+    suggestedRotDeg: Optional[Vector] = None
+    suggestedOffsetMm: Optional[Vector] = None
+    validation: GlbValidationResult
+
+    @field_validator("previewThumbnail")
+    @classmethod
+    def _thumbnail(cls, value):
+        if value and value.startswith("data:image/webp;base64,"):
+            if len(value) > 350100 or not _THUMBNAIL_RE.fullmatch(value):
+                raise ValueError("invalid preview")
+            raw = base64.b64decode(value.split(",", 1)[1], validate=True)
+            if raw[:4] != b"RIFF" or raw[8:12] != b"WEBP" or len(raw) > 262144:
+                raise ValueError("invalid WebP")
+            return value
+        return SavedBuildPayload._validate_thumbnail(value)
+
+
+class SubmissionListResponse(BaseModel):
+    items: list[ModelSubmission]
+    total: int
+    limit: int
+    offset: int

@@ -1,29 +1,22 @@
+import { cases as seedCases, parts as seedParts } from '../backend/data/sffwiki_seed.json';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
   Box,
   Camera,
-  CheckCircle2,
   Copy,
   Cpu,
-  Download,
   ExternalLink,
   Eye,
   EyeOff,
-  Image,
-  Info,
   Layers,
   LayoutGrid,
   Lock,
-  Palette,
   RotateCcw,
   Save,
-  Search,
   Sliders,
   Sparkles,
   Sun,
   Unlock,
-  Wind,
   Wrench,
   X,
 } from 'lucide-react';
@@ -46,18 +39,9 @@ import {
 import {
   CATEGORY_LABELS,
   HARDWARE_CATALOG,
-  evaluateCompatibility,
 } from './engine/hardwareCatalog';
-import { PART_FINISH_OVERRIDES } from './engine/proceduralHardware';
-import {
-  exportSnapshotBlob,
-  resolveSnapshotDimensions,
-  triggerBlobDownload,
-} from './engine/buildCard';
 import { CABLE_STYLES } from './engine/powerCables';
 import { isAioCooler } from './engine/aioBuilder';
-import { analyzeAirflow } from './engine/airflowAnalyzer';
-import type { GpuOsProfile } from './engine/gpuProfile';
 import {
   isLikelyMobileViewport,
   isSafeHttpUrl,
@@ -68,102 +52,66 @@ import { StudioEngine } from './engine/StudioEngine';
 import {
   type RemoteCaseSpec,
   type SavedBuildRecord,
-  evaluateCompatibilityRemote,
   fetchCatalog,
   loadBuild,
   saveBuild,
 } from './api/studioApi';
 import { SaveBuildModal, type SaveBuildDraft } from './components/SaveBuildModal';
 import { BuildGalleryModal } from './components/BuildGalleryModal';
+import { SearchableSelect } from './components/SearchableSelect';
 import { ModelSandboxModal } from './components/ModelSandboxModal';
-import type { GlbValidationReport } from './engine/glbValidator';
+import { type GlbValidationReport } from './engine/glbValidator';
 import type {
-  AirflowConfig,
   BuildSelection,
   CableStyleId,
   CameraAngleId,
   CaseFinishId,
   CaseId,
   CasePartInfo,
-  CompatibilityNotice,
   FocalLengthMm,
   HardwareCatalogItem,
   PartCategory,
-  PartFinishId,
-  PathtraceGpuMode,
   QualityTier,
   SceneMetrics,
-  SnapshotAspect,
-  SnapshotOptions,
-  SnapshotProgress,
-  SnapshotQualityMode,
-  SnapshotResolution,
   StudioConfig,
   StudioPresetId,
-  ViewMode,
 } from './engine/types';
 
 const FOCAL_LENGTHS: FocalLengthMm[] = [35, 50, 85, 135];
-const DEFAULT_DISCLAIMER =
-  '※ SFFWiki DB 스펙 수치 기반 참고용 안내이며, 1~2mm 실물 제조 공차나 케이블 굽힘 간섭을 보장하지 않습니다.';
 
-const SNAPSHOT_QUALITY_LABELS: Record<SnapshotQualityMode, string> = {
-  fast: '빠름',
-  studio: '스튜디오',
-  ultra: '울트라',
-  pathtrace: '실사 PT',
-};
-
-const PART_FINISH_META: Array<{ id: PartFinishId; label: string; swatch: string }> = [
-  { id: 'default', label: '기본', swatch: '#475569' },
-  { id: 'matte-black', label: '블랙', swatch: '#1a1d22' },
-  { id: 'arctic-white', label: '화이트', swatch: '#e6e9ee' },
-  { id: 'anodized-silver', label: '실버', swatch: '#b8bfca' },
-  { id: 'copper-edition', label: '코퍼', swatch: '#b8683c' },
-];
-
-const PART_COLOR_TARGETS: Array<{ id: 'cooler' | 'gpu' | 'psu' | 'fan_top' | 'all'; label: string }> = [
-  { id: 'cooler', label: '쿨러' },
-  { id: 'gpu', label: 'GPU' },
-  { id: 'psu', label: '파워' },
-  { id: 'fan_top', label: '팬' },
-  { id: 'all', label: '전체' },
-];
+function retainModeledParts(
+  selection: BuildSelection,
+  catalog: HardwareCatalogItem[],
+  fallback?: BuildSelection
+): BuildSelection {
+  const next = { ...selection };
+  for (const category of Object.keys(next) as PartCategory[]) {
+    const id = next[category];
+    if (id && !catalog.some((item) => item.id === id && item.category === category && item.glbUrl)) {
+      next[category] = fallback?.[category] ?? null;
+    }
+  }
+  return next;
+}
 
 export default function App() {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<StudioEngine | null>(null);
-  const captureAbortRef = useRef<AbortController | null>(null);
-  const initialUrlRef = useRef(parseInitialStateFromUrl(window.location.search));
-  const compatReqSeqRef = useRef(0);
+  const initialSearch = useRef(window.location.search);
+  const initialUrlRef = useRef(parseInitialStateFromUrl(initialSearch.current));
   const loadSeqRef = useRef(0);
 
   const [config, setConfig] = useState<StudioConfig>(initialUrlRef.current.config);
   const [selection, setSelection] = useState<BuildSelection>(initialUrlRef.current.selection);
-  const [airflow, setAirflow] = useState<AirflowConfig>(initialUrlRef.current.airflow);
-  const [snapshotOpts, setSnapshotOpts] = useState<SnapshotOptions>({
-    resolution: 'fhd',
-    aspect: '16:9',
-    transparentBg: false,
-    includeBuildCard: true,
-    qualityMode: 'studio',
-    enableDof: false,
-    enableOpticalBloom: true,
-    pathtraceSamples: 48,
-    pathtraceGpuMode: 'balanced',
-  });
-  const [gpuProfile, setGpuProfile] = useState<GpuOsProfile | null>(null);
-
   const [catalogParts, setCatalogParts] = useState<HardwareCatalogItem[]>(HARDWARE_CATALOG);
+  const sandboxParts = useMemo(() => catalogParts.map(part => {
+    if (part.wikiTitle) return part;
+    const seed = seedParts.find(item => item.id === part.id);
+    return seed ? { ...part, wikiTitle: seed.wikiTitle } : part;
+  }), [catalogParts]);
   const [remoteCases, setRemoteCases] = useState<RemoteCaseSpec[] | null>(null);
   const [apiConnected, setApiConnected] = useState(false);
   const [catalogSource, setCatalogSource] = useState<'seed' | 'sffwiki+seed'>('seed');
-  const [partSearch, setPartSearch] = useState('');
-  const [colorTarget, setColorTarget] = useState<'cooler' | 'gpu' | 'psu' | 'fan_top' | 'all'>('cooler');
-
-  const [remoteNotices, setRemoteNotices] = useState<CompatibilityNotice[] | null>(null);
-  const [disclaimer, setDisclaimer] = useState(DEFAULT_DISCLAIMER);
-
   const [savingBuild, setSavingBuild] = useState(false);
   const [saveModalOpen, setSaveModalOpen] = useState(false);
   const [savePreviewThumb, setSavePreviewThumb] = useState<string | null>(null);
@@ -174,7 +122,6 @@ export default function App() {
   const [sandboxRotDeg, setSandboxRotDeg] = useState<[number, number, number]>([0, 0, 0]);
   const [sandboxOffsetMm, setSandboxOffsetMm] = useState<[number, number, number]>([0, 0, 0]);
   const sandboxReportRef = useRef<GlbValidationReport | null>(null);
-  const capturingRef = useRef(false);
   const unmountedRef = useRef(false);
   const [mobileDrawer, setMobileDrawer] = useState<'none' | 'parts' | 'studio'>('none');
   const [savedBuildId, setSavedBuildId] = useState<string | null>(initialUrlRef.current.buildId);
@@ -188,8 +135,6 @@ export default function App() {
   const [hwLoadingCount, setHwLoadingCount] = useState(0);
   const [contextLost, setContextLost] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [capturing, setCapturing] = useState(false);
-  const [captureProgress, setCaptureProgress] = useState<SnapshotProgress | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -205,23 +150,26 @@ export default function App() {
     [catalogParts, selection.cooler]
   );
   const isAioSelected = isAioCooler(selectedCoolerItem);
-  const airflowAnalysis = useMemo(
-    () => analyzeAirflow(selection, airflow, config.caseId),
-    [selection, airflow, config.caseId, apiConnected, catalogParts]
-  );
   const activeRemoteCase = useMemo(
     () => remoteCases?.find((c) => c.id === config.caseId) ?? null,
     [remoteCases, config.caseId]
   );
+  const caseOptions = useMemo(() => Object.values(CASE_REGISTRY).flatMap((def) => {
+    const remote = remoteCases?.find((item) => item.id === def.id);
+    const seed = seedCases.find((item) => item.id === def.id);
+    if (!(remote?.glbUrl ?? def.glbUrl)) return [];
+    return [{
+      value: def.id,
+      label: remote?.name ?? def.name,
+      brand: remote?.brand ?? seed?.brand,
+      subtitle: remote?.subtitle || seed?.subtitle,
+    }];
+  }), [remoteCases]);
+  const activeCaseWikiUrl = activeRemoteCase?.wikiUrl;
+  const modeledParts = useMemo(() => catalogParts.filter((item) => Boolean(item.glbUrl)), [catalogParts]);
   const spineModes = getCaseSpineModes(config.caseId);
   const activeSpineLimits = getCaseSpineLimits(config.caseId, config.spineSlotMode);
   const activeSpineSlot = spineModes.length ? activeSpineLimits.mode : undefined;
-
-  const localNotices = useMemo(
-    () => evaluateCompatibility(selection, config.caseId, activeSpineSlot ?? config.spineSlotMode),
-    [selection, config.caseId, activeSpineSlot, config.spineSlotMode, activeRemoteCase]
-  );
-  const notices = remoteNotices ?? localNotices;
 
   // Boot 3D engine + fetch remote catalog + optionally restore shared `?build=<id>`
   useEffect(() => {
@@ -261,60 +209,36 @@ export default function App() {
       },
     });
     engineRef.current = engine;
-    const detectedProfile = engine.getGpuProfile();
-    setGpuProfile(detectedProfile);
     // Sync hardware-recommended qualityTier to BOTH React state AND StudioEngine unless URL explicitly set ?tier= (H1 + L4)
     if (!init.hasExplicitTier) {
       const targetTier = isLikelyMobileViewport()
         ? 'mobile'
-        : detectedProfile.recommendedQualityTier;
+        : engine.getGpuProfile().recommendedQualityTier;
       if (targetTier !== init.config.qualityTier) {
         engine.updateConfig({ qualityTier: targetTier });
         setConfig((prev) => ({ ...prev, qualityTier: targetTier }));
       }
     }
-    if (detectedProfile.isConfirmedSoftwareRenderer) {
-      setSnapshotOpts((prev) =>
-        prev.qualityMode === 'pathtrace' ? { ...prev, qualityMode: 'studio' } : prev
-      );
-    }
 
     const bootstrap = async () => {
       // 1. Fetch live SFFWiki / seed catalog in parallel
-      const catPromise = fetchCatalog()
-        .then((cat) => {
-          if (cancelled) return null;
-          for (const rc of cat.cases) {
-            setRuntimeCaseAppearance(rc.id, rc.finishes, rc.fixedParts);
-            setRuntimeCaseSpineModes(rc.id, rc.spineModes, rc.defaultSpineSlot);
-          }
-          engine.refreshCaseAppearance();
-          setCatalogParts(cat.parts);
-          setRemoteCases(cat.cases);
-          setCatalogSource(cat.source);
-          setApiConnected(true);
-          engine.setCatalog(cat.parts);
-          return cat;
-        })
-        .catch(() => {
-          if (!cancelled) setApiConnected(false);
-          return null;
-        });
+      const catPromise = refreshCatalog(() => cancelled);
 
-      // 2. If `?build=<id>` is present, restore the exact shared build from backend
+      // 2. If `?build=<id>` is present, restore the shared build from the backend
       if (init.buildId) {
         try {
-          const [, rec] = await Promise.all([catPromise, loadBuild(init.buildId, true)]);
+          const [catalog, rec] = await Promise.all([catPromise, loadBuild(init.buildId, true)]);
           if (cancelled) return;
           await applySavedBuildRecord(engine, rec, {
             isCancelled: () => cancelled,
+            catalog: catalog?.parts,
             preserveMobileTier: isLikelyMobileViewport(),
           });
           return;
         } catch (err) {
           if (!cancelled) {
             // Reset any partially mutated config before falling back to the default scene
-            engine.updateConfig({ ...DEFAULT_STUDIO_CONFIG, caseId: undefined });
+            engine.updateConfig({ ...DEFAULT_STUDIO_CONFIG, viewMode: 'assemble', caseId: undefined });
             setConfig(init.config);
             const msg = err instanceof Error ? err.message : String(err);
             showToast(`빌드 #${init.buildId} 로드 실패 (${msg}) · 기본 구성 사용`);
@@ -322,10 +246,21 @@ export default function App() {
         }
       }
 
-      // 3. Default startup path (supports `?case=`, `?spine=`, `?angle=`, `?open=1`, `?mode=airflow`)
+      // 3. Default startup path (supports `?case=`, `?spine=`, `?angle=`, `?open=1`)
+      const params = new URLSearchParams(initialSearch.current);
+      let initialSelection = init.selection;
+      if (params.has('part') || params.has('cooler')) {
+        const catalog = await catPromise;
+        if (cancelled) return;
+        if (catalog) {
+          initialSelection = parseInitialStateFromUrl(
+            initialSearch.current, isLikelyMobileViewport, catalog.parts
+          ).selection;
+          setSelection(initialSelection);
+        }
+      }
       if (cancelled) return;
-      engine.setBuildSelection(init.selection);
-      engine.setAirflowConfig(init.airflow);
+      engine.setBuildSelection(initialSelection);
       try {
         await engine.loadCaseById(init.config.caseId);
       } catch {
@@ -347,7 +282,6 @@ export default function App() {
     return () => {
       cancelled = true;
       unmountedRef.current = true;
-      captureAbortRef.current?.abort();
       engine.clearSandboxPreview(false);
       sandboxReportRef.current?.dispose(engine.getSandboxProtectedTextures());
       sandboxReportRef.current = null;
@@ -357,37 +291,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (capturing || activeSpineSlot === undefined || activeSpineSlot === config.spineSlotMode) return;
+    if (activeSpineSlot === undefined || activeSpineSlot === config.spineSlotMode) return;
     setConfig((prev) => ({ ...prev, spineSlotMode: activeSpineSlot }));
     engineRef.current?.setSpineSlotMode(activeSpineSlot);
-  }, [activeSpineSlot, capturing, config.spineSlotMode]);
-
-  // Debounced remote compatibility check when API is online
-  useEffect(() => {
-    if (!apiConnected) {
-      setRemoteNotices(null);
-      setDisclaimer(DEFAULT_DISCLAIMER);
-      return;
-    }
-    const seq = ++compatReqSeqRef.current;
-    const timer = window.setTimeout(() => {
-      void evaluateCompatibilityRemote({
-        caseId: config.caseId,
-        spineSlotMode: activeSpineSlot,
-        selection,
-      })
-        .then((res) => {
-          if (compatReqSeqRef.current !== seq) return;
-          setRemoteNotices(res.notices);
-          setDisclaimer(res.disclaimer || DEFAULT_DISCLAIMER);
-        })
-        .catch(() => {
-          if (compatReqSeqRef.current !== seq) return;
-          setRemoteNotices(null);
-        });
-    }, 100);
-    return () => window.clearTimeout(timer);
-  }, [apiConnected, config.caseId, activeRemoteCase, activeSpineSlot, selection]);
+  }, [activeSpineSlot, config.spineSlotMode]);
 
   const patchConfig = (patch: Partial<StudioConfig>) => {
     setConfig((prev) => ({ ...prev, ...patch }));
@@ -396,21 +303,21 @@ export default function App() {
 
   const handleCaseSwitch = async (nextCaseId: CaseId) => {
     const engine = engineRef.current;
-    if (!engine || capturing || nextCaseId === config.caseId) return;
+    if (!engine || nextCaseId === config.caseId) return;
 
     const localDef = getCaseDefinition(nextCaseId);
     const remoteMeta = remoteCases?.find((c) => c.id === nextCaseId);
     const nextFinish = (remoteMeta?.defaultFinish ?? localDef.defaultFinish) as CaseFinishId;
-    const nextSelection: BuildSelection = {
-      ...localDef.defaultSelection,
-      ...(remoteMeta?.defaultSelection ?? {}),
-    };
+    const nextSelection = retainModeledParts(
+      { ...localDef.defaultSelection, ...remoteMeta?.defaultSelection },
+      catalogParts,
+      retainModeledParts(localDef.defaultSelection, catalogParts)
+    );
     const nextSpine = getCaseDefaultSpineMode(nextCaseId) ?? 3.0;
 
     const seq = ++loadSeqRef.current;
     const prevConfig = config;
     const prevSelection = selection;
-    const prevAirflow = airflow;
 
     setLoading(true);
     setError(null);
@@ -418,15 +325,6 @@ export default function App() {
     setSavedBuildId(null);
     setShareUrl(null);
     setSelection(nextSelection);
-    const resetAirflow: AirflowConfig = {
-      top: 'exhaust',
-      rear: 'exhaust',
-      showArrows: false,
-      showParticles: false,
-      fanRpm: 1200,
-    };
-    setAirflow(resetAirflow);
-
     const nextConfig: StudioConfig = {
       ...config,
       caseId: nextCaseId,
@@ -436,13 +334,12 @@ export default function App() {
       sidePanelOpen: false,
       explodeAmount: 0,
       caseOpacity: 1.0,
-      viewMode: 'studio',
+      viewMode: 'assemble',
     };
     setConfig(nextConfig);
 
     try {
       engine.updateConfig({ ...nextConfig, caseId: undefined });
-      engine.setAirflowConfig(resetAirflow);
       engine.setBuildSelection(nextSelection);
       await engine.loadCaseById(nextCaseId);
       if (seq !== loadSeqRef.current) return;
@@ -451,9 +348,7 @@ export default function App() {
       if (seq !== loadSeqRef.current) return;
       setConfig(prevConfig);
       setSelection(prevSelection);
-      setAirflow(prevAirflow);
       engine.updateConfig({ ...prevConfig, caseId: undefined });
-      engine.setAirflowConfig(prevAirflow);
       engine.setBuildSelection(prevSelection);
       const msg = err instanceof Error ? err.message : String(err);
       setError(`케이스 전환 실패: ${msg}`);
@@ -476,30 +371,7 @@ export default function App() {
     engineRef.current?.setBuildSelection(next);
   };
 
-  const applyPartFinish = (finishId: PartFinishId) => {
-    const nextFinishes: Partial<Record<PartCategory, PartFinishId>> = {
-      ...config.partFinishes,
-    };
-    if (colorTarget === 'all') {
-      (['mobo', 'ram', 'gpu', 'psu', 'cooler', 'fan_top', 'fan_rear'] as PartCategory[]).forEach(
-        (cat) => {
-          nextFinishes[cat] = finishId;
-        }
-      );
-    } else {
-      nextFinishes[colorTarget] = finishId;
-    }
-    patchConfig({ partFinishes: nextFinishes });
-  };
-
-  const updateAirflow = (patch: Partial<AirflowConfig>) => {
-    const next = { ...airflow, ...patch };
-    setAirflow(next);
-    engineRef.current?.setAirflowConfig(next);
-  };
-
-  const handleViewMode = (mode: ViewMode) => {
-    if (capturing) return;
+  const handleViewMode = (mode: 'assemble' | 'explode') => {
     if (mode === 'assemble') {
       patchConfig({
         viewMode: mode,
@@ -507,26 +379,7 @@ export default function App() {
         caseOpacity: 1.0,
         explodeAmount: 0,
       });
-      updateAirflow({ showArrows: false, showParticles: false });
       engineRef.current?.setCameraAngle('interior', true);
-    } else if (mode === 'studio') {
-      patchConfig({
-        viewMode: mode,
-        sidePanelOpen: false,
-        caseOpacity: 1.0,
-        explodeAmount: 0,
-      });
-      updateAirflow({ showArrows: false, showParticles: false });
-      engineRef.current?.setCameraAngle('hero', true);
-    } else if (mode === 'airflow') {
-      patchConfig({
-        viewMode: mode,
-        sidePanelOpen: false,
-        caseOpacity: 0.36,
-        explodeAmount: 0,
-      });
-      updateAirflow({ showArrows: true, showParticles: true });
-      engineRef.current?.setCameraAngle('side-window', true);
     } else if (mode === 'explode') {
       patchConfig({
         viewMode: mode,
@@ -534,7 +387,6 @@ export default function App() {
         caseOpacity: 1.0,
         explodeAmount: 0.85,
       });
-      updateAirflow({ showArrows: false, showParticles: false });
       engineRef.current?.setCameraAngle('hero', true);
     }
   };
@@ -542,7 +394,7 @@ export default function App() {
   const applySavedBuildRecord = async (
     engine: StudioEngine,
     rec: SavedBuildRecord,
-    opts?: { isCancelled?: () => boolean; preserveMobileTier?: boolean }
+    opts?: { isCancelled?: () => boolean; preserveMobileTier?: boolean; catalog?: HardwareCatalogItem[] }
   ) => {
     const seq = ++loadSeqRef.current;
     const p = rec.payload;
@@ -550,25 +402,17 @@ export default function App() {
     const requestedSpine = p.spineSlotMode ?? getCaseDefaultSpineMode(p.caseId) ?? 3.0;
     const restoredConfig: StudioConfig = {
       ...DEFAULT_STUDIO_CONFIG,
+      viewMode: 'assemble',
       ...sanitizeRestoredStudioConfig(p.studioConfig as unknown as Record<string, unknown>, p.caseId),
       caseId: p.caseId,
       spineSlotMode: getCaseSpineLimits(p.caseId, requestedSpine).mode,
       partFinishes: p.partFinishes ?? {},
       ...(opts?.preserveMobileTier ? { qualityTier: 'mobile' as QualityTier } : {}),
     };
-    const restoredSelection: BuildSelection = {
-      ...nextCaseDef.defaultSelection,
-      ...p.selection,
-    };
-    const rawRpm = Number(p.airflow?.fanRpm);
-    const restoredAirflow: AirflowConfig = {
-      top: p.airflow?.top === 'intake' ? 'intake' : 'exhaust',
-      rear: p.airflow?.rear === 'intake' ? 'intake' : 'exhaust',
-      showArrows: Boolean(p.airflow?.showArrows),
-      showParticles: Boolean(p.airflow?.showParticles),
-      fanRpm: Number.isFinite(rawRpm) ? Math.max(600, Math.min(2400, Math.round(rawRpm))) : 1200,
-    };
-
+    const restoredSelection = retainModeledParts(
+      { ...nextCaseDef.defaultSelection, ...p.selection },
+      opts?.catalog ?? catalogParts
+    );
     setLoading(true);
     setError(null);
     try {
@@ -577,7 +421,6 @@ export default function App() {
         caseId: undefined,
       });
       engine.setBuildSelection(restoredSelection);
-      engine.setAirflowConfig(restoredAirflow);
       await engine.loadCaseById(p.caseId);
       if (opts?.isCancelled?.() || seq !== loadSeqRef.current) return;
 
@@ -585,7 +428,6 @@ export default function App() {
       window.history.replaceState(null, '', `?build=${encodeURIComponent(rec.id)}`);
       setConfig(restoredConfig);
       setSelection(restoredSelection);
-      setAirflow(restoredAirflow);
       setSavedBuildId(rec.id);
       setShareUrl(nextUrl);
 
@@ -613,14 +455,14 @@ export default function App() {
 
   const handleOpenSaveModal = () => {
     const engine = engineRef.current;
-    if (!engine || savingBuild || capturing || !apiConnected) return;
+    if (!engine || savingBuild || !apiConnected) return;
     setSavePreviewThumb(engine.captureThumbnailDataUrl(320, 180));
     setSaveModalOpen(true);
   };
 
   const handleSubmitSaveBuild = async (draft: SaveBuildDraft) => {
     const engine = engineRef.current;
-    if (!engine || savingBuild || capturing) return;
+    if (!engine || savingBuild) return;
 
     setSavingBuild(true);
     try {
@@ -635,7 +477,13 @@ export default function App() {
         selection,
         partFinishes: config.partFinishes,
         studioConfig: config,
-        airflow,
+        airflow: {
+          top: 'exhaust',
+          rear: 'exhaust',
+          showArrows: false,
+          showParticles: false,
+          fanRpm: 1200,
+        },
         cameraPose: engine.getCameraPose(),
       });
       const url = `${window.location.origin}${window.location.pathname}?build=${encodeURIComponent(rec.id)}`;
@@ -667,7 +515,7 @@ export default function App() {
 
   const handleLoadFromGallery = async (buildId: string) => {
     const engine = engineRef.current;
-    if (!engine || capturing || savingBuild) return;
+    if (!engine || savingBuild) return;
     try {
       const rec = await loadBuild(buildId, true);
       await applySavedBuildRecord(engine, rec, {
@@ -700,65 +548,30 @@ export default function App() {
     }
   };
 
-  const handleCapture = async (override?: Partial<SnapshotOptions>) => {
-    const engine = engineRef.current;
-    if (!engine || capturing) return;
-
-    const opts: SnapshotOptions = { ...snapshotOpts, ...override };
-    const { width, height } = resolveSnapshotDimensions(opts.resolution, opts.aspect);
-    const abortCtrl = new AbortController();
-    captureAbortRef.current = abortCtrl;
-
-    capturingRef.current = true;
-    setCapturing(true);
-    setCaptureProgress({
-      phase: 'preparing',
-      percent: 0,
-      detail: '시점 고정 · 고품질 스튜디오 렌더링 준비 중...',
-    });
-
+  const refreshCatalog = async (cancelled = () => false) => {
     try {
-      const rawCanvas = await engine.captureStudioSnapshotAsync(
-        width,
-        height,
-        opts,
-        (prog) => setCaptureProgress(prog),
-        abortCtrl.signal
-      );
-      const blob = await exportSnapshotBlob(rawCanvas, opts, {
-        caseName: activeRemoteCase?.name ?? activeCaseDef.name,
-        caseFinish: config.caseFinish,
-        selection,
-        notices,
-        spineSlotMode: activeSpineSlot,
-        shareUrl: shareUrl ?? undefined,
-      });
-      const tag = opts.includeBuildCard ? 'build-card' : 'snapshot';
-      const filename = `sffwiki-${config.caseId}-${tag}-${opts.qualityMode}-${opts.resolution}.png`;
-      triggerBlobDownload(blob, filename);
-      showToast(`${filename} (${width}×${height}) 저장 완료`);
-    } catch (err) {
-      const isAbort = err instanceof DOMException && err.name === 'AbortError';
-      const msg = err instanceof Error ? err.message : String(err);
-      showToast(
-        isAbort || msg.includes('취소')
-          ? '스냅샷 촬영을 취소했습니다.'
-          : `스냅샷 오류: ${msg}`
-      );
-    } finally {
-      captureAbortRef.current = null;
-      capturingRef.current = false;
-      setCapturing(false);
-      setCaptureProgress(null);
+      const cat = await fetchCatalog();
+      if (cancelled()) return null;
+      for (const rc of cat.cases) {
+        setRuntimeCaseAppearance(rc.id, rc.finishes, rc.fixedParts);
+        setRuntimeCaseSpineModes(rc.id, rc.spineModes, rc.defaultSpineSlot);
+      }
+      engineRef.current?.refreshCaseAppearance();
+      setCatalogParts(cat.parts);
+      setRemoteCases(cat.cases);
+      setCatalogSource(cat.source);
+      setApiConnected(true);
+      engineRef.current?.setCatalog(cat.parts);
+      engineRef.current?.setCommunityCases(cat.cases);
+      return cat;
+    } catch {
+      if (!cancelled()) setApiConnected(false);
+      return null;
     }
   };
 
-  const cancelCapture = () => {
-    captureAbortRef.current?.abort();
-  };
-
   const handleSandboxReportChange = (next: GlbValidationReport | null) => {
-    if (unmountedRef.current || capturingRef.current) {
+    if (unmountedRef.current) {
       next?.dispose();
       return;
     }
@@ -776,18 +589,8 @@ export default function App() {
     const engine = engineRef.current;
     const report = sandboxReportRef.current;
     if (!engine || !report) return;
-    // Map spec-standard +Y growth models directly onto socket orientation (e.g. CPU cooler +Y -> socket -X)
-    const defaultRot: [number, number, number] =
-      partCategory === 'cooler'
-        ? [0, 0, 90]
-        : partCategory === 'fan_rear'
-          ? [90, 0, 0]
-          : [0, 0, 0];
-    const nextRot: [number, number, number] =
-      sandboxRotDeg[0] === 0 && sandboxRotDeg[1] === 0 && sandboxRotDeg[2] === 0
-        ? defaultRot
-        : sandboxRotDeg;
-    setSandboxRotDeg(nextRot);
+    // Datum v2: a conforming GLB's origin is its mate_primary, so the neutral mount needs no rotation.
+    const nextRot: [number, number, number] = sandboxRotDeg;
     const ok = engine.mountSandboxPreviewPart(partCategory, report.sceneRoot, {
       rotDeg: nextRot,
       offsetMm: sandboxOffsetMm,
@@ -829,14 +632,9 @@ export default function App() {
     engineRef.current?.updateSandboxPreviewTransform(z, z);
   };
 
-  const query = partSearch.trim().toLowerCase();
   const visibleCategories = activeCaseDef.supportedCategories;
-  const activeFinishValue: PartFinishId =
-    colorTarget === 'all'
-      ? config.partFinishes.cooler ?? 'default'
-      : config.partFinishes[colorTarget] ?? 'default';
 
-  const loadingFilename = config.caseId === 'formd-t1' ? 'T1.glb' : 'LP-P8.glb';
+  const loadingFilename = activeCaseDef.glbUrl.split('/').pop();
 
   return (
     <div className="studio-shell">
@@ -886,15 +684,14 @@ export default function App() {
           </a>
           <button
             className={`top-btn ${sandboxPreviewActive ? 'locked' : ''}`}
-            disabled={capturing}
             title="커뮤니티 3D 모델(.glb) 자동 검수 및 케이스 임시 장착 샌드박스"
             onClick={() => setSandboxOpen(true)}
           >
-            <Box size={14} /> <span>3D 검수</span>
+            <Box size={14} /> <span>3D 모델 올리기</span>
           </button>
           <button
             className="top-btn"
-            disabled={capturing || !apiConnected}
+            disabled={!apiConnected}
             title={
               apiConnected
                 ? '저장된 커뮤니티 빌드 갤러리 열기'
@@ -915,7 +712,7 @@ export default function App() {
           )}
           <button
             className="top-btn"
-            disabled={capturing || loading || savingBuild || !apiConnected}
+            disabled={loading || savingBuild || !apiConnected}
             title={
               apiConnected
                 ? '현재 부품 구성과 스튜디오 설정을 서버에 저장하고 갤러리·링크로 공유합니다'
@@ -927,26 +724,11 @@ export default function App() {
           </button>
           <button
             className={`top-btn hide-mobile ${config.cameraLocked ? 'locked' : ''}`}
-            disabled={capturing}
             title="카메라 시점 고정/해제"
             onClick={() => patchConfig({ cameraLocked: !config.cameraLocked })}
           >
             {config.cameraLocked ? <Lock size={14} /> : <Unlock size={14} />}
             <span>{config.cameraLocked ? '시점 고정됨' : '시점 고정'}</span>
-          </button>
-          <button
-            className="top-btn hide-mobile"
-            disabled={capturing || loading || hwLoadingCount > 0}
-            onClick={() => void handleCapture({ includeBuildCard: false })}
-          >
-            <Camera size={14} /> <span>스냅샷</span>
-          </button>
-          <button
-            className="top-btn primary"
-            disabled={capturing || loading || hwLoadingCount > 0}
-            onClick={() => void handleCapture({ includeBuildCard: true })}
-          >
-            <Image size={14} /> <span>빌드 카드</span>
           </button>
         </div>
       </header>
@@ -960,10 +742,10 @@ export default function App() {
           />
         )}
 
-        {/* LEFT PANEL: Case Switcher, Spine Mode, Hardware Config & Compatibility */}
+        {/* LEFT PANEL: Case and Hardware Selection */}
         <aside className={`studio-sidebar left ${mobileDrawer === 'parts' ? 'mobile-open' : ''}`}>
           <div className="mobile-drawer-header">
-            <span>부품 구성 & 호환성</span>
+            <span>부품 구성</span>
             <button
               type="button"
               className="icon-close-btn"
@@ -974,29 +756,28 @@ export default function App() {
             </button>
           </div>
           <div className="panel-section">
-            <h3>
+            <h3 className="case-picker-heading">
               <Cpu size={14} /> 케이스 & 마감
+              {isSafeHttpUrl(activeCaseWikiUrl) && (
+                <a
+                  className="part-wiki-link"
+                  href={activeCaseWikiUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  위키 <ExternalLink size={10} />
+                </a>
+              )}
             </h3>
-            <div className="case-switcher">
-              {(['lp-p8', 'formd-t1'] as CaseId[]).map((cid) => {
-                const def = CASE_REGISTRY[cid];
-                const remote = remoteCases?.find((c) => c.id === cid);
-                const selected = config.caseId === cid;
-                return (
-                  <button
-                    key={cid}
-                    disabled={capturing || loading}
-                    className={`case-switch-btn ${selected ? 'active' : ''}`}
-                    onClick={() => void handleCaseSwitch(cid)}
-                  >
-                    <div className="case-switch-title">{remote?.name ?? def.name}</div>
-                    <div className="case-switch-meta">
-                      {cid === 'lp-p8' ? '14.7L · 다이렉트 · 유리 창' : '9.95L · 샌드위치 · 투톤 메쉬'}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+            <SearchableSelect
+              ariaLabel="케이스"
+              value={config.caseId}
+              options={caseOptions}
+              searchPlaceholder="케이스 검색"
+              emptyStateText="등록된 3D 모델 없음"
+              disabled={loading}
+              onChange={(id) => void handleCaseSwitch(id as CaseId)}
+            />
 
             {spineModes.length > 0 && (
               <div className="spine-box">
@@ -1011,7 +792,6 @@ export default function App() {
                   {spineModes.map((m) => (
                     <button
                       key={m.mode}
-                      disabled={capturing}
                       className={`spine-pill ${activeSpineSlot === m.mode ? 'active' : ''}`}
                       title={`CPU 쿨러 최대 ${m.maxCoolerHeightMm}mm / GPU 최대 ${m.maxGpuThicknessMm}mm`}
                       onClick={() => patchConfig({ spineSlotMode: m.mode })}
@@ -1027,7 +807,6 @@ export default function App() {
               {getCaseFinishes(config.caseId).map((finish) => (
                 <button
                   key={finish.id}
-                  disabled={capturing}
                   className={`swatch-btn ${config.caseFinish === finish.id ? 'active' : ''}`}
                   title={finish.label}
                   onClick={() => patchConfig({ caseFinish: finish.id })}
@@ -1055,40 +834,11 @@ export default function App() {
 
           <div className="panel-section">
             <h3>
-              <Wrench size={14} /> 부품 장착 ({catalogParts.length}종)
+              <Wrench size={14} /> 부품 장착 (3D 모델 {modeledParts.length}종)
             </h3>
 
-            <label className="search-box">
-              <Search size={13} />
-              <input
-                type="search"
-                value={partSearch}
-                placeholder="모델명·브랜드 검색 (예: 5090, Noctua)"
-                onChange={(e) => setPartSearch(e.target.value)}
-              />
-              {partSearch && (
-                <button
-                  type="button"
-                  className="search-clear"
-                  onClick={() => setPartSearch('')}
-                  aria-label="검색어 지우기"
-                >
-                  <X size={12} />
-                </button>
-              )}
-            </label>
-
             {visibleCategories.map((category) => {
-              const allCatItems = catalogParts.filter((item) => item.category === category);
-              const filteredItems = query
-                ? allCatItems.filter(
-                    (item) =>
-                      item.id === selection[category] ||
-                      `${item.brand} ${item.name} ${item.subtitle}`.toLowerCase().includes(query)
-                  )
-                : allCatItems;
-              const curatedItems = filteredItems.filter((item) => item.source !== 'sffwiki');
-              const wikiDbItems = filteredItems.filter((item) => item.source === 'sffwiki');
+              const allCatItems = modeledParts.filter((item) => item.category === category);
               const selectedItem = allCatItems.find((item) => item.id === selection[category]);
               const label =
                 category === 'fan_top' && isAioSelected
@@ -1099,19 +849,8 @@ export default function App() {
                     ? '하단 듀얼 팬 (120×2)'
                     : CATEGORY_LABELS[category];
 
-              const renderOption = (item: HardwareCatalogItem) => {
-                const tierPrefix = item.glbUrl ? '★ ' : '◆ ';
-                const cleanName = item.name.replace(/^★\s*|\s*★$/g, '');
-                return (
-                  <option key={item.id} value={item.id}>
-                    {tierPrefix}
-                    {cleanName}
-                  </option>
-                );
-              };
-
               return (
-                <label key={category} className="field-group">
+                <div key={category} className="field-group">
                   <div className="field-label-row">
                     <span>{label}</span>
                     {selectedItem && isSafeHttpUrl(selectedItem.wikiUrl) && (
@@ -1127,84 +866,25 @@ export default function App() {
                       </a>
                     )}
                   </div>
-                  <select
-                    disabled={capturing}
+                  <SearchableSelect
+                    ariaLabel={label}
                     value={selection[category] ?? ''}
-                    onChange={(e) => updatePart(category, e.target.value)}
-                  >
-                    <option value="">미장착</option>
-                    {wikiDbItems.length > 0 ? (
-                      <>
-                        <optgroup label={`★ 실물 3D · 대표 부품 (${curatedItems.length})`}>
-                          {curatedItems.map(renderOption)}
-                        </optgroup>
-                        <optgroup label={`◆ SFFWiki 위키 DB (${wikiDbItems.length})`}>
-                          {wikiDbItems.map(renderOption)}
-                        </optgroup>
-                      </>
-                    ) : (
-                      filteredItems.map(renderOption)
-                    )}
-                  </select>
-                </label>
+                    options={allCatItems.map((item) => ({
+                      value: item.id,
+                      label: item.name.replace(/^★\s*|\s*★$/g, ''),
+                      brand: item.brand,
+                      subtitle: item.subtitle,
+                      searchText: [item.wikiTitle, ...(item.wikiAliases ?? [])].join(' '),
+                    }))}
+                    searchPlaceholder="부품 검색"
+                    allowEmpty
+                    disabled={loading}
+                    onChange={(id) => updatePart(category, id)}
+                    emptyStateText="등록된 3D 모델 없음"
+                  />
+                </div>
               );
             })}
-
-            <div className="part-finish-box">
-              <div className="part-finish-header">
-                <span>
-                  <Palette size={12} /> 간이 모델(◆) 컬러
-                </span>
-                <div className="part-target-pills">
-                  {PART_COLOR_TARGETS.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      className={colorTarget === t.id ? 'active' : ''}
-                      onClick={() => setColorTarget(t.id)}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="part-finish-swatches">
-                {PART_FINISH_META.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    disabled={capturing}
-                    className={`mini-swatch ${activeFinishValue === m.id ? 'active' : ''}`}
-                    title={`${m.label} (${PART_FINISH_OVERRIDES[m.id]?.bodyHex ?? '원본'})`}
-                    onClick={() => applyPartFinish(m.id)}
-                  >
-                    <span className="mini-dot" style={{ backgroundColor: m.swatch }} />
-                    <span>{m.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="panel-section">
-            <h3>
-              <Info size={14} /> 스펙 기반 호환성 (참고용)
-            </h3>
-            <div className="notice-list">
-              {notices.map((n, i) => (
-                <div key={i} className={`notice-item ${n.level}`}>
-                  {n.level === 'warn' ? (
-                    <AlertTriangle size={13} />
-                  ) : n.level === 'ok' ? (
-                    <CheckCircle2 size={13} />
-                  ) : (
-                    <Info size={13} />
-                  )}
-                  <span>{n.message}</span>
-                </div>
-              ))}
-            </div>
-            <p className="disclaimer">{disclaimer}</p>
           </div>
         </aside>
 
@@ -1223,29 +903,7 @@ export default function App() {
           )}
           {error && <div className="viewport-overlay error">오류: {error}</div>}
 
-          {capturing && captureProgress && (
-            <div className="capture-overlay">
-              <div className="capture-card">
-                <div className="capture-header">
-                  <Lock size={15} />
-                  <span>시점 정지 · 고품질 스튜디오 촬영</span>
-                  <span className="capture-pct">{captureProgress.percent}%</span>
-                </div>
-                <div className="progress-track">
-                  <div
-                    className="progress-fill"
-                    style={{ width: `${captureProgress.percent}%` }}
-                  />
-                </div>
-                <div className="capture-detail">{captureProgress.detail}</div>
-                <button className="capture-cancel" onClick={cancelCapture}>
-                  <X size={13} /> 촬영 취소
-                </button>
-              </div>
-            </div>
-          )}
-
-          {sandboxPreviewActive && sandboxReport && !capturing && (
+          {sandboxPreviewActive && sandboxReport && (
             <div className="sandbox-preview-hud">
               <div className="sandbox-hud-title">
                 <Box size={13} />
@@ -1298,14 +956,14 @@ export default function App() {
             </div>
           )}
 
-          {config.cameraLocked && !capturing && (
+          {config.cameraLocked && (
             <div className="lock-pill">
               <Lock size={12} /> 시점 고정됨
               <button onClick={() => patchConfig({ cameraLocked: false })}>해제</button>
             </div>
           )}
 
-          {selectedPart && !capturing && (
+          {selectedPart && (
             <div className="part-pill">
               <strong>{selectedPart.label}</strong>
               <span>{selectedPart.dimensionsMm.join(' × ')} mm</span>
@@ -1315,27 +973,13 @@ export default function App() {
             </div>
           )}
 
-          {(airflow.showArrows || airflow.showParticles) && (
-            <div className="airflow-legend">
-              <span className="legend-dot intake" /> 외부 흡기
-              <span className="legend-dot exhaust" /> 내부 열기 배기
-              <span className={`legend-pressure ${airflowAnalysis.pressureState}`}>
-                {airflowAnalysis.pressureLabel}
-              </span>
-              {airflow.showParticles && (
-                <span className="legend-rpm">{airflow.fanRpm} RPM</span>
-              )}
-              <span className="legend-note">· 팬 역할·방향 참고용 시각화</span>
-            </div>
-          )}
-
           {toast && <div className="toast-pill">{toast}</div>}
 
           <div className="camera-bar">
             {(Object.keys(CAMERA_PRESETS) as CameraAngleId[]).map((id) => (
               <button
                 key={id}
-                disabled={capturing || config.cameraLocked}
+                disabled={config.cameraLocked}
                 className="chip-btn"
                 onClick={() => engineRef.current?.setCameraAngle(id, true)}
               >
@@ -1346,28 +990,12 @@ export default function App() {
 
           <div className="mode-dock">
             <button
-              disabled={capturing}
               className={config.viewMode === 'assemble' ? 'active' : ''}
               onClick={() => handleViewMode('assemble')}
             >
               <Wrench size={14} /> 조립 모드
             </button>
             <button
-              disabled={capturing}
-              className={config.viewMode === 'studio' ? 'active' : ''}
-              onClick={() => handleViewMode('studio')}
-            >
-              <Camera size={14} /> 촬영 모드
-            </button>
-            <button
-              disabled={capturing}
-              className={config.viewMode === 'airflow' ? 'active' : ''}
-              onClick={() => handleViewMode('airflow')}
-            >
-              <Wind size={14} /> 에어플로우
-            </button>
-            <button
-              disabled={capturing}
               className={config.viewMode === 'explode' ? 'active' : ''}
               onClick={() => handleViewMode('explode')}
             >
@@ -1402,10 +1030,10 @@ export default function App() {
           </div>
         </section>
 
-        {/* RIGHT PANEL: Studio Lighting, Camera, Airflow & Snapshot */}
+        {/* RIGHT PANEL: Studio Lighting, Camera and Case Controls */}
         <aside className={`studio-sidebar right ${mobileDrawer === 'studio' ? 'mobile-open' : ''}`}>
           <div className="mobile-drawer-header">
-            <span>스튜디오 · 에어플로우 · 촬영</span>
+            <span>스튜디오 설정</span>
             <button
               type="button"
               className="icon-close-btn"
@@ -1420,7 +1048,6 @@ export default function App() {
               <Sun size={14} /> 스튜디오 환경 & 광원
             </h3>
             <select
-              disabled={capturing}
               value={config.preset}
               onChange={(e) => patchConfig({ preset: e.target.value as StudioPresetId })}
             >
@@ -1435,7 +1062,6 @@ export default function App() {
             <label className="slider-row">
               <span>노출 ({config.exposure.toFixed(2)})</span>
               <input
-                disabled={capturing}
                 type="range"
                 min={0.6}
                 max={1.8}
@@ -1448,7 +1074,6 @@ export default function App() {
             <label className="slider-row">
               <span>색온도 ({config.colorTempK}K)</span>
               <input
-                disabled={capturing}
                 type="range"
                 min={3200}
                 max={7500}
@@ -1467,7 +1092,6 @@ export default function App() {
               {FOCAL_LENGTHS.map((mm) => (
                 <button
                   key={mm}
-                  disabled={capturing}
                   className={config.focalLengthMm === mm ? 'active' : ''}
                   onClick={() => patchConfig({ focalLengthMm: mm })}
                 >
@@ -1480,7 +1104,6 @@ export default function App() {
               {(['high', 'standard', 'mobile'] as QualityTier[]).map((tier) => (
                 <button
                   key={tier}
-                  disabled={capturing}
                   className={config.qualityTier === tier ? 'active' : ''}
                   onClick={() => patchConfig({ qualityTier: tier })}
                 >
@@ -1492,7 +1115,6 @@ export default function App() {
             <label className="toggle-row">
               <span>실시간 그림자</span>
               <input
-                disabled={capturing}
                 type="checkbox"
                 checked={config.shadowsEnabled}
                 onChange={(e) => patchConfig({ shadowsEnabled: e.target.checked })}
@@ -1502,7 +1124,6 @@ export default function App() {
             <label className="toggle-row">
               <span>내부 RGB / LED</span>
               <input
-                disabled={capturing}
                 type="checkbox"
                 checked={config.rgbEnabled}
                 onChange={(e) => patchConfig({ rgbEnabled: e.target.checked })}
@@ -1512,15 +1133,14 @@ export default function App() {
 
           <div className="panel-section">
             <h3>
-              <Sliders size={14} /> 케이스 제어 & 에어플로우
+              <Sliders size={14} /> 케이스 제어
             </h3>
             <button
-              disabled={capturing}
               className={`action-btn ${config.sidePanelOpen ? 'active' : ''}`}
               onClick={() => patchConfig({ sidePanelOpen: !config.sidePanelOpen })}
             >
               {config.sidePanelOpen ? <Eye size={14} /> : <EyeOff size={14} />}
-              {config.caseId === 'formd-t1'
+              {activeCaseDef.sidePanelGroups.length === 2
                 ? config.sidePanelOpen
                   ? '양측 메쉬 닫기'
                   : '양측 메쉬 열기'
@@ -1532,7 +1152,6 @@ export default function App() {
             <label className="slider-row">
               <span>케이스 불투명도 ({Math.round(config.caseOpacity * 100)}%)</span>
               <input
-                disabled={capturing}
                 type="range"
                 min={0.18}
                 max={1}
@@ -1545,7 +1164,6 @@ export default function App() {
             <label className="slider-row">
               <span>분해도 ({Math.round(config.explodeAmount * 100)}%)</span>
               <input
-                disabled={capturing}
                 type="range"
                 min={0}
                 max={1}
@@ -1558,7 +1176,6 @@ export default function App() {
             <label className="toggle-row">
               <span>전원 케이블 (24핀 · 12V-2x6)</span>
               <input
-                disabled={capturing}
                 type="checkbox"
                 checked={config.showPowerCables}
                 onChange={(e) => patchConfig({ showPowerCables: e.target.checked })}
@@ -1570,7 +1187,6 @@ export default function App() {
                 {(Object.keys(CABLE_STYLES) as CableStyleId[]).map((id) => (
                   <button
                     key={id}
-                    disabled={capturing}
                     className={config.cableStyle === id ? 'active' : ''}
                     onClick={() => patchConfig({ cableStyle: id })}
                   >
@@ -1583,293 +1199,12 @@ export default function App() {
             <label className="toggle-row">
               <span>부품 결착점 표시 (PCIe·AM5·DDR5)</span>
               <input
-                disabled={capturing}
                 type="checkbox"
                 checked={config.showMatePoints}
                 onChange={(e) => patchConfig({ showMatePoints: e.target.checked })}
               />
             </label>
 
-            <label className="toggle-row">
-              <span>에어플로우 화살표 (1단계)</span>
-              <input
-                disabled={capturing}
-                type="checkbox"
-                checked={airflow.showArrows}
-                onChange={(e) => updateAirflow({ showArrows: e.target.checked })}
-              />
-            </label>
-
-            <label className="toggle-row">
-              <span>에어플로우 유선 파티클 (2단계)</span>
-              <input
-                disabled={capturing}
-                type="checkbox"
-                checked={airflow.showParticles}
-                onChange={(e) => updateAirflow({ showParticles: e.target.checked })}
-              />
-            </label>
-
-            {(airflow.showArrows || airflow.showParticles) && (
-              <>
-                <div className="airflow-grid">
-                  <button
-                    disabled={capturing}
-                    className="chip-toggle"
-                    onClick={() =>
-                      updateAirflow({ top: airflow.top === 'exhaust' ? 'intake' : 'exhaust' })
-                    }
-                  >
-                    {isAioSelected ? '라디 팬' : config.caseId === 'formd-t1' ? '하단 팬' : '상단'}:{' '}
-                    {airflow.top === 'exhaust'
-                      ? config.caseId === 'formd-t1'
-                        ? '배기 ↓'
-                        : '배기 ↑'
-                      : config.caseId === 'formd-t1'
-                        ? '흡기 ↑'
-                        : '흡기 ↓'}
-                  </button>
-                  {config.caseId !== 'formd-t1' && (
-                    <button
-                      disabled={capturing}
-                      className="chip-toggle"
-                      onClick={() =>
-                        updateAirflow({ rear: airflow.rear === 'exhaust' ? 'intake' : 'exhaust' })
-                      }
-                    >
-                      후면: {airflow.rear === 'exhaust' ? '배기 ←' : '흡기 →'}
-                    </button>
-                  )}
-                </div>
-
-                {airflow.showParticles && (
-                  <div className="airflow-rpm-box">
-                    <div className="slider-row">
-                      <span>팬 속도 (유선 속도)</span>
-                      <span className="mono">{airflow.fanRpm} RPM</span>
-                    </div>
-                    <input
-                      disabled={capturing}
-                      type="range"
-                      min={600}
-                      max={2400}
-                      step={100}
-                      value={airflow.fanRpm}
-                      onChange={(e) => updateAirflow({ fanRpm: Number(e.target.value) })}
-                    />
-                    <div className="rpm-presets">
-                      {([
-                        [800, '저소음 800'],
-                        [1200, '표준 1200'],
-                        [2000, '고풍량 2000'],
-                      ] as const).map(([rpm, label]) => (
-                        <button
-                          key={rpm}
-                          disabled={capturing}
-                          className={`chip-toggle${airflow.fanRpm === rpm ? ' active' : ''}`}
-                          onClick={() => updateAirflow({ fanRpm: rpm })}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="airflow-diag-box">
-                  <div className="airflow-diag-head">
-                    <span>팬 역할 &amp; 기압 밸런스</span>
-                    <span className={`pressure-badge ${airflowAnalysis.pressureState}`}>
-                      {airflowAnalysis.pressureLabel}
-                    </span>
-                  </div>
-                  <div className="airflow-cfm-row">
-                    <span>흡기 ~{airflowAnalysis.intakeCfm} CFM</span>
-                    <span>배기 ~{airflowAnalysis.exhaustCfm} CFM</span>
-                  </div>
-                  <div className="airflow-role-list">
-                    {airflowAnalysis.roles.map((r) => (
-                      <div key={r.key} className="airflow-role-row">
-                        <span className="role-name">{r.label}</span>
-                        <span className={`role-tag ${r.badgeTone}`}>{r.roleText}</span>
-                      </div>
-                    ))}
-                  </div>
-                  {airflowAnalysis.diagnostics.length > 0 && (
-                    <div className="airflow-diag-list">
-                      {airflowAnalysis.diagnostics.map((d, i) => (
-                        <div key={i} className={`airflow-diag-item ${d.level}`}>
-                          <strong>{d.title}</strong>
-                          <span>{d.detail}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-
-          <div className="panel-section">
-            <h3>
-              <Download size={14} /> 고품질 스냅샷 촬영
-            </h3>
-            <div className="segmented">
-              {(['fast', 'studio', 'ultra', 'pathtrace'] as SnapshotQualityMode[]).map((mode) => {
-                const ptBlocked =
-                  mode === 'pathtrace' && Boolean(gpuProfile?.isConfirmedSoftwareRenderer);
-                return (
-                  <button
-                    key={mode}
-                    disabled={capturing || ptBlocked}
-                    title={
-                      ptBlocked
-                        ? 'CPU 소프트웨어 렌더러에서는 실사 PT가 비활성화됩니다 (스튜디오 SSAA 권장)'
-                        : undefined
-                    }
-                    className={snapshotOpts.qualityMode === mode ? 'active' : ''}
-                    onClick={() => setSnapshotOpts((p) => ({ ...p, qualityMode: mode }))}
-                  >
-                    {SNAPSHOT_QUALITY_LABELS[mode]}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="preset-desc">
-              {gpuProfile?.isConfirmedSoftwareRenderer
-                ? 'CPU 소프트웨어 렌더러 감지 · 실사 PT 자동 비활성화(스튜디오 SSAA 권장) · 에어플로우 15fps 절전'
-                : snapshotOpts.qualityMode === 'pathtrace'
-                  ? config.qualityTier === 'mobile' || gpuProfile?.isMobileOrTablet
-                    ? `${gpuProfile?.label ?? '모바일'} 환경에서는 스튜디오 SSAA로 자동 폴백됩니다 (데스크톱 standard/high에서 실사 PT 활성화)`
-                    : gpuProfile?.isMajorPerformanceCaveat
-                      ? '저성능/제한 GPU 감지 · 실사 PT 속도가 느릴 수 있어 쾌적 모드 또는 스튜디오 SSAA를 권장합니다'
-                      : `${gpuProfile?.label ?? 'GPU'} 패스트레이싱 · 원본 해상도 분할 촬영 · 4K는 FHD보다 약 4배 오래 걸립니다`
-                  : snapshotOpts.qualityMode === 'ultra'
-                    ? '시점 정지 · 12× 선형 소프트박스 누적 · 2× SSAA · 광학 마감'
-                    : snapshotOpts.qualityMode === 'studio'
-                      ? '시점 정지 · 6× 선형 소프트박스 누적 · 1.5× SSAA · 광학 마감'
-                      : '시점 정지 · 단일 패스 빠른 저장'}
-            </p>
-
-            {snapshotOpts.qualityMode === 'pathtrace' && !gpuProfile?.isConfirmedSoftwareRenderer && (
-              <>
-                <div className="segmented">
-                  {([
-                    [24, '24 샘플 (빠름)'],
-                    [48, '48 샘플 (표준)'],
-                    [96, '96 샘플 (고품질)'],
-                  ] as const).map(([samples, label]) => (
-                    <button
-                      key={samples}
-                      disabled={capturing}
-                      className={(snapshotOpts.pathtraceSamples ?? 48) === samples ? 'active' : ''}
-                      onClick={() => setSnapshotOpts((p) => ({ ...p, pathtraceSamples: samples }))}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <div className="segmented">
-                  {([
-                    ['balanced', '쾌적 모드 (PC 작업 병행)'],
-                    ['fast', '빠른 모드 (GPU 집중)'],
-                  ] as ReadonlyArray<readonly [PathtraceGpuMode, string]>).map(([mode, label]) => (
-                    <button
-                      key={mode}
-                      disabled={capturing}
-                      className={(snapshotOpts.pathtraceGpuMode ?? 'balanced') === mode ? 'active' : ''}
-                      onClick={() => setSnapshotOpts((p) => ({ ...p, pathtraceGpuMode: mode }))}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-
-            <div className="segmented">
-              {(['fhd', 'qhd', '4k'] as SnapshotResolution[]).map((res) => (
-                <button
-                  key={res}
-                  disabled={capturing}
-                  className={snapshotOpts.resolution === res ? 'active' : ''}
-                  onClick={() => setSnapshotOpts((p) => ({ ...p, resolution: res }))}
-                >
-                  {res.toUpperCase()}
-                </button>
-              ))}
-            </div>
-
-            <div className="segmented">
-              {(['16:9', '4:3', '1:1'] as SnapshotAspect[]).map((asp) => (
-                <button
-                  key={asp}
-                  disabled={capturing}
-                  className={snapshotOpts.aspect === asp ? 'active' : ''}
-                  onClick={() => setSnapshotOpts((p) => ({ ...p, aspect: asp }))}
-                >
-                  {asp}
-                </button>
-              ))}
-            </div>
-
-            <label
-              className="toggle-row"
-              style={{ opacity: snapshotOpts.qualityMode === 'fast' ? 0.5 : 1 }}
-            >
-              <span>피사계 심도 (배경 흐림 DoF)</span>
-              <input
-                type="checkbox"
-                disabled={capturing || snapshotOpts.qualityMode === 'fast'}
-                checked={snapshotOpts.qualityMode !== 'fast' && snapshotOpts.enableDof}
-                onChange={(e) => setSnapshotOpts((p) => ({ ...p, enableDof: e.target.checked }))}
-              />
-            </label>
-
-            <label className="toggle-row">
-              <span>광학 블룸 & 렌즈 마감</span>
-              <input
-                type="checkbox"
-                disabled={capturing}
-                checked={snapshotOpts.enableOpticalBloom}
-                onChange={(e) =>
-                  setSnapshotOpts((p) => ({ ...p, enableOpticalBloom: e.target.checked }))
-                }
-              />
-            </label>
-
-            <label className="toggle-row" style={{ opacity: snapshotOpts.includeBuildCard ? 0.5 : 1 }}>
-              <span>투명 배경 PNG {snapshotOpts.includeBuildCard ? '(카드 OFF 시)' : ''}</span>
-              <input
-                type="checkbox"
-                disabled={capturing || snapshotOpts.includeBuildCard}
-                checked={!snapshotOpts.includeBuildCard && snapshotOpts.transparentBg}
-                onChange={(e) =>
-                  setSnapshotOpts((p) => ({ ...p, transparentBg: e.target.checked }))
-                }
-              />
-            </label>
-
-            <label className="toggle-row">
-              <span>부품 목록 빌드 카드 합성</span>
-              <input
-                type="checkbox"
-                disabled={capturing}
-                checked={snapshotOpts.includeBuildCard}
-                onChange={(e) =>
-                  setSnapshotOpts((p) => ({ ...p, includeBuildCard: e.target.checked }))
-                }
-              />
-            </label>
-
-            <button
-              className="action-btn primary"
-              disabled={capturing || loading || hwLoadingCount > 0}
-              onClick={() => void handleCapture()}
-            >
-              <Camera size={14} />
-              {capturing ? '고품질 촬영 중...' : '시점 정지 후 스튜디오 촬영'}
-            </button>
           </div>
         </aside>
       </main>
@@ -1895,8 +1230,13 @@ export default function App() {
 
       <ModelSandboxModal
         open={sandboxOpen}
+        apiConnected={apiConnected}
+        cases={remoteCases ?? seedCases}
+        sandboxRotDeg={sandboxRotDeg}
+        sandboxOffsetMm={sandboxOffsetMm}
+        onRefreshCatalog={async () => { await refreshCatalog(); }}
         caseName={activeCaseDef.name}
-        catalogParts={catalogParts}
+        catalogParts={sandboxParts}
         report={sandboxReport}
         previewActive={sandboxPreviewActive}
         getKtx2Loader={() => engineRef.current?.getKtx2Loader() ?? null}

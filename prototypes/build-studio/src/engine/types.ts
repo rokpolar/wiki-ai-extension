@@ -5,7 +5,7 @@ export type StudioPresetId =
   | 'dark-gaming'
   | 'product-rim';
 
-export type CaseId = 'lp-p8' | 'formd-t1';
+export type CaseId = 'lp-p8' | 'formd-t1' | 'ncase-m2-round';
 
 /** FormD T1 sliding spine position (GPU chamber thickness in slots). LP-P8 ignores it. */
 export type SpineSlotMode = 2.0 | 2.25 | 2.5 | 2.75 | 3.0 | 3.25;
@@ -127,6 +127,8 @@ export interface CaseSpecSummary {
   radSupportMm?: number[];
   maxRadiatorStackMm?: number;
   psuFormFactors: string[];
+  /** Datum v2 `mountInterface`s the case's `socket_psu_*` Empties accept (e.g. `psu.sfx.v1`) */
+  psuInterfaces?: string[];
   supportsSpine: boolean;
   wikiTitle?: string;
 }
@@ -150,16 +152,12 @@ export interface SceneMetrics {
   fps: number;
 }
 
-export type SocketId =
-  | 'socket_mobo_itx'
-  | 'socket_ram_ddr5'
-  | 'socket_psu_sfx'
-  | 'socket_gpu_pcie'
-  | 'socket_cooler_cpu'
-  | 'socket_fan_top_1'
-  | 'socket_fan_front_1'
-  | 'socket_fan_rear_1'
-  | 'socket_fan_rear_2';
+/**
+ * Mechanical Datum Contract v2: a socket is a `socket_*` Empty node authored inside the parent GLB
+ * (case or motherboard). Names are free-form (`socket_fan_top_2`, `socket_dimm_1`, ...); the engine
+ * discovers them at runtime instead of consulting any hard-coded table.
+ */
+export type SocketId = string;
 
 export type PartCategory =
   | 'mobo'
@@ -170,25 +168,6 @@ export type PartCategory =
   | 'fan_top'
   | 'fan_rear';
 
-export interface GlbMountTransform {
-  /** Local offset inside the socket in Three.js meters (added after plug solving) */
-  position?: [number, number, number];
-  /**
-   * Part's own plug connector coordinate in its native GLB space (meters).
-   * When set, StudioEngine solves the exact offset so this plug lands directly on the
-   * parent socket's mating point (0,0,0).
-   */
-  plugLocal?: [number, number, number];
-  /** Bake Y-mirror + winding fix for GPUs exported with inverted vertical chirality */
-  mirrorHorizontalGpuY?: boolean;
-  /** Orthonormal rotation basis columns [localXInWorld, localYInWorld, localZInWorld] */
-  basis: [
-    [number, number, number],
-    [number, number, number],
-    [number, number, number],
-  ];
-}
-
 export interface HardwareCatalogItem {
   id: string;
   category: PartCategory;
@@ -198,14 +177,17 @@ export interface HardwareCatalogItem {
   socketId: SocketId;
   /** Real Meshopt GLB model path under /models/ (falls back to procedural when omitted) */
   glbUrl?: string;
-  glbTransform?: GlbMountTransform;
-  /** Optional real Meshopt GLB for AIO 240/280/360mm radiator+fans mounted in socket_fan_top_1 */
+  /**
+   * Datum v2 interface this part's `mate_primary` plugs into (e.g. `psu.atx.v1`). Derived from category and
+   * form factor when omitted; a socket only accepts parts whose interface it lists.
+   */
+  mountInterface?: string;
+  /** Optional real Meshopt GLB for AIO 240/280/360mm radiator mounted in `socket_rad_top` (`rad.240.v1`) */
   radiatorGlbUrl?: string;
-  radiatorGlbTransform?: GlbMountTransform;
   /** 'glb' = real Meshopt model, 'parametric' = procedural stand-in */
   modelTier?: 'glb' | 'parametric';
   /** 'seed' = curated studio part, 'sffwiki' = live SFFWiki DB part */
-  source?: 'seed' | 'sffwiki';
+  source?: 'seed' | 'sffwiki' | 'community';
   coolerStyle?: 'low-profile' | 'tower' | 'aio';
   formFactor?: string;
   tdpW?: number;

@@ -1,0 +1,8 @@
+ARG PYTHON_IMAGE=python:3.13-slim-trixie
+FROM ${PYTHON_IMAGE}
+RUN apt-get update && apt-get install -y --no-install-recommends blender python3-numpy && rm -rf /var/lib/apt/lists/*
+WORKDIR /srv/studio/backend
+RUN pip install --no-cache-dir pydantic pydantic-settings
+COPY backend/app ./app
+ENV PATH=/usr/bin:/bin
+CMD ["/usr/local/bin/python", "-m", "app.model_jobs"]

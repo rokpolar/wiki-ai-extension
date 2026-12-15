@@ -1,6 +1,7 @@
+import assetCompatRules from '../../backend/data/asset_compat_rules.json';
 import * as THREE from 'three';
 import { stripSandboxLightsAndCameras } from './disposeThree';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { HardwareCatalogItem, PartCategory } from './types';
@@ -41,6 +42,7 @@ export interface GlbValidationMetrics {
 export interface GlbValidationReport {
   category: SandboxAssetCategory;
   verdict: 'pass' | 'warn' | 'fail';
+  eligibleForSubmission: boolean;
   metrics: GlbValidationMetrics;
   checks: GlbValidationCheck[];
   /** Parsed Three.js scene root for temporary mounting preview. Call dispose() when done. */
@@ -57,141 +59,66 @@ const MAX_ACCESSOR_ELEMENTS = 5_000_000;
 const GLB_MAGIC_LE = 0x46546c67; // 'glTF'
 const GLB_JSON_CHUNK_TYPE = 0x4e4f534a; // 'JSON'
 
-const STANDARD_MAT_PREFIXES = [
-  'SFF_Case_Primary',
-  'SFF_Case_Secondary',
-  'SFF_Case_Fixed_',
-  'SFF_Alu_Anodized_',
-  'SFF_Steel_Powder_',
-  'SFF_Heatsink_Fin_',
-  'SFF_Copper_Pipe',
-  'SFF_PCB_Matte',
-  'SFF_Plastic_Matte_',
-  'SFF_Glass_Smoke',
-  'SFF_Perf_Mesh',
-  'SFF_LED_Fixed_',
-  'SFF_LED_ARGB',
-  'SFF_LED_RGB_',
-] as const;
-
-interface CategoryBudget {
-  label: string;
-  targetPartCategory?: PartCategory;
-  recTris: number;
-  maxTris: number;
-  targetBytes: number;
-  warnBytes: number;
-  maxTexPx: number;
-  requiredNodes: string[];
-  optionalNodes: string[];
+export interface MatingRelationshipRule {
+  parentCategory: SandboxAssetCategory | 'rad';
+  childCategory: SandboxAssetCategory;
+  parentNode: string;
+  /** Datum v2 interface both sides must agree on */
+  mountInterface: string;
+  childOrigin: string;
+  description: string;
 }
 
-export const SANDBOX_CATEGORY_BUDGETS: Record<SandboxAssetCategory, CategoryBudget> = {
-  case: {
-    label: 'SFF 케이스',
-    recTris: 120_000,
-    maxTris: 180_000,
-    targetBytes: 1.5 * 1024 * 1024,
-    warnBytes: 6 * 1024 * 1024,
-    maxTexPx: 1024,
-    requiredNodes: [
-      'socket_mobo_itx',
-      'socket_psu_sfx',
-      'socket_gpu_pcie',
-      'socket_fan_top_1',
-      'socket_fan_rear_1',
-    ],
-    optionalNodes: ['socket_fan_rear_2', 'socket_fan_front_1'],
-  },
-  mobo: {
-    label: '메인보드 (Mini-ITX)',
-    targetPartCategory: 'mobo',
-    recTris: 90_000,
-    maxTris: 150_000,
-    targetBytes: 1.5 * 1024 * 1024,
-    warnBytes: 5 * 1024 * 1024,
-    maxTexPx: 1024,
-    requiredNodes: ['mate_am5', 'mate_ddr5', 'mate_pcie'],
-    optionalNodes: ['port_atx24'],
-  },
-  gpu: {
-    label: '그래픽카드 (GPU)',
-    targetPartCategory: 'gpu',
-    recTris: 90_000,
-    maxTris: 150_000,
-    targetBytes: 1.5 * 1024 * 1024,
-    warnBytes: 5 * 1024 * 1024,
-    maxTexPx: 1024,
-    requiredNodes: [],
-    optionalNodes: ['port_12v2x6', 'port_pcie8'],
-  },
-  cooler: {
-    label: 'CPU 공랭 쿨러',
-    targetPartCategory: 'cooler',
-    recTris: 50_000,
-    maxTris: 90_000,
-    targetBytes: 1.0 * 1024 * 1024,
-    warnBytes: 4 * 1024 * 1024,
-    maxTexPx: 512,
-    requiredNodes: [],
-    optionalNodes: [],
-  },
-  aio: {
-    label: '일체형 수냉 (AIO 워터블록)',
-    targetPartCategory: 'cooler',
-    recTris: 50_000,
-    maxTris: 90_000,
-    targetBytes: 1.0 * 1024 * 1024,
-    warnBytes: 4 * 1024 * 1024,
-    maxTexPx: 512,
-    requiredNodes: ['port_tube_1', 'port_tube_2'],
-    optionalNodes: ['port_rad_1', 'port_rad_2'],
-  },
-  psu: {
-    label: '파워 (SFX / SFX-L)',
-    targetPartCategory: 'psu',
-    recTris: 50_000,
-    maxTris: 90_000,
-    targetBytes: 1.0 * 1024 * 1024,
-    warnBytes: 4 * 1024 * 1024,
-    maxTexPx: 512,
-    requiredNodes: [],
-    optionalNodes: ['port_atx24', 'port_gpu_pwr'],
-  },
-  ram: {
-    label: '메모리 (DDR5 RAM)',
-    targetPartCategory: 'ram',
-    recTris: 25_000,
-    maxTris: 50_000,
-    targetBytes: 600 * 1024,
-    warnBytes: 2 * 1024 * 1024,
-    maxTexPx: 512,
-    requiredNodes: [],
-    optionalNodes: [],
-  },
-  fan_top: {
-    label: '시스템 팬 (120/140mm)',
-    targetPartCategory: 'fan_top',
-    recTris: 25_000,
-    maxTris: 50_000,
-    targetBytes: 600 * 1024,
-    warnBytes: 2 * 1024 * 1024,
-    maxTexPx: 512,
-    requiredNodes: [],
-    optionalNodes: [],
-  },
-  fan_rear: {
-    label: '시스템 팬 (92mm 후면)',
-    targetPartCategory: 'fan_rear',
-    recTris: 25_000,
-    maxTris: 50_000,
-    targetBytes: 600 * 1024,
-    warnBytes: 2 * 1024 * 1024,
-    maxTexPx: 512,
-    requiredNodes: [],
-    optionalNodes: [],
-  },
-};
+/** One [lo, hi] window (null = open) on the datum-frame AABB, in millimetres. */
+export interface DatumBoundsCheck {
+  axis: 'x' | 'y' | 'z';
+  bound: 'min' | 'max' | 'center' | 'size';
+  rangeMm: [number | null, number | null];
+}
+
+export interface CategoryCompatRule {
+  label: string;
+  targetPartCategory: PartCategory | null;
+  socketId: string | null;
+  originSummary: string;
+  orientationSummary: string;
+  originCheck: { type: 'datumBounds'; checks: DatumBoundsCheck[] };
+  /** Interface the part's `mate_primary` must declare (categories with several, e.g. psu, list `mountInterfaces`) */
+  mountInterface?: string;
+  mountInterfaces?: string[];
+  requiredNodes: string[];
+  optionalNodes: string[];
+  budgets: typeof assetCompatRules.categories.case.budgets;
+}
+
+export interface AssetCompatRules {
+  specVersion: string;
+  coordinateSystem: typeof assetCompatRules.coordinateSystem;
+  standardMaterialPrefixes: string[];
+  socketFanExtrasSchema: typeof assetCompatRules.socketFanExtrasSchema;
+  mountInterfaces: Record<string, string>;
+  datumNodes: { mate: string; assetSpecVersion: string; socketExtras: string[]; mateExtras: string[] };
+  matingRelationships: MatingRelationshipRule[];
+  categories: Record<SandboxAssetCategory, CategoryCompatRule>;
+}
+
+export const ASSET_COMPAT_RULES = assetCompatRules as unknown as AssetCompatRules;
+export const STANDARD_MAT_PREFIXES = ASSET_COMPAT_RULES.standardMaterialPrefixes;
+export const getCategoryCompatRule = (category: SandboxAssetCategory) => ASSET_COMPAT_RULES.categories[category];
+export const SANDBOX_CATEGORY_BUDGETS = Object.fromEntries(
+  Object.entries(ASSET_COMPAT_RULES.categories).map(([id, rule]) => [id, { ...rule, ...rule.budgets }])
+) as Record<SandboxAssetCategory, CategoryCompatRule & CategoryCompatRule['budgets']>;
+
+function validFanExtras(data: THREE.Object3D['userData']) {
+  const schema = ASSET_COMPAT_RULES.socketFanExtrasSchema;
+  // Datum v2 fan sockets only need their interface; the legacy zone/size metadata is optional
+  if (data.mountInterface === ASSET_COMPAT_RULES.mountInterfaces.fan && !('zone' in data)) return true;
+  return schema.zones.includes(data.zone) && schema.defaultDirs.includes(data.default_dir)
+    && Array.isArray(data.sizes_mm) && data.sizes_mm.length > 0
+    && data.sizes_mm.every((size: number) => schema.sizesMm.includes(size))
+    && Number.isFinite(data.max_thickness_mm) && data.max_thickness_mm > 0
+    && (!('rad_support_mm' in data) || schema.radSupportMm.includes(data.rad_support_mm));
+}
 
 export function disposeThreeTree(
   root: THREE.Object3D,
@@ -415,11 +342,11 @@ export async function validateGlbBuffer(
     loader.setKTX2Loader(ktx2Loader);
   }
 
-  const gltf = await new Promise<{ scene?: THREE.Group }>((resolve, reject) => {
+  const gltf = await new Promise<GLTF>((resolve, reject) => {
     loader.parse(
       buffer,
       '',
-      (parsed) => resolve(parsed as { scene?: THREE.Group }),
+      resolve,
       (err) => {
         const msg = err instanceof Error ? err.message : String(err);
         if (msg.includes('KTX2Loader')) {
@@ -452,25 +379,35 @@ export async function validateGlbBuffer(
   let mirrorMats = 0;
   let doubleSideMats = 0;
   let extraLabelCount = 0;
-  const nodeNameSet = new Set<string>();
+  const positions = new Map<string, THREE.Vector3>();
+  const fanSockets: THREE.Object3D[] = [];
+  let mateNode: THREE.Object3D | undefined;
+  const socketNodes: THREE.Object3D[] = [];
   const uniqueMats = new Set<THREE.Material>();
   const uniqueTex = new Set<THREE.Texture>();
   const bbox = new THREE.Box3();
   const tempBox = new THREE.Box3();
 
   sceneRoot.traverse((obj) => {
-    if (obj.name) nodeNameSet.add(obj.name);
-    if (obj.userData && (obj.userData.label || obj.userData.travel || obj.userData.part !== undefined)) {
-      extraLabelCount++;
+    // Use the authored node name, independent of Three's renaming and extras.name.
+    const index = gltf.parser.associations.get(obj)?.nodes;
+    const node = index === undefined ? undefined : gltf.parser.json.nodes[index];
+    const name = node?.name;
+    if (typeof name === 'string' && /^(socket_|mate_|port_)/i.test(name)) {
+      positions.set(name, new THREE.Vector3().setFromMatrixPosition(obj.matrixWorld));
+      if (name.startsWith('socket_fan_') && node.extras !== undefined) fanSockets.push(obj);
+      if (name === ASSET_COMPAT_RULES.datumNodes.mate) mateNode = obj;
+      if (name.startsWith('socket_')) socketNodes.push(obj);
     }
+    if (['label', 'part', 'travel'].every(key => Object.hasOwn(obj.userData, key))) extraLabelCount++;
     if (obj !== sceneRoot) {
       if (obj.scale.x < 0 || obj.scale.y < 0 || obj.scale.z < 0 || obj.matrixWorld.determinant() < 0) {
         hasNegativeScale = true;
       }
       if (
-        Math.abs(Math.abs(obj.scale.x) - 1) > 0.002 ||
-        Math.abs(Math.abs(obj.scale.y) - 1) > 0.002 ||
-        Math.abs(Math.abs(obj.scale.z) - 1) > 0.002
+        Math.abs(Math.abs(obj.scale.x) - 1) > 1e-4 ||
+        Math.abs(Math.abs(obj.scale.y) - 1) > 1e-4 ||
+        Math.abs(Math.abs(obj.scale.z) - 1) > 1e-4
       ) {
         nonUnitScaleNodes++;
       }
@@ -656,64 +593,76 @@ export async function validateGlbBuffer(
     });
   }
 
-  // 4. Origin convention check
-  if (category === 'case') {
-    const floorErr = Math.abs(minMm[1]);
-    checks.push({
-      id: 'origin',
-      label: '원점 규약 (케이스 바닥 Y=0)',
-      severity: floorErr <= 15 ? 'pass' : 'warn',
-      detail: `바닥 최하단 Y = ${minMm[1]}mm (권장 0mm ±15mm, 발바닥 접지면 중심)`,
-    });
-  } else if (category === 'cooler' || category === 'aio') {
-    const baseErr = Math.abs(minMm[1]);
-    checks.push({
-      id: 'origin',
-      label: '원점 규약 (CPU 접촉면 Y=0)',
-      severity: baseErr <= 15 ? 'pass' : 'warn',
-      detail: `최하단 Y = ${minMm[1]}mm (표준: 히트스프레더 접촉면 중심 0mm, +Y 성장)`,
-    });
-  } else {
-    const originNear =
-      minMm[0] <= 20 && maxMm[0] >= -20 && minMm[1] <= 20 && maxMm[1] >= -20 && minMm[2] <= 20 && maxMm[2] >= -20;
-    checks.push({
-      id: 'origin',
-      label: '원점 규약 (장착 기준점 근접)',
-      severity: originNear ? 'pass' : 'warn',
-      detail: `BBox 범위 X[${minMm[0]}..${maxMm[0]}], Y[${minMm[1]}..${maxMm[1]}], Z[${minMm[2]}..${maxMm[2]}] mm`,
-    });
-  }
+  // Mechanical Datum Contract v2: windows on the datum-frame AABB (millimetres, parts are already in their datum)
+  const axisValue = (check: DatumBoundsCheck) => {
+    const i = 'xyz'.indexOf(check.axis);
+    const lo = minMm[i];
+    const hi = maxMm[i];
+    return check.bound === 'min' ? lo : check.bound === 'max' ? hi : check.bound === 'center' ? (lo + hi) / 2 : hi - lo;
+  };
+  const violated = budget.originCheck.checks.filter((check) => {
+    const [lo, hi] = check.rangeMm;
+    const value = axisValue(check);
+    return (lo !== null && value < lo) || (hi !== null && value > hi);
+  });
+  checks.push({
+    id: 'origin', label: '원점 및 방향', severity: violated.length === 0 ? 'pass' : 'warn',
+    detail: `${budget.originSummary} · ${budget.orientationSummary} · 범위 [${minMm}] ~ [${maxMm}] mm` +
+      (violated.length ? ` · 벗어남: ${violated.map((c) => `${c.axis}.${c.bound}=${Number(axisValue(c).toFixed(1))}`).join(', ')}` : ''),
+  });
 
-  // 5. Required & optional socket / mate / port Empty nodes
-  const allNames = [...nodeNameSet];
-  const lowerMap = new Set(allNames.map((n) => n.toLowerCase()));
-  if (budget.requiredNodes.length > 0) {
-    const missing = budget.requiredNodes.filter((req) => !lowerMap.has(req.toLowerCase()));
-    if (missing.length === 0) {
-      checks.push({
-        id: 'nodes',
-        label: '필수 Empty 소켓/메이트 노드',
-        severity: 'pass',
-        detail: `필수 노드 ${budget.requiredNodes.length}개 모두 확인 (${budget.requiredNodes.join(', ')})`,
-      });
-    } else {
-      checks.push({
-        id: 'nodes',
-        label: '필수 Empty 소켓/메이트 노드',
-        severity: 'warn',
-        detail: `누락된 표준 Empty: ${missing.join(', ')} (추가 시 자동 결착·튜브 연결 지원)`,
-      });
+  // mate_primary == local origin, identity rotation, unit scale, matching mountInterface (datum v2)
+  const datum = ASSET_COMPAT_RULES.datumNodes;
+  const mateProblems: string[] = [];
+  if (!mateNode) {
+    mateProblems.push(`${datum.mate} 누락`);
+  } else {
+    const world = mateNode.matrixWorld.elements;
+    const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    if (world.some((v, i) => Math.abs(v - identity[i]) > 1e-6)) {
+      mateProblems.push(`${datum.mate}가 원점/단위 회전이 아닙니다 (모델 원점이 곧 결착점이어야 합니다)`);
     }
-  } else if (budget.optionalNodes.length > 0) {
-    const foundOpt = budget.optionalNodes.filter((opt) => lowerMap.has(opt.toLowerCase()));
+    const accepted = budget.mountInterfaces ?? (budget.mountInterface ? [budget.mountInterface] : []);
+    if (!accepted.includes(mateNode.userData.mountInterface)) {
+      mateProblems.push(`mountInterface ${JSON.stringify(mateNode.userData.mountInterface)} ∉ [${accepted.join(', ')}]`);
+    }
+    if (mateNode.userData.assetSpecVersion !== datum.assetSpecVersion) {
+      mateProblems.push(`assetSpecVersion ≠ ${datum.assetSpecVersion}`);
+    }
+  }
+  const knownInterfaces = new Set(Object.values(ASSET_COMPAT_RULES.mountInterfaces));
+  const unknownSockets = socketNodes.filter((obj) => !knownInterfaces.has(obj.userData.mountInterface)).map((obj) => obj.name);
+  checks.push({
+    id: 'datum',
+    label: '메카니컬 데이텀 v2 (mate_primary)',
+    severity: mateProblems.length ? 'fail' : unknownSockets.length ? 'warn' : 'pass',
+    detail: mateProblems.join(' / ') || (unknownSockets.length
+      ? `소켓 extras.mountInterface 누락/미등록: ${unknownSockets.join(', ')}`
+      : `${datum.mate} 원점 일치 · ${mateNode?.userData.mountInterface}`),
+  });
+
+  const missing = budget.requiredNodes.filter(name => !positions.has(name));
+  const expanded = bbox.clone().expandByScalar(0.08);
+  const stray = [...positions].filter(([, pos]) => !expanded.containsPoint(pos)).map(([name]) => name);
+  const notes: string[] = [];
+  if (missing.length) notes.push(`제출 불가 · Blender에서 필수 Empty를 추가하고 다시 내보내세요 (${missing.join(', ')})`);
+  if (stray.length) notes.push(`모델 범위에서 80mm 초과 이탈 · ${stray.join(', ')}`);
+  const first = positions.get('port_tube_1');
+  const second = positions.get('port_tube_2');
+  if (category === 'aio' && first && second && first.distanceTo(second) < 0.002) {
+    notes.push('튜브 포트 간격을 2mm 이상으로 조정하세요.');
+  }
+  checks.push({
+    id: 'nodes', label: '결착 Empty 노드',
+    severity: missing.length ? 'fail' : notes.length ? 'warn' : 'pass',
+    detail: notes.join(' / ') || budget.requiredNodes.join(', ') || '필수 노드 없음',
+  });
+
+  if (category === 'case' && fanSockets.length) {
+    const invalid = fanSockets.filter(obj => !validFanExtras(obj.userData));
     checks.push({
-      id: 'nodes',
-      label: '선택 포트 Empty (전원·피팅)',
-      severity: foundOpt.length > 0 ? 'pass' : 'info',
-      detail:
-        foundOpt.length > 0
-          ? `감지됨: ${foundOpt.join(', ')}`
-          : `미포함 (선택 사항: ${budget.optionalNodes.join(', ')})`,
+      id: 'fan-sockets', label: '팬 소켓 extras', severity: invalid.length ? 'warn' : 'pass',
+      detail: invalid.length ? `부품 호환성 규칙의 팬 메타데이터를 확인하세요 · ${invalid.map(o => o.name).join(', ')}` : '정상',
     });
   }
 
@@ -793,8 +742,8 @@ export async function validateGlbBuffer(
   const matIssues: string[] = [];
   if (pureBlackMats > 0) matIssues.push(`순수 검정(#000000) ${pureBlackMats}개`);
   if (mirrorMats > 0) matIssues.push(`거울 Roughness(<0.04) ${mirrorMats}개`);
-  if (doubleSideMats > Math.max(2, Math.ceil(uniqueMats.size * 0.4))) {
-    matIssues.push(`DoubleSide 과다(${doubleSideMats}/${uniqueMats.size})`);
+  if (doubleSideMats > 0) {
+    matIssues.push(`DoubleSide 사용(${doubleSideMats}/${uniqueMats.size})`);
   }
 
   if (matIssues.length > 0) {
@@ -815,7 +764,7 @@ export async function validateGlbBuffer(
     checks.push({
       id: 'materials',
       label: '표준 PBR 재질 규약',
-      severity: 'info',
+      severity: gltf.parser.json.materials?.length ? 'warn' : 'info',
       detail: `재질 ${uniqueMats.size}개 중 SFF_* 표준 프리픽스 ${stdCount}개 사용 (권장: SFF_Alu_Anodized_*, SFF_Plastic_Matte_* 등)`,
     });
   }
@@ -827,6 +776,7 @@ export async function validateGlbBuffer(
   return {
     category,
     verdict,
+    eligibleForSubmission: verdict !== 'fail',
     metrics: {
       fileName,
       fileBytes: buffer.byteLength,
@@ -838,12 +788,7 @@ export async function validateGlbBuffer(
       dimensionsMm: dimsMm,
       bboxMinMm: minMm,
       bboxMaxMm: maxMm,
-      detectedNodes: allNames.filter(
-        (n) =>
-          n.toLowerCase().startsWith('socket_') ||
-          n.toLowerCase().startsWith('mate_') ||
-          n.toLowerCase().startsWith('port_')
-      ),
+      detectedNodes: [...positions.keys()],
       materialNames,
       hasNegativeScale,
     },
@@ -885,20 +830,16 @@ export function getAiPromptTemplate(category: SandboxAssetCategory): string {
 1. 단위: Blender mm 치수를 미터(×0.001)로 변환해 정확한 실제 크기로 모델링한다.
 2. Export: bpy.ops.export_scene.gltf(filepath=..., export_format='GLB', export_yup=True, export_extras=True, export_apply=True)로 .glb 저장 (조명·카메라 제외).
 3. 음수 스케일 금지, 모든 메시 노멀 바깥쪽(CCW) 유지.
-4. 재질명 프리픽스: SFF_Case_Primary, SFF_Case_Secondary, SFF_Case_Fixed_*, SFF_Alu_Anodized_*, SFF_Steel_Powder_*, SFF_Heatsink_Fin_*, SFF_Copper_Pipe, SFF_PCB_Matte, SFF_Plastic_Matte_*, SFF_Glass_Smoke, SFF_Perf_Mesh, SFF_LED_Fixed_*, SFF_LED_ARGB 사용 (순수 검정 #000000 금지, #16181d 이상).
+4. 재질명 프리픽스 ${STANDARD_MAT_PREFIXES.join(', ')} 사용 (순수 검정 금지).
 5. 미세 타공·그릴은 2트라이 평면(SFF_Perf_Mesh)으로 두고 베벨은 1~2단 이하로 제한.`;
 
-  if (category === 'case') {
-    return `${common}\n\n[SFF 케이스 규약]\n- 원점 (0,0,0) = 발바닥 최하단 접지면 중심(Y=0), 전면 +Z, 창/좌측 -X, 후면 -Z.\n- 각 오브젝트에 obj["label"], obj["part"], obj["travel"]([dx,dy,dz] mm) 설정.\n- 필수 Empty: socket_mobo_itx, socket_psu_sfx, socket_gpu_pcie, socket_fan_top_1, socket_fan_rear_1.\n- 삼각형 총합 ${budget.recTris.toLocaleString()} 이하.`;
-  }
-  if (category === 'gpu') {
-    return `${common}\n\n[GPU 규약]\n- 원점 (0,0,0) = PCIe x16 골드핑거 장착 중심점, 브래킷 -Z, 길이 +Z, 쿨러 팬 -Y, 백플레이트 +Y.\n- 전원 단자 중심에 port_12v2x6 (또는 port_pcie8) Empty 추가.\n- 삼각형 총합 ${budget.recTris.toLocaleString()} 이하.`;
-  }
-  if (category === 'aio') {
-    return `${common}\n\n[AIO 워터블록 규약]\n- 워터블록(펌프 캡)만 모델링 (라디에이터·팬·2가닥 브레이드 튜브는 엔진 자동 생성).\n- 원점 (0,0,0) = 구리 콜드플레이트 밑면 중심, 높이 +Y 성장.\n- 90° 피팅 2곳에 port_tube_1, port_tube_2 Empty 배치.\n- 삼각형 총합 ${budget.recTris.toLocaleString()} 이하.`;
-  }
-  if (category === 'mobo') {
-    return `${common}\n\n[Mini-ITX 메인보드 규약]\n- 원점 (0,0,0) = 스탠드오프 밑면 중심 (170×170mm), 후면 I/O -Z, 부품면 +Y.\n- 필수 Empty: mate_am5, mate_ddr5, mate_pcie.\n- 삼각형 총합 ${budget.recTris.toLocaleString()} 이하.`;
-  }
-  return `${common}\n\n[${budget.label} 규약]\n- CPU 쿨러: IHS 접촉면 중심 (0,0,0), +Y 성장 / SFX 파워: 브래킷 장착면 중심 / 시스템 팬: 나사면 중심, 배기 +Y.\n- 삼각형 총합 ${budget.recTris.toLocaleString()} 이하.`;
+  return `${common}
+
+[${budget.label} 규약]
+- 원점 (0,0,0) = ${budget.originSummary}, ${budget.orientationSummary}
+- 필수 Empty ${budget.requiredNodes.join(', ') || '없음'}
+- 선택 Empty ${budget.optionalNodes.join(', ') || '없음'}
+- 삼각형 총합 ${budget.recTris.toLocaleString()} 이하.
+${category === 'case' ? '분해도용 label, part, travel(mm) extras 설정.' : ''}
+${category === 'aio' ? '워터블록만 모델링하고 피팅 2곳에 2mm 이상 간격으로 포트를 배치.' : ''}`.trim();
 }

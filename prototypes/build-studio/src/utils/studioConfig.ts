@@ -3,7 +3,6 @@ import { detectOsAndMobile } from '../engine/gpuProfile';
 import { HARDWARE_CATALOG } from '../engine/hardwareCatalog';
 import { CAMERA_PRESETS, DEFAULT_STUDIO_CONFIG, STUDIO_PRESETS } from '../engine/presets';
 import type {
-  AirflowConfig,
   BuildSelection,
   CameraAngleId,
   CaseFinishId,
@@ -12,7 +11,7 @@ import type {
   SpineSlotMode,
   StudioConfig,
   StudioPresetId,
-  ViewMode,
+  HardwareCatalogItem,
 } from '../engine/types';
 
 export function isSafeHttpUrl(url?: string | null): url is string {
@@ -36,11 +35,11 @@ export function isLikelyMobileViewport(): boolean {
 
 export function parseInitialStateFromUrl(
   search: string,
-  isMobileViewport: () => boolean = isLikelyMobileViewport
+  isMobileViewport: () => boolean = isLikelyMobileViewport,
+  catalogParts: HardwareCatalogItem[] = HARDWARE_CATALOG
 ): {
   config: StudioConfig;
   selection: BuildSelection;
-  airflow: AirflowConfig;
   angle: CameraAngleId | null;
   buildId: string | null;
   openGallery: boolean;
@@ -49,7 +48,7 @@ export function parseInitialStateFromUrl(
 } {
   const params = new URLSearchParams(search);
   const caseParam = params.get('case');
-  const caseId: CaseId = caseParam === 'formd-t1' || caseParam === 'lp-p8' ? caseParam : 'lp-p8';
+  const caseId: CaseId = caseParam === 'ncase-m2-round' || caseParam === 'formd-t1' || caseParam === 'lp-p8' ? caseParam : 'lp-p8';
   const caseDef = getCaseDefinition(caseId);
 
   const spineRaw = Number(params.get('spine'));
@@ -60,11 +59,6 @@ export function parseInitialStateFromUrl(
   const finishParam = params.get('finish') as CaseFinishId | null;
   const angleParam = params.get('angle') as CameraAngleId | null;
   const modeParam = params.get('mode');
-  const isAirflowMode = modeParam === 'airflow';
-  const rpmParam = Number(params.get('rpm'));
-  const fanRpm = Number.isFinite(rpmParam) && rpmParam > 0
-    ? Math.max(600, Math.min(2400, Math.round(rpmParam)))
-    : 1200;
   const openParam = params.get('open') === '1';
   const buildId = params.get('build');
   const openGallery = params.get('gallery') === '1';
@@ -90,40 +84,32 @@ export function parseInitialStateFromUrl(
     caseId,
     caseFinish: validInitialFinish,
     spineSlotMode,
-    sidePanelOpen: isAirflowMode ? false : openParam,
-    ...(isAirflowMode ? { viewMode: 'airflow' as ViewMode, caseOpacity: 0.36 } : {}),
+    sidePanelOpen: openParam,
+    viewMode: 'assemble',
     ...(presetParam && Object.hasOwn(STUDIO_PRESETS, presetParam) ? { preset: presetParam } : {}),
-  };
-
-  const airflow: AirflowConfig = {
-    top: 'exhaust',
-    rear: 'exhaust',
-    showArrows: isAirflowMode,
-    showParticles: isAirflowMode,
-    fanRpm,
   };
 
   const coolerParam = params.get('cooler')?.trim() || null;
   const partParam = params.get('part')?.trim() || null;
   const matchedPart = partParam
-    ? HARDWARE_CATALOG.find((p) => p.id === partParam)
+    ? catalogParts.find((p) => p.id === partParam && Boolean(p.glbUrl))
     : undefined;
+  const matchedCooler = catalogParts.find(
+    (p) => p.id === coolerParam && p.category === 'cooler' && Boolean(p.glbUrl)
+  );
   const selection: BuildSelection = {
     ...caseDef.defaultSelection,
     ...(matchedPart ? { [matchedPart.category]: matchedPart.id } : {}),
-    ...(coolerParam ? { cooler: coolerParam } : {}),
+    ...(matchedCooler ? { cooler: matchedCooler.id } : {}),
   };
 
   return {
     config,
     selection,
-    airflow,
     angle:
       angleParam && Object.hasOwn(CAMERA_PRESETS, angleParam)
         ? angleParam
-        : isAirflowMode
-          ? 'side-window'
-          : null,
+        : null,
     buildId: buildId?.trim() || null,
     openGallery,
     openSandbox,
@@ -164,7 +150,7 @@ export function sanitizeRestoredStudioConfig(
     out.qualityTier = raw.qualityTier;
   }
   if (raw.viewMode === 'assemble' || raw.viewMode === 'studio' || raw.viewMode === 'airflow' || raw.viewMode === 'explode') {
-    out.viewMode = raw.viewMode;
+    out.viewMode = raw.viewMode === 'explode' ? 'explode' : 'assemble';
   }
   if (raw.cableStyle === 'carbon-black' || raw.cableStyle === 'titanium-grey' || raw.cableStyle === 'black-vermilion') {
     out.cableStyle = raw.cableStyle;

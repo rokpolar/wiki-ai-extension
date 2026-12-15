@@ -1,0 +1,656 @@
+{
+  "specVersion": "2.0",
+  "coordinateSystem": {
+    "upAxis": "+Y",
+    "frontAxis": "+Z",
+    "windowSideAxis": "-X",
+    "unit": "1 unit = 1m (mm * 0.001)",
+    "handedness": "right-handed",
+    "winding": "CCW",
+    "datum": "Mechanical Datum Contract v2: a part GLB origin IS its mate_primary (mountInterface in extras); parents embed 6-DoF socket_* Empties"
+  },
+  "standardMaterialPrefixes": [
+    "SFF_Case_Primary",
+    "SFF_Case_Secondary",
+    "SFF_Case_Fixed_",
+    "SFF_Alu_Anodized_",
+    "SFF_Steel_Powder_",
+    "SFF_Heatsink_Fin_",
+    "SFF_Copper_Pipe",
+    "SFF_PCB_Matte",
+    "SFF_Plastic_Matte_",
+    "SFF_Glass_Smoke",
+    "SFF_Perf_Mesh",
+    "SFF_LED_Fixed_",
+    "SFF_LED_ARGB",
+    "SFF_LED_RGB_"
+  ],
+  "socketFanExtrasSchema": {
+    "zones": [
+      "top",
+      "bottom",
+      "front",
+      "rear",
+      "side"
+    ],
+    "sizesMm": [
+      80,
+      92,
+      120,
+      140
+    ],
+    "defaultDirs": [
+      "intake",
+      "exhaust"
+    ],
+    "radSupportMm": [
+      120,
+      140,
+      240,
+      280,
+      360
+    ]
+  },
+  "matingRelationships": [
+    {
+      "childCategory": "mobo",
+      "parentCategory": "case",
+      "parentNode": "socket_mobo_itx",
+      "mountInterface": "mobo.atx_family.v1",
+      "childOrigin": "후면 I/O 스탠드오프 기준점 (PCB 밑면 Y=0, 부품면 +Y, 전면 +X, 확장 +Z)",
+      "description": "메인보드의 mate_primary(원점)를 case의 socket_mobo_itx 프레임에 일치시킵니다"
+    },
+    {
+      "childCategory": "gpu",
+      "parentCategory": "mobo",
+      "parentNode": "socket_gpu_pcie",
+      "mountInterface": "pcie.x16.v1",
+      "childOrigin": "PCIe 골드핑거 삽입 기준점 (브래킷 -Z, 길이 +Z, 카드 높이 -X, 두께 -Y)",
+      "description": "그래픽카드의 mate_primary를 메인보드(또는 라이저를 가진 케이스)의 socket_gpu_pcie에 일치시킵니다. 케이스의 socket_gpu_pcie가 우선합니다"
+    },
+    {
+      "childCategory": "cooler",
+      "parentCategory": "mobo",
+      "parentNode": "socket_cooler_cpu",
+      "mountInterface": "cooler.cpu.v1",
+      "childOrigin": "히트스프레더 접촉면 중심 (Y=0, 높이 +Y, 송풍 -Z)",
+      "description": "CPU 쿨러의 mate_primary를 메인보드의 socket_cooler_cpu에 일치시킵니다"
+    },
+    {
+      "childCategory": "aio",
+      "parentCategory": "mobo",
+      "parentNode": "socket_cooler_cpu",
+      "mountInterface": "cooler.cpu.v1",
+      "childOrigin": "콜드플레이트 밑면 중심 (Y=0, 높이 +Y)",
+      "description": "AIO 워터블록의 mate_primary를 메인보드의 socket_cooler_cpu에 일치시킵니다"
+    },
+    {
+      "childCategory": "aio",
+      "parentCategory": "rad",
+      "parentNode": "port_rad_1",
+      "mountInterface": "rad.240.v1",
+      "childOrigin": "port_tube_1",
+      "description": "AIO 워터블록의 port_tube_1을 라디에이터의 port_rad_1로 연결합니다 (라디에이터는 case의 socket_rad_top)"
+    },
+    {
+      "childCategory": "aio",
+      "parentCategory": "rad",
+      "parentNode": "port_rad_2",
+      "mountInterface": "rad.240.v1",
+      "childOrigin": "port_tube_2",
+      "description": "AIO 워터블록의 port_tube_2를 라디에이터의 port_rad_2로 연결합니다"
+    },
+    {
+      "childCategory": "psu",
+      "parentCategory": "case",
+      "parentNode": "socket_psu_sfx",
+      "mountInterface": "psu.sfx.v1",
+      "childOrigin": "AC 인렛 나사면 중심 (Z=0, 본체 +Z, 상단 +Y, 팬 그릴 -Y)",
+      "description": "SFX/SFX-L(Flex ATX 호환) 파워의 mate_primary를 case의 socket_psu_sfx에 일치시킵니다"
+    },
+    {
+      "childCategory": "psu",
+      "parentCategory": "case",
+      "parentNode": "socket_psu_atx",
+      "mountInterface": "psu.atx.v1",
+      "childOrigin": "AC 인렛 나사면 중심 (Z=0, 본체 +Z, 상단 +Y, 팬 그릴 -Y)",
+      "description": "ATX 파워의 mate_primary를 case의 socket_psu_atx에 일치시킵니다 (인터페이스가 다르면 장착하지 않습니다)"
+    },
+    {
+      "childCategory": "ram",
+      "parentCategory": "mobo",
+      "parentNode": "socket_dimm_1",
+      "mountInterface": "dimm.ddr5.v1",
+      "childOrigin": "모듈 1개의 골드핑거 하단 중심 (Y=0, 높이 +Y)",
+      "description": "메모리 GLB는 모듈 1개만 담고, 엔진이 메인보드의 socket_dimm_* 마다 복제해 장착합니다"
+    },
+    {
+      "childCategory": "fan_top",
+      "parentCategory": "case",
+      "parentNode": "socket_fan_top_1",
+      "mountInterface": "fan.120.v1",
+      "childOrigin": "장착 나사면 중심 (Y=0, 본체 +Y 0..27mm)",
+      "description": "팬의 mate_primary를 case의 socket_fan_top_* 마다 일치시킵니다 (상단/듀얼 배치는 케이스 소켓이 결정)"
+    },
+    {
+      "childCategory": "fan_rear",
+      "parentCategory": "case",
+      "parentNode": "socket_fan_rear_1",
+      "mountInterface": "fan.120.v1",
+      "childOrigin": "장착 나사면 중심 (Y=0, 본체 +Y 0..27mm)",
+      "description": "팬의 mate_primary를 case의 socket_fan_rear_* 에 일치시킵니다"
+    }
+  ],
+  "categories": {
+    "case": {
+      "label": "케이스",
+      "targetPartCategory": null,
+      "socketId": null,
+      "originSummary": "발바닥 접지면 중심 (minY = 0)",
+      "orientationSummary": "전면 +Z, 창 -X",
+      "originCheck": {
+        "type": "datumBounds",
+        "checks": [
+          {
+            "axis": "y",
+            "bound": "min",
+            "rangeMm": [
+              -1,
+              1
+            ]
+          }
+        ]
+      },
+      "requiredNodes": [
+        "mate_primary",
+        "socket_mobo_itx"
+      ],
+      "optionalNodes": [
+        "socket_psu_sfx",
+        "socket_psu_atx",
+        "socket_gpu_pcie",
+        "socket_fan_top_1",
+        "socket_fan_top_2",
+        "socket_fan_rear_1",
+        "socket_fan_rear_2",
+        "socket_rad_top"
+      ],
+      "mountInterface": "case.chassis.v1",
+      "budgets": {
+        "recTris": 120000,
+        "maxTris": 180000,
+        "targetBytes": 1572864,
+        "warnBytes": 6291456,
+        "maxUploadBytes": 15728640,
+        "maxTexPx": 1024
+      }
+    },
+    "mobo": {
+      "label": "메인보드",
+      "targetPartCategory": "mobo",
+      "socketId": "socket_mobo_itx",
+      "originSummary": "후면 I/O 스탠드오프 기준점 (PCB 밑면 Y=0, ITX→mATX→ATX 불변)",
+      "orientationSummary": "부품면 +Y, 전면 +X, 확장 +Z",
+      "originCheck": {
+        "type": "datumBounds",
+        "checks": [
+          {
+            "axis": "y",
+            "bound": "min",
+            "rangeMm": [
+              -8,
+              1
+            ]
+          },
+          {
+            "axis": "x",
+            "bound": "min",
+            "rangeMm": [
+              -12,
+              1
+            ]
+          },
+          {
+            "axis": "z",
+            "bound": "min",
+            "rangeMm": [
+              -3,
+              1
+            ]
+          }
+        ]
+      },
+      "requiredNodes": [
+        "mate_primary",
+        "socket_cooler_cpu",
+        "socket_dimm_1",
+        "socket_gpu_pcie"
+      ],
+      "optionalNodes": [
+        "socket_dimm_2",
+        "port_atx24"
+      ],
+      "mountInterface": "mobo.atx_family.v1",
+      "budgets": {
+        "recTris": 90000,
+        "maxTris": 150000,
+        "targetBytes": 1572864,
+        "warnBytes": 5242880,
+        "maxUploadBytes": 15728640,
+        "maxTexPx": 1024
+      }
+    },
+    "gpu": {
+      "label": "그래픽카드",
+      "targetPartCategory": "gpu",
+      "socketId": "socket_gpu_pcie",
+      "originSummary": "PCIe 골드핑거 삽입 기준점",
+      "orientationSummary": "브래킷 -Z, 길이 +Z, 카드 높이 -X, 두께 -Y, 백플레이트 +Y",
+      "originCheck": {
+        "type": "datumBounds",
+        "checks": [
+          {
+            "axis": "x",
+            "bound": "max",
+            "rangeMm": [
+              null,
+              6
+            ]
+          },
+          {
+            "axis": "y",
+            "bound": "max",
+            "rangeMm": [
+              null,
+              12
+            ]
+          },
+          {
+            "axis": "z",
+            "bound": "min",
+            "rangeMm": [
+              null,
+              -60
+            ]
+          },
+          {
+            "axis": "z",
+            "bound": "max",
+            "rangeMm": [
+              80,
+              null
+            ]
+          }
+        ]
+      },
+      "requiredNodes": [
+        "mate_primary"
+      ],
+      "optionalNodes": [
+        "port_12v2x6",
+        "port_pcie8"
+      ],
+      "mountInterface": "pcie.x16.v1",
+      "budgets": {
+        "recTris": 90000,
+        "maxTris": 150000,
+        "targetBytes": 1572864,
+        "warnBytes": 5242880,
+        "maxUploadBytes": 15728640,
+        "maxTexPx": 1024
+      }
+    },
+    "cooler": {
+      "label": "CPU 공랭 쿨러",
+      "targetPartCategory": "cooler",
+      "socketId": "socket_cooler_cpu",
+      "originSummary": "히트스프레더 접촉면 중심 (Y=0)",
+      "orientationSummary": "높이 +Y, 송풍 -Z",
+      "originCheck": {
+        "type": "datumBounds",
+        "checks": [
+          {
+            "axis": "y",
+            "bound": "min",
+            "rangeMm": [
+              -2,
+              2
+            ]
+          },
+          {
+            "axis": "y",
+            "bound": "max",
+            "rangeMm": [
+              15,
+              null
+            ]
+          }
+        ]
+      },
+      "requiredNodes": [
+        "mate_primary"
+      ],
+      "optionalNodes": [],
+      "mountInterface": "cooler.cpu.v1",
+      "budgets": {
+        "recTris": 50000,
+        "maxTris": 90000,
+        "targetBytes": 1048576,
+        "warnBytes": 4194304,
+        "maxUploadBytes": 15728640,
+        "maxTexPx": 512
+      }
+    },
+    "aio": {
+      "label": "AIO 워터블록",
+      "targetPartCategory": "cooler",
+      "socketId": "socket_cooler_cpu",
+      "originSummary": "콜드플레이트 밑면 중심 (Y=0)",
+      "orientationSummary": "높이 +Y",
+      "originCheck": {
+        "type": "datumBounds",
+        "checks": [
+          {
+            "axis": "y",
+            "bound": "min",
+            "rangeMm": [
+              -2,
+              2
+            ]
+          },
+          {
+            "axis": "y",
+            "bound": "max",
+            "rangeMm": [
+              15,
+              null
+            ]
+          }
+        ]
+      },
+      "requiredNodes": [
+        "mate_primary",
+        "port_tube_1",
+        "port_tube_2"
+      ],
+      "optionalNodes": [
+        "port_rad_1",
+        "port_rad_2"
+      ],
+      "mountInterface": "cooler.cpu.v1",
+      "budgets": {
+        "recTris": 50000,
+        "maxTris": 90000,
+        "targetBytes": 1048576,
+        "warnBytes": 4194304,
+        "maxUploadBytes": 15728640,
+        "maxTexPx": 512
+      }
+    },
+    "psu": {
+      "label": "파워",
+      "targetPartCategory": "psu",
+      "socketId": "socket_psu_sfx",
+      "originSummary": "AC 인렛 나사면 중심 (Z=0)",
+      "orientationSummary": "본체 +Z, 상단 +Y, 팬 그릴 -Y",
+      "originCheck": {
+        "type": "datumBounds",
+        "checks": [
+          {
+            "axis": "z",
+            "bound": "min",
+            "rangeMm": [
+              -5,
+              1
+            ]
+          },
+          {
+            "axis": "z",
+            "bound": "max",
+            "rangeMm": [
+              40,
+              null
+            ]
+          },
+          {
+            "axis": "x",
+            "bound": "center",
+            "rangeMm": [
+              -6,
+              6
+            ]
+          },
+          {
+            "axis": "y",
+            "bound": "center",
+            "rangeMm": [
+              -6,
+              6
+            ]
+          }
+        ]
+      },
+      "requiredNodes": [
+        "mate_primary"
+      ],
+      "optionalNodes": [
+        "port_atx24",
+        "port_gpu_pwr"
+      ],
+      "mountInterfaces": [
+        "psu.sfx.v1",
+        "psu.atx.v1",
+        "psu.flex_atx.v1"
+      ],
+      "budgets": {
+        "recTris": 50000,
+        "maxTris": 90000,
+        "targetBytes": 1048576,
+        "warnBytes": 4194304,
+        "maxUploadBytes": 15728640,
+        "maxTexPx": 512
+      }
+    },
+    "ram": {
+      "label": "메모리",
+      "targetPartCategory": "ram",
+      "socketId": "socket_dimm_1",
+      "originSummary": "모듈 1개의 골드핑거 하단 중심 (Y=0)",
+      "orientationSummary": "높이 +Y",
+      "originCheck": {
+        "type": "datumBounds",
+        "checks": [
+          {
+            "axis": "y",
+            "bound": "min",
+            "rangeMm": [
+              -1,
+              2
+            ]
+          },
+          {
+            "axis": "z",
+            "bound": "size",
+            "rangeMm": [
+              null,
+              12
+            ]
+          },
+          {
+            "axis": "z",
+            "bound": "center",
+            "rangeMm": [
+              -3,
+              3
+            ]
+          },
+          {
+            "axis": "x",
+            "bound": "center",
+            "rangeMm": [
+              -3,
+              3
+            ]
+          }
+        ]
+      },
+      "requiredNodes": [
+        "mate_primary"
+      ],
+      "optionalNodes": [],
+      "mountInterface": "dimm.ddr5.v1",
+      "budgets": {
+        "recTris": 25000,
+        "maxTris": 50000,
+        "targetBytes": 614400,
+        "warnBytes": 2097152,
+        "maxUploadBytes": 15728640,
+        "maxTexPx": 512
+      }
+    },
+    "fan_top": {
+      "label": "상단 팬",
+      "targetPartCategory": "fan_top",
+      "socketId": "socket_fan_top_1",
+      "originSummary": "장착 나사면 중심 (Y=0)",
+      "orientationSummary": "본체 +Y 0..27mm",
+      "originCheck": {
+        "type": "datumBounds",
+        "checks": [
+          {
+            "axis": "y",
+            "bound": "min",
+            "rangeMm": [
+              -1,
+              1
+            ]
+          },
+          {
+            "axis": "y",
+            "bound": "max",
+            "rangeMm": [
+              8,
+              45
+            ]
+          },
+          {
+            "axis": "x",
+            "bound": "center",
+            "rangeMm": [
+              -3,
+              3
+            ]
+          },
+          {
+            "axis": "z",
+            "bound": "center",
+            "rangeMm": [
+              -3,
+              3
+            ]
+          }
+        ]
+      },
+      "requiredNodes": [
+        "mate_primary"
+      ],
+      "optionalNodes": [],
+      "mountInterface": "fan.120.v1",
+      "budgets": {
+        "recTris": 25000,
+        "maxTris": 50000,
+        "targetBytes": 614400,
+        "warnBytes": 2097152,
+        "maxUploadBytes": 15728640,
+        "maxTexPx": 512
+      }
+    },
+    "fan_rear": {
+      "label": "후면 팬",
+      "targetPartCategory": "fan_rear",
+      "socketId": "socket_fan_rear_1",
+      "originSummary": "장착 나사면 중심 (Y=0)",
+      "orientationSummary": "본체 +Y 0..27mm",
+      "originCheck": {
+        "type": "datumBounds",
+        "checks": [
+          {
+            "axis": "y",
+            "bound": "min",
+            "rangeMm": [
+              -1,
+              1
+            ]
+          },
+          {
+            "axis": "y",
+            "bound": "max",
+            "rangeMm": [
+              8,
+              45
+            ]
+          },
+          {
+            "axis": "x",
+            "bound": "center",
+            "rangeMm": [
+              -3,
+              3
+            ]
+          },
+          {
+            "axis": "z",
+            "bound": "center",
+            "rangeMm": [
+              -3,
+              3
+            ]
+          }
+        ]
+      },
+      "requiredNodes": [
+        "mate_primary"
+      ],
+      "optionalNodes": [],
+      "mountInterface": "fan.120.v1",
+      "budgets": {
+        "recTris": 25000,
+        "maxTris": 50000,
+        "targetBytes": 614400,
+        "warnBytes": 2097152,
+        "maxUploadBytes": 15728640,
+        "maxTexPx": 512
+      }
+    }
+  },
+  "mountInterfaces": {
+    "case": "case.chassis.v1",
+    "mobo": "mobo.atx_family.v1",
+    "gpu": "pcie.x16.v1",
+    "psuSfx": "psu.sfx.v1",
+    "psuAtx": "psu.atx.v1",
+    "psuFlex": "psu.flex_atx.v1",
+    "cooler": "cooler.cpu.v1",
+    "ram": "dimm.ddr5.v1",
+    "fan": "fan.120.v1",
+    "rad": "rad.240.v1"
+  },
+  "datumNodes": {
+    "mate": "mate_primary",
+    "socketExtras": [
+      "role",
+      "mountInterface",
+      "exclusiveGroup",
+      "followPartPrefix",
+      "spineFactor",
+      "extraTravel",
+      "compatibleInterfaces"
+    ],
+    "mateExtras": [
+      "role",
+      "mountInterface",
+      "assetSpecVersion"
+    ],
+    "assetSpecVersion": "2.0"
+  }
+}

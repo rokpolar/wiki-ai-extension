@@ -55,33 +55,56 @@ def test_relative_db_path_resolves_against_studio_root(monkeypatch, tmp_path):
 
 def test_health(client):
     d = client.get("/api/studio/health").json()
-    assert d["status"] == "ok" and d["storageBackend"] == "sqlite" and d["cases"] == 2 and d["parts"] >= 28
+    assert d["status"] == "ok" and d["storageBackend"] == "sqlite" and d["cases"] == 3 and d["parts"] >= 28
 
 
 def test_catalog_full_and_glb_bindings(client):
     d = client.get("/api/studio/catalog").json()
-    assert d["source"] == "seed" and len(d["cases"]) == 2
+    assert d["source"] == "seed" and len(d["cases"]) == 3
     parts = {p["id"]: p for p in d["parts"]}
     gpu = parts["rtx-5090-fe"]
     assert gpu["modelTier"] == "glb" and gpu["glbUrl"] == "/models/RTX5090FE.glb"
-    t = gpu["glbTransform"]
-    assert t["mirrorHorizontalGpuY"] is True and t["position"] == [0.0073, 0, 0]
-    assert t["plugLocal"] == [-0.068, 0.0091, -0.069] and t["basis"] == [[0, 0, 1], [0, 1, 0], [-1, 0, 0]]
+    assert "glbTransform" not in gpu and "radiatorGlbTransform" not in gpu  # datum v2: GLB origin == mate_primary
+    assert gpu["mountInterface"] == "pcie.x16.v1"
+    assert parts["seasonic-focus-gx-1000"]["mountInterface"] == "psu.atx.v1"
+    assert parts["sf1000"]["mountInterface"] == "psu.sfx.v1" and parts["loki-1000-sfxl"]["mountInterface"] == "psu.sfx.v1"
+    assert parts["enhance-enp-7660l"]["mountInterface"] == "psu.flex_atx.v1"
+    assert {c["id"]: c["supportedPsuInterfaces"] for c in d["cases"]} == {
+        "lp-p8": ["psu.flex_atx.v1", "psu.sfx.v1"], "formd-t1": ["psu.flex_atx.v1", "psu.sfx.v1"],
+        "ncase-m2-round": ["psu.atx.v1", "psu.sfx.v1"],
+    }
     assert {p["id"] for p in d["parts"] if p["modelTier"] == "glb"} == {
-        "rog-b850i", "trident-z5-rgb", "tcreate-expert-black", "tcreate-expert-white",
-        "rtx-5090-fe", "sf1000", "loki-1000-sfxl",
-        "pa120-mini", "axp90-x47-cu", "cm-atmos-240", "cm-atmos-240-white",
+        "rog-b850i", "trident-z5-rgb", "trident-z5-royal-silver", "tcreate-expert-black", "tcreate-expert-white",
+        "rtx-5090-fe", "rtx-4000-sff-ada", "radeon-pro-w7500", "msi-rtx-5080-inspire-3x-oc",
+        "enhance-enp-7660l", "seasonic-focus-gx-750", "seasonic-focus-gx-850", "seasonic-focus-gx-1000",
+        "rog-astral-5090", "sf1000", "loki-1000-sfxl",
+        "pa120-mini", "axp90-x47-cu", "nh-d12l", "cm-atmos-240", "cm-atmos-240-white",
         "nf-a12x25-brown",
     }
-    assert parts["cm-atmos-240"]["radiatorGlbUrl"] == "/models/Atmos240-Rad-Black.glb"
-    assert parts["cm-atmos-240-white"]["radiatorGlbUrl"] == "/models/Atmos240-Rad-White.glb"
+    royal = parts["trident-z5-royal-silver"]
+    assert royal["wikiTitle"] == "G.SKILL Trident Z5 Royal DDR5"
+    assert royal["specs"]["heightMm"] == 44 and royal["specs"]["lengthMm"] == 135
+    enp = parts["enhance-enp-7660l"]
+    assert enp["specs"]["formFactor"] == "Flex ATX"
+    assert enp["glbUrl"] == "/models/Enhance-ENP-7660L.glb"
+    for watts in (750, 850, 1000):
+        gx = parts[f"seasonic-focus-gx-{watts}"]
+        assert gx["wikiTitle"] == f"Seasonic FOCUS GX-{watts} (2024)"
+        assert gx["glbUrl"] == f"/models/Seasonic-Focus-GX-{watts}.glb"
+        assert gx["specs"]["formFactor"] == "ATX" and gx["specs"]["wattage"] == watts
+    ada = parts["rtx-4000-sff-ada"]
+    assert ada["glbUrl"] == "/models/RTX-4000-SFF-Ada.glb"
+    assert ada["wikiTitle"] == "NVIDIA RTX 4000 SFF Ada Generation"
+    assert ada["specs"]["tdpW"] == 70 and ada["specs"]["slots"] == 2
+    assert parts["cm-atmos-240"]["radiatorGlbUrl"] == "/models/Atmos240-Black-Rad.glb"
+    assert parts["cm-atmos-240-white"]["radiatorGlbUrl"] == "/models/Atmos240-White-Rad.glb"
     t1 = next(c for c in d["cases"] if c["id"] == "formd-t1")
     assert [m["spineSlot"] for m in t1["spineModes"]] == [2.0, 2.25, 2.5, 2.75, 3.0, 3.25]
 
 
 def test_catalog_filters(client):
     g = client.get("/api/studio/catalog", params={"category": "gpu"}).json()
-    assert len(g["parts"]) == 6 and {p["category"] for p in g["parts"]} == {"gpu"}
+    assert len(g["parts"]) == 9 and {p["category"] for p in g["parts"]} == {"gpu"}
     t1 = client.get("/api/studio/catalog", params={"caseId": "formd-t1"}).json()
     assert [c["id"] for c in t1["cases"]] == ["formd-t1"]
     assert "fan_rear" not in {p["category"] for p in t1["parts"]}
@@ -144,7 +167,7 @@ def test_adapter_merges_live_with_seed_and_caches(tmp_path):
     assert cat.source == "sffwiki+seed"
     parts = {p.id: p for p in cat.parts}
     assert parts["brand-new-gpu-9000"].modelTier == "parametric" and parts["brand-new-gpu-9000"].specs.lengthMm == 290
-    assert parts["rtx-5090-fe"].specs.lengthMm == 304 and parts["rtx-5090-fe"].glbTransform["mirrorHorizontalGpuY"]
+    assert parts["rtx-5090-fe"].specs.lengthMm == 304 and parts["rtx-5090-fe"].mountInterface == "pcie.x16.v1"
     n = len(calls)
     assert n == 7 and ad.get_catalog() is cat and len(calls) == n  # cached (Case + 6 part templates)
     now[0] = 301
@@ -168,6 +191,25 @@ def test_lp_p8_defaults_ok(client):
     assert d["spineSlotMode"] is None and d["effectiveMaxCoolerMm"] == 137 and d["effectiveMaxGpuSlots"] == 2.5
     assert d["disclaimer"] == DISCLAIMER
     assert not msgs(d, "warn")
+
+
+def test_atx_psu_interface_mismatch_warns_on_sfx_only_cases(client):
+    for case in ("lp-p8", "formd-t1"):
+        w = msgs(compat(client, case, {"psu": "seasonic-focus-gx-1000"}), "warn")
+        assert any("psu.atx.v1" in m and "인터페이스" in m for m in w), (case, w)
+    assert not any("psu.atx.v1" in m for m in msgs(compat(client, "ncase-m2-round", {"psu": "seasonic-focus-gx-1000"})))
+    assert not any("psu.sfx.v1" in m for m in msgs(compat(client, "lp-p8", {"psu": "sf1000"}), "warn"))
+
+
+def test_m2_round_classic(client):
+    cases = client.get("/api/studio/catalog").json()["cases"]
+    m2 = next(c for c in cases if c["id"] == "ncase-m2-round")
+    assert m2["dimensionsMm"] == [166, 366, 258]
+    assert (STUDIO_ROOT / "public" / m2["glbUrl"].lstrip("/")).is_file()
+    result = compat(client, m2["id"], {"gpu": "custom-5080-320", "cooler": "nh-d12l"})
+    assert result["effectiveMaxCoolerMm"] == 144.8
+    assert result["effectiveMaxGpuSlots"] == 4
+    assert not any("GPU 길이" in msg for msg in msgs(result, "warn"))
 
 
 def test_lp_p8_warnings(client):
@@ -215,7 +257,7 @@ def test_t1_gpu_length_sfxl_and_t30(client):
     d = compat(client, "formd-t1", {"gpu": "rog-astral-5090", "psu": "loki-1000-sfxl", "fan_top": "phanteks-t30",
                                     "fan_rear": "nf-a9x14-black"})
     w = " | ".join(msgs(d, "warn"))
-    assert "GPU 길이 33mm 초과" in w and "SFX-L" in w and "T30" in w and "지원되지 않습니다" not in w
+    assert "GPU 길이 32.6mm 초과" in w and "SFX-L" in w and "T30" in w and "지원되지 않습니다" not in w
     assert any("fan_rear" in m for m in msgs(d, "info"))
 
 
@@ -588,19 +630,21 @@ def test_redis_gallery_and_like():
 
 # ---------- Phase 3-B: AIO dual compatibility & live AIO sync
 def test_aio_t1_dual_compatibility(client):
-    # Atmos 240 (pump 53mm, rad 27mm) + slim 15mm fan = 42mm <= 46mm, pump 53mm <= 53mm (3.0 spine) -> all OK!
-    ok_res = compat(client, "formd-t1", {"cooler": "cm-atmos-240", "fan_top": "nf-a12x15-slim"}, 3.0)
+    # A 53.15 mm pump clears the 58 mm spine but not the 53 mm spine.
+    marginal = compat(client, "formd-t1", {"cooler": "cm-atmos-240", "fan_top": "nf-a12x15-slim"}, 3.0)
+    assert any("AIO 펌프 높이 0.15mm 초과" in m for m in msgs(marginal, "warn"))
+    ok_res = compat(client, "formd-t1", {"cooler": "cm-atmos-240", "fan_top": "nf-a12x15-slim"}, 2.75)
     assert not msgs(ok_res, "warn"), msgs(ok_res, "warn")
     assert any("240mm 라디에이터" in m for m in msgs(ok_res, "ok"))
-    assert any("스택 여유 4mm" in m for m in msgs(ok_res, "ok"))
+    assert any("스택 여유 3.8mm" in m for m in msgs(ok_res, "ok"))
 
-    # Atmos 240 + 25mm fan = 52mm > 46mm -> warns slim fan!
+    # Atmos 240 + 25mm fan = 52.2mm > 46mm -> warns slim fan!
     thick_fan = compat(client, "formd-t1", {"cooler": "cm-atmos-240", "fan_top": "nf-a12x25-black"}, 3.0)
-    assert any("총 두께 6mm 초과" in m and "15mm 슬림 팬" in m for m in msgs(thick_fan, "warn"))
+    assert any("총 두께 6.2mm 초과" in m and "15mm 슬림 팬" in m for m in msgs(thick_fan, "warn"))
 
-    # Atmos 240 at 3.25 spine (48mm limit) -> pump 53mm exceeds by 5mm + suggests 3.0 spine!
+    # Atmos 240 at 3.25 spine (48mm limit) -> pump 53.15mm exceeds by 5.15mm!
     tight_spine = compat(client, "formd-t1", {"cooler": "cm-atmos-240", "fan_top": "nf-a12x15-slim"}, 3.25)
-    assert any("AIO 펌프 높이 5mm 초과" in m and "2.0슬롯" in m for m in msgs(tight_spine, "warn"))
+    assert any("AIO 펌프 높이 5.15mm 초과" in m and "2.0슬롯" in m for m in msgs(tight_spine, "warn"))
 
     # Arctic LF3 240 (rad 38mm + slim 15mm = 53mm > 46mm, pump 68.5mm > 53mm) -> both warnings!
     lf3 = compat(client, "formd-t1", {"cooler": "arctic-lf3-240", "fan_top": "nf-a12x15-slim"}, 3.0)
@@ -701,6 +745,39 @@ def test_asset_by_page_lookup_for_cases_and_real_glb_parts(client):
     p = res_part.json()
     assert p["found"] is True and p["kind"] == "part" and p["id"] == "sf1000"
     assert p["glbUrl"] == "/models/SF1000.glb"
+
+    ada = client.get("/api/studio/asset-by-page", params={"title": "NVIDIA RTX 4000 SFF Ada Generation"}).json()
+    assert ada["id"] == "rtx-4000-sff-ada" and ada["dimensionsMm"] == [167.64, 68.58, 40]
+    assert ada["previewUrl"] == "/previews/RTX-4000-SFF-Ada.webp"
+    assert 0 < ada["fileSizeBytes"] <= 1_500_000
+
+    amd = client.get("/api/studio/asset-by-page", params={"title": "AMD Radeon PRO W7500"}).json()
+    assert amd["id"] == "radeon-pro-w7500" and amd["dimensionsMm"] == [216, 111.15, 20]
+    assert amd["glbUrl"] == "/models/Radeon-PRO-W7500.glb"
+    assert amd["previewUrl"] == "/previews/Radeon-PRO-W7500.webp"
+    assert 0 < amd["fileSizeBytes"] <= 1_500_000
+
+    msi = client.get("/api/studio/asset-by-page", params={"title": "MSI GeForce RTX5080 16G INSPIRE 3X OC"}).json()
+    assert msi["id"] == "msi-rtx-5080-inspire-3x-oc" and msi["dimensionsMm"] == [288, 112, 50]
+    assert msi["glbUrl"] == "/models/MSI-RTX-5080-INSPIRE-3X-OC.glb"
+    assert msi["previewUrl"] == "/previews/MSI-RTX-5080-INSPIRE-3X-OC.webp"
+    assert 0 < msi["fileSizeBytes"] <= 1_500_000
+
+    astral = client.get("/api/studio/asset-by-page", params={"title": "ROG-ASTRAL-RTX5090-O32G-GAMING"}).json()
+    assert astral["id"] == "rog-astral-5090" and astral["dimensionsMm"] == [357.6, 149.3, 76]
+    assert astral["glbUrl"] == "/models/ROG-Astral-RTX-5090-OC.glb"
+    assert astral["previewUrl"] == "/previews/ROG-Astral-RTX-5090-OC.webp"
+    assert 0 < astral["fileSizeBytes"] <= 1_500_000
+
+    for title, stem in [
+        ("Noctua NH-D12L chromax.black", "NH-D12L-chromax-black"),
+        ("Cooler Master MasterLiquid 240 Atmos", "Atmos240-Black-Block"),
+        ("Cooler Master MasterLiquid 240 Atmos White", "Atmos240-White-Block"),
+    ]:
+        asset = client.get("/api/studio/asset-by-page", params={"title": title}).json()
+        assert asset["glbUrl"] == f"/models/{stem}.glb"
+        assert asset["previewUrl"] == f"/previews/{stem}.webp"
+        assert asset["fileSizeBytes"] > 0
 
     # Non-existent or parametric-only page returns found=False (HTTP 200 for clean Common.js)
     res_miss = client.get("/api/studio/asset-by-page", params={"title": "Nonexistent Part XYZ"})
@@ -833,7 +910,7 @@ def test_p0_substring_case_title_does_not_overwrite_seed_finishes(tmp_path):
     t1 = next(c for c in cat.cases if c.id == "formd-t1")
     # Seed 5 official finishes must remain intact
     assert [f.id for f in t1.finishes] == ["obsidian", "silver", "titanium", "e-white", "two-tone"]
-    assert t1.wikiUrl is None
+    assert t1.wikiUrl == "https://sffwiki.org/index.php/FormD_T1_V2.1"
 
 
 def test_p0_catalog_build_exception_falls_back_and_caches(tmp_path):
@@ -849,7 +926,7 @@ def test_p0_catalog_build_exception_falls_back_and_caches(tmp_path):
     c1 = adapter.get_catalog()
     c2 = adapter.get_catalog()
     assert c1.source == "seed"
-    assert len(c1.cases) == 2
+    assert len(c1.cases) == 3
     assert calls["n"] == 1  # failure cached for FAILURE_TTL_SEC
     assert c2.source == "seed"
 
@@ -1052,14 +1129,14 @@ def test_public_studio_response_field_names(client):
     case_fields = {
         "id", "name", "brand", "subtitle", "layout", "volumeL", "dimensionsMm",
         "maxGpuLengthMm", "maxGpuSlots", "maxCoolerHeightMm", "supportedPsuFormFactors",
-        "supportedCategories", "defaultFinish", "finishes", "fixedParts", "defaultLed",
+        "supportedCategories", "mountInterface", "supportedPsuInterfaces", "defaultFinish", "finishes", "fixedParts", "defaultLed",
         "appearanceSource", "defaultSelection", "spineModes", "defaultSpineSlot",
         "radSupportMm", "maxRadiatorStackMm", "glbUrl", "wikiTitle", "wikiAliases", "wikiUrl",
     }
     part_fields = {
         "id", "category", "brand", "name", "subtitle", "modelTier", "source", "socketId",
-        "specs", "accentColor", "wikiTitle", "wikiAliases", "wikiUrl", "glbUrl", "glbTransform",
-        "radiatorGlbUrl", "radiatorGlbTransform", "defaultLed",
+        "specs", "accentColor", "wikiTitle", "wikiAliases", "wikiUrl", "glbUrl", "mountInterface",
+        "radiatorGlbUrl", "defaultLed",
     }
     spine_fields = {"spineSlot", "maxCoolerHeightMm", "maxGpuThicknessMm", "maxGpuSlots"}
     for case in data["cases"]:

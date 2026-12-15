@@ -1,5 +1,5 @@
 import { cases as seedCases } from '../../backend/data/sffwiki_seed.json';
-import { CASE_FINISHES, LP_P8_SOCKETS, type SocketFallbackDef } from './presets';
+import { CASE_FINISHES } from './presets';
 import type {
   BuildSelection,
   CaseFinishId,
@@ -10,7 +10,6 @@ import type {
   CaseSpineModeSpec,
   LedProfileSpec,
   PartCategory,
-  SocketId,
   SpineModeLimits,
   SpineSlotMode,
 } from './types';
@@ -21,6 +20,7 @@ function getSeedCase(id: CaseId) {
   return seedCase;
 }
 
+const m2 = getSeedCase('ncase-m2-round');
 const lpP8Seed = getSeedCase('lp-p8');
 const formdT1Seed = getSeedCase('formd-t1');
 
@@ -70,9 +70,6 @@ export interface CaseDefinition {
   id: CaseId;
   name: string;
   glbUrl: string;
-  sockets: Partial<Record<SocketId, SocketFallbackDef>>;
-  /** Sockets whose position is derived from the motherboard's mating points */
-  derivedSockets: SocketId[];
   /** Case-level explode vectors (Three.js axes, mm) used when a node has no `userData.travel` */
   fallbackGroupTravelMm?: Record<number, [number, number, number]>;
   sidePanelGroups: CaseGroupTravel[];
@@ -97,69 +94,8 @@ export interface CaseDefinition {
   summary: CaseSpecSummary;
 }
 
-const SQRT1_2 = Math.SQRT1_2;
-
-/**
- * FormD T1 mount sockets (Three.js meters, 3.0-slot default). Quaternions are [x, y, z, w]:
- *  - RotZ(pi)   = [0, 0, 1, 0]            det=+1 (board front -> +X, PCIe -> +Y)
- *  - RotZ(-90)  = [0, 0, -sqrt1/2, sqrt1/2] det=+1 (GPU fans -> -X, PCIe edge -> -Y)
- *  - RotY(pi)   = [0, 1, 0, 0]            det=+1 (PSU grille -> +X)
- */
-export const FORMD_T1_SOCKETS: Partial<Record<SocketId, SocketFallbackDef>> = {
-  socket_mobo_itx: {
-    id: 'socket_mobo_itx',
-    position: [0.0153, 0.1305, -0.07],
-    quaternion: [0, 0, 1, 0],
-    followPartPrefix: 'C05',
-    extraTravel: [0.06, 0, 0],
-    spineFactor: 1,
-  },
-  // ram/cooler: fallback = B850-I mate points under RotZ(pi); engine re-derives them from the mobo socket
-  socket_ram_ddr5: {
-    id: 'socket_ram_ddr5',
-    position: [0.0198, 0.12, -0.014],
-    quaternion: [0, 0, 1, 0],
-    followPartPrefix: 'C05',
-    extraTravel: [0.085, 0, 0],
-    spineFactor: 1,
-  },
-  socket_cooler_cpu: {
-    id: 'socket_cooler_cpu',
-    position: [0.0233, 0.1175, -0.067],
-    quaternion: [0, 0, 1, 0],
-    followPartPrefix: 'C05',
-    extraTravel: [0.115, 0, 0],
-    spineFactor: 1,
-  },
-  socket_gpu_pcie: {
-    id: 'socket_gpu_pcie',
-    // Seated on E02 riser at Y=68.5mm: bottom shroud clears E03/E04/R07 while leaving headroom under P01 (212mm) for 12V-2x6
-    position: [-0.032, 0.0685, -0.0765],
-    quaternion: [0, 0, -SQRT1_2, SQRT1_2],
-    followPartPrefix: 'E02',
-    extraTravel: [-0.09, 0, 0],
-    spineFactor: 0,
-    plugExtraOverride: [0, 0, 0],
-  },
-  socket_psu_sfx: {
-    id: 'socket_psu_sfx',
-    // X=2.0mm clears P04 side panel rails (+65.7mm) with PSU span [+2.0, +65.5]mm
-    position: [0.002, 0.132, 0.085],
-    quaternion: [0, 1, 0, 0],
-    followPartPrefix: 'S01',
-    extraTravel: [0.05, 0.04, 0.04],
-    spineFactor: 0,
-  },
-  socket_fan_top_1: {
-    id: 'socket_fan_top_1',
-    position: [0, 0.036, -0.004],
-    quaternion: [0, 0, 0, 1],
-    followPartPrefix: 'A01',
-    extraTravel: [0, -0.055, 0],
-    spineFactor: 0,
-    dualFanOffsetZ: 0.064,
-  },
-};
+// Socket frames are NOT listed here (Mechanical Datum Contract v2): each case GLB carries its own 6-DoF
+// `socket_*` Empties and the board GLB carries the CPU / DIMM / PCIe sockets (see matingSystem.ts).
 
 // RAM clearance is a local geometry estimate. The seed/API publish GPU and CPU limits.
 const T1_RAM_CLEARANCE_MM: Record<SpineSlotMode, number> = {
@@ -187,8 +123,6 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
     id: 'lp-p8',
     name: 'LAOPENG LP-P8',
     glbUrl: '/models/LP-P8.glb',
-    sockets: LP_P8_SOCKETS,
-    derivedSockets: ['socket_cooler_cpu', 'socket_ram_ddr5', 'socket_gpu_pcie'],
     sidePanelGroups: [{ group: 4, dirX: -1 }],
     sidePanelTravelM: 0.145,
     cameraDistanceScale: 1,
@@ -197,15 +131,7 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
     fixedParts: lpP8Seed.fixedParts,
     defaultLed: (lpP8Seed.defaultLed ?? undefined) as LedProfileSpec | undefined,
     supportedCategories: ['mobo', 'ram', 'gpu', 'psu', 'cooler', 'fan_top', 'fan_rear'],
-    defaultSelection: {
-      mobo: 'rog-b850i',
-      ram: 'trident-z5-rgb',
-      gpu: 'rtx-5090-fe',
-      psu: 'sf1000',
-      cooler: 'pa120-mini',
-      fan_top: 'nf-a12x25-black',
-      fan_rear: 'nf-a9x14-black',
-    },
+    defaultSelection: lpP8Seed.defaultSelection,
     summary: {
       id: 'lp-p8',
       name: 'LAOPENG LP-P8',
@@ -217,6 +143,38 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
       radSupportMm: [120],
       maxRadiatorStackMm: 52,
       psuFormFactors: ['SFX'],
+      psuInterfaces: lpP8Seed.supportedPsuInterfaces,
+      supportsSpine: false,
+    },
+  },
+  'ncase-m2-round': {
+    id: 'ncase-m2-round',
+    name: m2.name,
+    glbUrl: m2.glbUrl,
+    fallbackGroupTravelMm: {
+      1: [0, 0, 95], 2: [0, 105, 0], 3: [0, -85, 0],
+      4: [-145, 0, 0], 5: [145, 0, 0], 6: [0, 0, -80], 8: [0, 0, 45],
+    },
+    sidePanelGroups: [{ group: 4, dirX: -1 }, { group: 5, dirX: 1 }],
+    sidePanelTravelM: 0.145,
+    cameraTarget: [0, 0.133, 0],
+    cameraDistanceScale: 1.1,
+    defaultFinish: m2.defaultFinish,
+    finishes: m2.finishes,
+    fixedParts: m2.fixedParts,
+    supportedCategories: m2.supportedCategories as PartCategory[],
+    defaultSelection: m2.defaultSelection,
+    summary: {
+      id: 'ncase-m2-round',
+      name: m2.name,
+      glbUrl: m2.glbUrl,
+      dimensionsMm: m2.dimensionsMm as [number, number, number],
+      maxGpuLengthMm: m2.maxGpuLengthMm,
+      maxGpuSlots: m2.maxGpuSlots,
+      maxCoolerHeightMm: m2.maxCoolerHeightMm,
+      radSupportMm: m2.radSupportMm,
+      psuFormFactors: m2.supportedPsuFormFactors,
+      psuInterfaces: m2.supportedPsuInterfaces,
       supportsSpine: false,
     },
   },
@@ -224,9 +182,6 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
     id: 'formd-t1',
     name: 'FormD T1 V2.1 TwoTone',
     glbUrl: '/models/T1.glb',
-    sockets: FORMD_T1_SOCKETS,
-    // GPU socket is fixed in the outer chamber (never derived from the mobo)
-    derivedSockets: ['socket_cooler_cpu', 'socket_ram_ddr5'],
     fallbackGroupTravelMm: {
       1: [0, 0, 90],
       2: [0, 115, 0],
@@ -254,15 +209,7 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
     fixedParts: formdT1Seed.fixedParts,
     defaultLed: (formdT1Seed.defaultLed ?? undefined) as LedProfileSpec | undefined,
     supportedCategories: ['mobo', 'ram', 'gpu', 'psu', 'cooler', 'fan_top'],
-    defaultSelection: {
-      mobo: 'rog-b850i',
-      ram: 'trident-z5-rgb',
-      gpu: 'rtx-5090-fe',
-      psu: 'sf1000',
-      cooler: 'nh-l9a-am5',
-      fan_top: 'nf-a12x25-black',
-      fan_rear: null,
-    },
+    defaultSelection: formdT1Seed.defaultSelection,
     summary: {
       id: 'formd-t1',
       name: 'FormD T1 V2.1 TwoTone',
@@ -274,6 +221,7 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
       radSupportMm: [240],
       maxRadiatorStackMm: 46,
       psuFormFactors: ['SFX', 'SFX-L'],
+      psuInterfaces: formdT1Seed.supportedPsuInterfaces,
       supportsSpine: true,
     },
   },

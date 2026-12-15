@@ -41,9 +41,9 @@ import {
 } from './studioEnvironment';
 import { buildStudioRoom, type StudioRoomHandle } from './studioRooms';
 import { applyPhotographicFinish } from './snapshotPostProcess';
-import { buildAirflowArrows, buildProceduralHardwareForSelection } from './proceduralHardware';
+import { buildAirflowArrows, buildProceduralPart, type ProceduralKind } from './proceduralHardware';
 import { AirflowParticleSystem } from './airflowParticles';
-import { buildPowerCables } from './powerCables';
+import { buildPowerCables, caseLocalGeometryBounds } from './powerCables';
 import {
   AIO_PORT_BLOCK_1,
   AIO_PORT_BLOCK_2,
@@ -53,7 +53,7 @@ import {
   createEpdmSleeveTexture,
   isAioCooler,
 } from './aioBuilder';
-import { HARDWARE_CATALOG, getCatalogItem, setRuntimeCatalog } from './hardwareCatalog';
+import { getCatalogItem, setRuntimeCatalog } from './hardwareCatalog';
 import {
   CASE_REGISTRY,
   getCaseDefinition,
@@ -63,14 +63,21 @@ import {
   type CaseDefinition,
 } from './caseRegistry';
 import {
-  SOCKET_TO_MATE_ID,
-  basisToQuaternion,
+  CATEGORY_SOCKET_PREFIX,
+  MATE_NODE,
+  MOUNT_INTERFACES,
+  RAD_SOCKET_PREFIX,
   buildMatePointMarkers,
-  computeMoboMateWorldPositions,
-  normalizeGpuHorizontalChirality,
-  solvePlugOffset,
-  type MatePointId,
+  categoryOfSocket,
+  composeChildFrame,
+  deriveMountInterface,
+  extractSocketFrames,
+  matchSockets,
+  mountToSocket,
+  socketFramesByPrefix,
+  type SocketFrame,
 } from './matingSystem';
+import { BOARD_SOCKET_DEFAULTS } from './datumDefaults';
 import type {
   AirflowConfig,
   BuildSelection,
@@ -78,7 +85,6 @@ import type {
   CameraPose,
   CaseId,
   CasePartInfo,
-  GlbMountTransform,
   HardwareCatalogItem,
   PartCategory,
   QualityTier,
@@ -109,17 +115,27 @@ interface TrackedNode {
 interface SocketAnchor {
   id: SocketId;
   anchor: THREE.Group;
+  /** Socket frame as authored in its parent GLB (case space for case sockets, board space for board sockets) */
+  frame: SocketFrame;
+  /** Case-space rest position without spine / explode offsets (case sockets only) */
   basePosition: THREE.Vector3;
-  followPartPrefix?: string;
-  extraTravel: THREE.Vector3;
-  spineFactor: 0 | 1;
-  plugExtraOverride?: [number, number, number];
-  dualFanOffsetZ?: number;
+  /** Name of the case socket this one is authored relative to (`socket_mobo_itx` for board sockets) */
+  parentSocket?: SocketId;
+}
+
+/** One part instance the current selection needs on one socket. */
+interface PlannedMount {
+  item: HardwareCatalogItem;
+  kind: ProceduralKind;
+  socketId: SocketId;
+  isAioRadiator: boolean;
 }
 
 export interface StudioEngineCallbacks {
   onLoaded?: (parts: CasePartInfo[], metrics: SceneMetrics) => void;
   onHardwareLoadingChange?: (loadingCount: number) => void;
+  /** Parts that could not be mounted because no socket accepts their `mountInterface` (empty = all mounted) */
+  onMountWarnings?: (warnings: string[]) => void;
   onMetricsUpdate?: (metrics: SceneMetrics) => void;
   onPartSelected?: (part: CasePartInfo | null) => void;
   onSandboxPreviewCleared?: () => void;
@@ -165,6 +181,15 @@ function linearToSrgbByte(linear: number): number {
       ? clamped * 12.92
       : 1.055 * Math.pow(clamped, 1 / 2.4) - 0.055;
   return Math.round(srgb * 255);
+}
+
+function findPort(root: THREE.Object3D, legacy: string, standard: string) {
+  let hit: THREE.Object3D | undefined;
+  root.traverse(node => {
+    const name = node.name.toLowerCase();
+    if (!hit && (name === legacy || name === standard)) hit = node;
+  });
+  return hit;
 }
 
 export class StudioEngine {
@@ -250,6 +275,11 @@ export class StudioEngine {
   private layoutDirty = false;
   private spineAnimating = false;
   private sockets = new Map<SocketId, SocketAnchor>();
+  /** `socket_*` frames authored in the loaded case GLB (priority over the board's) */
+  private caseSocketFrames = new Map<SocketId, SocketFrame>();
+  /** `socket_*` frames of the mounted motherboard (or the datum defaults while none is mounted) */
+  private boardSocketFrames = new Map<SocketId, SocketFrame>();
+  private mountWarnings: string[] = [];
   private mountedHardware = new Map<SocketId, { group: THREE.Group; pooled: boolean }>();
   private readonly dimmContacts: THREE.Object3D[] = [];
   private glbHardwarePool = new Map<string, THREE.Group>();
@@ -480,7 +510,7 @@ export class StudioEngine {
     // Apply initial preset + camera + default fallback sockets
     this.applyPreset(this.config.preset);
     this.setCameraAngle('hero', false);
-    this.initSockets(null);
+    this.initSockets(new Map());
     this.setBuildSelection(this.selection);
   }
 
@@ -498,9 +528,27 @@ export class StudioEngine {
     }
   }
 
-  /** Loads a registered case (LP-P8 / FormD T1) and re-mounts the current build into its sockets */
+  private communityCaseUrls = new Map<CaseId, string>();
+  private requestedCaseId?: CaseId;
+
+  public setCommunityCases(cases: ReadonlyArray<{ id: CaseId; glbUrl?: string | null }>): void {
+    const current = this.requestedCaseId;
+    const previous = current && this.communityCaseUrls.get(current);
+    this.communityCaseUrls.clear();
+    for (const item of cases) {
+      if (item.glbUrl?.startsWith('/api/studio/assets/community/')) {
+        this.communityCaseUrls.set(item.id, item.glbUrl);
+      }
+    }
+    if (current && previous !== this.communityCaseUrls.get(current)) {
+      // loadCase reports errors through the engine callbacks.
+      void this.loadCaseById(current).catch(() => {});
+    }
+  }
+
   public async loadCaseById(caseId: CaseId): Promise<void> {
-    await this.loadCase(getCaseDefinition(caseId).glbUrl, caseId);
+    this.requestedCaseId = caseId;
+    await this.loadCase(this.communityCaseUrls.get(caseId) ?? getCaseDefinition(caseId).glbUrl, caseId);
   }
 
   public getCaseId(): CaseId {
@@ -548,21 +596,9 @@ export class StudioEngine {
       this.isolatedUuid = null;
       this.clearCaseNodes();
 
-      // Extract native GLB socket_* world transforms BEFORE reparenting
+      // Read the case's 6-DoF `socket_*` Empties (datum v2) BEFORE reparenting the shell groups
       gltf.scene.updateMatrixWorld(true);
-      const nativeSockets = new Map<
-        string,
-        { position: THREE.Vector3; quaternion: THREE.Quaternion }
-      >();
-      gltf.scene.traverse((obj) => {
-        if (obj.name.startsWith('socket_')) {
-          const position = new THREE.Vector3();
-          const quaternion = new THREE.Quaternion();
-          obj.getWorldPosition(position);
-          obj.getWorldQuaternion(quaternion);
-          nativeSockets.set(obj.name, { position, quaternion });
-        }
-      });
+      const caseFrames = extractSocketFrames(gltf.scene);
 
       let triCount = 0;
       let meshCount = 0;
@@ -570,7 +606,7 @@ export class StudioEngine {
       const spinePrefixes = this.caseDef.spine?.partPrefixes ?? [];
 
       for (const child of children) {
-        if (child.name.startsWith('socket_')) continue;
+        if (child.name.startsWith('socket_') || child.name === MATE_NODE) continue;
 
         const partGroup = Number(child.userData?.part ?? 0);
         child.traverse((obj) => {
@@ -629,7 +665,7 @@ export class StudioEngine {
         this.contactShadowMesh.position.y = this.feetBottomY + 0.0006;
       }
 
-      this.initSockets(nativeSockets);
+      this.initSockets(caseFrames);
       this.layoutDirty = true;
       this.setBuildSelection(this.selection);
 
@@ -654,77 +690,114 @@ export class StudioEngine {
     }
   }
 
-  private initSockets(
-    nativeSockets: Map<string, { position: THREE.Vector3; quaternion: THREE.Quaternion }> | null
-  ): void {
+  private initSockets(caseFrames: ReadonlyMap<string, SocketFrame>): void {
     this.clearSandboxPreview();
     this.clearMountedHardware();
     for (const sock of this.sockets.values()) {
       this.socketRoot.remove(sock.anchor);
     }
     this.sockets.clear();
+    this.caseSocketFrames = new Map(caseFrames);
+    this.boardSocketFrames = this.defaultBoardFrames();
+    this.syncSocketAnchors();
+    this.rebuildMateMarkers();
+  }
 
-    const defs = this.caseDef.sockets;
-    for (const id of Object.keys(defs) as SocketId[]) {
-      const def = defs[id];
-      if (!def) continue;
-      const native = nativeSockets?.get(id);
-      const basePos = native
-        ? native.position.clone()
-        : new THREE.Vector3(...def.position);
-
-      const anchor = new THREE.Group();
-      anchor.name = id;
-      anchor.position.copy(basePos);
-      if (native) {
-        anchor.quaternion.copy(native.quaternion);
-      } else if (def.quaternion) {
-        anchor.quaternion.set(...def.quaternion).normalize();
-      }
-      this.socketRoot.add(anchor);
-
-      this.sockets.set(id, {
-        id,
-        anchor,
-        basePosition: basePos,
-        followPartPrefix: def.followPartPrefix,
-        extraTravel: new THREE.Vector3(...def.extraTravel),
-        spineFactor: def.spineFactor ?? 0,
-        plugExtraOverride: def.plugExtraOverride,
-        dualFanOffsetZ: def.dualFanOffsetZ,
+  /** Frames a board brings when no board GLB is mounted: the datum defaults every B850-I.glb also embeds. */
+  private defaultBoardFrames(): Map<SocketId, SocketFrame> {
+    const frames = new Map<SocketId, SocketFrame>();
+    for (const def of BOARD_SOCKET_DEFAULTS) {
+      frames.set(def.name, {
+        name: def.name,
+        mountInterface: def.mountInterface,
+        compatibleInterfaces: [],
+        exclusiveGroup: def.exclusiveGroup,
+        spineFactor: 0,
+        extraTravel: [...def.extraTravel],
+        position: new THREE.Vector3(...def.position),
+        quaternion: new THREE.Quaternion(...def.quaternion).normalize(),
       });
     }
+    return frames;
+  }
 
-    // Dynamically derive child mating sockets (AM5, DDR5, PCIe x16) directly from the motherboard socket.
-    // FormD T1 only derives AM5 + DDR5 (its GPU socket is fixed in the outer chamber).
-    const moboSocket = this.sockets.get('socket_mobo_itx');
-    const moboCatalog =
-      getCatalogItem('rog-b850i') ?? HARDWARE_CATALOG.find((i) => i.id === 'rog-b850i') ?? null;
-    if (moboSocket && moboCatalog?.glbTransform) {
-      const moboQuat = moboSocket.anchor.quaternion
-        .clone()
-        .multiply(basisToQuaternion(moboCatalog.glbTransform.basis));
-      const moboMates = computeMoboMateWorldPositions(moboSocket.basePosition, moboQuat);
-
-      for (const sid of this.caseDef.derivedSockets) {
-        const matePos = moboMates.get(SOCKET_TO_MATE_ID[sid]);
-        const sock = this.sockets.get(sid);
-        if (matePos && sock && !nativeSockets?.has(sid)) {
-          sock.basePosition.copy(matePos);
-          sock.anchor.position.copy(matePos);
-        }
-      }
+  /**
+   * Adopts the `socket_cooler_*` / `socket_dimm_*` / `socket_gpu_*` Empties of the mounted board (or the datum
+   * defaults when `board` is null). A socket of the same name in the case GLB (e.g. T1's riser) keeps priority.
+   */
+  private setBoardFrames(board: THREE.Object3D | null): void {
+    const own = board ? extractSocketFrames(board) : new Map<string, SocketFrame>();
+    const inherited = new Map<SocketId, SocketFrame>();
+    for (const [name, frame] of own) {
+      if (name !== 'socket_mobo_itx') inherited.set(name, frame);
     }
-
-    // Apply initial spine offset synchronously so mate markers, cables, and AIO tubes
-    // use exact spine-shifted port coordinates on first mount (including restored non-default slots).
-    for (const sock of this.sockets.values()) {
-      if (sock.spineFactor && this.currentSpineDeltaX !== 0) {
-        sock.anchor.position.x = sock.basePosition.x + this.currentSpineDeltaX * sock.spineFactor;
-      }
-    }
-
+    this.boardSocketFrames = inherited.size > 0 ? inherited : this.defaultBoardFrames();
+    this.syncSocketAnchors();
+    this.layoutDirty = true;
     this.rebuildMateMarkers();
+  }
+
+  /** (Re)creates one anchor per case socket plus the board sockets the case does not override. */
+  private syncSocketAnchors(): void {
+    const wanted = new Map<SocketId, { frame: SocketFrame; parentSocket?: SocketId }>();
+    for (const [name, frame] of this.caseSocketFrames) wanted.set(name, { frame });
+    const hasBoardAnchor = this.caseSocketFrames.has('socket_mobo_itx');
+    for (const [name, frame] of this.boardSocketFrames) {
+      if (!wanted.has(name) && hasBoardAnchor) wanted.set(name, { frame, parentSocket: 'socket_mobo_itx' });
+    }
+    for (const [id, sock] of [...this.sockets]) {
+      if (wanted.has(id)) continue;
+      sock.anchor.parent?.remove(sock.anchor);
+      this.sockets.delete(id);
+    }
+    for (const [id, { frame, parentSocket }] of wanted) {
+      let sock = this.sockets.get(id);
+      if (!sock) {
+        const anchor = new THREE.Group();
+        anchor.name = id;
+        this.socketRoot.add(anchor);
+        sock = { id, anchor, frame, basePosition: frame.position.clone(), parentSocket };
+        this.sockets.set(id, sock);
+      }
+      sock.frame = frame;
+      sock.parentSocket = parentSocket;
+      sock.basePosition.copy(frame.position);
+    }
+    this.layoutSocketAnchors(0);
+  }
+
+  /**
+   * Poses every socket anchor in `socketRoot` space: case sockets = authored pose + spine slide + explode travel;
+   * board sockets = the mobo anchor's pose composed with their board-local frame (+ board-local explode travel).
+   */
+  private layoutSocketAnchors(explode: number): void {
+    for (const sock of this.sockets.values()) {
+      if (sock.parentSocket) continue;
+      const { frame, anchor } = sock;
+      anchor.position.copy(sock.basePosition);
+      anchor.quaternion.copy(frame.quaternion);
+      if (frame.spineFactor) anchor.position.x += this.currentSpineDeltaX * frame.spineFactor;
+      if (explode > 0) {
+        const followed = frame.followPartPrefix
+          ? this.caseNodes.find((n) => n.label.startsWith(frame.followPartPrefix!))
+          : undefined;
+        if (followed) anchor.position.addScaledVector(followed.travelMeters, explode);
+        anchor.position.add(new THREE.Vector3(...frame.extraTravel).multiplyScalar(explode));
+      }
+    }
+    for (const sock of this.sockets.values()) {
+      if (!sock.parentSocket) continue;
+      const parent = this.sockets.get(sock.parentSocket);
+      if (!parent) continue;
+      const pose = composeChildFrame(parent.anchor.position, parent.anchor.quaternion, sock.frame);
+      sock.anchor.position.copy(pose.position);
+      sock.anchor.quaternion.copy(pose.quaternion);
+      if (explode > 0) {
+        sock.anchor.position.add(
+          new THREE.Vector3(...sock.frame.extraTravel).multiplyScalar(explode).applyQuaternion(parent.anchor.quaternion)
+        );
+      }
+    }
   }
 
   private rebuildMateMarkers(): void {
@@ -735,19 +808,22 @@ export class StudioEngine {
     }
     if (!this.config.showMatePoints) return;
 
-    const map = new Map<MatePointId, THREE.Vector3>();
-    for (const [sid, sock] of this.sockets.entries()) {
-      map.set(SOCKET_TO_MATE_ID[sid], sock.anchor.position.clone());
-    }
-    this.mateMarkerRoot.add(buildMatePointMarkers(map));
+    this.mateMarkerRoot.add(
+      buildMatePointMarkers(
+        [...this.sockets.values()].map((sock) => ({
+          name: sock.id,
+          position: sock.anchor.position.clone(),
+          fromBoard: Boolean(sock.parentSocket),
+        }))
+      )
+    );
   }
 
   private async loadPooledHardwareGlb(
     item: HardwareCatalogItem,
-    opts?: { urlOverride?: string; transformOverride?: GlbMountTransform; isAioRadiator?: boolean }
+    opts?: { urlOverride?: string; isAioRadiator?: boolean }
   ): Promise<THREE.Group> {
     const url = opts?.urlOverride ?? item.glbUrl!;
-    const transform = opts?.transformOverride ?? item.glbTransform;
     const isAioRadiator = Boolean(opts?.isAioRadiator);
     const cached = this.glbHardwarePool.get(url);
     if (cached) return cached;
@@ -766,7 +842,7 @@ export class StudioEngine {
 
         const inner = gltf.scene;
         inner.name = 'glb_inner_model';
-        this.applyGlbMountTransform(inner, transform);
+        // Datum v2: the GLB origin IS its `mate_primary`, so the scene is used exactly as authored.
         this.prepareRealHardwareMaterials(inner);
         wrapper.add(inner);
 
@@ -774,12 +850,17 @@ export class StudioEngine {
         if (isAioRadiator) {
           const radPorts = [AIO_PORT_RAD_1, AIO_PORT_RAD_2] as const;
           for (let i = 0; i < 2; i++) {
+            if (findPort(inner, radPorts[i], `port_rad_${i + 1}`)) continue;
+            // Datum rad frame: +Y = into the case, +Z = front tank (long axis)
             const marker = new THREE.Object3D();
             marker.name = radPorts[i];
-            marker.position.set(i === 0 ? 0.012 : 0.036, 0.004, 0.129);
+            marker.position.set(i === 0 ? -0.016 : 0.016, 0.031, 0.129);
             wrapper.add(marker);
           }
-        } else if (isAioCooler(item)) {
+        } else if (isAioCooler(item) && (
+          !findPort(inner, AIO_PORT_BLOCK_1, 'port_tube_1') ||
+          !findPort(inner, AIO_PORT_BLOCK_2, 'port_tube_2')
+        )) {
           const fittingMat = new THREE.MeshStandardMaterial({
             color: '#2b313c',
             metalness: 0.85,
@@ -787,19 +868,22 @@ export class StudioEngine {
             fog: false,
           });
           const blockPorts = [AIO_PORT_BLOCK_1, AIO_PORT_BLOCK_2] as const;
-          const zOffsets = [-0.011, 0.011];
+          // Datum cooler frame: +Y = away from the IHS, -Z = exhaust side
+          const xOffsets = [0.011, -0.011];
           for (let i = 0; i < 2; i++) {
+            if (findPort(inner, blockPorts[i], `port_tube_${i + 1}`)) continue;
             const collar = new THREE.Mesh(
               new THREE.CylinderGeometry(0.006, 0.0064, 0.014, 14),
               fittingMat
             );
-            collar.position.set(-0.024, 0.043, zOffsets[i]);
+            collar.rotation.x = Math.PI / 2;
+            collar.position.set(xOffsets[i], 0.024, -0.043);
             collar.castShadow = true;
             wrapper.add(collar);
 
             const marker = new THREE.Object3D();
             marker.name = blockPorts[i];
-            marker.position.set(-0.024, 0.050, zOffsets[i]);
+            marker.position.set(xOffsets[i], 0.024, -0.05);
             wrapper.add(marker);
           }
         }
@@ -817,39 +901,6 @@ export class StudioEngine {
     }
 
     return pending;
-  }
-
-  /** Returns a pooled dual-fan wrapper (two clones sharing GPU geometry/materials) for T1's dual top rail */
-  private getOrCreateDualFanWrapper(singleUrl: string, singleGroup: THREE.Group, offsetZ: number): THREE.Group {
-    const dualKey = `${singleUrl}::dual:${offsetZ.toFixed(4)}`;
-    const existing = this.glbHardwarePool.get(dualKey);
-    if (existing) return existing;
-
-    const pair = new THREE.Group();
-    pair.name = `${singleGroup.name}_dual`;
-    for (const z of [-offsetZ, offsetZ]) {
-      const clone = singleGroup.clone(true);
-      clone.position.set(0, 0, z);
-      pair.add(clone);
-    }
-    this.glbHardwarePool.set(dualKey, pair);
-    return pair;
-  }
-
-  private applyGlbMountTransform(obj: THREE.Object3D, transform?: GlbMountTransform): void {
-    if (!transform) return;
-    if (transform.mirrorHorizontalGpuY) {
-      normalizeGpuHorizontalChirality(obj);
-    }
-    const quat = basisToQuaternion(transform.basis);
-    obj.quaternion.copy(quat);
-
-    if (transform.plugLocal) {
-      // The tweak (`transform.position`, or a socket's plugExtraOverride) is applied on the wrapper per mount
-      obj.position.copy(solvePlugOffset(transform.plugLocal, quat, [0, 0, 0]));
-    } else if (transform.position) {
-      obj.position.set(...transform.position);
-    }
   }
 
   private prepareRealHardwareMaterials(root: THREE.Object3D): void {
@@ -884,6 +935,8 @@ export class StudioEngine {
         }
         if (
           (matName.startsWith('SFF_Alu_Anodized_') || matName.startsWith('SFF_Heatsink_Fin_')) &&
+          // Preserve mirror polish and its authored reflection sharpness.
+          !matName.startsWith('SFF_Alu_Anodized_Mirror_') &&
           !m.roughnessMap &&
           !m.bumpMap
         ) {
@@ -909,57 +962,94 @@ export class StudioEngine {
     });
   }
 
-  /** Applies per-mount offsets for plug-solved GLBs and case-specific AIO radiator seating */
-  private applyMountOffset(
-    group: THREE.Group,
-    item: HardwareCatalogItem,
-    socketId: SocketId,
-    isAioRadiator = false
-  ): void {
-    if (isAioRadiator) {
-      const isT1 = this.caseDef.id === 'formd-t1';
-      // T1 bottom chamber: shift radiator+fans up so fans stay flush inside bottom panel
-      group.position.set(0, isT1 ? 0.022 : 0.0, 0);
-      const p1 = group.getObjectByName(AIO_PORT_RAD_1);
-      const p2 = group.getObjectByName(AIO_PORT_RAD_2);
-      if (p1 && p2) {
-        if (isT1) {
-          p1.position.set(0.012, 0.004, 0.129);
-          p2.position.set(0.036, 0.004, 0.129);
-        } else {
-          p1.position.set(-0.018, -0.044, 0.129);
-          p2.position.set(0.018, -0.044, 0.129);
-        }
+  /**
+   * Decides which sockets the selection occupies. Sockets are matched on `mountInterface`: a part whose interface
+   * no socket of its family accepts (e.g. an ATX PSU on an SFX bracket) is reported and left unmounted.
+   */
+  private planMounts(selection: BuildSelection): { mounts: PlannedMount[]; warnings: string[] } {
+    const frames = new Map<SocketId, SocketFrame>();
+    for (const [id, sock] of this.sockets) frames.set(id, sock.frame);
+    const mounts: PlannedMount[] = [];
+    const warnings: string[] = [];
+
+    const claim = (
+      item: HardwareCatalogItem,
+      prefix: string,
+      mountInterface: string,
+      kind: ProceduralKind,
+      limit = Number.POSITIVE_INFINITY,
+      isAioRadiator = false
+    ) => {
+      const family = socketFramesByPrefix(frames, prefix);
+      if (family.length === 0) return; // the case simply has no such slot
+      const hosts = matchSockets(frames, prefix, mountInterface).slice(0, limit);
+      if (hosts.length === 0) {
+        const accepted = [...new Set(family.flatMap((f) => [f.mountInterface, ...f.compatibleInterfaces]))];
+        warnings.push(
+          `${item.name}(${mountInterface})은(는) ${this.caseDef.name}의 소켓(${accepted.join(', ')})과 ` +
+            '인터페이스가 맞지 않아 장착되지 않았습니다'
+        );
+        return;
       }
-      return;
+      for (const host of hosts) mounts.push({ item, kind, socketId: host.name, isAioRadiator });
+    };
+
+    const cooler = getCatalogItem(selection.cooler);
+    const aioActive = isAioCooler(cooler);
+    const categories: PartCategory[] = ['mobo', 'ram', 'gpu', 'psu', 'cooler', 'fan_top', 'fan_rear'];
+    for (const category of categories) {
+      const item = getCatalogItem(selection[category]);
+      if (!item) continue;
+      // When an AIO is active, the top sockets belong to its radiator, not to a standalone fan
+      if (category === 'fan_top' && aioActive) continue;
+      const mountInterface = item.mountInterface ?? deriveMountInterface(category, item.formFactor ?? item.specs.formFactor);
+      const limit = category === 'ram' || category === 'fan_top' ? Number.POSITIVE_INFINITY
+        : category === 'fan_rear' ? Math.max(1, item.fanCount ?? 1) : 1;
+      claim(item, CATEGORY_SOCKET_PREFIX[category], mountInterface, category, limit);
     }
-    // Rotate real AIO pump block cap 180deg on inverted FormD T1 motherboard so ATMOS logo reads upright
-    if (!isAioRadiator && isAioCooler(item)) {
-      const inner = group.getObjectByName('glb_inner_model');
-      if (inner && item.glbTransform) {
-        const baseQ = basisToQuaternion(item.glbTransform.basis);
-        if (this.caseDef.id === 'formd-t1') {
-          const flipX = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
-          inner.quaternion.copy(flipX.multiply(baseQ));
-        } else {
-          inner.quaternion.copy(baseQ);
-        }
-      }
-    }
-    const t = item.glbTransform;
-    if (t?.plugLocal) {
-      const extra = this.sockets.get(socketId)?.plugExtraOverride ?? t.position ?? [0, 0, 0];
-      group.position.set(...extra);
-    } else {
-      group.position.set(0, 0, 0);
-    }
+    if (aioActive && cooler) claim(cooler, RAD_SOCKET_PREFIX, MOUNT_INTERFACES.rad, 'aio_radiator', 1, true);
+    return { mounts, warnings };
   }
 
-  private getHardwareCaseContext(): { caseId: CaseId; dualFanOffsetZ?: number } {
-    return {
-      caseId: this.caseDef.id,
-      dualFanOffsetZ: this.caseDef.sockets.socket_fan_top_1?.dualFanOffsetZ,
-    };
+  private updateMountWarnings(warnings: string[]): void {
+    const changed = warnings.length !== this.mountWarnings.length || warnings.some((w, i) => w !== this.mountWarnings[i]);
+    this.mountWarnings = warnings;
+    if (changed) this.callbacks.onMountWarnings?.([...warnings]);
+  }
+
+  public getMountWarnings(): readonly string[] {
+    return this.mountWarnings;
+  }
+
+  private mountProcedural(mount: PlannedMount): void {
+    const socket = this.sockets.get(mount.socketId);
+    if (!socket || this.mountedHardware.has(mount.socketId)) return;
+    const group = buildProceduralPart(
+      mount.kind,
+      mount.item,
+      this.config.rgbEnabled,
+      this.config.partFinishes,
+      getCatalogItem(this.selection.fan_top)
+    );
+    mountToSocket(socket.anchor, group);
+    this.mountedHardware.set(mount.socketId, { group, pooled: false });
+    if (mount.kind === 'mobo') this.setBoardFrames(group);
+  }
+
+  /** Mounts a pooled GLB; a second socket needing the same part (DIMM, fan, ...) gets a clone sharing its GPU data. */
+  private mountPooledGlb(mount: PlannedMount, pooled: THREE.Group): void {
+    const socket = this.sockets.get(mount.socketId);
+    if (!socket || this.mountedHardware.has(mount.socketId)) return;
+    const inUse = new Set<THREE.Object3D>();
+    for (const entry of this.mountedHardware.values()) inUse.add(entry.group);
+    const group = inUse.has(pooled) ? pooled.clone(true) : pooled;
+    mountToSocket(socket.anchor, group);
+    this.mountedHardware.set(mount.socketId, { group, pooled: true });
+    if (mount.kind === 'mobo') this.setBoardFrames(group);
+    if (this.sandboxPreview && this.sandboxPreview.socketId === mount.socketId) {
+      group.visible = false;
+      this.sandboxPreview.hiddenGroup = group;
+    }
   }
 
   public setBuildSelection(selection: BuildSelection): void {
@@ -967,102 +1057,27 @@ export class StudioEngine {
     const version = ++this.selectionVersion;
     this.clearSandboxPreview();
     this.clearMountedHardware();
+    this.setBoardFrames(null);
 
-    // 1. Mount any synchronous procedural parts immediately (plus real GLBs that previously failed to load)
-    const proceduralGroups = buildProceduralHardwareForSelection(
-      this.selection,
-      this.config.rgbEnabled,
-      this.config.partFinishes,
-      this.getHardwareCaseContext(),
-      this.glbFailedIds
-    );
-    for (const [socketId, hwGroup] of proceduralGroups.entries()) {
-      const socket = this.sockets.get(socketId);
-      if (!socket) {
-        disposeObject3D(hwGroup, this.sharedEngineTextures);
+    const { mounts, warnings } = this.planMounts(this.selection);
+    this.updateMountWarnings(warnings);
+    const glbUrlOf = (m: PlannedMount) => (m.isAioRadiator ? m.item.radiatorGlbUrl : m.item.glbUrl);
+
+    // 1. Mount synchronous procedural parts and already-cached GLBs immediately (no flicker on part swaps).
+    //    The board goes first so its own `socket_*` frames are adopted before RAM / cooler / GPU are seated.
+    const order: Record<ProceduralKind, number> = {
+      mobo: 0, ram: 1, gpu: 1, psu: 1, cooler: 1, aio_radiator: 1, fan_top: 1, fan_rear: 1,
+    };
+    const toFetch: PlannedMount[] = [];
+    for (const mount of [...mounts].sort((x, y) => order[x.kind] - order[y.kind])) {
+      const url = glbUrlOf(mount);
+      if (!url || this.glbFailedIds.has(mount.item.id)) {
+        this.mountProcedural(mount);
         continue;
       }
-      socket.anchor.add(hwGroup);
-      this.mountedHardware.set(socketId, { group: hwGroup, pooled: false });
-    }
-
-    // 2. Collect real GLB mount jobs (including dual top fans and real AIO radiator GLBs)
-    type GlbMountJob = {
-      item: HardwareCatalogItem;
-      socketId: SocketId;
-      url: string;
-      transform?: GlbMountTransform;
-      isAioRadiator: boolean;
-      dualFanOffsetZ?: number;
-    };
-
-    const coolerItem = getCatalogItem(selection.cooler);
-    const aioActive = isAioCooler(coolerItem);
-    const selectedIds = [
-      selection.mobo,
-      selection.ram,
-      selection.gpu,
-      selection.psu,
-      selection.cooler,
-      // When AIO is active, socket_fan_top_1 is owned by the AIO radiator (not standalone fan_top)
-      ...(aioActive ? [] : [selection.fan_top]),
-      selection.fan_rear,
-    ];
-
-    const glbJobs: GlbMountJob[] = [];
-    for (const id of selectedIds) {
-      const item = getCatalogItem(id);
-      if (item?.glbUrl && !this.glbFailedIds.has(item.id)) {
-        const dualFanOffsetZ =
-          item.category === 'fan_top'
-            ? this.caseDef.sockets.socket_fan_top_1?.dualFanOffsetZ
-            : undefined;
-        glbJobs.push({
-          item,
-          socketId: item.socketId,
-          url: item.glbUrl,
-          transform: item.glbTransform,
-          isAioRadiator: false,
-          dualFanOffsetZ,
-        });
-      }
-    }
-
-    if (aioActive && coolerItem?.radiatorGlbUrl && !this.glbFailedIds.has(coolerItem.id)) {
-      glbJobs.push({
-        item: coolerItem,
-        socketId: 'socket_fan_top_1',
-        url: coolerItem.radiatorGlbUrl,
-        transform: coolerItem.radiatorGlbTransform,
-        isAioRadiator: true,
-      });
-    }
-
-    const mountGlbJobResult = (job: GlbMountJob, baseGroup: THREE.Group) => {
-      const socket = this.sockets.get(job.socketId);
-      if (!socket) return;
-      const mountGroup = job.dualFanOffsetZ
-        ? this.getOrCreateDualFanWrapper(job.url, baseGroup, job.dualFanOffsetZ)
-        : baseGroup;
-      this.applyMountOffset(mountGroup, job.item, job.socketId, job.isAioRadiator);
-      socket.anchor.add(mountGroup);
-      this.mountedHardware.set(job.socketId, { group: mountGroup, pooled: true });
-      if (this.sandboxPreview && this.sandboxPreview.socketId === job.socketId) {
-        mountGroup.visible = false;
-        this.sandboxPreview.hiddenGroup = mountGroup;
-      }
-    };
-
-    // Mount already-cached GLBs synchronously to prevent any flicker on preset/part swaps
-    const toFetch: GlbMountJob[] = [];
-    for (const job of glbJobs) {
-      const cached = this.glbHardwarePool.get(job.url);
-      const socket = this.sockets.get(job.socketId);
-      if (cached && socket) {
-        mountGlbJobResult(job, cached);
-      } else if (socket) {
-        toFetch.push(job);
-      }
+      const cached = this.glbHardwarePool.get(url);
+      if (cached) this.mountPooledGlb(mount, cached);
+      else toFetch.push(mount);
     }
 
     this.applyRgbToggle(this.config.rgbEnabled);
@@ -1079,15 +1094,11 @@ export class StudioEngine {
     let remaining = toFetch.length;
     this.callbacks.onHardwareLoadingChange?.(remaining);
 
-    for (const job of toFetch) {
-      void this.loadPooledHardwareGlb(job.item, {
-        urlOverride: job.url,
-        transformOverride: job.transform,
-        isAioRadiator: job.isAioRadiator,
-      })
+    for (const mount of toFetch) {
+      void this.loadPooledHardwareGlb(mount.item, { urlOverride: glbUrlOf(mount)!, isAioRadiator: mount.isAioRadiator })
         .then((group) => {
           if (this.disposed || this.selectionVersion !== version) return;
-          mountGlbJobResult(job, group);
+          this.mountPooledGlb(mount, group);
           this.applyRgbToggle(this.config.rgbEnabled);
           this.rebuildPowerCables();
           this.recomputeHardwareMetrics();
@@ -1095,33 +1106,11 @@ export class StudioEngine {
         })
         .catch((err) => {
           if (this.disposed || this.selectionVersion !== version) return;
-          const item = job.item;
-          this.glbFailedIds.add(item.id);
-          const only: BuildSelection = {
-            mobo: null,
-            ram: null,
-            gpu: null,
-            psu: null,
-            cooler: null,
-            fan_top: null,
-            fan_rear: null,
-            [item.category]: item.id,
-          };
-          const fallback = buildProceduralHardwareForSelection(
-            only,
-            this.config.rgbEnabled,
-            this.config.partFinishes,
-            this.getHardwareCaseContext(),
-            this.glbFailedIds
-          );
-          for (const [socketId, hwGroup] of fallback.entries()) {
-            const socket = this.sockets.get(socketId);
-            if (!socket || this.mountedHardware.has(socketId)) {
-              disposeObject3D(hwGroup, this.sharedEngineTextures);
-              continue;
+          this.glbFailedIds.add(mount.item.id);
+          for (const sibling of mounts) {
+            if (sibling.item.id === mount.item.id && sibling.isAioRadiator === mount.isAioRadiator) {
+              this.mountProcedural(sibling);
             }
-            socket.anchor.add(hwGroup);
-            this.mountedHardware.set(socketId, { group: hwGroup, pooled: false });
           }
           this.applyRgbToggle(this.config.rgbEnabled);
           this.rebuildPowerCables();
@@ -1176,18 +1165,13 @@ export class StudioEngine {
     transform?: { rotDeg: [number, number, number]; offsetMm: [number, number, number] }
   ): boolean {
     if (this.disposed || this.isCapturing) return false;
-    const categoryToSocket: Record<PartCategory, SocketId> = {
-      mobo: 'socket_mobo_itx',
-      ram: 'socket_ram_ddr5',
-      gpu: 'socket_gpu_pcie',
-      psu: 'socket_psu_sfx',
-      cooler: 'socket_cooler_cpu',
-      fan_top: 'socket_fan_top_1',
-      fan_rear: 'socket_fan_rear_1',
-    };
-    const socketId = categoryToSocket[category];
-    const socket = this.sockets.get(socketId);
-    if (!socket) return false;
+    // The preview shows the contributor's GLB exactly where a datum-v2 part of that category would sit.
+    const frames = new Map<SocketId, SocketFrame>();
+    for (const [id, sock] of this.sockets) frames.set(id, sock.frame);
+    const host = socketFramesByPrefix(frames, CATEGORY_SOCKET_PREFIX[category])[0];
+    const socketId = host?.name;
+    const socket = socketId ? this.sockets.get(socketId) : undefined;
+    if (!socketId || !socket) return false;
 
     if (this.isolatedUuid !== null) {
       this.isolatePart(null);
@@ -1270,16 +1254,30 @@ export class StudioEngine {
       this.cableRoot.remove(ch);
       disposeObject3D(ch, this.sharedEngineTextures);
     }
-    if (this.config.showPowerCables) {
-      const mountedSockets = new Set<string>(this.mountedHardware.keys());
-      const cables = buildPowerCables(
-        this.selection,
-        this.config.cableStyle,
-        mountedSockets,
-        this.caseDef.id,
-        this.currentSpineDeltaX
-      );
-      this.cableRoot.add(cables);
+    const moving = this.currentExplode > 0.00001 || this.spineAnimating;
+    this.cableRoot.userData.routesPending = this.config.showPowerCables && moving;
+    if (this.config.showPowerCables && !moving && this.caseNodes.length) {
+      this.caseRoot.updateMatrixWorld(true);
+      const inverse = this.caseRoot.matrixWorld.clone().invert();
+      const caseBox = new THREE.Box3();
+      for (const node of this.caseNodes) {
+        const box = caseLocalGeometryBounds(node.object, inverse);
+        if (box.isEmpty()) continue;
+        // Keep the routing envelope in the closed case when the panels slide open.
+        const settled = node.basePosition.clone();
+        if (node.spineFactor) settled.x += this.currentSpineDeltaX * node.spineFactor;
+        caseBox.union(box.translate(settled.sub(node.object.position)));
+      }
+      caseBox.expandByScalar(-0.006);
+      const hardware = new Map<string, THREE.Object3D>();
+      for (const [socket, { group }] of this.mountedHardware) {
+        const key = categoryOfSocket(socket) ?? socket;
+        if (!hardware.has(key)) hardware.set(key, group);
+      }
+      this.cableRoot.add(buildPowerCables(
+        this.selection, this.config.cableStyle, undefined, this.caseDef.id, this.currentSpineDeltaX,
+        { caseRoot: this.caseRoot, caseBox, mountedHardware: hardware }
+      ));
     }
     this.rebuildAioTubes();
     this.syncCableVisibility();
@@ -1304,16 +1302,18 @@ export class StudioEngine {
       this.aioTubesDirty = true;
       return;
     }
-    const blockGroup = this.mountedHardware.get('socket_cooler_cpu')?.group;
-    const radGroup = this.mountedHardware.get('socket_fan_top_1')?.group;
+    const mountedAt = (prefix: string) =>
+      [...this.mountedHardware].find(([socketId]) => socketId.startsWith(prefix))?.[1].group;
+    const blockGroup = mountedAt(CATEGORY_SOCKET_PREFIX.cooler);
+    const radGroup = mountedAt(RAD_SOCKET_PREFIX);
     if (!blockGroup || !radGroup) {
       this.aioTubesDirty = false;
       return;
     }
-    const bp1 = blockGroup.getObjectByName(AIO_PORT_BLOCK_1);
-    const bp2 = blockGroup.getObjectByName(AIO_PORT_BLOCK_2);
-    const rp1 = radGroup.getObjectByName(AIO_PORT_RAD_1);
-    const rp2 = radGroup.getObjectByName(AIO_PORT_RAD_2);
+    const bp1 = findPort(blockGroup, AIO_PORT_BLOCK_1, 'port_tube_1');
+    const bp2 = findPort(blockGroup, AIO_PORT_BLOCK_2, 'port_tube_2');
+    const rp1 = findPort(radGroup, AIO_PORT_RAD_1, 'port_rad_1');
+    const rp2 = findPort(radGroup, AIO_PORT_RAD_2, 'port_rad_2');
     if (!bp1 || !bp2 || !rp1 || !rp2) {
       this.aioTubesDirty = false;
       return;
@@ -1353,7 +1353,10 @@ export class StudioEngine {
       this.rebuildAioTubes();
       this.recomputeHardwareMetrics();
     }
-    this.cableRoot.visible = this.config.showPowerCables && canShow;
+    if (canShow && this.currentExplode <= 0.00001 && this.cableRoot.userData.routesPending) {
+      this.rebuildPowerCables();
+    }
+    this.cableRoot.visible = this.config.showPowerCables && canShow && this.currentExplode <= 0.00001;
     this.aioTubeRoot.visible = canShow && this.aioTubeRoot.children.length > 0;
   }
 
@@ -1362,8 +1365,8 @@ export class StudioEngine {
     // B850-I slots. Keep them for exploded views and all other combinations.
     this.dimmContacts.length = 0;
     if (this.mountedHardware.get('socket_mobo_itx')?.group.name === 'glb_rog-b850i') {
-      const ram = this.mountedHardware.get('socket_ram_ddr5')?.group;
-      if (ram?.name === 'glb_trident-z5-rgb') {
+      for (const [socketId, { group: ram }] of this.mountedHardware) {
+        if (!socketId.startsWith(CATEGORY_SOCKET_PREFIX.ram) || ram.name !== 'glb_trident-z5-rgb') continue;
         ram.traverse(obj => {
           if (obj.visible && obj.name.endsWith('__288_contacts')) {
             this.dimmContacts.push(obj);
@@ -1454,15 +1457,13 @@ export class StudioEngine {
     for (const [id, sock] of this.sockets.entries()) {
       posMap.set(id, sock.anchor.position.clone());
     }
-    const dualFanOffsetZ = this.caseDef.sockets.socket_fan_top_1?.dualFanOffsetZ;
 
     if (this.airflow.showArrows) {
       const arrows = buildAirflowArrows(
         this.airflow,
         this.selection,
         posMap,
-        this.caseDef.id,
-        dualFanOffsetZ
+        this.caseDef.id
       );
       this.airflowRoot.add(arrows);
     }
@@ -1474,7 +1475,6 @@ export class StudioEngine {
         posMap,
         this.caseDef.id,
         {
-          dualFanOffsetZ,
           spineDeltaX: this.currentSpineDeltaX,
           qualityTier: this.config.qualityTier,
           initialElapsedSec: this.airflowElapsedSec,
@@ -2513,21 +2513,7 @@ export class StudioEngine {
       }
     }
 
-    for (const sock of this.sockets.values()) {
-      sock.anchor.position.copy(sock.basePosition);
-      if (sock.spineFactor) {
-        sock.anchor.position.x += this.currentSpineDeltaX * sock.spineFactor;
-      }
-      if (this.currentExplode > 0) {
-        const followed = sock.followPartPrefix
-          ? this.caseNodes.find((n) => n.label.startsWith(sock.followPartPrefix!))
-          : undefined;
-        if (followed) {
-          sock.anchor.position.addScaledVector(followed.travelMeters, this.currentExplode);
-        }
-        sock.anchor.position.addScaledVector(sock.extraTravel, this.currentExplode);
-      }
-    }
+    this.layoutSocketAnchors(this.currentExplode);
 
     const spineStillMoving =
       Math.abs(this.currentSpineDeltaX - this.targetSpineDeltaX) > 0.00002;

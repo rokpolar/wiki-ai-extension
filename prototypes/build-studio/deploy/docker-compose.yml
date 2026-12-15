@@ -9,7 +9,17 @@ services:
       - "127.0.0.1:49221:8000"
     volumes:
       - ./data:/data
+      - studio_jobs:/jobs
     environment:
+      - STUDIO_JOBS_DIR=/jobs
+      - STUDIO_SUBMISSIONS_DIR=/data/submissions
+      - SFFWIKI_MEDIAWIKI_API_URL=${SFFWIKI_MEDIAWIKI_API_URL:-https://sffwiki.org/api.php}
+      - STUDIO_ADMIN_TOKEN
+      - STUDIO_R2_ACCOUNT
+      - STUDIO_R2_BUCKET
+      - STUDIO_R2_PUBLIC_URL
+      - AWS_ACCESS_KEY_ID
+      - AWS_SECRET_ACCESS_KEY
       - STUDIO_STORAGE_BACKEND=sqlite
       - STUDIO_CORS_ORIGINS=https://sffwiki.org
       - STUDIO_BUILD_RATE_LIMIT_PER_MIN=20
@@ -22,6 +32,28 @@ services:
       - sffwiki_docker_default
     mem_limit: 512m
     restart: unless-stopped
+
+  studio_renderer:
+    profiles: ["render"]
+    build:
+      context: .
+      dockerfile: Dockerfile.renderer
+    environment:
+      STUDIO_JOBS_DIR: /jobs
+      HOME: /tmp
+    volumes:
+      - studio_jobs:/jobs
+    network_mode: none
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 3g
+    cpus: 2
+    restart: unless-stopped
+
+volumes:
+  studio_jobs:
 
 networks:
   sffwiki_docker_default:

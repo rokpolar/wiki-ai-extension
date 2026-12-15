@@ -7,9 +7,13 @@ from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
+from .submission_api import studio_router
+from .submissions import SubmissionStore
+from .wiki_verifier import WikiPageVerifier
 from . import compatibility
 from .config import StudioSettings, get_settings
 from .models import (AssetLookupResponse, BuildLikeResponse,
@@ -67,20 +71,67 @@ async def _read_bounded_body(request: Request, max_bytes: int) -> bytes:
     return b"".join(chunks)
 
 
+class UploadGuard:
+    """Rate limit before multipart parsing and bound the entire stream, including chunked uploads."""
+
+    def __init__(self, app, limiter: RateLimiter, max_bytes: int):
+        self.app = app
+        self.limiter = limiter
+        self.limit = max_bytes + min(384 * 1024, max(128 * 1024, max_bytes))  # multipart headers and metadata
+
+    async def __call__(self, scope, receive, send):
+        if (scope["type"] != "http" or scope["method"] != "POST"
+                or scope["path"].rstrip("/") != "/api/studio/submissions"):
+            return await self.app(scope, receive, send)
+        request = Request(scope)
+        retry = self.limiter.check(_client_ip(request))
+        if retry is not None:
+            response = JSONResponse({"detail": "too many requests"}, status_code=429,
+                                    headers={"Retry-After": str(retry)})
+            return await response(scope, receive, send)
+        remaining = self.limit
+        length = request.headers.get("content-length", "")
+        if length.isdigit() and (len(length) > 20 or int(length) > remaining):
+            response = JSONResponse({"detail": "GLB too large"}, status_code=413)
+            return await response(scope, receive, send)
+
+        async def bounded_receive():
+            nonlocal remaining
+            message = await receive()
+            remaining -= len(message.get("body", b""))
+            if remaining < 0:
+                raise HTTPException(413, "GLB too large")
+            return message
+
+        return await self.app(scope, bounded_receive, send)
+
+
 def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildStore] = None,
                adapter: Optional[SffwikiAdapter] = None,
                limiter: Optional[RateLimiter] = None,
                like_limiter: Optional[RateLimiter] = None,
-               list_limiter: Optional[RateLimiter] = None) -> FastAPI:
+               list_limiter: Optional[RateLimiter] = None,
+               submission_store: Optional[SubmissionStore] = None,
+               wiki_verifier: Optional[WikiPageVerifier] = None,
+               upload_limiter: Optional[RateLimiter] = None) -> FastAPI:
     settings = settings or get_settings()
     store = store or _make_store(settings)
     adapter = adapter or SffwikiAdapter(settings)
+    submission_store = submission_store or adapter.submission_store or SubmissionStore(settings)
+    if adapter.submission_store is not submission_store:
+        adapter.submission_store = submission_store
+        adapter.invalidate_cache()
+    wiki_verifier = wiki_verifier or WikiPageVerifier(settings, adapter)
+    upload_limiter = upload_limiter or RateLimiter(settings.STUDIO_UPLOAD_RATE_LIMIT_PER_MIN)
     limiter = limiter or RateLimiter(settings.STUDIO_BUILD_RATE_LIMIT_PER_MIN)
     like_limiter = like_limiter or RateLimiter(settings.STUDIO_LIKE_RATE_LIMIT_PER_MIN)
     list_limiter = list_limiter or RateLimiter(120)
     view_limiter = RateLimiter(60)
 
     app = FastAPI(title="SFFWiki Build Studio API")
+    app.include_router(studio_router(settings, adapter, submission_store, wiki_verifier))
+
+    app.add_middleware(UploadGuard, limiter=upload_limiter, max_bytes=settings.STUDIO_MAX_UPLOAD_BYTES)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

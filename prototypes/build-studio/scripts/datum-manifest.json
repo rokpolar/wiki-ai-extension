@@ -1,0 +1,998 @@
+{
+  "specVersion": "2.0",
+  "generatedBy": "scripts/derive-datum-manifest.mjs",
+  "assets": {
+    "B850-I.glb": {
+      "category": "mobo",
+      "mountInterface": "mobo.atx_family.v1",
+      "rigid": {
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "t": [
+          0.085,
+          0.00164,
+          0.085
+        ]
+      },
+      "baselineBytes": 2684528,
+      "note": "datum: PCB underside plane, rear-I/O x top-edge corner; +X board front, +Y component face, +Z expansion",
+      "sockets": [
+        {
+          "name": "socket_cooler_cpu",
+          "translation": [
+            0.088,
+            0.00964,
+            0.072
+          ],
+          "rotation": [
+            0,
+            0.707106781,
+            0,
+            0.707106781
+          ],
+          "extras": {
+            "mountInterface": "cooler.cpu.v1",
+            "exclusiveGroup": "cpu_cooler",
+            "extraTravel": [
+              0,
+              0.06,
+              0
+            ]
+          }
+        },
+        {
+          "name": "socket_dimm_1",
+          "translation": [
+            0.137,
+            0.00614,
+            0.0745
+          ],
+          "rotation": [
+            0,
+            -0.707106781,
+            0,
+            0.707106781
+          ],
+          "extras": {
+            "mountInterface": "dimm.ddr5.v1",
+            "exclusiveGroup": "dimm_a",
+            "extraTravel": [
+              0,
+              0.03,
+              0
+            ]
+          }
+        },
+        {
+          "name": "socket_dimm_2",
+          "translation": [
+            0.145,
+            0.00614,
+            0.0745
+          ],
+          "rotation": [
+            0,
+            -0.707106781,
+            0,
+            0.707106781
+          ],
+          "extras": {
+            "mountInterface": "dimm.ddr5.v1",
+            "exclusiveGroup": "dimm_b",
+            "extraTravel": [
+              0,
+              0.03,
+              0
+            ]
+          }
+        },
+        {
+          "name": "socket_gpu_pcie",
+          "translation": [
+            0.0885,
+            0.00864,
+            0.159
+          ],
+          "rotation": [
+            0.5,
+            -0.5,
+            0.5,
+            -0.5
+          ],
+          "extras": {
+            "mountInterface": "pcie.x16.v1",
+            "exclusiveGroup": "gpu_main",
+            "extraTravel": [
+              0,
+              0.06,
+              0.015
+            ]
+          }
+        }
+      ],
+      "ports": [
+        {
+          "name": "port_atx24",
+          "translation": [
+            0.1624,
+            0.01434,
+            0.039
+          ],
+          "rotation": [
+            -0.707106781,
+            0,
+            0,
+            0.707106781
+          ]
+        }
+      ]
+    },
+    "TridentZ5.glb": {
+      "category": "ram",
+      "mountInterface": "dimm.ddr5.v1",
+      "rigid": {
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "t": [
+          0,
+          0,
+          -0.004
+        ]
+      },
+      "keepRootsRegex": "^A ",
+      "baselineBytes": 758540,
+      "note": "single DIMM (stick A), PCB mid-plane z=4 -> 0"
+    },
+    "Trident-Z5-Royal-Silver.glb": {
+      "category": "ram",
+      "mountInterface": "dimm.ddr5.v1",
+      "rigid": {
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "t": [
+          0,
+          0,
+          0
+        ]
+      },
+      "splitZ": {
+        "keep": "negative"
+      },
+      "baselineBytes": 164116,
+      "note": "single DIMM split from kit by z"
+    },
+    "TCreate-Black.glb": {
+      "category": "ram",
+      "mountInterface": "dimm.ddr5.v1",
+      "rigid": {
+        "q": [
+          0.707106781,
+          0,
+          0,
+          0.707106781
+        ],
+        "t": [
+          0,
+          0,
+          0
+        ]
+      },
+      "keepRootsRegex": "^T-CREATE 32GB A$",
+      "baselineBytes": 733992,
+      "note": "single DIMM (stick A)"
+    },
+    "TCreate-White.glb": {
+      "category": "ram",
+      "mountInterface": "dimm.ddr5.v1",
+      "rigid": {
+        "q": [
+          0.707106781,
+          0,
+          0,
+          0.707106781
+        ],
+        "t": [
+          0,
+          0,
+          0
+        ]
+      },
+      "keepRootsRegex": "^T-CREATE 32GB A$",
+      "baselineBytes": 733988,
+      "note": "single DIMM (stick A)"
+    },
+    "ROG-Astral-RTX-5090-OC.glb": {
+      "category": "gpu",
+      "mountInterface": "pcie.x16.v1",
+      "rigid": {
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "t": [
+          0,
+          0,
+          0
+        ]
+      },
+      "baselineBytes": 1427736,
+      "note": "already PCIe-origin aligned"
+    },
+    "MSI-RTX-5080-INSPIRE-3X-OC.glb": {
+      "category": "gpu",
+      "mountInterface": "pcie.x16.v1",
+      "rigid": {
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "t": [
+          0,
+          0,
+          0
+        ]
+      },
+      "baselineBytes": 1078276,
+      "note": "already PCIe-origin aligned"
+    },
+    "RTX-4000-SFF-Ada.glb": {
+      "category": "gpu",
+      "mountInterface": "pcie.x16.v1",
+      "rigid": {
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "t": [
+          0,
+          0,
+          0
+        ]
+      },
+      "baselineBytes": 1296900,
+      "note": "already PCIe-origin aligned"
+    },
+    "Radeon-PRO-W7500.glb": {
+      "category": "gpu",
+      "mountInterface": "pcie.x16.v1",
+      "rigid": {
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "t": [
+          0,
+          0,
+          0
+        ]
+      },
+      "baselineBytes": 1379448,
+      "note": "already PCIe-origin aligned"
+    },
+    "RTX5090FE.glb": {
+      "category": "gpu",
+      "mountInterface": "pcie.x16.v1",
+      "rigid": {
+        "q": [
+          0,
+          -0.707106781,
+          0,
+          0.707106781
+        ],
+        "t": [
+          -0.0733,
+          -0.00914,
+          0.068
+        ]
+      },
+      "geometry": {
+        "mirrorY": true,
+        "textKeep": true
+      },
+      "baselineBytes": 1081856,
+      "note": "Y-mirror baked (normals+winding, Text logos upright), PCIe origin at gold-finger insertion reference"
+    },
+    "SF1000.glb": {
+      "category": "psu",
+      "mountInterface": "psu.sfx.v1",
+      "rigid": {
+        "q": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "t": [
+          0,
+          0.03175,
+          0.05049
+        ]
+      },
+      "baselineBytes": 7382080,
+      "note": "AC inlet screw face (rear panel outer face), grille -> -Y"
+    },
+    "ROG-Loki-1000W.glb": {
+      "category": "psu",
+      "mountInterface": "psu.sfx.v1",
+      "rigid": {
+        "q": [
+          0.707106781,
+          0,
+          0.707106781,
+          0
+        ],
+        "t": [
+          0,
+          0,
+          0.0625
+        ]
+      },
+      "baselineBytes": 835704,
+      "note": "AC inlet screw face; SFX-L"
+    },
+    "Seasonic-Focus-GX-750.glb": {
+      "category": "psu",
+      "mountInterface": "psu.atx.v1",
+      "rigid": {
+        "q": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "t": [
+          0,
+          0,
+          0
+        ]
+      },
+      "baselineBytes": 326560,
+      "note": "AC face z=0 already"
+    },
+    "Seasonic-Focus-GX-850.glb": {
+      "category": "psu",
+      "mountInterface": "psu.atx.v1",
+      "rigid": {
+        "q": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "t": [
+          0,
+          0,
+          0
+        ]
+      },
+      "baselineBytes": 330264,
+      "note": "AC face z=0 already"
+    },
+    "Seasonic-Focus-GX-1000.glb": {
+      "category": "psu",
+      "mountInterface": "psu.atx.v1",
+      "rigid": {
+        "q": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "t": [
+          0,
+          0,
+          0
+        ]
+      },
+      "baselineBytes": 330432,
+      "note": "AC face z=0 already"
+    },
+    "Enhance-ENP-7660L.glb": {
+      "category": "psu",
+      "mountInterface": "psu.flex_atx.v1",
+      "rigid": {
+        "q": [
+          0,
+          0,
+          1,
+          0
+        ],
+        "t": [
+          0,
+          0,
+          0
+        ]
+      },
+      "baselineBytes": 345700,
+      "note": "Flex ATX, AC face z=0 already"
+    },
+    "AXP90-X47.glb": {
+      "category": "cooler",
+      "mountInterface": "cooler.cpu.v1",
+      "rigid": {
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "t": [
+          0,
+          0,
+          0
+        ]
+      },
+      "baselineBytes": 1424908,
+      "note": "IHS contact plane y=0"
+    },
+    "PA120.glb": {
+      "category": "cooler",
+      "mountInterface": "cooler.cpu.v1",
+      "rigid": {
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "t": [
+          0,
+          0,
+          0
+        ]
+      },
+      "baselineBytes": 1838904,
+      "note": "IHS contact plane y=0"
+    },
+    "NH-D12L-chromax-black.glb": {
+      "category": "cooler",
+      "mountInterface": "cooler.cpu.v1",
+      "rigid": {
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "t": [
+          0,
+          0,
+          0
+        ]
+      },
+      "baselineBytes": 157112,
+      "note": "IHS contact plane y=0"
+    },
+    "Atmos240-Black-Block.glb": {
+      "category": "aio",
+      "mountInterface": "cooler.cpu.v1",
+      "rigid": {
+        "q": [
+          0,
+          -0.707106781,
+          0,
+          0.707106781
+        ],
+        "t": [
+          0,
+          0,
+          0
+        ]
+      },
+      "baselineBytes": 337004,
+      "note": "cold plate underside y=0; tubes keep port_tube_1/2"
+    },
+    "Atmos240-Black-Rad.glb": {
+      "category": "rad",
+      "mountInterface": "rad.240.v1",
+      "rigid": {
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "t": [
+          0,
+          0,
+          0
+        ]
+      },
+      "baselineBytes": 677052,
+      "note": "mount face y=0, long axis Z; port_rad_1/2"
+    },
+    "Atmos240-White-Block.glb": {
+      "category": "aio",
+      "mountInterface": "cooler.cpu.v1",
+      "rigid": {
+        "q": [
+          0,
+          -0.707106781,
+          0,
+          0.707106781
+        ],
+        "t": [
+          0,
+          0,
+          0
+        ]
+      },
+      "baselineBytes": 336996,
+      "note": "cold plate underside y=0; tubes keep port_tube_1/2"
+    },
+    "Atmos240-White-Rad.glb": {
+      "category": "rad",
+      "mountInterface": "rad.240.v1",
+      "rigid": {
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "t": [
+          0,
+          0,
+          0
+        ]
+      },
+      "baselineBytes": 677044,
+      "note": "mount face y=0, long axis Z; port_rad_1/2"
+    },
+    "NF-A12x25.glb": {
+      "category": "fan",
+      "mountInterface": "fan.120.v1",
+      "rigid": {
+        "q": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "t": [
+          0,
+          0.0135,
+          0
+        ]
+      },
+      "baselineBytes": 1002232,
+      "note": "screw contact face y=0, body grows +Y 0..27mm"
+    }
+  },
+  "cases": {
+    "LP-P8.glb": {
+      "shift": [
+        0,
+        0.006,
+        0
+      ],
+      "baselineBytes": 1393664,
+      "sockets": [
+        {
+          "name": "socket_mobo_itx",
+          "translation": [
+            0.06394,
+            0.239,
+            -0.157
+          ],
+          "rotation": [
+            0.5,
+            -0.5,
+            0.5,
+            0.5
+          ],
+          "extras": {
+            "mountInterface": "mobo.atx_family.v1",
+            "exclusiveGroup": "mobo_main",
+            "followPartPrefix": "C05",
+            "spineFactor": 0,
+            "extraTravel": [
+              -0.015,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "name": "socket_psu_sfx",
+          "translation": [
+            -0.00975,
+            0.23939,
+            0.087
+          ],
+          "rotation": [
+            -0.5,
+            -0.5,
+            0.5,
+            -0.5
+          ],
+          "extras": {
+            "mountInterface": "psu.sfx.v1",
+            "exclusiveGroup": "psu_main",
+            "compatibleInterfaces": [
+              "psu.sfx.v1",
+              "psu.flex_atx.v1"
+            ],
+            "followPartPrefix": "S01",
+            "spineFactor": 0,
+            "extraTravel": [
+              -0.06,
+              -0.01,
+              0.02
+            ]
+          }
+        },
+        {
+          "name": "socket_fan_top_1",
+          "translation": [
+            0,
+            0.26,
+            -0.069
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "extras": {
+            "mountInterface": "fan.120.v1",
+            "followPartPrefix": "S04",
+            "spineFactor": 0,
+            "extraTravel": [
+              0,
+              0.025,
+              0
+            ]
+          }
+        },
+        {
+          "name": "socket_fan_rear_1",
+          "translation": [
+            -0.026,
+            0.126,
+            -0.157
+          ],
+          "rotation": [
+            0.707106781,
+            0,
+            0,
+            0.707106781
+          ],
+          "extras": {
+            "mountInterface": "fan.120.v1",
+            "followPartPrefix": "P07",
+            "spineFactor": 0,
+            "extraTravel": [
+              0,
+              0,
+              -0.03
+            ]
+          }
+        },
+        {
+          "name": "socket_fan_rear_2",
+          "translation": [
+            -0.026,
+            0.218,
+            -0.157
+          ],
+          "rotation": [
+            0.707106781,
+            0,
+            0,
+            0.707106781
+          ],
+          "extras": {
+            "mountInterface": "fan.120.v1",
+            "followPartPrefix": "P07",
+            "spineFactor": 0,
+            "extraTravel": [
+              0,
+              0,
+              -0.03
+            ]
+          }
+        },
+        {
+          "name": "socket_rad_top",
+          "translation": [
+            0,
+            0.26,
+            -0.069
+          ],
+          "rotation": [
+            0,
+            0,
+            1,
+            0
+          ],
+          "extras": {
+            "mountInterface": "rad.240.v1",
+            "followPartPrefix": "S04",
+            "spineFactor": 0,
+            "extraTravel": [
+              0,
+              0.025,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    "T1.glb": {
+      "shift": [
+        0,
+        0.006,
+        0
+      ],
+      "baselineBytes": 464600,
+      "sockets": [
+        {
+          "name": "socket_mobo_itx",
+          "translation": [
+            0.01366,
+            0.0515,
+            -0.155
+          ],
+          "rotation": [
+            0.5,
+            0.5,
+            0.5,
+            -0.5
+          ],
+          "extras": {
+            "mountInterface": "mobo.atx_family.v1",
+            "exclusiveGroup": "mobo_main",
+            "followPartPrefix": "C05",
+            "spineFactor": 1,
+            "extraTravel": [
+              0.06,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "name": "socket_gpu_pcie",
+          "translation": [
+            -0.032,
+            0.0745,
+            -0.0765
+          ],
+          "rotation": [
+            0,
+            0,
+            -0.707106781,
+            0.707106781
+          ],
+          "extras": {
+            "mountInterface": "pcie.x16.v1",
+            "exclusiveGroup": "gpu_main",
+            "followPartPrefix": "E02",
+            "spineFactor": 0,
+            "extraTravel": [
+              -0.09,
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "name": "socket_psu_sfx",
+          "translation": [
+            0.03375,
+            0.18849,
+            0.085
+          ],
+          "rotation": [
+            0.5,
+            -0.5,
+            0.5,
+            0.5
+          ],
+          "extras": {
+            "mountInterface": "psu.sfx.v1",
+            "exclusiveGroup": "psu_main",
+            "compatibleInterfaces": [
+              "psu.sfx.v1",
+              "psu.flex_atx.v1"
+            ],
+            "followPartPrefix": "S01",
+            "spineFactor": 0,
+            "extraTravel": [
+              0.05,
+              0.04,
+              0.04
+            ]
+          }
+        },
+        {
+          "name": "socket_fan_top_1",
+          "translation": [
+            0,
+            0.042,
+            -0.068
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "extras": {
+            "mountInterface": "fan.120.v1",
+            "followPartPrefix": "A01",
+            "spineFactor": 0,
+            "extraTravel": [
+              0,
+              -0.055,
+              0
+            ]
+          }
+        },
+        {
+          "name": "socket_fan_top_2",
+          "translation": [
+            0,
+            0.042,
+            0.06
+          ],
+          "rotation": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "extras": {
+            "mountInterface": "fan.120.v1",
+            "followPartPrefix": "A01",
+            "spineFactor": 0,
+            "extraTravel": [
+              0,
+              -0.055,
+              0
+            ]
+          }
+        },
+        {
+          "name": "socket_rad_top",
+          "translation": [
+            0,
+            0.064,
+            -0.004
+          ],
+          "rotation": [
+            0,
+            0,
+            1,
+            0
+          ],
+          "extras": {
+            "mountInterface": "rad.240.v1",
+            "followPartPrefix": "A01",
+            "spineFactor": 0,
+            "extraTravel": [
+              0,
+              -0.055,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    "M2-Round.glb": {
+      "derived": {
+        "socket_mobo_itx": {
+          "name": "socket_mobo_itx",
+          "translation": [
+            0.07164,
+            0.244,
+            -0.18
+          ],
+          "rotation": [
+            0.5,
+            -0.5,
+            0.5,
+            0.5
+          ],
+          "extras": {
+            "mountInterface": "mobo.atx_family.v1",
+            "exclusiveGroup": "mobo_main",
+            "followPartPrefix": "C05",
+            "spineFactor": 0,
+            "extraTravel": [
+              -0.015,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    }
+  },
+  "legacyUnused": [
+    "Atmos240-Block-Black.glb",
+    "Atmos240-Block-White.glb",
+    "Atmos240-Rad-Black.glb",
+    "Atmos240-Rad-White.glb"
+  ],
+  "proceduralLegacyToDatum": {
+    "gpu": {
+      "q": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "mobo": {
+      "q": [
+        0.5,
+        -0.5,
+        0.5,
+        -0.5
+      ]
+    },
+    "ram": {
+      "q": [
+        -0.707106781,
+        0.707106781,
+        0,
+        0
+      ]
+    },
+    "psu": {
+      "q": [
+        -0.5,
+        -0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "cooler": {
+      "q": [
+        0,
+        0,
+        -0.707106781,
+        0.707106781
+      ]
+    },
+    "fan": {
+      "q": [
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    "rad": {
+      "q": [
+        0,
+        0,
+        1,
+        0
+      ]
+    }
+  }
+}

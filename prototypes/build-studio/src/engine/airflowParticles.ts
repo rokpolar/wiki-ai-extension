@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { analyzeAirflow, type AirflowAnalysis } from './airflowAnalyzer';
-import type { AirflowConfig, BuildSelection, CaseId, QualityTier, SocketId } from './types';
+import type { AirflowConfig, BuildSelection, CaseId, QualityTier } from './types';
 
 interface StreamlineDef {
   curve: THREE.CatmullRomCurve3;
@@ -118,10 +118,9 @@ export class AirflowParticleSystem {
   constructor(
     airflow: AirflowConfig,
     selection: BuildSelection,
-    socketPositions: Map<SocketId, THREE.Vector3>,
+    socketPositions: ReadonlyMap<string, THREE.Vector3>,
     caseId: CaseId,
     options?: {
-      dualFanOffsetZ?: number;
       spineDeltaX?: number;
       qualityTier?: QualityTier;
       initialElapsedSec?: number;
@@ -134,7 +133,6 @@ export class AirflowParticleSystem {
 
     if (!airflow.showParticles) return;
 
-    const dualFanOffsetZ = options?.dualFanOffsetZ ?? 0.064;
     const spineDeltaX = options?.spineDeltaX ?? 0;
     const analysis = analyzeAirflow(selection, airflow, caseId);
 
@@ -143,7 +141,6 @@ export class AirflowParticleSystem {
         airflow,
         selection,
         socketPositions,
-        dualFanOffsetZ,
         spineDeltaX,
         analysis
       );
@@ -188,14 +185,17 @@ export class AirflowParticleSystem {
   private buildLpP8Streamlines(
     airflow: AirflowConfig,
     selection: BuildSelection,
-    socketPositions: Map<SocketId, THREE.Vector3>,
+    socketPositions: ReadonlyMap<string, THREE.Vector3>,
     analysis: AirflowAnalysis
   ): void {
     const topPos = socketPositions.get('socket_fan_top_1');
     const rear1Pos = socketPositions.get('socket_fan_rear_1');
     const rear2Pos = socketPositions.get('socket_fan_rear_2');
     const coolerPos = socketPositions.get('socket_cooler_cpu');
-    const psuPos = socketPositions.get('socket_psu_sfx');
+    // `socket_psu_sfx` sits on the AC-inlet face of the datum (see Mechanical Datum Contract v2); the loop starts
+    // from the SFX body centre, which is half the 63.5mm thickness below and 50mm inside that face.
+    const psuFace = socketPositions.get('socket_psu_sfx');
+    const psuPos = psuFace && new THREE.Vector3(psuFace.x + 0.03175, psuFace.y - 0.0505, psuFace.z);
 
     const topExhaust = airflow.top === 'exhaust';
     const rearExhaust = airflow.rear === 'exhaust';
@@ -437,8 +437,7 @@ export class AirflowParticleSystem {
   private buildFormDT1Streamlines(
     airflow: AirflowConfig,
     selection: BuildSelection,
-    socketPositions: Map<SocketId, THREE.Vector3>,
-    dualFanOffsetZ: number,
+    socketPositions: ReadonlyMap<string, THREE.Vector3>,
     spineDeltaX: number,
     analysis: AirflowAnalysis
   ): void {
@@ -446,7 +445,12 @@ export class AirflowParticleSystem {
     const coolerPos = socketPositions.get('socket_cooler_cpu');
     const bottomIntake = airflow.top === 'intake';
     const fanY = fanPos?.y ?? 0.03;
-    const fanZBase = fanPos?.z ?? 0;
+    // One lane per top-fan socket (T1 authors two: socket_fan_top_1 / socket_fan_top_2).
+    const fanLanesZ = [...socketPositions]
+      .filter(([name]) => name.startsWith('socket_fan_top_'))
+      .map(([, pos]) => pos.z)
+      .sort((a, b) => a - b);
+    if (fanLanesZ.length === 0) fanLanesZ.push(fanPos?.z ?? 0);
 
     const gpuX = -0.038 + spineDeltaX * 0.45;
     const cpuX = 0.038 + spineDeltaX * 0.45;
@@ -455,14 +459,14 @@ export class AirflowParticleSystem {
 
     if (bottomIntake) {
       if (hasBottomCooling) {
-        for (const zOff of [-dualFanOffsetZ, dualFanOffsetZ]) {
+        for (const laneZ of fanLanesZ) {
           for (const [sideX, sideOutX, zJitter] of [
             [gpuX, -0.108, -0.018],
             [gpuX, -0.108, 0.018],
             [cpuX, 0.108, -0.018],
             [cpuX, 0.108, 0.018],
           ] as [number, number, number][]) {
-            const z = fanZBase + zOff + zJitter;
+            const z = laneZ + zJitter;
             this.addCurve(
               [
                 [sideOutX * 0.92, 0.008, z],
@@ -480,14 +484,14 @@ export class AirflowParticleSystem {
         }
       }
     } else {
-      for (const zOff of [-dualFanOffsetZ, dualFanOffsetZ]) {
+      for (const laneZ of fanLanesZ) {
         for (const [sideInX, innerX, zJitter] of [
           [-0.112, gpuX, -0.02],
           [-0.112, gpuX, 0.02],
           [0.112, cpuX, -0.02],
           [0.112, cpuX, 0.02],
         ] as [number, number, number][]) {
-          const z = fanZBase + zOff + zJitter;
+          const z = laneZ + zJitter;
           if (hasBottomCooling) {
             this.addCurve(
               [

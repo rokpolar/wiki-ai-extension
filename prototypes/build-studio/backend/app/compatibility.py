@@ -168,7 +168,12 @@ def evaluate(req: CompatibilityRequest, case: CaseSpec,
     # --- PSU
     if psu:
         ff = psu.specs.formFactor
-        if ff and ff not in case.supportedPsuFormFactors:
+        iface = psu.mountInterface
+        if iface and case.supportedPsuInterfaces and iface not in case.supportedPsuInterfaces:
+            # Mechanical Datum Contract v2: the PSU's mountInterface must match one of the case's socket_psu_* interfaces.
+            add("warn", f"{ff or 'SFX'} 파워({iface})는 {case.name}의 PSU 소켓과 인터페이스가 맞지 않아 장착되지 않습니다 "
+                        f"(지원: {', '.join(case.supportedPsuInterfaces)})")
+        elif ff and ff not in case.supportedPsuFormFactors:
             add("warn", f"{ff} 파워는 {case.name}에서 지원되지 않습니다 (지원: {', '.join(case.supportedPsuFormFactors)})")
         else:
             add("ok", f"{ff or 'SFX'} 파워 장착 가능 ({_fmt(psu.specs.wattage or 0)}W)")

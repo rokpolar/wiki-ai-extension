@@ -1,10 +1,14 @@
+import {
+  listModelSubmissions, reviewModelSubmission, searchWikiPages, submitCommunityModel,
+  verifyWikiPage, StudioApiError, type ModelSubmission, type SubmissionStatus,
+  type WikiPageVerification, type WikiSearchItem,
+} from '../api/studioApi';
+import { isSafeHttpUrl } from '../utils/studioConfig';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Box,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Copy,
   Eye,
   Info,
@@ -19,7 +23,7 @@ import {
   type GlbValidationReport,
   type SandboxAssetCategory,
   type TargetDimensionsMm,
-  extractTargetDimsFromPart,
+  ASSET_COMPAT_RULES,
   formatReportMarkdown,
   getAiPromptTemplate,
   validateGlbBuffer,
@@ -28,6 +32,11 @@ import type { HardwareCatalogItem, PartCategory } from '../engine/types';
 
 interface ModelSandboxModalProps {
   open: boolean;
+  apiConnected: boolean;
+  cases: Array<{ id: string; name: string; wikiTitle?: string; wikiUrl?: string; glbUrl?: string; dimensionsMm?: number[] }>;
+  sandboxRotDeg: [number, number, number];
+  sandboxOffsetMm: [number, number, number];
+  onRefreshCatalog: () => void | Promise<void>;
   caseName: string;
   catalogParts: HardwareCatalogItem[];
   report: GlbValidationReport | null;
@@ -58,7 +67,7 @@ function fmtBytes(bytes: number): string {
 }
 
 export function ModelSandboxModal({
-  open,
+  open, apiConnected, cases, sandboxRotDeg, sandboxOffsetMm, onRefreshCatalog,
   caseName,
   catalogParts,
   report,
@@ -71,27 +80,111 @@ export function ModelSandboxModal({
   onClose,
 }: ModelSandboxModalProps) {
   const [category, setCategory] = useState<SandboxAssetCategory>('cooler');
-  const [targetPartId, setTargetPartId] = useState<string>('');
+  const [tab, setTab] = useState('검수 · 직접 업로드');
+  const [title, setTitle] = useState('');
+  const [suggestions, setSuggestions] = useState<WikiSearchItem[]>([]);
+  const [page, setPage] = useState<WikiPageVerification | null>(null);
+  const [wikiError, setWikiError] = useState('');
+  const verification = useRef<AbortController | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [author, setAuthor] = useState('');
+  const [license, setLicense] = useState('CC-BY-4.0');
+  const [note, setNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState<ModelSubmission | null>(null);
+  const [submitError, setSubmitError] = useState('');
+  const [showAll, setShowAll] = useState(false);
   const [manualW, setManualW] = useState('');
   const [manualH, setManualH] = useState('');
   const [manualD, setManualD] = useState('');
   const [dragOver, setDragOver] = useState(false);
   const [validating, setValidating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showPrompt, setShowPrompt] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const lastFileRef = useRef<{ buffer: ArrayBuffer; name: string } | null>(null);
-  const lastValidatedKeyRef = useRef<string>('');
-  const valSeqRef = useRef(0);
-
+  const lastFileRef = useRef<File | null>(null);
   const budget = SANDBOX_CATEGORY_BUDGETS[category];
+  const localItems = useMemo(() => {
+    const items: WikiSearchItem[] = [];
+    const source = category === 'case' ? cases : catalogParts.filter(p => p.category === budget.targetPartCategory);
+    for (const item of source) {
+      if (!item.wikiTitle) continue;
+      items.push({
+        wikiTitle: item.wikiTitle, wikiUrl: item.wikiUrl || wikiLink(item.wikiTitle),
+        kind: category === 'case' ? 'case' : 'part', source: 'local', matchedId: item.id,
+        hasExistingModel: !!item.glbUrl, brand: 'brand' in item ? item.brand : '',
+        specs: 'specs' in item ? item.specs : { dimensionsMm: item.dimensionsMm },
+      });
+    }
+    return items;
+  }, [cases, catalogParts, category, budget]);
 
-  const matchingDbParts = useMemo(() => {
-    const partCat = budget.targetPartCategory;
-    if (!partCat) return [];
-    return catalogParts.filter((p) => p.category === partCat);
-  }, [catalogParts, budget.targetPartCategory]);
+  useEffect(() => {
+    setSuggestions([]);
+    if (!open || tab !== '검수 · 직접 업로드' || !title.trim() || page || verifying) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const items = apiConnected
+          ? (await searchWikiPages(title.trim(), category, 12, controller.signal)).items
+          : localItems.filter(i => i.wikiTitle.toLowerCase().includes(title.trim().toLowerCase()));
+        if (!controller.signal.aborted) setSuggestions(items);
+      } catch {
+        if (!controller.signal.aborted) setWikiError('문서 검색 실패 · 제목으로 직접 확인해 주세요.');
+      }
+    }, 220);
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [open, title, category, page, verifying, apiConnected, localItems, tab]);
+
+  function resetPage(value: string) {
+    verification.current?.abort();
+    setVerifying(false);
+    setTitle(value);
+    setPage(null);
+    setWikiError('');
+    setSubmitError('');
+    setSubmitted(null);
+    setManualW('');
+    setManualH('');
+    setManualD('');
+  }
+
+  async function verify(value: string) {
+    const query = value.trim();
+    resetPage(query);
+    const controller = new AbortController();
+    verification.current = controller;
+    setVerifying(true);
+    try {
+      const match = localItems.find(item => item.wikiTitle.toLowerCase() === query.toLowerCase());
+      const result: WikiPageVerification = apiConnected
+        ? await verifyWikiPage(query, category, controller.signal)
+        : match ? { ...match, exists: true } : {
+          exists: false, wikiTitle: query, source: 'local', hasExistingModel: false, specs: {},
+          createUrl: wikiLink(query) + '?action=edit',
+        };
+      if (controller.signal.aborted) return;
+      setPage(result);
+      setTitle(result.wikiTitle);
+      if (result.exists) {
+        const specs = result.specs ?? {};
+        const [w, h, d] = Array.isArray(specs.dimensionsMm) ? specs.dimensionsMm :
+          specs.fanSizeMm ? [specs.fanSizeMm, specs.fanThicknessMm ?? specs.heightMm, specs.fanSizeMm]
+            : [specs.widthMm, specs.heightMm, specs.lengthMm];
+        setManualW(String(w ?? ''));
+        setManualH(String(h ?? ''));
+        setManualD(String(d ?? ''));
+      }
+    } catch (err) {
+      if (!controller.signal.aborted) setWikiError(String(err));
+    } finally {
+      if (!controller.signal.aborted) setVerifying(false);
+    }
+  }
+
+  useEffect(() => () => verification.current?.abort(), []);
+  useEffect(() => { resetPage(''); }, [apiConnected]);
 
   useEffect(() => {
     if (!open) return;
@@ -118,95 +211,76 @@ export function ModelSandboxModal({
     };
   };
 
-  const runValidation = async (
-    buffer: ArrayBuffer,
-    fileName: string,
-    cat: SandboxAssetCategory,
-    dims: TargetDimensionsMm
-  ) => {
-    const seq = ++valSeqRef.current;
-    lastValidatedKeyRef.current = `${fileName}|${cat}|${dims.widthMm ?? ''}|${dims.heightMm ?? ''}|${dims.depthMm ?? ''}`;
+  function handleFile(file: File) {
+    setSubmitted(null);
+    setSubmitError('');
+    setError(null);
+    lastFileRef.current = null;
+    onReportChange(null);
+    if (!file.name.toLowerCase().endsWith('.glb') || file.size > MAX_SANDBOX_GLB_BYTES) {
+      setSelectedFile(null);
+      setValidating(false);
+      setError('50MB 이하 .glb 파일만 검수할 수 있습니다.');
+      return;
+    }
+    setSelectedFile(file);
+  }
+
+  useEffect(() => {
+    if (!selectedFile) return;
+    let cancelled = false;
+    lastFileRef.current = null;
     setValidating(true);
     setError(null);
-    try {
-      const nextReport = await validateGlbBuffer(buffer, fileName, cat, dims, getKtx2Loader());
-      if (seq !== valSeqRef.current) {
-        nextReport.dispose();
-        return;
+    setSubmitError('');
+    const validate = async () => {
+      try {
+        const buffer = await selectedFile.arrayBuffer();
+        if (cancelled) return;
+        const next = await validateGlbBuffer(buffer, selectedFile.name, category, computeTargetDims(), getKtx2Loader());
+        if (cancelled) return next.dispose();
+        lastFileRef.current = selectedFile;
+        onReportChange(next);
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : String(err));
+          onReportChange(null);
+        }
+      } finally {
+        if (!cancelled) setValidating(false);
       }
-      onReportChange(nextReport);
+    };
+    void validate();
+    return () => { cancelled = true; };
+  }, [selectedFile, category, manualW, manualH, manualD]);
+
+  const hint = !apiConnected ? 'API 연결 필요' : !page?.exists ? 'SFFWiki 문서 존재 확인 필요'
+    : validating ? '검수 중' : !lastFileRef.current || !report ? 'GLB 파일 선택 필요'
+    : !report.eligibleForSubmission || report.category !== category ? '검수 FAIL 항목 수정 필요'
+    : submitting ? '제출 중' : '';
+
+  async function submit() {
+    const file = lastFileRef.current;
+    if (hint || !file || !page) return;
+    setSubmitting(true);
+    setSubmitError('');
+    setSubmitted(null);
+    try {
+      setSubmitted(await submitCommunityModel({
+        file, category, wikiTitle: page.wikiTitle, author, license, note,
+        suggestedRotDeg: previewActive ? sandboxRotDeg : [0, 0, 0],
+        suggestedOffsetMm: sandboxOffsetMm,
+      }));
     } catch (err) {
-      if (seq !== valSeqRef.current) return;
-      onReportChange(null);
-      setError(err instanceof Error ? err.message : String(err));
+      if (err instanceof StudioApiError) {
+        if (err.code === 'wiki_page_required') setPage({ ...page, exists: false, createUrl: err.createUrl });
+        const details = err.validation?.checks?.filter(c => c.severity === 'fail').map(c => c.detail) ?? [];
+        setSubmitError([err.message, ...details].join(' · '));
+      } else setSubmitError(String(err));
     } finally {
-      if (seq === valSeqRef.current) {
-        setValidating(false);
-      }
+      setSubmitting(false);
     }
-  };
-
-  const handleFile = async (file: File) => {
-    try {
-      if (!file.name.toLowerCase().endsWith('.glb')) {
-        setError('.glb (glTF 2.0 Binary) 파일만 검수할 수 있습니다.');
-        return;
-      }
-      if (file.size > MAX_SANDBOX_GLB_BYTES) {
-        setError(`파일 용량이 50MB 상한을 초과합니다 (${fmtBytes(file.size)}).`);
-        return;
-      }
-      const buffer = await file.arrayBuffer();
-      lastFileRef.current = { buffer, name: file.name };
-      await runValidation(buffer, file.name, category, computeTargetDims());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '파일을 읽는 중 오류가 발생했습니다.');
-    }
-  };
-
-  const handleCategoryChange = (nextCat: SandboxAssetCategory) => {
-    setCategory(nextCat);
-    setTargetPartId('');
-    setManualW('');
-    setManualH('');
-    setManualD('');
-    if (lastFileRef.current) {
-      void runValidation(lastFileRef.current.buffer, lastFileRef.current.name, nextCat, {});
-    }
-  };
-
-  const handleDbPartChange = (pid: string) => {
-    setTargetPartId(pid);
-    const part = matchingDbParts.find((p) => p.id === pid) ?? null;
-    const extracted = extractTargetDimsFromPart(part);
-    const w = extracted.widthMm != null ? String(extracted.widthMm) : '';
-    const h = extracted.heightMm != null ? String(extracted.heightMm) : '';
-    const d = extracted.depthMm != null ? String(extracted.depthMm) : '';
-    setManualW(w);
-    setManualH(h);
-    setManualD(d);
-    if (lastFileRef.current) {
-      void runValidation(
-        lastFileRef.current.buffer,
-        lastFileRef.current.name,
-        category,
-        computeTargetDims(w, h, d)
-      );
-    }
-  };
-
-  const handleRevalidateDims = () => {
-    if (!lastFileRef.current) return;
-    const dims = computeTargetDims();
-    const nextKey = `${lastFileRef.current.name}|${category}|${dims.widthMm ?? ''}|${dims.heightMm ?? ''}|${dims.depthMm ?? ''}`;
-    if (nextKey === lastValidatedKeyRef.current) return;
-    void runValidation(
-      lastFileRef.current.buffer,
-      lastFileRef.current.name,
-      category,
-      dims
-    );
-  };
+  }
 
   const handleCopyReport = async () => {
     if (!report) return;
@@ -232,60 +306,81 @@ export function ModelSandboxModal({
   if (!open) return null;
 
   const mountableCategory = budget.targetPartCategory;
+  const selector = <label className="field-group">
+    <span>에셋 카테고리</span>
+    <select value={category} disabled={submitting} onChange={e => {
+      setCategory(e.target.value as SandboxAssetCategory);
+      resetPage('');
+    }}>
+      {CATEGORIES.map(c => <option key={c} value={c}>{SANDBOX_CATEGORY_BUDGETS[c].label}</option>)}
+    </select>
+  </label>;
 
   return (
     <div
       className="modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="커뮤니티 3D 모델 자동 검수 샌드박스"
+      aria-label="3D 모델 올리기"
       onClick={onClose}
     >
       <div className="modal-card sandbox-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div className="modal-title-row">
             <Box size={16} />
-            <h2>커뮤니티 3D 모델 자동 검수 샌드박스</h2>
-            <span className="gallery-count">100% 브라우저 로컬 검수</span>
+            <h2>3D 모델 올리기</h2>
+            <span className="gallery-count">{apiConnected ? 'SFFWiki 연결됨' : '오프라인 · 로컬 검수'}</span>
           </div>
           <button type="button" className="icon-close-btn" onClick={onClose} aria-label="닫기">
             <X size={16} />
           </button>
         </div>
 
-        <div className="sandbox-body">
-          {/* LEFT COLUMN: Upload & Spec Target */}
+        <nav className="sandbox-tabs">
+          {['검수 · 직접 업로드', '부품 호환성 규칙', '제출 현황'].map(name =>
+            <button className="top-btn" aria-pressed={tab === name} key={name}
+              onClick={() => setTab(name)}>{name}</button>)}
+        </nav>
+        {tab === '제출 현황' ? <SubmissionQueue connected={apiConnected} refresh={onRefreshCatalog} />
+          : tab === '부품 호환성 규칙' ? (
+          <div className="sandbox-col sandbox-panel">
+            {selector}
+            <Rules category={category} showAll={showAll} toggle={() => setShowAll(!showAll)} />
+            <div className="sandbox-prompt-content">
+              <strong>Blender AI 프롬프트 템플릿</strong>
+              <pre>{getAiPromptTemplate(category)}</pre>
+              <button className="top-btn" onClick={handleCopyPrompt}><Copy size={13} /> 프롬프트 복사</button>
+            </div>
+          </div>
+        ) : (
+        <div className="sandbox-body" inert={submitting}>
           <div className="sandbox-col left">
-            <label className="field-group">
-              <span>에셋 카테고리 (규격 예산 기준)</span>
-              <select
-                value={category}
-                onChange={(e) => handleCategoryChange(e.target.value as SandboxAssetCategory)}
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {SANDBOX_CATEGORY_BUDGETS[c].label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {matchingDbParts.length > 0 && (
-              <label className="field-group">
-                <span>SFFWiki DB 치수 대조 부품 (선택 · ±5mm 검증)</span>
-                <select value={targetPartId} onChange={(e) => handleDbPartChange(e.target.value)}>
-                  <option value="">직접 입력 또는 대조 안 함</option>
-                  {matchingDbParts.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name.replace(/^★\s*|\s*★$/g, '')}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-
+            <h3>1 · SFFWiki 문서 연동 (필수)</h3>
+            {selector}
+            <input className="text-input" aria-label="SFFWiki 문서 제목" placeholder="SFFWiki 문서 검색"
+              maxLength={160} value={title} onChange={e => resetPage(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter' && title.trim()) void verify(title); }} />
+            {!!suggestions.length && <div className="sandbox-suggestions">
+              {suggestions.map(item => <button className="top-btn" key={item.wikiTitle + item.matchedId}
+                onClick={() => verify(item.wikiTitle)}>{item.wikiTitle}</button>)}
+            </div>}
+            <button className="top-btn" disabled={!title.trim() || verifying} onClick={() => verify(title)}>
+              {verifying ? '확인 중…' : '문서 존재 확인'}
+            </button>
+            {wikiError && <span role="alert">{wikiError}</span>}
+            {page && (page.exists ? <div className="sandbox-message success">
+              <span className="verdict-pill pass">{apiConnected ? '확인 완료' : '로컬 일치'}</span>
+              <WikiLink url={page.wikiUrl} title={page.wikiTitle} />
+              {page.hasExistingModel && <span className="verdict-pill warn">기존 3D 모델 교체</span>}
+            </div> : <div className="sandbox-message failure" role="alert">
+              모델링이 존재하는 제품은 반드시 SFFWiki 문서가 먼저 존재해야 합니다.
+              {!apiConnected && <span>로컬 목록에 없습니다. 연결 후 다시 확인하세요.</span>}
+              {isSafeHttpUrl(page.createUrl) && <a className="top-btn" target="_blank" rel="noopener noreferrer"
+                href={page.createUrl}>SFFWiki에 새 문서 만들기 ↗</a>}
+            </div>)}
+            <h3>2 · .glb 파일 선택 & 자동 호환성 검수</h3>
             <div className="field-group">
-              <span>목표 치수 직접 입력 (mm · 선택)</span>
+              <span>목표 치수 (mm · ±5mm · 로컬 수정 가능)</span>
               <div className="sandbox-dim-row">
                 <input
                   type="number"
@@ -295,7 +390,6 @@ export function ModelSandboxModal({
                   max={1000}
                   value={manualW}
                   onChange={(e) => setManualW(e.target.value)}
-                  onBlur={handleRevalidateDims}
                 />
                 <input
                   type="number"
@@ -305,7 +399,6 @@ export function ModelSandboxModal({
                   max={1000}
                   value={manualH}
                   onChange={(e) => setManualH(e.target.value)}
-                  onBlur={handleRevalidateDims}
                 />
                 <input
                   type="number"
@@ -315,7 +408,6 @@ export function ModelSandboxModal({
                   max={1000}
                   value={manualD}
                   onChange={(e) => setManualD(e.target.value)}
-                  onBlur={handleRevalidateDims}
                 />
               </div>
             </div>
@@ -339,7 +431,7 @@ export function ModelSandboxModal({
               <strong>.glb 파일을 드래그하거나 클릭해 선택</strong>
               <span>
                 권장 ≤{budget.recTris.toLocaleString()} tris · 목표 ≤{fmtBytes(budget.targetBytes)} ·
-                서버 업로드 없음
+                제출 전까지 로컬 검수
               </span>
               <input
                 ref={fileInputRef}
@@ -361,24 +453,6 @@ export function ModelSandboxModal({
               </div>
             )}
 
-            <div className="sandbox-prompt-box">
-              <button
-                type="button"
-                className="sandbox-prompt-toggle"
-                onClick={() => setShowPrompt((v) => !v)}
-              >
-                <span>Blender AI 프롬프트 템플릿 ({budget.label})</span>
-                {showPrompt ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-              </button>
-              {showPrompt && (
-                <div className="sandbox-prompt-content">
-                  <pre>{getAiPromptTemplate(category)}</pre>
-                  <button type="button" className="top-btn" onClick={() => void handleCopyPrompt()}>
-                    <Copy size={13} /> 프롬프트 복사
-                  </button>
-                </div>
-              )}
-            </div>
           </div>
 
           {/* RIGHT COLUMN: Automated Checklist & Live Mount Preview */}
@@ -498,9 +572,183 @@ export function ModelSandboxModal({
                 </div>
               </>
             )}
+            <h3>3 · SFFWiki 서버 직접 제출</h3>
+            <div className="sandbox-row">
+              <label className="field-group">작성자 (선택)
+                <input className="text-input" value={author} maxLength={80} onChange={e => setAuthor(e.target.value)} />
+              </label>
+              <label className="field-group">라이선스
+                <select value={license} onChange={e => setLicense(e.target.value)}>
+                  {['CC-BY-4.0', 'CC0-1.0', 'SFFWIKI-COMMUNITY'].map(l => <option key={l}>{l}</option>)}
+                </select>
+              </label>
+            </div>
+            <label className="field-group">제작/수정 메모 (선택)
+              <textarea className="text-input" maxLength={2000} value={note} onChange={e => setNote(e.target.value)} />
+            </label>
+            <div className="sandbox-row">
+              <button className="top-btn primary" disabled={!!hint} onClick={submit}>SFFWiki에 3D 모델 제출</button>
+              <span aria-live="polite">{hint}</span>
+            </div>
+            {submitError && <div className="sandbox-message failure" role="alert">{submitError}</div>}
+            {submitted && <div className="sandbox-message success" role="status">
+              제출 완료 · {submitted.id} · 검수 대기
+              <button className="top-btn" onClick={() => setTab('제출 현황')}>제출 현황 보기</button>
+            </div>}
           </div>
-        </div>
+        </div>)}
       </div>
     </div>
   );
+}
+
+function wikiLink(title: string) {
+  return 'https://sffwiki.org/index.php/' + encodeURIComponent(title.replaceAll(' ', '_'));
+}
+
+function WikiLink({ url, title }: { url?: string | null; title: string }) {
+  return isSafeHttpUrl(url)
+    ? <a href={url} target="_blank" rel="noopener noreferrer">{title} ↗</a>
+    : <span>{title}</span>;
+}
+
+function Rules({ category, showAll, toggle }: {
+  category: SandboxAssetCategory; showAll: boolean; toggle: () => void;
+}) {
+  const { coordinateSystem: axes, matingRelationships, standardMaterialPrefixes, socketFanExtrasSchema: fan } = ASSET_COMPAT_RULES;
+  const rule = SANDBOX_CATEGORY_BUDGETS[category];
+  const relationships = matingRelationships.filter(r =>
+    showAll || r.childCategory === category || r.parentCategory === category);
+  return <>
+    <h3>공통 좌표계 규약 · v{ASSET_COMPAT_RULES.specVersion}</h3>
+    <div>{axes.upAxis} Up · {axes.frontAxis} 전면 · {axes.windowSideAxis} 창 · {axes.unit} · {axes.handedness} · {axes.winding} · 음수 스케일 금지</div>
+    <h3>{rule.label} 원점 (0, 0, 0) 및 방향축</h3>
+    <div>{rule.originSummary} · {rule.orientationSummary} · 장착 회전 없음 (원점 = mate_primary)</div>
+    <div>mountInterface · {(rule.mountInterfaces ?? [rule.mountInterface]).join(' / ')}</div>
+    <div className={rule.requiredNodes.length ? 'sandbox-message failure' : ''}>
+      <strong>필수 Empty 노드{rule.requiredNodes.length > 0 && ' · 누락 시 업로드 불가'}</strong>
+      {' '}{rule.requiredNodes.join(', ') || '없음'}
+    </div>
+    <div>선택 포트 노드 · {rule.optionalNodes.join(', ') || '없음'}</div>
+    <div className="sandbox-row">
+      <h3>부품 간 결착 관계</h3>
+      <button className="top-btn" onClick={toggle}>{showAll ? '선택 카테고리만' : '전체 관계 보기'}</button>
+    </div>
+    <table>
+      <thead><tr><th>부품</th><th>기준점 (mate_primary)</th><th>장착 대상 (socket_*)</th><th>인터페이스</th></tr></thead>
+      <tbody>{relationships.map(r =>
+        <tr key={r.childCategory + r.parentNode}>
+          <td>{r.childCategory}</td><td>{r.childOrigin}</td><td>{r.parentCategory} / {r.parentNode}</td><td>{r.mountInterface}</td>
+        </tr>)}</tbody>
+    </table>
+    {category === 'case' && <div className="sandbox-prompt-content">
+      <strong>socket_* extras 예시 (6-DoF Empty: translation + rotation)</strong>
+      <pre>{JSON.stringify({ role: 'socket', mountInterface: ASSET_COMPAT_RULES.mountInterfaces.fan,
+        exclusiveGroup: 'optional', followPartPrefix: 'S04', spineFactor: 0, extraTravel: [0, 0.025, 0] }, null, 2)}</pre>
+      팬 소켓의 선택 메타데이터 · zone {fan.zones.join(' / ')} · default_dir {fan.defaultDirs.join(' / ')} ·
+      max_thickness_mm &gt; 0 · rad_support_mm {fan.radSupportMm.join(' / ')}
+    </div>}
+    <h3>표준 SFF_* PBR 재질 프리픽스</h3>
+    <div>{standardMaterialPrefixes.join(' · ')}</div>
+    <div className="sandbox-metrics-grid">
+      <div className="sandbox-metric-card"><span>삼각형 권장 / 상한</span><strong>{rule.recTris} / {rule.maxTris}</strong></div>
+      <div className="sandbox-metric-card"><span>용량 목표 / 검수 상한</span><strong>{fmtBytes(rule.targetBytes)} / {fmtBytes(rule.warnBytes)}</strong></div>
+      <div className="sandbox-metric-card"><span>텍스처 권장</span><strong>≤ {rule.maxTexPx}px</strong></div>
+    </div>
+  </>;
+}
+
+const statuses = { pending: '대기 중', approved: '승인됨', rejected: '반려됨' } as const;
+
+function SubmissionQueue({ connected, refresh }: {
+  connected: boolean; refresh: ModelSandboxModalProps['onRefreshCatalog'];
+}) {
+  const [filter, setFilter] = useState<SubmissionStatus | ''>('');
+  const [offset, setOffset] = useState(0);
+  const [revision, setRevision] = useState(0);
+  const [items, setItems] = useState<ModelSubmission[]>([]);
+  const [total, setTotal] = useState(0);
+  const [admin, setAdmin] = useState(false);
+  const [token, setToken] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const limit = 20;
+  const reload = () => setRevision(n => n + 1);
+
+  useEffect(() => {
+    if (!connected) return;
+    const controller = new AbortController();
+    setError('');
+    setItems([]);
+    listModelSubmissions({ status: filter || undefined, offset, limit }, controller.signal)
+      .then(result => {
+        if (controller.signal.aborted) return;
+        setItems(result.items);
+        setTotal(result.total);
+        if (offset && !result.items.length) setOffset(0);
+      })
+      .catch(err => { if (!controller.signal.aborted) setError(String(err)); });
+    return () => controller.abort();
+  }, [connected, filter, revision, offset]);
+
+  async function review(id: string, action: 'approve' | 'reject') {
+    setBusy(true);
+    try {
+      await reviewModelSubmission(id, action, token, note);
+      setNote('');
+      reload();
+      if (action === 'approve') await refresh();
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!connected) return <div className="gallery-empty">API 연결 필요</div>;
+  return <div className="sandbox-col sandbox-panel">
+    <div className="sandbox-row">
+      <select className="text-input" aria-label="제출 상태" value={filter} onChange={e => {
+        setFilter(e.target.value as SubmissionStatus | '');
+        setOffset(0);
+      }}>
+        <option value="">전체</option>
+        {Object.entries(statuses).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+      </select>
+      <button className="top-btn" onClick={reload}>새로고침</button>
+      <span>총 {total}건</span>
+    </div>
+    <details onToggle={e => setAdmin(e.currentTarget.open)}>
+      <summary>관리자 검수</summary>
+      <div className="sandbox-row">
+        <input className="text-input" type="password" autoComplete="off" placeholder="관리자 토큰"
+          value={token} onChange={e => setToken(e.target.value)} />
+        <input className="text-input" placeholder="검수 메모 (선택)" maxLength={1000}
+          value={note} onChange={e => setNote(e.target.value)} />
+      </div>
+    </details>
+    {error && <div className="sandbox-message failure" role="alert">{error}</div>}
+    {items.map(item => <article key={item.id}>
+      <div className="sandbox-row">
+        <strong>{item.fileName}</strong>
+        <span>{SANDBOX_CATEGORY_BUDGETS[item.category].label}</span>
+        <span className={'verdict-pill ' + (item.status === 'pending' ? 'warn' : item.status === 'approved' ? 'pass' : 'fail')}>
+          {statuses[item.status]}
+        </span>
+        <span className={'verdict-pill ' + item.validation.verdict}>{item.validation.verdict.toUpperCase()}</span>
+      </div>
+      <WikiLink title={item.wikiTitle} url={item.wikiUrl} />
+      <div>{item.author || '익명'}{item.verifiedAuthor && ' (인증 계정)'} · {new Date(item.createdAt).toLocaleString('ko-KR')} · {item.validation.metrics.triangles.toLocaleString()} tris · {fmtBytes(item.fileSizeBytes)}</div>
+      {item.reviewNote && <div>검수 메모 · {item.reviewNote}</div>}
+      {admin && item.status === 'pending' && <div className="sandbox-row">
+        <button className="top-btn primary" disabled={!token || busy} onClick={() => review(item.id, 'approve')}>승인</button>
+        <button className="top-btn" disabled={!token || busy} onClick={() => review(item.id, 'reject')}>반려</button>
+      </div>}
+    </article>)}
+    {total > limit && <div className="sandbox-row">
+      <button className="top-btn" disabled={!offset} onClick={() => setOffset(offset - limit)}>이전</button>
+      <button className="top-btn" disabled={offset + limit >= total} onClick={() => setOffset(offset + limit)}>다음</button>
+    </div>}
+  </div>;
 }

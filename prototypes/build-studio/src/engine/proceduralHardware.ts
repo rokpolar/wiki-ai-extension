@@ -7,15 +7,19 @@ import type {
   HardwareCatalogItem,
   PartCategory,
   PartFinishId,
-  SocketId,
 } from './types';
 import { getCatalogItem } from './hardwareCatalog';
 import { buildAioRadiatorStack, buildAioWaterblock, isAioCooler } from './aioBuilder';
+import { BOARD_PORT_ATX24_DEFAULT, BOARD_SOCKET_DEFAULTS, PROCEDURAL_DATUM_ADAPTERS } from './datumDefaults';
+import { MATE_NODE, SPEC_VERSION, deriveMountInterface } from './matingSystem';
 
 /**
- * Generates studio-ready parametric 3D test hardware authored in each socket's
- * canonical local coordinate system so parts snap cleanly into LP-P8 and can later
- * be swapped 1:1 with gpt-6.3-astra GLB files.
+ * Generates studio-ready parametric stand-ins for parts without a (loadable) GLB.
+ *
+ * Mechanical Datum Contract v2: every procedural part honours the same local origin and axes as a real
+ * normalized GLB (origin == `mate_primary`, see docs/sffwiki-3d-asset-spec.md), so the engine mounts it with the
+ * very same `mountToSocket()` call. Builders that are easier to author around a centre point build in an
+ * "authoring frame" and are mapped to the datum by a rigid adapter (`PROCEDURAL_DATUM_ADAPTERS`).
  */
 
 export interface PartFinishOverride {
@@ -34,10 +38,35 @@ export const PART_FINISH_OVERRIDES: Record<PartFinishId, PartFinishOverride | nu
   'copper-edition': { bodyHex: '#b8683c', accentHex: '#d17c4c', metalness: 0.88, roughness: 0.28 },
 };
 
-export interface HardwareCaseContext {
-  caseId: CaseId;
-  /** When set on the top-fan socket, mount two fans side-by-side at z = ±value (meters) */
-  dualFanOffsetZ?: number;
+type DatumAdapterKey = keyof typeof PROCEDURAL_DATUM_ADAPTERS;
+
+/** Wraps a builder's authoring-frame group in a datum-frame group whose origin is the part's `mate_primary`. */
+function toDatum(authored: THREE.Group, adapter: DatumAdapterKey, mountInterface: string): THREE.Group {
+  const outer = new THREE.Group();
+  outer.name = authored.name;
+  const a = PROCEDURAL_DATUM_ADAPTERS[adapter];
+  authored.name = `${outer.name}_authoring`;
+  authored.quaternion.set(...(a.quaternion as readonly [number, number, number, number]));
+  authored.position.set(...(a.position as readonly [number, number, number]));
+  outer.add(authored);
+  addEmpty(outer, MATE_NODE, [0, 0, 0], [0, 0, 0, 1], { role: 'mate', mountInterface, assetSpecVersion: SPEC_VERSION });
+  return outer;
+}
+
+function addEmpty(
+  parent: THREE.Object3D,
+  name: string,
+  position: readonly [number, number, number],
+  quaternion: readonly [number, number, number, number],
+  userData: Record<string, unknown>
+): THREE.Object3D {
+  const empty = new THREE.Object3D();
+  empty.name = name;
+  empty.position.set(...position);
+  empty.quaternion.set(...quaternion);
+  empty.userData = { ...userData };
+  parent.add(empty);
+  return empty;
 }
 
 function stdMat(
@@ -130,9 +159,9 @@ function createFanAssembly(
 }
 
 /**
- * Mini-ITX Motherboard (170x170mm).
- * Socket origin = standoff mounting face (X=0), board faces -X (toward the window / +X in FormD T1
- * after the socket's RotZ(pi)).
+ * Mini-ITX Motherboard (170x170mm) in its authoring frame: standoff plane X=0, PCB toward -X, rear I/O -Z.
+ * `buildProceduralPart('mobo')` maps it to `mobo.atx_family.v1` (PCB underside Y=0, +Y components) and embeds
+ * the same child `socket_*` / `port_atx24` Empties a real B850-I.glb carries.
  */
 function buildMotherboard(
   item: HardwareCatalogItem,
@@ -188,7 +217,19 @@ function buildMotherboard(
   // PCIe x16 reinforced slot at bottom (-Y)
   addBox(g, 0.01, 0.009, 0.092, -0.007, -0.077, -0.012, ioMat);
 
-  return g;
+  const outer = toDatum(g, 'mobo', deriveMountInterface('mobo'));
+  outer.name = `hw_${item.id}`;
+  for (const sock of BOARD_SOCKET_DEFAULTS) {
+    addEmpty(outer, sock.name, sock.position, sock.quaternion, {
+      role: 'socket',
+      mountInterface: sock.mountInterface,
+      exclusiveGroup: sock.exclusiveGroup,
+      extraTravel: [...sock.extraTravel],
+      assetSpecVersion: SPEC_VERSION,
+    });
+  }
+  addEmpty(outer, 'port_atx24', BOARD_PORT_ATX24_DEFAULT.position, BOARD_PORT_ATX24_DEFAULT.quaternion, { role: 'port' });
+  return outer;
 }
 
 /**
@@ -276,12 +317,12 @@ function buildGpu(
   // Rear PCIe I/O bracket plate
   addBox(g, wid * 0.9, thk * 0.92, 0.0025, xCenter, yCenter, zRear, bracketMat);
 
-  return g;
+  return toDatum(g, 'gpu', deriveMountInterface('gpu'));
 }
 
 /**
- * DDR5 pair authored in the DIMM-slot socket frame: module height toward -X (out of the board),
- * module length along Y, the two DIMMs stacked along Z (7.6mm pitch).
+ * ONE DDR5 module (`dimm.ddr5.v1`): the engine clones it onto every `socket_dimm_*`.
+ * Authoring frame: height toward -X (out of the board), length along Y, thickness along Z, gold fingers at X=0.
  */
 function buildRam(
   item: HardwareCatalogItem,
@@ -311,30 +352,29 @@ function buildRam(
   rgbMat.userData.rgbIntensity = 2.0;
   const hasRgb = !item.id.includes('lp') && !isWhite;
 
-  for (const z of [-0.0038, 0.0038]) {
-    // PCB seated in the slot, heat spreader plates on both faces
-    addBox(g, h, len, 0.0016, -h / 2, 0, z, pcbMat);
-    addBox(g, h * 0.94, len * 0.96, 0.0026, -h / 2, 0, z - 0.0021, spreaderMat);
-    addBox(g, h * 0.94, len * 0.96, 0.0026, -h / 2, 0, z + 0.0021, spreaderMat);
-    if (hasRgb) {
-      addBox(g, 0.004, len * 0.9, 0.0052, -h + 0.002, 0, z, rgbMat);
-    }
+  // PCB seated in the slot, heat spreader plates on both faces
+  addBox(g, h, len, 0.0016, -h / 2, 0, 0, pcbMat);
+  addBox(g, h * 0.94, len * 0.96, 0.0026, -h / 2, 0, -0.0021, spreaderMat);
+  addBox(g, h * 0.94, len * 0.96, 0.0026, -h / 2, 0, 0.0021, spreaderMat);
+  if (hasRgb) {
+    addBox(g, 0.004, len * 0.9, 0.0052, -h + 0.002, 0, 0, rgbMat);
   }
-  return g;
+  return toDatum(g, 'ram', deriveMountInterface('ram'));
 }
 
 /**
- * Procedural fallback SFX / SFX-L PSU centered at socket_psu_sfx, authored with its body toward -X
- * (window side in LP-P8; becomes +X / facing P04 under T1's RotY(pi) socket).
+ * Procedural PSU authored directly in the `psu.*` datum: origin at the AC-inlet screw-face centre, body grows +Z,
+ * +Y = spec top, fan grille on -Y (faces the case side vent), modular connector bank on the +Z face.
  */
-function buildSfxPsu(item: HardwareCatalogItem, fin: PartFinishOverride | null): THREE.Group {
+function buildPsu(item: HardwareCatalogItem, fin: PartFinishOverride | null): THREE.Group {
   const g = new THREE.Group();
   g.name = `hw_${item.id}`;
 
-  const thk = (item.specs.heightMm ?? 63.5) * 0.001; // X depth toward the side panel
-  const h = (item.specs.lengthMm ?? 100) * 0.001; // Y vertical (130mm for SFX-L)
-  const d = (item.specs.widthMm ?? 125) * 0.001; // Z length along case
-  const isSfxL = (item.formFactor ?? item.specs.formFactor) === 'SFX-L';
+  const formFactor = item.formFactor ?? item.specs.formFactor;
+  const w = (item.specs.widthMm ?? 125) * 0.001; // X
+  const t = (item.specs.heightMm ?? 63.5) * 0.001; // Y
+  const len = (item.specs.lengthMm ?? 100) * 0.001; // Z (AC face -> modular face)
+  const isSfxL = formFactor === 'SFX-L';
 
   const isSilver = item.id.includes('silver');
   const bodyMat = fin
@@ -346,22 +386,28 @@ function buildSfxPsu(item: HardwareCatalogItem, fin: PartFinishOverride | null):
   const labelAccent = stdMat(item.accentColor ?? '#facc15', 0.25, 0.42);
   const portMat = stdMat('#0e1014', 0.2, 0.65);
 
-  // Chassis extends from X=0 toward -X
-  addBox(g, thk, h, d, -thk / 2, 0, 0, bodyMat);
-  addBox(g, 0.0015, h * 0.32, d * 0.62, -thk - 0.0005, -h * 0.22, 0, grilleMat);
-  addBox(g, 0.002, h * 0.08, d * 0.52, -thk - 0.0008, -h * 0.1, 0, labelAccent);
+  addBox(g, w, t, len, 0, 0, len / 2, bodyMat);
+  addBox(g, w * 0.62, 0.0015, len * 0.32, 0, -t / 2 - 0.0005, len * 0.72, grilleMat);
+  addBox(g, w * 0.52, 0.002, len * 0.08, 0, -t / 2 - 0.0008, len * 0.6, labelAccent);
 
-  // Bottom modular connector bank
+  // Modular connector bank on the +Z face
   for (let i = -2; i <= 2; i++) {
-    addBox(g, 0.016, 0.006, 0.016, -thk * 0.5, -h / 2 - 0.002, i * 0.022, portMat);
+    addBox(g, 0.016, 0.016, 0.006, i * 0.022, 0, len + 0.002, portMat);
   }
+  addEmpty(g, 'port_atx24', [-0.044, 0, len + 0.005], [0, 0, 0, 1], { role: 'port' });
+  addEmpty(g, 'port_gpu_pwr', [0.044, 0, len + 0.005], [0, 0, 0, 1], { role: 'port' });
 
-  // Side-facing intake fan (SFX: 92mm, SFX-L: 120mm class)
+  // Intake fan behind the -Y grille (SFX: 92mm class, SFX-L: 120mm class)
   const fan = createFanAssembly(isSfxL ? 112 : 86, 4, '#20252e', '#2d333f');
-  fan.rotation.y = -Math.PI / 2;
-  fan.position.set(-thk + 0.002, 0.005, 0);
+  fan.rotation.x = Math.PI / 2;
+  fan.position.set(0, -t / 2 + 0.002, len / 2 - 0.005);
   g.add(fan);
 
+  addEmpty(g, MATE_NODE, [0, 0, 0], [0, 0, 0, 1], {
+    role: 'mate',
+    mountInterface: deriveMountInterface('psu', formFactor),
+    assetSpecVersion: SPEC_VERSION,
+  });
   return g;
 }
 
@@ -437,7 +483,7 @@ function buildCpuCooler(item: HardwareCatalogItem, fin: PartFinishOverride | nul
       fan.rotation.y = -Math.PI / 2;
       fan.position.set(-canopyStart + underFanThk / 2 + 0.001, 0, -0.006);
       g.add(fan);
-      return g;
+      return toDatum(g, 'cooler', deriveMountInterface('cooler'));
     } else {
       // Horizontal fin stack (fins parallel to the board)
       const slices = Math.max(10, Math.round(d * 1000 * 0.15));
@@ -455,7 +501,7 @@ function buildCpuCooler(item: HardwareCatalogItem, fin: PartFinishOverride | nul
     fan.rotation.y = -Math.PI / 2;
     fan.position.set(-h + fanThk / 2, 0, 0);
     g.add(fan);
-    return g;
+    return toDatum(g, 'cooler', deriveMountInterface('cooler'));
   }
 
   // Dual-tower / compact tower cooler with layered fins + recessed center fan
@@ -497,146 +543,87 @@ function buildCpuCooler(item: HardwareCatalogItem, fin: PartFinishOverride | nul
   fan.position.set(fanCenterX, 0, 0);
   g.add(fan);
 
-  return g;
+  return toDatum(g, 'cooler', deriveMountInterface('cooler'));
 }
 
-function buildTopFanGroup(
-  item: HardwareCatalogItem,
-  fin: PartFinishOverride | null,
-  dualFanOffsetZ?: number
-): THREE.Group {
-  const size = item.specs.fanSizeMm ?? 120;
-  const thk = item.specs.heightMm ?? 25;
-  const isBrown = item.id.includes('brown') || item.id === 'nf-a14x25';
+/** ONE case fan (`fan.120.v1`): origin at the screw contact face centre, body grows +Y, fan plane in XZ. */
+function buildFan(item: HardwareCatalogItem, fin: PartFinishOverride | null, defaults: { sizeMm: number; thicknessMm: number }): THREE.Group {
+  const size = item.specs.fanSizeMm ?? defaults.sizeMm;
+  const thk = item.specs.fanThicknessMm ?? item.specs.heightMm ?? defaults.thicknessMm;
+  const isBrown = item.id.includes('brown') || item.id === 'nf-a14x25' || item.id === 'dual-nf-a9x25';
   const frameHex = fin?.bodyHex ?? (isBrown ? '#cbb494' : '#1e232b');
   const bladeHex = fin?.accentHex ?? (isBrown ? '#6d412a' : '#2c323e');
 
   const wrap = new THREE.Group();
   wrap.name = `hw_${item.id}`;
-  const zs = dualFanOffsetZ ? [-dualFanOffsetZ, dualFanOffsetZ] : [0];
-  for (const z of zs) {
-    const fan = createFanAssembly(size, thk, frameHex, bladeHex);
-    fan.name = `hw_${item.id}_${z < 0 ? 'a' : 'b'}`;
-    // Mount flush below the rail (Y = 0 downward by thk/2), fan face horizontal
-    fan.rotation.x = Math.PI / 2;
-    fan.position.set(0, -(thk * 0.001) / 2, z);
-    wrap.add(fan);
-  }
+  const fan = createFanAssembly(size, thk, frameHex, bladeHex);
+  fan.name = `hw_${item.id}_fan`;
+  // createFanAssembly builds in the XY plane with its thickness along Z; stand it up so thickness runs +Y.
+  fan.rotation.x = -Math.PI / 2;
+  fan.position.set(0, (thk * 0.001) / 2, 0);
+  wrap.add(fan);
+  addEmpty(wrap, MATE_NODE, [0, 0, 0], [0, 0, 0, 1], {
+    role: 'mate',
+    mountInterface: deriveMountInterface('fan_top'),
+    assetSpecVersion: SPEC_VERSION,
+  });
   return wrap;
 }
 
-export function buildProceduralHardwareForSelection(
-  selection: BuildSelection,
+export type ProceduralKind = PartCategory | 'aio_radiator';
+
+/**
+ * Builds ONE procedural instance of `item` in its datum frame. The engine decides which sockets exist and
+ * how many instances a part needs (e.g. one DIMM per `socket_dimm_*`, one fan per `socket_fan_top_*`).
+ * `topFan` only feeds the fans attached to a procedural AIO radiator.
+ */
+export function buildProceduralPart(
+  kind: ProceduralKind,
+  item: HardwareCatalogItem,
   rgbEnabled: boolean,
   partFinishes: Partial<Record<PartCategory, PartFinishId>> = {},
-  caseContext?: HardwareCaseContext,
-  /** Catalog ids rendered procedurally even though they have a glbUrl (e.g. after a GLB load failure) */
-  forceProceduralIds: ReadonlySet<string> = new Set()
-): Map<SocketId, THREE.Group> {
-  const mounted = new Map<SocketId, THREE.Group>();
+  topFan: HardwareCatalogItem | null = null
+): THREE.Group {
   const finishFor = (cat: PartCategory): PartFinishOverride | null =>
     PART_FINISH_OVERRIDES[partFinishes[cat] ?? 'default'] ?? null;
-
-  const mobo = getCatalogItem(selection.mobo);
-  if (mobo && (!mobo.glbUrl || forceProceduralIds.has(mobo.id))) {
-    mounted.set('socket_mobo_itx', buildMotherboard(mobo, rgbEnabled, finishFor('mobo')));
-  }
-
-  const ram = getCatalogItem(selection.ram);
-  if (ram && (!ram.glbUrl || forceProceduralIds.has(ram.id))) {
-    mounted.set('socket_ram_ddr5', buildRam(ram, rgbEnabled, finishFor('ram')));
-  }
-
-  const gpu = getCatalogItem(selection.gpu);
-  if (gpu && (!gpu.glbUrl || forceProceduralIds.has(gpu.id))) {
-    mounted.set('socket_gpu_pcie', buildGpu(gpu, rgbEnabled, finishFor('gpu')));
-  }
-
-  const psu = getCatalogItem(selection.psu);
-  if (psu && (!psu.glbUrl || forceProceduralIds.has(psu.id))) {
-    mounted.set('socket_psu_sfx', buildSfxPsu(psu, finishFor('psu')));
-  }
-
-  const cooler = getCatalogItem(selection.cooler);
-  const topFan = getCatalogItem(selection.fan_top);
-  const aioActive = isAioCooler(cooler);
-  const caseId = caseContext?.caseId ?? 'lp-p8';
-
-  if (cooler && (!cooler.glbUrl || forceProceduralIds.has(cooler.id))) {
-    mounted.set(
-      'socket_cooler_cpu',
-      aioActive
-        ? buildAioWaterblock(cooler, rgbEnabled, finishFor('cooler'), caseId)
-        : buildCpuCooler(cooler, finishFor('cooler'))
-    );
-  }
-
-  if (aioActive && cooler) {
-    if (!cooler.radiatorGlbUrl || forceProceduralIds.has(cooler.id)) {
-      mounted.set(
-        'socket_fan_top_1',
-        buildAioRadiatorStack(
-          cooler,
-          topFan,
-          finishFor('cooler'),
-          finishFor('fan_top'),
-          caseId,
-          createFanAssembly
-        )
+  switch (kind) {
+    case 'mobo':
+      return buildMotherboard(item, rgbEnabled, finishFor('mobo'));
+    case 'ram':
+      return buildRam(item, rgbEnabled, finishFor('ram'));
+    case 'gpu':
+      return buildGpu(item, rgbEnabled, finishFor('gpu'));
+    case 'psu':
+      return buildPsu(item, finishFor('psu'));
+    case 'cooler':
+      return isAioCooler(item)
+        ? toDatum(buildAioWaterblock(item, rgbEnabled, finishFor('cooler')), 'cooler', deriveMountInterface('cooler'))
+        : buildCpuCooler(item, finishFor('cooler'));
+    case 'aio_radiator':
+      return toDatum(
+        buildAioRadiatorStack(item, topFan, finishFor('cooler'), finishFor('fan_top'), createFanAssembly),
+        'rad',
+        'rad.240.v1'
       );
-    }
-  } else if (topFan && (!topFan.glbUrl || forceProceduralIds.has(topFan.id))) {
-    mounted.set(
-      'socket_fan_top_1',
-      buildTopFanGroup(topFan, finishFor('fan_top'), caseContext?.dualFanOffsetZ)
-    );
+    case 'fan_top':
+      return buildFan(item, finishFor('fan_top'), { sizeMm: 120, thicknessMm: 25 });
+    case 'fan_rear':
+      return buildFan(item, finishFor('fan_rear'), { sizeMm: 92, thicknessMm: 14 });
   }
-
-  const rearFan = getCatalogItem(selection.fan_rear);
-  if (rearFan) {
-    const size = rearFan.specs.fanSizeMm ?? 92;
-    const thk = rearFan.specs.heightMm ?? 14;
-    const isDual = rearFan.id === 'dual-nf-a9x25';
-    const isBrown = isDual;
-    const fin = finishFor('fan_rear');
-
-    const makeRearWrap = (suffix: string) => {
-      const fan = createFanAssembly(
-        size,
-        thk,
-        fin?.bodyHex ?? (isBrown ? '#cbb494' : '#1e232b'),
-        fin?.accentHex ?? (isBrown ? '#6d412a' : '#2c323e')
-      );
-      // Rear panel inner face is Z=0; fan extends inward along +Z
-      fan.position.z = (thk * 0.001) / 2;
-      const wrap = new THREE.Group();
-      wrap.name = `hw_${rearFan.id}_${suffix}`;
-      wrap.add(fan);
-      return wrap;
-    };
-
-    mounted.set('socket_fan_rear_1', makeRearWrap('1'));
-    if (isDual) {
-      mounted.set('socket_fan_rear_2', makeRearWrap('2'));
-    }
-  }
-
-  return mounted;
 }
 
 /**
  * Builds Stage 1 Airflow visualization arrows (blue = cool intake, orange-red = warm exhaust).
  * Placed on Three.js layer 1 with toneMapped: false so colors remain crisp under AgX.
  *
- * FormD T1: the 'top' fan socket is really the bottom dual-fan rail, so 'intake' flows UP (+Y) at
- * Z = ±dualFanOffsetZ, and subtle side-mesh arrows on -X/+X carry the opposite (exhaust/intake) flow.
+ * FormD T1: the 'top' fan sockets are really the bottom dual-fan rail, so 'intake' flows UP (+Y) at
+ * every `socket_fan_top_*` position, and subtle side-mesh arrows on -X/+X carry the opposite (exhaust/intake) flow.
  */
 export function buildAirflowArrows(
   airflow: AirflowConfig,
   selection: BuildSelection,
-  socketPositions: Map<SocketId, THREE.Vector3>,
-  caseId: CaseId = 'lp-p8',
-  dualFanOffsetZ = 0.064
+  socketPositions: ReadonlyMap<string, THREE.Vector3>,
+  caseId: CaseId = 'lp-p8'
 ): THREE.Group {
   const root = new THREE.Group();
   root.name = 'airflow_arrows';
@@ -688,12 +675,12 @@ export function buildAirflowArrows(
     Boolean(selection.fan_top) || isAioCooler(getCatalogItem(selection.cooler));
 
   if (caseId === 'formd-t1') {
-    const pos = socketPositions.get('socket_fan_top_1');
     const isIntake = airflow.top === 'intake';
-    if (hasTopCooling && pos) {
+    if (hasTopCooling) {
       const dir = new THREE.Vector3(0, isIntake ? 1 : -1, 0);
-      for (const z of [-dualFanOffsetZ, dualFanOffsetZ]) {
-        const start = new THREE.Vector3(pos.x, pos.y + (isIntake ? -0.058 : -0.012), pos.z + z);
+      for (const [name, pos] of socketPositions) {
+        if (!name.startsWith('socket_fan_top_')) continue;
+        const start = new THREE.Vector3(pos.x, pos.y + (isIntake ? -0.058 : -0.012), pos.z);
         createArrow(start, dir, 0.055, isIntake);
       }
     }
@@ -732,7 +719,7 @@ export function buildAirflowArrows(
 
   // Rear fan arrows
   if (selection.fan_rear) {
-    const rearIds: SocketId[] =
+    const rearIds =
       selection.fan_rear === 'dual-nf-a9x25'
         ? ['socket_fan_rear_1', 'socket_fan_rear_2']
         : ['socket_fan_rear_1'];

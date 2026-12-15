@@ -19,6 +19,7 @@ from urllib.parse import quote
 import httpx
 
 from .case_appearance import AppearanceInput, CaseAppearanceExtractor
+from .submissions import PUBLIC_PREFIX, SubmissionStore
 from .config import SEED_PATH, StudioSettings
 from .models import (
     AssetLookupResponse,
@@ -67,7 +68,9 @@ class SffwikiAdapter:
 
     def __init__(self, settings: StudioSettings, clock: Callable[[], float] = time.monotonic,
                  http_get: Optional[Callable[[str], Any]] = None,
-                 appearance_extractor: Optional[CaseAppearanceExtractor] = None):
+                 appearance_extractor: Optional[CaseAppearanceExtractor] = None,
+                 submission_store: Optional[SubmissionStore] = None):
+        self.submission_store = submission_store
         self._settings = settings
         self._clock = clock
         self._http_get = http_get or self._default_get
@@ -81,8 +84,54 @@ class SffwikiAdapter:
         self._refresh_lock = threading.Lock()
         self._warming_appearances = False
         self._cache: Optional[tuple[float, CatalogResponse]] = None
+        self._last_catalog = None
         self._last_good_live: Optional[CatalogResponse] = None
         self._asset_meta_cache: dict[str, tuple[Optional[int], Optional[str]]] = {}
+
+    def invalidate_cache(self) -> None:
+        with self._refresh_lock, self._lock:
+            self._cache = None
+            self._asset_meta_cache.clear()
+
+    def _overlay(self, catalog: CatalogResponse) -> CatalogResponse:
+        if not self.submission_store:
+            return catalog
+        approved = self.submission_store.list_approved_submissions()
+        if not approved:
+            return catalog
+        catalog = catalog.model_copy(deep=True)
+        for sub in approved:
+            category = "cooler" if sub.category == "aio" else sub.category
+            records = catalog.cases if category == "case" else catalog.parts
+            key = _norm(sub.wikiTitle)
+            candidates = sorted(records, key=lambda item: item.id != sub.partId)
+            match = next((item for item in candidates
+                          if getattr(item, "category", "case") == category
+                          and ((sub.partId and item.id == sub.partId)
+                               or item.wikiTitle == sub.wikiTitle
+                               or (key and key == _norm(item.wikiTitle or "")))), None)
+            if match:
+                if match.wikiTitle and key != _norm(match.wikiTitle) and sub.wikiTitle not in match.wikiAliases:
+                    match.wikiAliases.append(sub.wikiTitle)
+                match.glbUrl = sub.publishedGlbUrl
+                match.wikiTitle = match.wikiTitle or sub.wikiTitle
+                match.wikiUrl = match.wikiUrl or sub.wikiUrl
+                if isinstance(match, HardwarePartSpec):
+                    match.modelTier = "glb"
+                    if sub.category == "aio":
+                        match.specs.coolerStyle = "aio"
+            elif category != "case":
+                part_id = sub.partId or slugify(sub.wikiTitle) or sub.id
+                if any(p.id == part_id for p in catalog.parts):
+                    part_id += "-" + sub.id
+                catalog.parts.append(HardwarePartSpec(
+                    id=part_id, category=category, socketId=SOCKETS[category],
+                    name=sub.wikiTitle, brand=sub.wikiTitle.split()[0], subtitle="SFFWiki Community",
+                    source="community", modelTier="glb", glbUrl=sub.publishedGlbUrl,
+                    wikiTitle=sub.wikiTitle, wikiUrl=sub.wikiUrl,
+                    specs={"coolerStyle": "aio"} if sub.category == "aio" else {},
+                ))
+        return catalog
 
     def _asset_root_dirs(self) -> list[Path]:
         roots: list[Path] = []
@@ -111,6 +160,15 @@ class SffwikiAdapter:
 
         for rel in (glb_url, radiator_glb_url):
             if not rel or not rel.startswith("/"):
+                continue
+            if rel.startswith(PUBLIC_PREFIX) and self.submission_store:
+                fname = rel.removeprefix(PUBLIC_PREFIX)
+                asset = self.submission_store.get_approved_asset_path(fname)
+                if asset:
+                    total_bytes += asset.stat().st_size
+                    found_any = True
+                    if preview_url is None and rel == glb_url:
+                        preview_url = self.submission_store.get_approved_preview_url(fname)
                 continue
             clean_rel = rel.lstrip("/")
             if ".." in Path(clean_rel).parts:
@@ -175,7 +233,7 @@ class SffwikiAdapter:
             live_parts, live_cases, succeeded = self._fetch_live()
             if succeeded == 0 and not live_cases:
                 if self._last_good_live is not None:
-                    return self._last_good_live, False, pending
+                    return self._overlay(self._last_good_live), False, pending
                 ok = False
             else:
                 cases, cases_changed = merge_live_cases(seed, live_cases, self._extractor, pending.add)
@@ -189,7 +247,7 @@ class SffwikiAdapter:
         )
         if ok and source == "sffwiki+seed":
             self._last_good_live = resp
-        return resp, ok, pending
+        return self._overlay(resp), ok, pending
 
     def _warm_appearances(self, pending: set[AppearanceInput]) -> None:
         enriched = False
@@ -291,9 +349,10 @@ class SffwikiAdapter:
             pending: set[AppearanceInput] = set()
             try:
                 resp, ok, pending = self._build()
+                self._last_catalog = resp
             except Exception as exc:
                 log.exception("Catalog build failed; serving fallback catalog: %s", exc)
-                resp = self._last_good_live if self._last_good_live is not None else self._seed_catalog()
+                resp = self._last_catalog or self._overlay(self._seed_catalog())
                 ok = False
             ttl = self._settings.SFFWIKI_CACHE_TTL_SEC if ok else self.FAILURE_TTL_SEC
             with self._lock:

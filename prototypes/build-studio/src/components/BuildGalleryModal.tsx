@@ -249,7 +249,7 @@ export function BuildGalleryModal({
 
         <div className="gallery-toolbar">
           <div className="gallery-filter-pills">
-            {(['all', 'lp-p8', 'formd-t1'] as const).map((cid) => (
+            {(['all', 'lp-p8', 'formd-t1', 'ncase-m2-round'] as const).map((cid) => (
               <button
                 key={cid}
                 type="button"

@@ -71,7 +71,7 @@ function createBraidedSleeveTexture(): THREE.CanvasTexture {
  * combed bundle of parallel strands bends smoothly without sudden Frenet flips.
  */
 function computeParallelRibbonFrames(
-  curve: THREE.CatmullRomCurve3,
+  curve: THREE.Curve<THREE.Vector3>,
   samples: number,
   initialWidthAxis: THREE.Vector3
 ): Array<{
@@ -93,7 +93,7 @@ function computeParallelRibbonFrames(
     .clone()
     .addScaledVector(prevTangent, -initialWidthAxis.dot(prevTangent));
   if (widthAxis.lengthSq() < 1e-6) {
-    widthAxis = new THREE.Vector3(0, 1, 0);
+    widthAxis = new THREE.Vector3(0, 1, 0).addScaledVector(prevTangent, -prevTangent.y);
   }
   widthAxis.normalize();
 
@@ -118,7 +118,8 @@ function computeParallelRibbonFrames(
 }
 
 interface RibbonBundleParams {
-  controlPoints: THREE.Vector3[];
+  controlPoints?: THREE.Vector3[];
+  curve?: THREE.Curve<THREE.Vector3>;
   initialWidthAxis: THREE.Vector3;
   cols: number;
   rows: number;
@@ -136,8 +137,8 @@ interface RibbonBundleParams {
  */
 function buildCombedRibbonCable(params: RibbonBundleParams): THREE.Group {
   const group = new THREE.Group();
-  const curve = new THREE.CatmullRomCurve3(params.controlPoints, false, 'centripetal', 0.5);
-  const samples = 44;
+  const curve = params.curve ?? new THREE.CatmullRomCurve3(params.controlPoints!, false, 'centripetal', 0.5);
+  const samples = params.curve ? Math.max(44, Math.ceil(curve.getLength() / 0.001)) : 44;
   const frames = computeParallelRibbonFrames(curve, samples, params.initialWidthAxis);
 
   for (let r = 0; r < params.rows; r++) {
@@ -154,7 +155,7 @@ function buildCombedRibbonCable(params: RibbonBundleParams): THREE.Group {
         );
       }
       const strandCurve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
-      const geo = new THREE.TubeGeometry(strandCurve, 44, params.strandRadius, 6, false);
+      const geo = new THREE.TubeGeometry(strandCurve, samples, params.strandRadius, 6, false);
       const useAccent = params.accentCols?.has(c) ?? false;
       const mesh = new THREE.Mesh(geo, useAccent ? params.accentMat : params.primaryMat);
       mesh.castShadow = true;
@@ -164,6 +165,7 @@ function buildCombedRibbonCable(params: RibbonBundleParams): THREE.Group {
   }
 
   // Add machined cable combs at specified curve parameters
+  if (!params.combTs.length) return group;
   const combW = params.cols * params.strandPitch + 0.0024;
   const combH = params.rows * params.strandPitch * 0.95 + 0.0024;
   const combLen = 0.0042;
@@ -201,21 +203,16 @@ function addConnectorPlug(
   parent.add(m);
 }
 
-/**
- * Builds the two visible custom SFF power cables:
- * 1. Motherboard 24-pin ATX cable: B850-I 12__ATX_24_pin -> SF1000 bottom ATX modular sockets
- * 2. GPU 12V-2x6 power cable: RTX 5090 FE 19__12V-2x6 -> SF1000 bottom PCIe modular socket
- *
- * `caseId` selects the verified zero-clip route set. For 'formd-t1', `spineDeltaX` (meters, relative to
- * the default 3.0 spine) shifts the motherboard end of the ATX cable; the PSU and GPU ends are fixed.
- */
+/** Routes mounted hardware when a scene context is available and retains preview routes for legacy callers. */
 export function buildPowerCables(
   selection: BuildSelection,
   styleId: CableStyleId,
   mountedSockets?: ReadonlySet<string>,
   caseId: CaseId = 'lp-p8',
-  spineDeltaX = 0
+  spineDeltaX = 0,
+  context?: PowerCableSceneContext
 ): THREE.Group {
+  if (context) return buildScenePowerCables(styleId, context);
   const root = new THREE.Group();
   root.name = 'power_cables_root';
 
@@ -391,5 +388,464 @@ export function buildPowerCables(
     root.add(gpuCableGroup);
   }
 
+  return root;
+}
+
+export interface CableObstacle {
+  key: string;
+  box: THREE.Box3;
+}
+
+export interface PowerCableSceneContext {
+  caseRoot: THREE.Object3D;
+  /** Closed case interior in caseRoot coordinates, in meters. */
+  caseBox: THREE.Box3;
+  mountedHardware: ReadonlyMap<string, THREE.Object3D>;
+  obstacles?: readonly CableObstacle[];
+}
+
+export interface CablePort {
+  position: THREE.Vector3;
+  normal: THREE.Vector3;
+  host: string;
+}
+
+export function caseLocalGeometryBounds(root: THREE.Object3D, worldToCase: THREE.Matrix4): THREE.Box3 {
+  const box = new THREE.Box3();
+  const vertex = new THREE.Vector3();
+  const matrix = new THREE.Matrix4();
+  root.traverse(node => {
+    if (!(node instanceof THREE.Mesh)) return;
+    const positions = node.geometry.getAttribute('position');
+    if (!positions) return;
+    matrix.multiplyMatrices(worldToCase, node.matrixWorld);
+    for (let i = 0; i < positions.count; i++) {
+      box.expandByPoint(node.getVertexPosition(i, vertex).applyMatrix4(matrix));
+    }
+  });
+  return box;
+}
+
+export function collectCableObstacles(context: PowerCableSceneContext): CableObstacle[] {
+  context.caseRoot.updateMatrixWorld(true);
+  const inverse = context.caseRoot.matrixWorld.clone().invert();
+  return Array.from(context.mountedHardware, ([key, group]) => ({
+    key,
+    box: caseLocalGeometryBounds(group, inverse),
+  })).filter(({ box }) => !box.isEmpty());
+}
+
+type Axis = 'x' | 'y' | 'z';
+const axes: Axis[] = ['x', 'y', 'z'];
+
+function axisNormal(axis: Axis, sign: number): THREE.Vector3 {
+  const normal = new THREE.Vector3();
+  normal[axis] = sign;
+  return normal;
+}
+
+function facingAxis(normal: THREE.Vector3): Axis {
+  return axes.reduce((best, axis) => Math.abs(normal[axis]) > Math.abs(normal[best]) ? axis : best);
+}
+
+function facePosition(box: THREE.Box3, normal: THREE.Vector3, position: THREE.Vector3) {
+  const axis = facingAxis(normal);
+  position[axis] = normal[axis] < 0 ? box.min[axis] : box.max[axis];
+  return position;
+}
+
+interface ResolvedCablePorts {
+  atx?: [CablePort, CablePort];
+  gpu?: [CablePort, CablePort];
+  alternateGpu?: [CablePort, CablePort];
+}
+
+export function resolveCablePorts(
+  context: PowerCableSceneContext,
+  obstacles = context.obstacles ?? collectCableObstacles(context),
+): ResolvedCablePorts {
+  context.caseRoot.updateMatrixWorld(true);
+  const inverse = context.caseRoot.matrixWorld.clone().invert();
+  const port = (host: string, standard: RegExp, legacy: RegExp, namedOnly = false): CablePort | undefined => {
+    const object = context.mountedHardware.get(host);
+    const body = obstacles.find(o => o.key === host)?.box;
+    if (!object || !body) return undefined;
+
+    let marker: THREE.Object3D | undefined;
+    const bank = new THREE.Box3();
+    const modularPanel = new THREE.Box3();
+    let legacyNode: THREE.Object3D | undefined;
+    object.traverse(node => {
+      const name = node.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (standard.test(name)) marker ??= node;
+      if (host === 'psu' && name === 'dcmodularpanel') modularPanel.union(caseLocalGeometryBounds(node, inverse));
+      if (legacy.test(name)) {
+        legacyNode ??= node;
+        bank.union(caseLocalGeometryBounds(node, inverse));
+      }
+    });
+    if (namedOnly && !marker && bank.isEmpty()) return undefined;
+    const bodyCenter = body.getCenter(new THREE.Vector3());
+    const center = marker
+      ? new THREE.Vector3().setFromMatrixPosition(marker.matrixWorld).applyMatrix4(inverse)
+      : bank.isEmpty() ? bodyCenter.clone() : bank.getCenter(new THREE.Vector3());
+    let normal: THREE.Vector3;
+    if (marker) {
+      // Standard connector Empties use local +Z for the mating direction.
+      normal = new THREE.Vector3(0, 0, 1).transformDirection(marker.matrixWorld).transformDirection(inverse);
+      // Datum v2 boards author `port_atx24` +Z along the component-side PCB normal, so it is authoritative;
+      // other parts' markers are only trusted to point away from the body.
+      if (host !== 'mobo' && normal.dot(center.clone().sub(bodyCenter)) < 0) normal.negate();
+    } else if (host === 'mobo') {
+      // Mechanical Datum Contract v2: the mounted board's local +Y is the component-side PCB normal.
+      normal = new THREE.Vector3(0, 1, 0).transformDirection(object.matrixWorld).transformDirection(inverse);
+      if (legacyNode) {
+        // A pre-v2 board's PCB front is +Y in model space as well.
+        normal.set(0, 1, 0).transformDirection(legacyNode.matrixWorld).transformDirection(inverse);
+      } else {
+        const axis = axes.reduce((best, a) => body.max[a] - body.min[a] < body.max[best] - body.min[best] ? a : best);
+        normal = axisNormal(axis, Math.sign(normal[axis]) || -1);
+        if (axis !== 'z') center.z = body.min.z + 0.9 * (body.max.z - body.min.z);
+      }
+    } else if (host === 'gpu' && legacyNode) {
+      normal = new THREE.Vector3(0, 0, 1).transformDirection(legacyNode.matrixWorld).transformDirection(inverse);
+      if (normal.dot(center.clone().sub(bodyCenter)) < 0) normal.negate();
+    } else if (host === 'psu') {
+      const faceCenter = !bank.isEmpty() ? center : modularPanel.getCenter(new THREE.Vector3());
+      if (bank.isEmpty() && !modularPanel.isEmpty()) center.copy(faceCenter);
+      normal = axisNormal('y', -1);
+      if (!bank.isEmpty() || !modularPanel.isEmpty()) {
+        const axis = axes.reduce((best, a) => {
+          const wallDistance = (b: Axis) => Math.min(faceCenter[b] - body.min[b], body.max[b] - faceCenter[b]);
+          return wallDistance(a) < wallDistance(best) ? a : best;
+        }, 'y');
+        normal = axisNormal(axis, faceCenter[axis] > bodyCenter[axis] ? 1 : -1);
+      }
+      if (bank.isEmpty()) {
+        const face = modularPanel.isEmpty() ? body : modularPanel;
+        const faceAxes = axes.filter(axis => axis !== facingAxis(normal));
+        const [a, b] = faceAxes;
+        const axis = face.max[b] - face.min[b] > face.max[a] - face.min[a] ? b : a;
+        center[axis] += (face.max[axis] - face.min[axis]) * (standard.test('portatx24') ? -0.23 : 0.23);
+      }
+    } else {
+      const axis = body.max.x - body.min.x > body.max.y - body.min.y ? 'x' : 'y';
+      normal = axisNormal(axis, bodyCenter[axis] > context.caseBox.getCenter(new THREE.Vector3())[axis] ? -1 : 1);
+    }
+    if (!marker) facePosition(bank.isEmpty() ? body : bank, normal, center);
+    return { host, position: center, normal };
+  };
+
+  const board = port('mobo', /^portatx24$/, /^12atx24pin$/);
+  const card = port('gpu', /^port(?:12v2x6|pcie8)$/, /^1912v2x6$/);
+  const psuAtx = port('psu', /^portatx24$/, /^(?:d10atx18p|d11atx10p|socket001)$/);
+  const psuGpu = port('psu', /^portgpupwr$/, /^(?:d02(?:pciecpu8p|12v2x6)|socket004)$/);
+  const alternate = port('psu', /^portgpupwr$/, /^(?:d03(?:pciecpu8p|12v2x6)|socket005)$/, true);
+  return {
+    atx: board && psuAtx ? [board, psuAtx] : undefined,
+    gpu: card && psuGpu ? [card, psuGpu] : undefined,
+    alternateGpu: card && alternate && !alternate.position.equals(psuGpu?.position ?? card.position)
+      ? [card, alternate] : undefined,
+  };
+}
+
+export interface CableRoute {
+  curve: THREE.Curve<THREE.Vector3>;
+  samples: THREE.Vector3[];
+  radius: number;
+  ports: readonly [CablePort, CablePort];
+}
+
+interface SearchNode { id: number; cost: number; priority: number }
+
+class RouteQueue {
+  private items: SearchNode[] = [];
+
+  push(node: SearchNode) {
+    let i = this.items.length;
+    this.items.push(node);
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (this.items[parent].priority <= node.priority) break;
+      this.items[i] = this.items[parent];
+      i = parent;
+    }
+    this.items[i] = node;
+  }
+
+  pop(): SearchNode | undefined {
+    const first = this.items[0];
+    const last = this.items.pop();
+    if (!last || !this.items.length) return first;
+    let i = 0;
+    while (i * 2 + 1 < this.items.length) {
+      let child = i * 2 + 1;
+      if (this.items[child + 1]?.priority < this.items[child].priority) child++;
+      if (this.items[child].priority >= last.priority) break;
+      this.items[i] = this.items[child];
+      i = child;
+    }
+    this.items[i] = last;
+    return first;
+  }
+}
+
+function gridPath(
+  start: THREE.Vector3,
+  end: THREE.Vector3,
+  bounds: THREE.Box3,
+  clear: (a: THREE.Vector3, b: THREE.Vector3) => boolean,
+  step: number,
+): THREE.Vector3[] | undefined {
+  const coordinates = axes.map(axis => {
+    const min = bounds.min[axis];
+    const max = bounds.max[axis];
+    const count = Math.ceil((max - min) / step);
+    const ticks = Array.from({ length: count + 1 }, (_, i) => min + (max - min) * i / count);
+    return [...new Set([...ticks, start[axis], end[axis]])].sort((a, b) => a - b);
+  });
+  const [xs, ys, zs] = coordinates;
+  const strides = [1, xs.length, xs.length * ys.length];
+  const index = (p: THREE.Vector3) => axes.reduce((id, a, axis) =>
+    id + coordinates[axis].indexOf(p[a]) * strides[axis], 0);
+  const source = index(start);
+  const target = index(end);
+  const count = strides[2] * zs.length;
+  if (count > 500_000) return undefined;
+  const costs = new Float64Array(count).fill(Infinity);
+  const parents = new Int32Array(count).fill(-1);
+  const blocked = new Uint8Array(count);
+  const queue = new RouteQueue();
+  const point = (id: number) => new THREE.Vector3(xs[id % xs.length],
+    ys[Math.floor(id / strides[1]) % ys.length], zs[Math.floor(id / strides[2])]);
+
+  costs[source] = 0;
+  queue.push({ id: source, cost: 0, priority: 0 });
+  for (let current = queue.pop(); current; current = queue.pop()) {
+    const { id, cost } = current;
+    if (cost !== costs[id]) continue;
+    if (id === target) {
+      const path = [];
+      for (let i = target; i !== -1; i = parents[i]) path.push(point(i));
+      return path.reverse();
+    }
+    const p = point(id);
+    for (let axis = 0; axis < 3; axis++) {
+      const ticks = coordinates[axis];
+      const stride = strides[axis];
+      const coordinate = Math.floor(id / stride) % ticks.length;
+      for (const dir of [-1, 1]) {
+        const next = id + dir * stride;
+        if (coordinate + dir < 0 || coordinate + dir >= ticks.length || blocked[next]) continue;
+        const q = point(next);
+        if (!clear(q, q)) {
+          blocked[next] = 1;
+          continue;
+        }
+        const turn = parents[id] >= 0 && id - parents[id] !== dir * stride ? 0.0002 : 0;
+        const nextCost = cost + p.distanceTo(q) + turn;
+        if (nextCost >= costs[next] || !clear(p, q)) continue;
+        costs[next] = nextCost;
+        parents[next] = id;
+        const remaining = Math.abs(end.x - q.x) + Math.abs(end.y - q.y) + Math.abs(end.z - q.z);
+        queue.push({ id: next, cost: nextCost, priority: nextCost + remaining });
+      }
+    }
+  }
+  return undefined;
+}
+
+const SOCKET_RADIUS = 0.012;
+const SAMPLE_STEP = 0.0004;
+
+export function routeCableAvoidingObstacles(
+  ports: readonly [CablePort, CablePort],
+  caseBox: THREE.Box3,
+  obstacles: readonly CableObstacle[],
+  radius: number,
+  previous: readonly CableRoute[] = [],
+): CableRoute | undefined {
+  const bounds = caseBox.clone().expandByScalar(-radius - 0.0002);
+  if (bounds.isEmpty() || ports.some(port => !bounds.containsPoint(port.position))) return undefined;
+
+  // Tight installations can trade service clearance for fit. The swept bundle
+  // envelope and sampling allowance are mandatory in both passes.
+  for (const margin of [0.0025, 0.00025]) {
+    const inflated = obstacles.map(({ key, box }) => ({
+      box: box.clone().expandByScalar(radius + margin),
+      surface: box.clone().expandByScalar(SAMPLE_STEP / 2),
+      sockets: ports.filter(port => port.host === key),
+    }));
+    const cellSize = 0.008;
+    const cell = (value: number) => Math.floor(value / cellSize);
+    const cellKey = (x: number, y: number, z: number) => (x * 73856093) ^ (y * 19349663) ^ (z * 83492791);
+    const reservations = new Map<number, Array<{ line: THREE.Line3; separationSq: number }>>();
+    for (const route of previous) {
+      const separation = Math.max(0.006, route.radius + radius + 0.0008);
+      for (let i = 1; i < route.samples.length; i++) {
+        const line = new THREE.Line3(route.samples[i - 1], route.samples[i]);
+        const box = new THREE.Box3().setFromPoints([line.start, line.end]).expandByScalar(separation);
+        const segment = { line, separationSq: separation ** 2 };
+        for (let x = cell(box.min.x); x <= cell(box.max.x); x++) {
+          for (let y = cell(box.min.y); y <= cell(box.max.y); y++) {
+            for (let z = cell(box.min.z); z <= cell(box.max.z); z++) {
+              const key = cellKey(x, y, z);
+              const bucket = reservations.get(key);
+              if (bucket) bucket.push(segment);
+              else reservations.set(key, [segment]);
+            }
+          }
+        }
+      }
+    }
+    const probe = new THREE.Vector3();
+    const nearest = new THREE.Vector3();
+    const clear = (a: THREE.Vector3, b: THREE.Vector3) => {
+      const steps = Math.ceil(a.distanceTo(b) / SAMPLE_STEP);
+      for (let i = 0; i <= steps; i++) {
+        probe.lerpVectors(a, b, steps ? i / steps : 0);
+        if (!bounds.containsPoint(probe)) return false;
+        for (const { box, surface, sockets } of inflated) {
+          if (!box.containsPoint(probe)) continue;
+          const fitsSocket = sockets.some(socket => {
+            if (probe.distanceToSquared(socket.position) > (SOCKET_RADIUS + radius + margin) ** 2) return false;
+            // Bound the portion of the swept bundle that actually enters the
+            // host. The part outside the host can span beyond the socket sphere.
+            let farthestSq = 0;
+            for (const axis of axes) {
+              const min = Math.max(surface.min[axis], probe[axis] - radius);
+              const max = Math.min(surface.max[axis], probe[axis] + radius);
+              if (min > max) return true;
+              farthestSq += Math.max((min - socket.position[axis]) ** 2, (max - socket.position[axis]) ** 2);
+            }
+            return farthestSq < SOCKET_RADIUS ** 2;
+          });
+          if (!fitsSocket) return false;
+        }
+        const bucket = reservations.get(cellKey(cell(probe.x), cell(probe.y), cell(probe.z)));
+        if (bucket?.some(({ line, separationSq }) =>
+          line.closestPointToPoint(probe, true, nearest).distanceToSquared(probe) <= separationSq)) return false;
+      }
+      return true;
+    };
+    const lead = (port: CablePort) => {
+      for (let distance = 0.014; distance >= 0.001; distance -= 0.001) {
+        const point = port.position.clone().addScaledVector(port.normal, distance);
+        if (clear(port.position, point)) return point;
+      }
+      return undefined;
+    };
+    const [start, end] = ports.map(lead);
+    if (!start || !end) continue;
+    const grid = clear(start, end) ? [start, end] : gridPath(start, end, bounds, clear, 0.008)
+      ?? gridPath(start, end, bounds, clear, 0.004);
+    if (!grid) continue;
+
+    const anchors = [ports[0].position];
+    for (let i = 0; i < grid.length - 1;) {
+      anchors.push(grid[i]);
+      let next = grid.length - 1;
+      while (next > i + 1 && !clear(grid[i], grid[next])) next--;
+      i = next;
+    }
+    anchors.push(end, ports[1].position);
+
+    // Preserve the validated straight lead-outs. Shrink rounded corners until
+    // each replacement segment clears the same obstacles as the original path.
+    const curve = new THREE.CurvePath<THREE.Vector3>();
+    let last = anchors[0];
+    for (let i = 1; i < anchors.length - 1; i++) {
+      const corner = anchors[i];
+      const next = anchors[i + 1];
+      let entry = corner;
+      let exit = corner;
+      let bend: THREE.CatmullRomCurve3 | undefined;
+      for (const fraction of [0.35, 0.18, 0.09]) {
+        const before = corner.clone().lerp(anchors[i - 1], fraction);
+        const after = corner.clone().lerp(next, fraction);
+        const candidate = new THREE.CatmullRomCurve3([before, corner, after], false, 'centripetal', 0.5);
+        const samples = candidate.getPoints(Math.max(16, Math.ceil(candidate.getLength() / SAMPLE_STEP)));
+        if (samples.every((point, index) => clear(samples[Math.max(0, index - 1)], point))) {
+          entry = before;
+          exit = after;
+          bend = candidate;
+          break;
+        }
+      }
+      if (!last.equals(entry)) curve.add(new THREE.LineCurve3(last, entry));
+      if (bend) curve.add(bend);
+      last = exit;
+    }
+    curve.add(new THREE.LineCurve3(last, anchors[anchors.length - 1]));
+    const samples = curve.getSpacedPoints(Math.ceil(curve.getLength() / SAMPLE_STEP));
+    if (samples.every((point, index) => clear(samples[Math.max(0, index - 1)], point))) {
+      return { curve, samples, radius, ports };
+    }
+  }
+  return undefined;
+}
+
+function buildScenePowerCables(styleId: CableStyleId, context: PowerCableSceneContext): THREE.Group {
+  const root = new THREE.Group();
+  root.name = 'power_cables_root';
+  const obstacles = context.obstacles ?? collectCableObstacles(context);
+  const ports = resolveCablePorts(context, obstacles);
+  const style = CABLE_STYLES[styleId];
+  const routeAtx = (gpu?: CableRoute) => ports.atx && routeCableAvoidingObstacles(
+    ports.atx, context.caseBox, obstacles, 0.002, gpu ? [gpu] : [],
+  );
+  const routeGpu = (atx?: CableRoute) => {
+    for (const pair of [ports.gpu, ports.alternateGpu]) {
+      if (!pair) continue;
+      const route = routeCableAvoidingObstacles(pair, context.caseBox, obstacles, 0.0015, atx ? [atx] : []);
+      if (route) return route;
+    }
+    return undefined;
+  };
+  let atxRoute = routeAtx();
+  let gpuRoute = routeGpu(atxRoute);
+  if (ports.atx && ports.gpu && (!atxRoute || !gpuRoute)) {
+    const gpuFirst = gpuRoute ?? routeGpu();
+    const atxSecond = gpuFirst && routeAtx(gpuFirst);
+    if (atxSecond) {
+      atxRoute = atxSecond;
+      gpuRoute = gpuFirst;
+    }
+  }
+  for (const route of [atxRoute, gpuRoute]) {
+    if (!route) continue;
+    const atx = route === atxRoute;
+    const radius = route.radius;
+    const group = new THREE.Group();
+    group.name = atx ? 'cable_atx_24pin' : 'cable_gpu_12v2x6';
+    group.userData.route = route;
+    const weave = typeof document === 'undefined' ? null : createBraidedSleeveTexture();
+    const primaryMat = new THREE.MeshStandardMaterial({ color: style.primaryHex, roughness: 0.86, bumpMap: weave, bumpScale: 0.00015 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: style.accentHex, roughness: 0.84, bumpMap: weave, bumpScale: 0.00015 });
+    const plugMat = new THREE.MeshStandardMaterial({ color: style.combHex, roughness: 0.46 });
+    for (const port of route.ports) {
+      const size = radius * 1.35;
+      const depth = radius * 1.8;
+      const plug = new THREE.Mesh(new THREE.BoxGeometry(size, size, depth), plugMat);
+      plug.position.copy(port.position).addScaledVector(port.normal, depth / 2);
+      plug.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), port.normal);
+      plug.castShadow = true;
+      group.add(plug);
+    }
+    group.add(buildCombedRibbonCable({
+      curve: route.curve,
+      initialWidthAxis: axisNormal(Math.abs(route.ports[0].normal.y) > 0.8 ? 'x' : 'y', 1),
+      cols: atx ? 8 : 6,
+      rows: 2,
+      strandRadius: atx ? 0.00020 : 0.00019,
+      strandPitch: atx ? 0.00044 : 0.00041,
+      combTs: [],
+      primaryMat,
+      accentMat,
+      combMat: plugMat,
+      accentCols: new Set(atx ? [3, 4] : [2, 3]),
+    }));
+    root.add(group);
+  }
   return root;
 }

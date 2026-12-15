@@ -8,7 +8,10 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4178",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sync:models": "node scripts/sync-models.mjs",
+    "publish:models": "node scripts/sync-models.mjs --execute",
+    "verify:models:live": "node scripts/sync-models.mjs --verify-live"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",

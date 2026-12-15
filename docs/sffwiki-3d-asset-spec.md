@@ -19,22 +19,24 @@
 
 ## 2. 카테고리별 원점(Origin) & 필수 기준 Empty 규약
 
-이 규약을 지키면 새 부품을 추가할 때 엔진 코드에 수동 오프셋을 넣지 않아도 **자동 결착**됩니다.
+[asset_compat_rules.json](../prototypes/build-studio/backend/data/asset_compat_rules.json)이 브라우저와 서버가 함께 사용하는 규격 원본입니다. `GET /api/studio/spec-rules` 또는 **부품 호환성 규칙** 탭에서 확인할 수 있습니다. `requiredNodes`에 지정된 Empty 이름은 대소문자까지 일치해야 하며 하나라도 빠지면 **FAIL · 제출 불가**입니다. `optionalNodes`는 생략할 수 있습니다.
+
+별도 장착 변환이 없는 모델은 `standardMountRotDeg`로 회전합니다. 메인보드의 `mate_*` 위치는 케이스별 파생 소켓에 반영하며, 누락된 위치는 기본값을 유지합니다. AIO는 모델의 포트를 우선 사용하고 없는 포트에만 기본 연결점을 생성합니다.
 
 | 카테고리 | 원점 `(0, 0, 0)` 기준 (glTF 공간) | 기본 방향 | 필수 Empty 노드 / 메타데이터 |
 |---|---|---|---|
-| **케이스 (`case`)** | 발바닥 최하단 접지면 중심 (`Y = 0`) | 전면 `+Z`, 창/좌측 `-X`, 후면 `-Z` | `socket_mobo_itx`, `socket_psu_sfx`, `socket_gpu_pcie`, `socket_fan_top_1`, `socket_fan_rear_1` (+ 분해도용 `extras.travel`, `extras.label`, `extras.part`) |
+| **케이스 (`case`)** | 발바닥 최하단 접지면 중심 (`Y = 0`) | 전면 `+Z`, 창/좌측 `-X`, 후면 `-Z` | `socket_mobo_itx`, `socket_psu_sfx`, `socket_gpu_pcie`, `socket_fan_top_1`, `socket_fan_rear_1` (선택 · 분해도용 `extras.travel`, `extras.label`, `extras.part`) |
 | **메인보드 (`mobo`)** | Mini-ITX 스탠드오프 밑면 중심 | 후면 I/O `-Z`, 부품면 `+Y` (장착 시 자동 회전) | `mate_am5` (CPU 소켓 중심), `mate_ddr5` (RAM 슬롯 중심), `mate_pcie` (PCIe x16 슬롯 기준점) |
 | **그래픽카드 (`gpu`)** | **PCIe x16 골드핑거 장착 기준점** | 브래킷 `-Z`, 쿨러 팬 `-Y`, 백플레이트 `+Y`, 길이 `+Z` | 선택: `port_12v2x6` 또는 `port_pcie8` (전원 케이블 결착점) |
 | **CPU 공랭 쿨러 (`cooler`)** | 히트스프레더 접촉 베이스 밑면 중심 | 히트싱크 성장 방향 `+Y`, 팬 송풍 `-Z` | 없음 |
-| **일체형 수냉 (`aio`)** | 워터블록: 히트스프레더 밑면 중심 / 라디에이터: 장착 나사면 중심 | 워터블록 `+Y` 성장 / 라디에이터 `+Y` 팬 면 | 워터블록: `port_tube_1`, `port_tube_2` / 라디에이터: `port_rad_1`, `port_rad_2` (**튜브 자체는 모델링 금지** — 엔진이 동적 브레이드 튜브 자동 생성) |
+| **일체형 수냉 (`aio`)** | 워터블록: 히트스프레더 밑면 중심 / 라디에이터: 장착 나사면 중심 | 워터블록 `+Y` 성장 / 라디에이터 `+Y` 팬 면 | 워터블록: `port_tube_1`, `port_tube_2` / 라디에이터(선택): `port_rad_1`, `port_rad_2` (**튜브 자체는 모델링 금지** — 엔진이 동적 브레이드 튜브 자동 생성) |
 | **메모리 (`ram`)** | DDR5 골드핑거 하단 중심 | 히트스프레더 상단 `+Y`, RGB 바 `+Y` | 없음 |
 | **파워 (`psu`)** | 장착 브래킷 접촉면 중심 | 팬 그릴 `-X` 또는 `+Y`, 모듈러 단자면 지정 | 선택: `port_atx24`, `port_gpu_pwr` |
-| **시스템 팬 (`fan`)** | 장착 나사면 중심 | **배기(송풍) 방향 `+Y`** | 없음 (엔진이 흡기/배기 토글 시 180° 반전) |
+| **시스템 팬 (`fan_top`, `fan_rear`)** | 장착 나사면 중심 | **배기(송풍) 방향 `+Y`** | 없음 (엔진이 흡기/배기 토글 시 180° 반전) |
 
 ### 2.1 케이스 팬·라디에이터 소켓(`socket_fan_*`) 메타데이터 규약
 
-케이스 `.glb` 안에 팬 장착면 중심으로 Empty를 두고 아래 `extras`를 넣으면 엔진이 UI 슬롯·규격 필터·두께 경고·라디에이터 점유·에어플로우 방향을 자동 처리합니다.
+케이스 `.glb` 안에 팬 장착면 중심으로 Empty를 둡니다. `extras`를 넣을 경우 `zone`, `sizes_mm`(80, 92, 120, 140 중 하나 이상), 양수인 `max_thickness_mm`, `default_dir`를 함께 지정하세요.
 
 ```python
 empty = bpy.data.objects.new("socket_fan_top_1", None)
@@ -44,7 +46,7 @@ empty["sizes_mm"] = [120, 140]      # 장착 가능 팬 직경
 empty["max_thickness_mm"] = 25      # 슬림 전용이면 15
 empty["default_dir"] = "exhaust"    # intake | exhaust
 empty["follow_part"] = "S04"        # 분해도 시 따라갈 레일/패널
-empty["rad_support_mm"] = 240       # 선택: 라디에이터 지원 시 120 | 240 | 280
+empty["rad_support_mm"] = 240       # 선택: 라디에이터 지원 시 120 | 140 | 240 | 280 | 360
 empty["rad_max_stack_mm"] = 46      # 선택: 라디에이터 + 팬 총 허용 두께(mm)
 ```
 
@@ -83,7 +85,7 @@ empty["rad_max_stack_mm"] = 46      # 선택: 라디에이터 + 팬 총 허용 �
 
 ## 4. 폴리곤·텍스처·용량 예산
 
-| 카테고리 | 권장 삼각형 수 | 상한(경고) | 압축 후 `.glb` 목표 | 내장 텍스처 |
+| 카테고리 | 권장 삼각형 수 | 상한(초과 시 FAIL) | 압축 후 `.glb` 목표 | 내장 텍스처 |
 |---|---:|---:|---:|---|
 | **케이스** | 40,000 ~ 120,000 | 180,000 | ≤ 1.5 MB | 최대 1024px (WebP/KTX2) |
 | **그래픽카드 / 메인보드** | 30,000 ~ 90,000 | 150,000 | ≤ 1.5 MB | 최대 1024px (로고/라벨만 사용) |
@@ -191,19 +193,14 @@ empty["rad_max_stack_mm"] = 46      # 선택: 라디에이터 + 팬 총 허용 �
 
 ---
 
-## 6. 커뮤니티 웹 직접 업로드 · 최소 검수 · 위키 통합 아키텍처
+## 6. 커뮤니티 모델 업로드 및 위키 연동
 
-기여자가 모델을 올릴 때 **자동 파이프라인이 95%를 처리하고 관리자는 5초 육안 확인만** 수행하는 B안(웹 직접 업로드 + 최소 검수) 구조를 채택합니다.
+### 6.1 문서 확인부터 승인까지
 
-### 6.1 3단계 업로드 & 자동 배포 파이프라인
-1. **브라우저 사전 검수 (`glbValidator.ts` / `/build-studio/?mode=submit`)**:
-   - 기여자가 `.glb` 파일을 드래그&드롭 → 매직바이트·외부 URI 차단·치수(SFFWiki DB `±5mm`)·음수 스케일·필수 `socket_*`/`mate_*`/`port_*`·폴리곤/용량 예산·`SFF_*` 재질 프리픽스를 즉시 자동 검사
-   - 기준 케이스(LP-P8 / FormD T1) 임시 장착 프리뷰로 결착 위치·방향을 기여자가 직접 육안 확인
-2. **서버 자동 후처리 (`studio_extension_api`)**:
-   - 통과한 파일 업로드 수신 → 서버 측 GLB 구조 검증 → 자동 Meshopt 압축(`gltfpack -cc -kn -km -ke`) + 정적 WebP 프리뷰 생성 → Cloudflare R2 `pending/` 저장
-3. **최소 검수 (1클릭 승인 큐)**:
-   - 관리자는 자동 생성된 프리뷰·검수 리포트를 3~5초 확인 후 `[승인]` 1클릭 → R2 `releases/` 승격 및 에셋 레지스트리 반영
-   - 신뢰 기여자(위키 편집자 등급)는 추후 자동 통과 + 1클릭 롤백 확장 가능
+1. **문서 연동** — `/build-studio/?mode=submit` 또는 **3D 모델 올리기**에서 카테고리와 제품을 선택합니다. `GET /api/studio/wiki/search?q=…&category=…`로 검색하고 `GET /api/studio/wiki/verify?title=…&category=…`로 확인합니다. 모델링이 존재하는 제품은 반드시 SFFWiki 문서가 먼저 존재해야 합니다. 문서가 없으면 `createUrl`에서 작성한 뒤 다시 확인하세요. 오프라인에서는 로컬 대조와 검수만 가능합니다.
+2. **자동 검수** — 문서 치수와 모델의 오차가 5mm 이하면 PASS, 15mm 이하면 WARN, 그보다 크면 FAIL입니다. `originCheck`는 바닥 높이·최소 높이·Mini-ITX 폭·깊이 또는 GPU Z축 범위·PSU 원점 위치를 카테고리별로 검사합니다. 원점 규약 위반, 경계 상자에서 축별 80mm 초과 이탈한 결착점, 2mm 미만의 AIO 포트 간격, 잘못된 팬 extras는 WARN입니다. 필수 Empty 누락이나 음수 스케일은 FAIL입니다.
+3. **제출** — PASS 또는 WARN 파일만 `POST /api/studio/submissions`에 `multipart/form-data`로 전송합니다. `file`, `category`, 확인된 `wikiTitle`이 필수이며 작성자·라이선스·메모와 장착 회전 및 오프셋을 함께 보낼 수 있습니다. 서버는 문서와 원본 치수를 다시 검증합니다. HTTP 422의 `detail.code`가 `wiki_page_required`이면 문서를 먼저 만들고, `glb_validation_failed`이면 `detail.validation.checks`의 오류를 수정하세요. 성공하면 HTTP 201과 `pending` 제출 ID를 받습니다.
+4. **검수 및 공개** — **제출 현황**은 `GET /api/studio/submissions`에서 상태별 목록을 불러옵니다. 관리자는 `X-Studio-Admin-Token` 헤더와 선택적인 `reviewNote`를 사용해 `POST /api/studio/submissions/{id}/approve` 또는 `POST /api/studio/submissions/{id}/reject`를 호출합니다. 승인 시 문서를 다시 확인하고 `/api/studio/assets/community/{filename}`에 공개한 뒤 카탈로그를 갱신합니다. 관리자 토큰은 브라우저 저장소에 기록하지 않습니다.
 
 ### 6.2 위키 문서 양방향 연동 (`wikiTitle`) & 케이스 외관 자동 추출
 - **양방향 매핑 키 (`wikiTitle`)**: 모든 실물 3D 에셋(케이스/부품)은 SFFWiki 문서 제목(`wikiTitle`)을 1:1 매핑 키로 보유합니다.
@@ -219,3 +216,16 @@ empty["rad_max_stack_mm"] = 46      # 선택: 라디에이터 + 팬 총 허용 �
   1. `IntersectionObserver`로 뷰포트 진입 시에만 R2에서 GLB 1개 로드, 화면 이탈 시 렌더 루프 정지(GPU 0%)
   2. 로딩 중 정적 WebP 프리뷰(~30KB) 선표시로 레이아웃 시프트 방지
   3. 브라우저 데이터 절약 모드(`navigator.connection.saveData`) 또는 모바일에서 **2.5MB 초과 대형 모델**인 경우에만 클릭 투 로드(`[3D 보기 · X.XMB]`)로 자동 전환
+
+### 6.4 모델 추가 시 원커맨드 통합 동기화 (`npm run publish:models`)
+로컬 또는 외부 AI 에이전트가 `prototypes/build-studio/public/models/<이름>.glb`(+ 선택 `public/previews/<이름>.webp`)를 생성하고 `sffwiki_seed.json`에 등록한 뒤에는 **반드시 통합 파이프라인 1회 실행**으로 Build Studio와 개별 위키 턴테이블을 동시에 반영합니다.
+
+```bash
+cd prototypes/build-studio
+npm run sync:models        # 드라이런 감사 (GLB 검증 + pytest + Vitest + 빌드 + R2 diff)
+npm run publish:models     # R2 증분 업로드 → 서버 배포 → MediaWiki:Common.js 확인 → 전 모델 라이브 E2E 검증
+npm run verify:models:live # 운영 Build Studio · R2 · 개별 위키 asset-by-page 상태만 재검증
+```
+
+- **로컬/에이전트 추가 경로**: `npm run publish:models` 1회로 **R2 CDN(`models.sffwiki.org`) → Build Studio 카탈로그 → 개별 위키 문서 3D 턴테이블(`embed-loader.js` + `asset-by-page`)**이 일괄 동기화·검증됩니다.
+- **웹 커뮤니티 업로드 경로**: `/build-studio/?mode=submit`으로 제출 후 관리자가 `POST /api/studio/submissions/{id}/approve` 승인 시, 재배포 없이 GLB와 프리뷰 이미지가 `/api/studio/assets/community/`에 즉시 공개되고 카탈로그·위키 턴테이블 캐시가 자동 무효화되어 실시간 반영됩니다.

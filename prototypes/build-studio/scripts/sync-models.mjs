@@ -1,0 +1,444 @@
+#!/usr/bin/env node
+/**
+ * Unified 3D Model Sync & Publish Pipeline for SFFWiki Build Studio + Wiki Turntables.
+ *
+ * Bridges the full chain whenever a new or updated .glb model is added:
+ *   1. Audit local `public/models/*.glb`, `public/previews/*.webp`, and `sffwiki_seed.json`
+ *   2. Run backend pytest, frontend Vitest, and production Vite build
+ *   3. Upload new/changed GLB & Basis assets to Cloudflare R2 (`models.sffwiki.org`)
+ *   4. Deploy backend (`app/`, `data/`, `deploy/`) + frontend (`dist/`, `previews/`) to `sffwiki`
+ *   5. Ensure MediaWiki:Common.js loads `/build-studio/embed-loader.js`
+ *   6. Run live E2E checks across Build Studio catalog, R2 CDN, previews, and every Wiki article's
+ *      `asset-by-page` turntable endpoint.
+ *
+ * Usage:
+ *   node scripts/sync-models.mjs                 # dry-run audit + local checks
+ *   node scripts/sync-models.mjs --execute       # full publish (R2 + server + live E2E verify)
+ *   node scripts/sync-models.mjs --verify-live   # live E2E check only (no upload/deploy)
+ *   node scripts/sync-models.mjs --execute --force-r2 --skip-tests
+ */
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { extname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const REPO_ROOT = resolve(ROOT, '..', '..');
+const PUBLIC_DIR = join(ROOT, 'public');
+const MODELS_DIR = join(PUBLIC_DIR, 'models');
+const PREVIEWS_DIR = join(PUBLIC_DIR, 'previews');
+const SEED_PATH = join(ROOT, 'backend', 'data', 'sffwiki_seed.json');
+
+const DEFAULT_R2_REMOTE = process.env.R2_REMOTE || 'r2:sffwiki-studio-assets';
+const DEFAULT_R2_DOMAIN = (process.env.R2_DOMAIN || 'https://models.sffwiki.org').replace(/\/+$/, '');
+const DEFAULT_RELEASE = process.env.R2_RELEASE || 'v1';
+const DEFAULT_SITE_URL = (process.env.SFFWIKI_SITE_URL || 'https://sffwiki.org').replace(/\/+$/, '');
+const DEFAULT_SSH_HOST = process.env.SFFWIKI_SSH_HOST || 'sffwiki';
+const DEFAULT_REMOTE_DIR = process.env.SFFWIKI_REMOTE_DIR || '/home/ubuntu/projects/wiki_studio_extension';
+const IMMUTABLE_CC = 'public, max-age=31536000, immutable';
+
+const MIME_BY_EXT = {
+  '.glb': 'model/gltf-binary',
+  '.wasm': 'application/wasm',
+  '.js': 'application/javascript; charset=utf-8',
+  '.ktx2': 'image/ktx2',
+  '.hdr': 'application/octet-stream',
+};
+
+function parseArgs(argv) {
+  const opts = {
+    execute: false,
+    verifyLive: false,
+    forceR2: false,
+    skipTests: false,
+    skipBuild: false,
+    r2Remote: DEFAULT_R2_REMOTE,
+    r2Domain: DEFAULT_R2_DOMAIN,
+    release: DEFAULT_RELEASE,
+    siteUrl: DEFAULT_SITE_URL,
+    sshHost: DEFAULT_SSH_HOST,
+    remoteDir: DEFAULT_REMOTE_DIR,
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--execute') opts.execute = true;
+    else if (a === '--dry-run') opts.execute = false;
+    else if (a === '--verify-live') opts.verifyLive = true;
+    else if (a === '--force-r2') opts.forceR2 = true;
+    else if (a === '--skip-tests') opts.skipTests = true;
+    else if (a === '--skip-build') opts.skipBuild = true;
+    else if (a === '--remote' && argv[i + 1]) opts.r2Remote = argv[++i];
+    else if (a === '--domain' && argv[i + 1]) opts.r2Domain = argv[++i].replace(/\/+$/, '');
+    else if (a === '--release' && argv[i + 1]) opts.release = argv[++i];
+    else if (a === '--ssh-host' && argv[i + 1]) opts.sshHost = argv[++i];
+  }
+  return opts;
+}
+
+function run(cmd, args, cwd = ROOT, extraEnv = {}) {
+  execFileSync(cmd, args, {
+    cwd,
+    stdio: 'inherit',
+    env: { ...process.env, ...extraEnv },
+  });
+}
+
+function sshArgs() {
+  const home = process.env.HOME || '';
+  const args = ['-o', 'BatchMode=yes'];
+  if (home && existsSync(join(home, '.ssh', 'config'))) {
+    args.push('-F', join(home, '.ssh', 'config'));
+  }
+  if (home && existsSync(join(home, '.ssh', 'known_hosts'))) {
+    args.push('-o', `UserKnownHostsFile=${join(home, '.ssh', 'known_hosts')}`);
+  }
+  return args;
+}
+
+function findPython() {
+  const venvPy = join(REPO_ROOT, '.venv', 'bin', 'python');
+  if (existsSync(venvPy)) return venvPy;
+  return 'python3';
+}
+
+function findPytest() {
+  const venvPytest = join(REPO_ROOT, '.venv', 'bin', 'pytest');
+  if (existsSync(venvPytest)) return venvPytest;
+  return 'pytest';
+}
+
+function loadSeedInventory() {
+  const seed = JSON.parse(readFileSync(SEED_PATH, 'utf-8'));
+  const items = [];
+  for (const c of seed.cases || []) {
+    if (c.glbUrl) {
+      items.push({
+        kind: 'case',
+        id: c.id,
+        name: c.name,
+        category: 'case',
+        wikiTitle: c.wikiTitle || c.name,
+        glbUrl: c.glbUrl,
+        radiatorGlbUrl: null,
+      });
+    }
+  }
+  for (const p of seed.parts || []) {
+    if (p.modelTier === 'glb' && p.glbUrl) {
+      items.push({
+        kind: 'part',
+        id: p.id,
+        name: p.name,
+        category: p.category,
+        wikiTitle: p.wikiTitle || p.name.replace(/★/g, '').trim(),
+        glbUrl: p.glbUrl,
+        radiatorGlbUrl: p.radiatorGlbUrl || null,
+      });
+    }
+  }
+  return items;
+}
+
+function auditLocalAssets(items) {
+  console.log('\n[1/5] Auditing local GLB models, previews, and sffwiki_seed.json...');
+  const referenced = new Set();
+  const missingFiles = [];
+  const missingWikiTitles = [];
+  const previewReport = [];
+
+  for (const item of items) {
+    for (const rel of [item.glbUrl, item.radiatorGlbUrl].filter(Boolean)) {
+      if (!rel.startsWith('/models/')) continue;
+      const fname = rel.slice('/models/'.length);
+      referenced.add(fname);
+      const localPath = join(MODELS_DIR, fname);
+      if (!existsSync(localPath)) {
+        missingFiles.push(`${item.id} -> ${rel}`);
+      }
+    }
+    if (!item.wikiTitle) {
+      missingWikiTitles.push(item.id);
+    }
+    const stem = item.glbUrl.replace(/^\/models\//, '').replace(/\.glb$/i, '');
+    const previewPath = join(PREVIEWS_DIR, `${stem}.webp`);
+    previewReport.push({
+      id: item.id,
+      glb: item.glbUrl,
+      hasPreview: existsSync(previewPath),
+      wikiTitle: item.wikiTitle,
+    });
+  }
+
+  const diskGlbs = existsSync(MODELS_DIR)
+    ? readdirSync(MODELS_DIR).filter((n) => n.endsWith('.glb')).sort()
+    : [];
+  const orphans = diskGlbs.filter((f) => !referenced.has(f));
+
+  console.log(`  Seed GLB entries : ${items.length} (${items.filter((i) => i.kind === 'case').length} cases, ${items.filter((i) => i.kind === 'part').length} parts)`);
+  console.log(`  Disk GLB files   : ${diskGlbs.length} (${referenced.size} referenced)`);
+  console.log(`  Preview WebPs    : ${previewReport.filter((p) => p.hasPreview).length}/${previewReport.length}`);
+
+  if (orphans.length > 0) {
+    console.warn(`  [WARN] Unregistered GLB files in public/models/ (not in sffwiki_seed.json):`);
+    for (const f of orphans) console.warn(`         - ${f}`);
+  }
+  if (missingWikiTitles.length > 0) {
+    console.warn(`  [WARN] Entries without wikiTitle (won't match wiki articles): ${missingWikiTitles.join(', ')}`);
+  }
+  if (missingFiles.length > 0) {
+    throw new Error(`Missing local GLB files referenced by sffwiki_seed.json:\n  ${missingFiles.join('\n  ')}`);
+  }
+
+  // Validate binary GLB header/JSON structure for all referenced GLBs using backend glb_validator.py
+  const py = findPython();
+  const check = spawnSync(
+    py,
+    [
+      '-c',
+      `
+import json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path("backend").resolve()))
+from app.glb_validator import _document
+
+models_dir = Path("public/models")
+errors = []
+for p in sorted(models_dir.glob("*.glb")):
+    try:
+        doc = _document(p.read_bytes(), 50 * 1024 * 1024)
+        if not doc.get("meshes"):
+            errors.append(f"{p.name}: no meshes")
+    except Exception as exc:
+        errors.append(f"{p.name}: {exc}")
+if errors:
+    print("\\n".join(errors), file=sys.stderr)
+    sys.exit(1)
+print(f"  GLB parse check  : {len(list(models_dir.glob('*.glb')))} valid")
+`,
+    ],
+    { cwd: ROOT, stdio: 'inherit' }
+  );
+  if (check.status !== 0) {
+    throw new Error('GLB binary validation failed');
+  }
+}
+
+async function headStatusAndSize(url) {
+  try {
+    const res = await fetch(url, { method: 'HEAD' });
+    const len = res.headers.get('content-length');
+    return { status: res.status, size: len ? Number(len) : null };
+  } catch {
+    return { status: 0, size: null };
+  }
+}
+
+async function syncR2(opts) {
+  const baseUrl = `${opts.r2Domain}/releases/${opts.release}`;
+  console.log(`\n[3/5] Syncing public/{models,basis} to Cloudflare R2 (${opts.r2Remote}/releases/${opts.release})...`);
+
+  const files = [];
+  for (const subdir of ['models', 'basis']) {
+    const dir = join(PUBLIC_DIR, subdir);
+    if (!existsSync(dir)) continue;
+    for (const name of readdirSync(dir).sort()) {
+      const ext = extname(name).toLowerCase();
+      if (!(ext in MIME_BY_EXT)) continue;
+      const fullPath = join(dir, name);
+      const st = statSync(fullPath);
+      if (!st.isFile()) continue;
+      files.push({
+        relPath: `${subdir}/${name}`,
+        fullPath,
+        bytes: st.size,
+        contentType: MIME_BY_EXT[ext],
+      });
+    }
+  }
+
+  let uploaded = 0;
+  let skipped = 0;
+  for (const f of files) {
+    const publicUrl = `${baseUrl}/${f.relPath}`;
+    if (!opts.forceR2) {
+      const remote = await headStatusAndSize(publicUrl);
+      if (remote.status === 200 && remote.size === f.bytes) {
+        skipped++;
+        continue;
+      }
+    }
+    const dest = `${opts.r2Remote.replace(/\/+$/, '')}/releases/${opts.release}/${f.relPath}`;
+    console.log(`  ↑ Upload ${f.relPath} (${(f.bytes / 1024).toFixed(1)} KB) -> ${dest}`);
+    if (opts.execute) {
+      run('rclone', [
+        'copyto',
+        f.fullPath,
+        dest,
+        '--header-upload',
+        `Content-Type: ${f.contentType}`,
+        '--header-upload',
+        `Cache-Control: ${IMMUTABLE_CC}`,
+      ]);
+      uploaded++;
+    }
+  }
+  console.log(`  R2 summary: ${uploaded} uploaded, ${skipped} already up-to-date (${files.length} total)`);
+}
+
+function deployToServer(opts) {
+  console.log(`\n[4/5] Deploying Build Studio backend + dist + previews to ${opts.sshHost}:${opts.remoteDir}...`);
+  const rsh = `ssh ${sshArgs().join(' ')}`;
+  const rsyncBase = (src, dest, extra = []) =>
+    run('rsync', ['-az', ...extra, src, `${opts.sshHost}:${dest}`], ROOT, { RSYNC_RSH: rsh });
+
+  rsyncBase(
+    join(ROOT, 'backend', 'app') + '/',
+    `${opts.remoteDir}/backend/app/`,
+    ['--delete', '--exclude=__pycache__', '--exclude=*.pyc']
+  );
+  rsyncBase(join(ROOT, 'backend', 'data', 'sffwiki_seed.json'), `${opts.remoteDir}/backend/data/sffwiki_seed.json`);
+  rsyncBase(
+    join(ROOT, 'backend', 'data', 'asset_compat_rules.json'),
+    `${opts.remoteDir}/backend/data/asset_compat_rules.json`
+  );
+  rsyncBase(join(ROOT, 'deploy', 'Dockerfile'), `${opts.remoteDir}/Dockerfile`);
+  rsyncBase(join(ROOT, 'dist') + '/', `${opts.remoteDir}/dist/`, ['--delete']);
+
+  // Rebuild container & verify MediaWiki:Common.js still loads embed-loader.js
+  run('ssh', [
+    ...sshArgs(),
+    opts.sshHost,
+    `cd ${opts.remoteDir} && sudo docker compose up -d --build && ` +
+      `sudo docker ps --filter name=studio_extension_api --format 'table {{.Names}}\\t{{.Status}}' && ` +
+      `COMMON_JS=$(sudo docker exec sffwiki php maintenance/run.php getText 'MediaWiki:Common.js' 2>/dev/null || true) && ` +
+      `if echo "$COMMON_JS" | grep -q '/build-studio/embed-loader.js'; then ` +
+      `  echo '  MediaWiki:Common.js embed-loader hook: ACTIVE'; ` +
+      `else ` +
+      `  echo '  [WARN] MediaWiki:Common.js missing embed-loader.js — restoring hook...'; ` +
+      `  printf '%s\\n' '/* SFFWiki 3D Build Studio: 스마트 3D 턴테이블 자동 임베드 */' "mw.loader.load('/build-studio/embed-loader.js?v=4');" | ` +
+      `    sudo docker exec -i sffwiki php maintenance/run.php edit --summary='Ensure Build Studio 3D turntable loader' --bot 'MediaWiki:Common.js'; ` +
+      `fi`,
+  ]);
+}
+
+async function waitForHealth(siteUrl, retries = 15) {
+  const url = `${siteUrl}/build-studio/api/studio/health`;
+  for (let i = 0; i < retries; i++) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return await res.json();
+    } catch {
+      // retry while uvicorn boots
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  throw new Error(`Health check failed after ${retries}s: ${url}`);
+}
+
+async function verifyLive(opts, items) {
+  const modelBase = `${opts.r2Domain}/releases/${opts.release}`;
+  console.log(`\n[5/5] Verifying live Build Studio + R2 CDN + Individual Wiki Turntables (${opts.siteUrl})...`);
+
+  const health = await waitForHealth(opts.siteUrl);
+  console.log(`  Health  : ${JSON.stringify(health)}`);
+
+  const catRes = await fetch(`${opts.siteUrl}/build-studio/api/studio/catalog`);
+  if (!catRes.ok) throw new Error(`Catalog HTTP ${catRes.status}`);
+  const cat = await catRes.json();
+  const liveCaseIds = new Set((cat.cases || []).map((c) => c.id));
+  const liveGlbPartIds = new Set(
+    (cat.parts || []).filter((p) => p.modelTier === 'glb' && p.glbUrl).map((p) => p.id)
+  );
+
+  const failures = [];
+  console.log('\n  Model Sync Verification Matrix:');
+  for (const item of items) {
+    const inStudio = item.kind === 'case' ? liveCaseIds.has(item.id) : liveGlbPartIds.has(item.id);
+    if (!inStudio) failures.push(`Not in live Build Studio catalog: ${item.id}`);
+
+    const r2Url = `${modelBase}${item.glbUrl}`;
+    const r2 = await headStatusAndSize(r2Url);
+    if (r2.status !== 200) failures.push(`R2 CDN HTTP ${r2.status}: ${r2Url}`);
+
+    if (item.radiatorGlbUrl) {
+      const radUrl = `${modelBase}${item.radiatorGlbUrl}`;
+      const rad = await headStatusAndSize(radUrl);
+      if (rad.status !== 200) failures.push(`R2 CDN HTTP ${rad.status}: ${radUrl}`);
+    }
+
+    const lookupUrl = `${opts.siteUrl}/build-studio/api/studio/asset-by-page?title=${encodeURIComponent(item.wikiTitle)}`;
+    const lookupRes = await fetch(lookupUrl);
+    const lookup = lookupRes.ok ? await lookupRes.json() : { found: false };
+    if (!lookup.found) {
+      failures.push(`Wiki turntable lookup failed (found:false) for "${item.wikiTitle}" (${item.id})`);
+    }
+
+    let previewStatus = '-';
+    if (lookup.previewUrl) {
+      const pUrl = `${opts.siteUrl}/build-studio${lookup.previewUrl}`;
+      const p = await headStatusAndSize(pUrl);
+      // FastAPI StaticFiles supports GET; fallback if HEAD isn't allowed
+      if (p.status === 200) {
+        previewStatus = '200';
+      } else {
+        const g = await fetch(pUrl);
+        previewStatus = String(g.status);
+        if (g.status !== 200) failures.push(`Preview HTTP ${g.status}: ${pUrl}`);
+      }
+    }
+
+    const wikiSlug = encodeURIComponent(item.wikiTitle.replace(/ /g, '_')).replace(/%2F/gi, '/');
+    const okMark = inStudio && r2.status === 200 && lookup.found ? 'OK ' : 'ERR';
+    console.log(
+      `  [${okMark}] ${item.id.padEnd(24)} | studio:${inStudio ? 'yes' : 'NO '} | r2:${r2.status} | wiki-embed:${lookup.found ? 'yes' : 'NO '} | preview:${previewStatus.padEnd(3)} | ${opts.siteUrl}/index.php/${wikiSlug}`
+    );
+  }
+
+  if (failures.length > 0) {
+    throw new Error(`Live verification failed (${failures.length} issue(s)):\n  - ${failures.join('\n  - ')}`);
+  }
+  console.log(`\nAll ${items.length} GLB models verified across Build Studio, R2 CDN, and Wiki Turntables!`);
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const items = loadSeedInventory();
+
+  if (opts.verifyLive) {
+    await verifyLive(opts, items);
+    return;
+  }
+
+  auditLocalAssets(items);
+
+  if (!opts.skipTests) {
+    console.log('\n[2/5] Running backend pytest + frontend Vitest + production Vite build...');
+    run(findPytest(), ['-q'], join(ROOT, 'backend'));
+    run('npm', ['test'], ROOT);
+  } else {
+    console.log('\n[2/5] Skipping tests (--skip-tests); running production Vite build...');
+  }
+
+  if (!opts.skipBuild) {
+    const modelBase = `${opts.r2Domain}/releases/${opts.release}`;
+    run('npm', ['run', 'build'], ROOT, {
+      VITE_BASE: '/build-studio/',
+      VITE_MODEL_BASE_URL: modelBase,
+    });
+  }
+
+  if (!opts.execute) {
+    await syncR2(opts);
+    console.log('\nDry-run complete. Re-run with `--execute` (or `npm run publish:models`) to upload to R2, deploy Build Studio, and verify all Wiki turntables live.');
+    return;
+  }
+
+  await syncR2(opts);
+  deployToServer(opts);
+  await verifyLive(opts, items);
+}
+
+main().catch((err) => {
+  console.error('\n[sync-models] ERROR:', err.message || err);
+  process.exit(1);
+});

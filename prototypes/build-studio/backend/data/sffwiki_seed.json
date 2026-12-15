@@ -38,8 +38,8 @@
         "gpu": "rtx-5090-fe",
         "psu": "sf1000",
         "cooler": "pa120-mini",
-        "fan_top": "nf-a12x25-black",
-        "fan_rear": "nf-a9x14-black"
+        "fan_top": "nf-a12x25-brown",
+        "fan_rear": null
       },
       "glbUrl": "/models/LP-P8.glb",
       "wikiTitle": "LAOPENG LP-P8",
@@ -76,7 +76,12 @@
         "zone": "power",
         "hex": "#ff5a2a",
         "mode": "fixed"
-      }
+      },
+      "mountInterface": "case.chassis.v1",
+      "supportedPsuInterfaces": [
+        "psu.flex_atx.v1",
+        "psu.sfx.v1"
+      ]
     },
     {
       "id": "formd-t1",
@@ -154,8 +159,8 @@
         "ram": "trident-z5-rgb",
         "gpu": "rtx-5090-fe",
         "psu": "sf1000",
-        "cooler": "nh-l9a-am5",
-        "fan_top": "nf-a12x25-black",
+        "cooler": "axp90-x47-cu",
+        "fan_top": "nf-a12x25-brown",
         "fan_rear": null
       },
       "glbUrl": "/models/T1.glb",
@@ -234,7 +239,96 @@
           ]
         }
       ],
-      "defaultLed": null
+      "defaultLed": null,
+      "mountInterface": "case.chassis.v1",
+      "supportedPsuInterfaces": [
+        "psu.flex_atx.v1",
+        "psu.sfx.v1"
+      ]
+    },
+    {
+      "id": "ncase-m2-round",
+      "name": "NCASE M2 Round",
+      "brand": "NCASE",
+      "subtitle": "Classic · 15.67L · Mini-ITX",
+      "layout": "direct",
+      "volumeL": 15.67,
+      "dimensionsMm": [
+        166,
+        366,
+        258
+      ],
+      "maxGpuLengthMm": 359,
+      "maxGpuSlots": 4,
+      "maxCoolerHeightMm": 144.8,
+      "radSupportMm": [
+        120,
+        140,
+        240,
+        280
+      ],
+      "maxRadiatorStackMm": null,
+      "supportedPsuFormFactors": [
+        "SFX",
+        "SFX-L",
+        "ATX"
+      ],
+      "supportedCategories": [
+        "mobo",
+        "ram",
+        "gpu",
+        "psu",
+        "cooler",
+        "fan_top",
+        "fan_rear"
+      ],
+      "defaultFinish": "silver",
+      "defaultSelection": {
+        "mobo": "rog-b850i",
+        "ram": "trident-z5-rgb",
+        "gpu": "rtx-5090-fe",
+        "psu": "sf1000",
+        "cooler": "pa120-mini",
+        "fan_top": "nf-a12x25-brown",
+        "fan_rear": null
+      },
+      "glbUrl": "/models/M2-Round.glb",
+      "wikiTitle": "NCASE M2 Round",
+      "wikiAliases": [
+        "M2 Round",
+        "NCASE M2-Round"
+      ],
+      "finishes": [
+        {
+          "id": "obsidian",
+          "label": "Anodized Black",
+          "swatchHex": "#252932",
+          "albedoHex": "#2a2f38",
+          "secondaryHex": "#20242b",
+          "railHex": "#3f4550",
+          "metalness": 0.76,
+          "roughness": 0.31,
+          "isTwoTone": false
+        },
+        {
+          "id": "silver",
+          "label": "Anodized Silver",
+          "swatchHex": "#c9cfd8",
+          "albedoHex": "#cfd5de",
+          "secondaryHex": "#b9c0ca",
+          "railHex": "#a5adb8",
+          "metalness": 0.84,
+          "roughness": 0.26,
+          "isTwoTone": false
+        }
+      ],
+      "fixedParts": [],
+      "defaultLed": null,
+      "mountInterface": "case.chassis.v1",
+      "supportedPsuInterfaces": [
+        "psu.atx.v1",
+        "psu.sfx.v1"
+      ]
     }
   ],
   "parts": [
@@ -253,25 +347,6 @@
       },
       "accentColor": "#38bdf8",
       "glbUrl": "/models/B850-I.glb",
-      "glbTransform": {
-        "basis": [
-          [
-            0,
-            0,
-            1
-          ],
-          [
-            -1,
-            0,
-            0
-          ],
-          [
-            0,
-            -1,
-            0
-          ]
-        ]
-      },
       "wikiTitle": "ASUS ROG STRIX B850-I GAMING WIFI",
       "wikiAliases": [
         "ROG STRIX B850-I Gaming WiFi",
@@ -281,7 +356,8 @@
         "zone": "logo",
         "hex": "#38bdf8",
         "mode": "argb"
-      }
+      },
+      "mountInterface": "mobo.atx_family.v1"
     },
     {
       "id": "asrock-b850i",
@@ -296,7 +372,8 @@
         "heightMm": 170,
         "formFactor": "Mini-ITX"
       },
-      "accentColor": "#a855f7"
+      "accentColor": "#a855f7",
+      "mountInterface": "mobo.atx_family.v1"
     },
     {
       "id": "msi-b650i-edge",
@@ -311,7 +388,8 @@
         "heightMm": 170,
         "formFactor": "Mini-ITX"
       },
-      "accentColor": "#ef4444"
+      "accentColor": "#ef4444",
+      "mountInterface": "mobo.atx_family.v1"
     },
     {
       "id": "gigabyte-b850i-aorus",
@@ -326,7 +404,8 @@
         "heightMm": 170,
         "formFactor": "Mini-ITX"
       },
-      "accentColor": "#f97316"
+      "accentColor": "#f97316",
+      "mountInterface": "mobo.atx_family.v1"
     },
     {
       "id": "trident-z5-rgb",
@@ -342,25 +421,6 @@
       },
       "accentColor": "#38bdf8",
       "glbUrl": "/models/TridentZ5.glb",
-      "glbTransform": {
-        "basis": [
-          [
-            0,
-            -1,
-            0
-          ],
-          [
-            -1,
-            0,
-            0
-          ],
-          [
-            0,
-            0,
-            -1
-          ]
-        ]
-      },
       "wikiTitle": "G.SKILL Trident Z5 RGB DDR5",
       "wikiAliases": [
         "Trident Z5 RGB",
@@ -370,7 +430,25 @@
         "zone": "diffuser",
         "hex": "#38bdf8",
         "mode": "argb"
-      }
+      },
+      "mountInterface": "dimm.ddr5.v1"
+    },
+    {
+      "id": "trident-z5-royal-silver",
+      "category": "ram",
+      "brand": "G.SKILL",
+      "name": "Trident Z5 Royal Silver DDR5-7200 CL34 (16GB×2)",
+      "wikiTitle": "G.SKILL Trident Z5 Royal DDR5",
+      "subtitle": "F5-7200J3445G16X2-TR5S · 34-45-45-115 · 1.40V · Intel XMP 3.0 · 44mm",
+      "modelTier": "glb",
+      "socketId": "socket_ram_ddr5",
+      "specs": {
+        "lengthMm": 135,
+        "heightMm": 44
+      },
+      "accentColor": "#6de9ff",
+      "glbUrl": "/models/Trident-Z5-Royal-Silver.glb",
+      "mountInterface": "dimm.ddr5.v1"
     },
     {
       "id": "tcreate-expert-black",
@@ -386,35 +464,12 @@
       },
       "accentColor": "#d4b886",
       "glbUrl": "/models/TCreate-Black.glb",
-      "glbTransform": {
-        "basis": [
-          [
-            0,
-            -1,
-            0
-          ],
-          [
-            0,
-            0,
-            1
-          ],
-          [
-            1,
-            0,
-            0
-          ]
-        ],
-        "position": [
-          0,
-          0,
-          0.005
-        ]
-      },
       "wikiTitle": "TeamGroup T-CREATE EXPERT DDR5",
       "wikiAliases": [
         "T-CREATE EXPERT DDR5 Black",
         "T-CREATE EXPERT"
-      ]
+      ],
+      "mountInterface": "dimm.ddr5.v1"
     },
     {
       "id": "tcreate-expert-white",
@@ -430,34 +485,11 @@
       },
       "accentColor": "#e2e8f0",
       "glbUrl": "/models/TCreate-White.glb",
-      "glbTransform": {
-        "basis": [
-          [
-            0,
-            -1,
-            0
-          ],
-          [
-            0,
-            0,
-            1
-          ],
-          [
-            1,
-            0,
-            0
-          ]
-        ],
-        "position": [
-          0,
-          0,
-          0.005
-        ]
-      },
       "wikiTitle": "TeamGroup T-CREATE EXPERT DDR5 White",
       "wikiAliases": [
         "T-CREATE EXPERT DDR5 White"
-      ]
+      ],
+      "mountInterface": "dimm.ddr5.v1"
     },
     {
       "id": "ripjaws-s5-lp",
@@ -471,7 +503,8 @@
         "lengthMm": 133.4,
         "heightMm": 33
       },
-      "accentColor": "#64748b"
+      "accentColor": "#64748b",
+      "mountInterface": "dimm.ddr5.v1"
     },
     {
       "id": "vengeance-ddr5-white",
@@ -485,7 +518,8 @@
         "lengthMm": 133.4,
         "heightMm": 35
       },
-      "accentColor": "#e5e7eb"
+      "accentColor": "#e5e7eb",
+      "mountInterface": "dimm.ddr5.v1"
     },
     {
       "id": "rtx-5090-fe",
@@ -505,36 +539,6 @@
       },
       "accentColor": "#e2e8f0",
       "glbUrl": "/models/RTX5090FE.glb",
-      "glbTransform": {
-        "mirrorHorizontalGpuY": true,
-        "plugLocal": [
-          -0.068,
-          0.0091,
-          -0.069
-        ],
-        "position": [
-          0.0073,
-          0,
-          0
-        ],
-        "basis": [
-          [
-            0,
-            0,
-            1
-          ],
-          [
-            0,
-            1,
-            0
-          ],
-          [
-            -1,
-            0,
-            0
-          ]
-        ]
-      },
       "wikiTitle": "NVIDIA GeForce RTX 5090 Founders Edition",
       "wikiAliases": [
         "RTX 5090 Founders Edition",
@@ -545,7 +549,80 @@
         "zone": "logo",
         "hex": "#f8fafc",
         "mode": "fixed"
-      }
+      },
+      "mountInterface": "pcie.x16.v1"
+    },
+    {
+      "id": "rtx-4000-sff-ada",
+      "category": "gpu",
+      "brand": "NVIDIA",
+      "name": "RTX 4000 SFF Ada Generation",
+      "subtitle": "20GB GDDR6 ECC · 로우 프로파일 · 2슬롯 · 70W · Mini DisplayPort 1.4a × 4",
+      "modelTier": "glb",
+      "socketId": "socket_gpu_pcie",
+      "specs": {
+        "lengthMm": 167.64,
+        "widthMm": 68.58,
+        "heightMm": 40,
+        "slots": 2,
+        "tdpW": 70
+      },
+      "accentColor": "#76b900",
+      "glbUrl": "/models/RTX-4000-SFF-Ada.glb",
+      "wikiTitle": "NVIDIA RTX 4000 SFF Ada Generation",
+      "wikiAliases": [
+        "RTX 4000 SFF Ada Generation"
+      ],
+      "mountInterface": "pcie.x16.v1"
+    },
+    {
+      "id": "radeon-pro-w7500",
+      "category": "gpu",
+      "brand": "AMD",
+      "name": "Radeon PRO W7500",
+      "subtitle": "8GB GDDR6 · 싱글 슬롯 · 70W · DisplayPort 2.1 × 4",
+      "modelTier": "glb",
+      "socketId": "socket_gpu_pcie",
+      "specs": {
+        "lengthMm": 216,
+        "widthMm": 111.15,
+        "heightMm": 20,
+        "slots": 1,
+        "tdpW": 70,
+        "recommendedPsuW": 450
+      },
+      "accentColor": "#bf4136",
+      "glbUrl": "/models/Radeon-PRO-W7500.glb",
+      "wikiTitle": "AMD Radeon PRO W7500",
+      "wikiAliases": [
+        "Radeon PRO W7500"
+      ],
+      "mountInterface": "pcie.x16.v1"
+    },
+    {
+      "id": "msi-rtx-5080-inspire-3x-oc",
+      "category": "gpu",
+      "brand": "MSI",
+      "name": "GeForce RTX 5080 16G INSPIRE 3X OC",
+      "subtitle": "16GB GDDR7 · 288mm · 2.5슬롯 · 360W · 16핀 × 1",
+      "modelTier": "glb",
+      "socketId": "socket_gpu_pcie",
+      "specs": {
+        "lengthMm": 288,
+        "widthMm": 112,
+        "heightMm": 50,
+        "slots": 2.5,
+        "tdpW": 360,
+        "recommendedPsuW": 850
+      },
+      "accentColor": "#d2bba1",
+      "glbUrl": "/models/MSI-RTX-5080-INSPIRE-3X-OC.glb",
+      "wikiTitle": "MSI GeForce RTX5080 16G INSPIRE 3X OC",
+      "wikiAliases": [
+        "MSI GeForce RTX 5080 16G INSPIRE 3X OC",
+        "G5080-16I3C"
+      ],
+      "mountInterface": "pcie.x16.v1"
     },
     {
       "id": "rtx-5080-fe",
@@ -563,7 +640,8 @@
         "tdpW": 360,
         "recommendedPsuW": 850
       },
-      "accentColor": "#cbd5e1"
+      "accentColor": "#cbd5e1",
+      "mountInterface": "pcie.x16.v1"
     },
     {
       "id": "proart-4080s",
@@ -581,7 +659,8 @@
         "tdpW": 320,
         "recommendedPsuW": 750
       },
-      "accentColor": "#d4a359"
+      "accentColor": "#d4a359",
+      "mountInterface": "pcie.x16.v1"
     },
     {
       "id": "inno3d-5070ti-x3",
@@ -599,7 +678,8 @@
         "tdpW": 300,
         "recommendedPsuW": 750
       },
-      "accentColor": "#22c55e"
+      "accentColor": "#22c55e",
+      "mountInterface": "pcie.x16.v1"
     },
     {
       "id": "custom-5080-320",
@@ -617,25 +697,38 @@
         "tdpW": 360,
         "recommendedPsuW": 850
       },
-      "accentColor": "#f97316"
+      "accentColor": "#f97316",
+      "mountInterface": "pcie.x16.v1"
     },
     {
       "id": "rog-astral-5090",
       "category": "gpu",
       "brand": "ASUS",
-      "name": "ROG Astral RTX 5090 OC (간이)",
-      "subtitle": "358mm · 3.8슬롯 · 초대형 AIB 경고 테스트용",
-      "modelTier": "parametric",
+      "name": "ROG Astral GeForce RTX 5090 32GB GDDR7 OC Edition",
+      "subtitle": "357.6mm · 3.8슬롯 · 쿼드 팬 · 16핀 × 1",
+      "modelTier": "glb",
       "socketId": "socket_gpu_pcie",
       "specs": {
-        "lengthMm": 358,
-        "widthMm": 150,
+        "lengthMm": 357.6,
+        "widthMm": 149.3,
         "heightMm": 76,
         "slots": 3.8,
         "tdpW": 575,
         "recommendedPsuW": 1000
       },
-      "accentColor": "#f43f5e"
+      "accentColor": "#795aff",
+      "glbUrl": "/models/ROG-Astral-RTX-5090-OC.glb",
+      "wikiTitle": "ASUS ROG Astral GeForce RTX 5090 32GB GDDR7 OC Edition",
+      "wikiAliases": [
+        "ROG-ASTRAL-RTX5090-O32G-GAMING",
+        "ASUS ROG Astral RTX 5090 OC"
+      ],
+      "defaultLed": {
+        "zone": "strip",
+        "hex": "#795aff",
+        "mode": "argb"
+      },
+      "mountInterface": "pcie.x16.v1"
     },
     {
       "id": "sf1000",
@@ -654,31 +747,13 @@
       },
       "accentColor": "#facc15",
       "glbUrl": "/models/SF1000.glb",
-      "glbTransform": {
-        "basis": [
-          [
-            0,
-            0,
-            1
-          ],
-          [
-            -1,
-            0,
-            0
-          ],
-          [
-            0,
-            -1,
-            0
-          ]
-        ]
-      },
       "wikiTitle": "Corsair SF1000 (2024)",
       "wikiAliases": [
         "Corsair SF1000 Platinum",
         "SF1000 Platinum (2024)",
         "Corsair SF1000"
-      ]
+      ],
+      "mountInterface": "psu.sfx.v1"
     },
     {
       "id": "sf850",
@@ -695,7 +770,8 @@
         "wattage": 850,
         "formFactor": "SFX"
       },
-      "accentColor": "#fbbf24"
+      "accentColor": "#fbbf24",
+      "mountInterface": "psu.sfx.v1"
     },
     {
       "id": "sf750-silver",
@@ -712,7 +788,88 @@
         "wattage": 750,
         "formFactor": "SFX"
       },
-      "accentColor": "#94a3b8"
+      "accentColor": "#94a3b8",
+      "mountInterface": "psu.sfx.v1"
+    },
+    {
+      "id": "enhance-enp-7660l",
+      "category": "psu",
+      "brand": "Enhance",
+      "name": "ENP-7660L",
+      "wikiTitle": "Enhance ENP-7660L",
+      "subtitle": "Flex ATX · 600W · 165mm · UENORTH 풀모듈러",
+      "modelTier": "glb",
+      "socketId": "socket_psu_sfx",
+      "specs": {
+        "lengthMm": 165,
+        "widthMm": 81.5,
+        "heightMm": 40.5,
+        "wattage": 600,
+        "formFactor": "Flex ATX"
+      },
+      "accentColor": "#83848b",
+      "glbUrl": "/models/Enhance-ENP-7660L.glb",
+      "mountInterface": "psu.flex_atx.v1"
+    },
+    {
+      "id": "seasonic-focus-gx-750",
+      "category": "psu",
+      "brand": "Seasonic",
+      "name": "FOCUS GX-750 (2024)",
+      "wikiTitle": "Seasonic FOCUS GX-750 (2024)",
+      "subtitle": "ATX 3.1 · 750W · 140mm · 80 PLUS Gold · 12V-2×6",
+      "modelTier": "glb",
+      "socketId": "socket_psu_sfx",
+      "specs": {
+        "lengthMm": 140,
+        "widthMm": 150,
+        "heightMm": 86,
+        "wattage": 750,
+        "formFactor": "ATX"
+      },
+      "accentColor": "#919398",
+      "glbUrl": "/models/Seasonic-Focus-GX-750.glb",
+      "mountInterface": "psu.atx.v1"
+    },
+    {
+      "id": "seasonic-focus-gx-850",
+      "category": "psu",
+      "brand": "Seasonic",
+      "name": "FOCUS GX-850 (2024)",
+      "wikiTitle": "Seasonic FOCUS GX-850 (2024)",
+      "subtitle": "ATX 3.1 · 850W · 140mm · 80 PLUS Gold · 12V-2×6",
+      "modelTier": "glb",
+      "socketId": "socket_psu_sfx",
+      "specs": {
+        "lengthMm": 140,
+        "widthMm": 150,
+        "heightMm": 86,
+        "wattage": 850,
+        "formFactor": "ATX"
+      },
+      "accentColor": "#919398",
+      "glbUrl": "/models/Seasonic-Focus-GX-850.glb",
+      "mountInterface": "psu.atx.v1"
+    },
+    {
+      "id": "seasonic-focus-gx-1000",
+      "category": "psu",
+      "brand": "Seasonic",
+      "name": "FOCUS GX-1000 (2024)",
+      "wikiTitle": "Seasonic FOCUS GX-1000 (2024)",
+      "subtitle": "ATX 3.1 · 1000W · 140mm · 80 PLUS Gold · 12V-2×6",
+      "modelTier": "glb",
+      "socketId": "socket_psu_sfx",
+      "specs": {
+        "lengthMm": 140,
+        "widthMm": 150,
+        "heightMm": 86,
+        "wattage": 1000,
+        "formFactor": "ATX"
+      },
+      "accentColor": "#919398",
+      "glbUrl": "/models/Seasonic-Focus-GX-1000.glb",
+      "mountInterface": "psu.atx.v1"
     },
     {
       "id": "loki-1000-sfxl",
@@ -731,30 +888,6 @@
       },
       "accentColor": "#12eafb",
       "glbUrl": "/models/ROG-Loki-1000W.glb",
-      "glbTransform": {
-        "basis": [
-          [
-            0,
-            -1,
-            0
-          ],
-          [
-            -1,
-            0,
-            0
-          ],
-          [
-            0,
-            0,
-            -1
-          ]
-        ],
-        "position": [
-          -0.03175,
-          0,
-          0
-        ]
-      },
       "wikiTitle": "ASUS ROG LOKI SFX-L 1000W Platinum",
       "wikiAliases": [
         "ASUS ROG Loki 1000W",
@@ -765,7 +898,8 @@
         "zone": "fan",
         "hex": "#12eafb",
         "mode": "argb"
-      }
+      },
+      "mountInterface": "psu.sfx.v1"
     },
     {
       "id": "pa120-mini",
@@ -783,31 +917,13 @@
       },
       "accentColor": "#1e242d",
       "glbUrl": "/models/PA120.glb",
-      "glbTransform": {
-        "basis": [
-          [
-            0,
-            1,
-            0
-          ],
-          [
-            -1,
-            0,
-            0
-          ],
-          [
-            0,
-            0,
-            1
-          ]
-        ]
-      },
       "wikiTitle": "Thermalright Peerless Assassin 120 MINI",
       "wikiAliases": [
         "Peerless Assassin 120 Mini",
         "PA120 Mini",
         "PA120 Mini Black"
-      ]
+      ],
+      "mountInterface": "cooler.cpu.v1"
     },
     {
       "id": "nh-l9a-am5",
@@ -823,7 +939,8 @@
         "heightMm": 37,
         "coolerStyle": "low-profile"
       },
-      "accentColor": "#1f242c"
+      "accentColor": "#1f242c",
+      "mountInterface": "cooler.cpu.v1"
     },
     {
       "id": "axp90-x47-cu",
@@ -834,25 +951,6 @@
       "modelTier": "glb",
       "socketId": "socket_cooler_cpu",
       "glbUrl": "/models/AXP90-X47.glb",
-      "glbTransform": {
-        "basis": [
-          [
-            0,
-            1,
-            0
-          ],
-          [
-            -1,
-            0,
-            0
-          ],
-          [
-            0,
-            0,
-            1
-          ]
-        ]
-      },
       "specs": {
         "widthMm": 95,
         "lengthMm": 94.5,
@@ -865,7 +963,8 @@
         "AXP90-X47 Full Copper",
         "Thermalright AXP90-X47 Full Copper",
         "AXP90-X47 FULL"
-      ]
+      ],
+      "mountInterface": "cooler.cpu.v1"
     },
     {
       "id": "axp90-x53-black",
@@ -881,7 +980,8 @@
         "heightMm": 53,
         "coolerStyle": "low-profile"
       },
-      "accentColor": "#111827"
+      "accentColor": "#111827",
+      "mountInterface": "cooler.cpu.v1"
     },
     {
       "id": "nh-l12s",
@@ -897,15 +997,16 @@
         "heightMm": 70,
         "coolerStyle": "low-profile"
       },
-      "accentColor": "#a16207"
+      "accentColor": "#a16207",
+      "mountInterface": "cooler.cpu.v1"
     },
     {
       "id": "nh-d12l",
       "category": "cooler",
       "brand": "Noctua",
-      "name": "NH-D12L chromax.black (145mm 테스트)",
-      "subtitle": "높이 145mm · 높이 초과 경고 테스트용",
-      "modelTier": "parametric",
+      "name": "NH-D12L chromax.black",
+      "subtitle": "145mm · 비대칭 듀얼 타워 · NF-A12x25r PWM",
+      "modelTier": "glb",
       "socketId": "socket_cooler_cpu",
       "specs": {
         "widthMm": 125,
@@ -913,66 +1014,31 @@
         "heightMm": 145,
         "coolerStyle": "tower"
       },
-      "accentColor": "#7c5338"
+      "accentColor": "#343438",
+      "glbUrl": "/models/NH-D12L-chromax-black.glb",
+      "wikiTitle": "Noctua NH-D12L chromax.black",
+      "mountInterface": "cooler.cpu.v1"
     },
     {
       "id": "cm-atmos-240",
       "category": "cooler",
       "brand": "Cooler Master",
       "name": "MasterLiquid 240 Atmos Black (AIO) ★",
-      "subtitle": "실물 3D GLB · 240mm 수랭 · 펌프 53mm · SickleFlow ARGB (T1 3.0슬롯 최적화)",
+      "subtitle": "240mm 수랭 · 펌프 53.15mm · 라디에이터 27.2mm · ARGB 팬 2개",
       "modelTier": "glb",
       "socketId": "socket_cooler_cpu",
       "specs": {
-        "widthMm": 85,
+        "widthMm": 84.9,
         "lengthMm": 81,
-        "heightMm": 53,
+        "heightMm": 53.15,
         "radiatorSizeMm": 240,
-        "radiatorThicknessMm": 27,
+        "radiatorThicknessMm": 27.2,
         "tdpW": 250,
         "coolerStyle": "aio"
       },
       "accentColor": "#38bdf8",
-      "glbUrl": "/models/Atmos240-Block-Black.glb",
-      "glbTransform": {
-        "basis": [
-          [
-            0,
-            0,
-            1
-          ],
-          [
-            -1,
-            0,
-            0
-          ],
-          [
-            0,
-            -1,
-            0
-          ]
-        ]
-      },
-      "radiatorGlbUrl": "/models/Atmos240-Rad-Black.glb",
-      "radiatorGlbTransform": {
-        "basis": [
-          [
-            0,
-            0,
-            1
-          ],
-          [
-            0,
-            -1,
-            0
-          ],
-          [
-            1,
-            0,
-            0
-          ]
-        ]
-      },
+      "glbUrl": "/models/Atmos240-Black-Block.glb",
+      "radiatorGlbUrl": "/models/Atmos240-Black-Rad.glb",
       "wikiTitle": "Cooler Master MasterLiquid 240 Atmos",
       "wikiAliases": [
         "MasterLiquid 240 Atmos",
@@ -982,66 +1048,29 @@
         "zone": "pump",
         "hex": "#38bdf8",
         "mode": "argb"
-      }
+      },
+      "mountInterface": "cooler.cpu.v1"
     },
     {
       "id": "cm-atmos-240-white",
       "category": "cooler",
       "brand": "Cooler Master",
       "name": "MasterLiquid 240 Atmos White (AIO) ★",
-      "subtitle": "실물 3D GLB · 240mm 화이트 수랭 · 펌프 53mm · SickleFlow ARGB",
+      "subtitle": "240mm 수랭 · 펌프 53.15mm · 라디에이터 27.2mm · ARGB 팬 2개",
       "modelTier": "glb",
       "socketId": "socket_cooler_cpu",
       "specs": {
-        "widthMm": 85,
+        "widthMm": 84.9,
         "lengthMm": 81,
-        "heightMm": 53,
+        "heightMm": 53.15,
         "radiatorSizeMm": 240,
-        "radiatorThicknessMm": 27,
+        "radiatorThicknessMm": 27.2,
         "tdpW": 250,
         "coolerStyle": "aio"
       },
       "accentColor": "#e2e8f0",
-      "glbUrl": "/models/Atmos240-Block-White.glb",
-      "glbTransform": {
-        "basis": [
-          [
-            0,
-            0,
-            1
-          ],
-          [
-            -1,
-            0,
-            0
-          ],
-          [
-            0,
-            -1,
-            0
-          ]
-        ]
-      },
-      "radiatorGlbUrl": "/models/Atmos240-Rad-White.glb",
-      "radiatorGlbTransform": {
-        "basis": [
-          [
-            0,
-            0,
-            1
-          ],
-          [
-            0,
-            -1,
-            0
-          ],
-          [
-            1,
-            0,
-            0
-          ]
-        ]
-      },
+      "glbUrl": "/models/Atmos240-White-Block.glb",
+      "radiatorGlbUrl": "/models/Atmos240-White-Rad.glb",
       "wikiTitle": "Cooler Master MasterLiquid 240 Atmos White",
       "wikiAliases": [
         "MasterLiquid 240 Atmos White"
@@ -1050,7 +1079,8 @@
         "zone": "pump",
         "hex": "#38bdf8",
         "mode": "argb"
-      }
+      },
+      "mountInterface": "cooler.cpu.v1"
     },
     {
       "id": "phanteks-glacier-240",
@@ -1069,7 +1099,8 @@
         "tdpW": 240,
         "coolerStyle": "aio"
       },
-      "accentColor": "#94a3b8"
+      "accentColor": "#94a3b8",
+      "mountInterface": "cooler.cpu.v1"
     },
     {
       "id": "arctic-lf3-240",
@@ -1088,7 +1119,8 @@
         "tdpW": 280,
         "coolerStyle": "aio"
       },
-      "accentColor": "#60a5fa"
+      "accentColor": "#60a5fa",
+      "mountInterface": "cooler.cpu.v1"
     },
     {
       "id": "ek-nucleus-120",
@@ -1107,7 +1139,8 @@
         "tdpW": 180,
         "coolerStyle": "aio"
       },
-      "accentColor": "#f97316"
+      "accentColor": "#f97316",
+      "mountInterface": "cooler.cpu.v1"
     },
     {
       "id": "nf-a12x25-black",
@@ -1121,7 +1154,8 @@
         "fanSizeMm": 120,
         "heightMm": 25
       },
-      "accentColor": "#1f242c"
+      "accentColor": "#1f242c",
+      "mountInterface": "fan.120.v1"
     },
     {
       "id": "nf-a12x25-brown",
@@ -1137,35 +1171,12 @@
       },
       "accentColor": "#784830",
       "glbUrl": "/models/NF-A12x25.glb",
-      "glbTransform": {
-        "basis": [
-          [
-            1,
-            0,
-            0
-          ],
-          [
-            0,
-            -1,
-            0
-          ],
-          [
-            0,
-            0,
-            -1
-          ]
-        ],
-        "position": [
-          0,
-          -0.0135,
-          0
-        ]
-      },
       "wikiTitle": "Noctua NF-A12x25 PWM",
       "wikiAliases": [
         "NF-A12x25 PWM",
         "NF-A12x25"
-      ]
+      ],
+      "mountInterface": "fan.120.v1"
     },
     {
       "id": "nf-a12x15-slim",
@@ -1179,7 +1190,8 @@
         "fanSizeMm": 120,
         "heightMm": 15
       },
-      "accentColor": "#1f242c"
+      "accentColor": "#1f242c",
+      "mountInterface": "fan.120.v1"
     },
     {
       "id": "phanteks-t30",
@@ -1193,7 +1205,8 @@
         "fanSizeMm": 120,
         "heightMm": 30
       },
-      "accentColor": "#374151"
+      "accentColor": "#374151",
+      "mountInterface": "fan.120.v1"
     },
     {
       "id": "nf-a14x25",
@@ -1207,7 +1220,8 @@
         "fanSizeMm": 140,
         "heightMm": 25
       },
-      "accentColor": "#784830"
+      "accentColor": "#784830",
+      "mountInterface": "fan.120.v1"
     },
     {
       "id": "nf-a9x14-black",
@@ -1221,7 +1235,8 @@
         "fanSizeMm": 92,
         "heightMm": 14
       },
-      "accentColor": "#1f242c"
+      "accentColor": "#1f242c",
+      "mountInterface": "fan.120.v1"
     },
     {
       "id": "dual-nf-a9x25",
@@ -1235,7 +1250,8 @@
         "fanSizeMm": 92,
         "heightMm": 25
       },
-      "accentColor": "#784830"
+      "accentColor": "#784830",
+      "mountInterface": "fan.120.v1"
     }
   ]
 }

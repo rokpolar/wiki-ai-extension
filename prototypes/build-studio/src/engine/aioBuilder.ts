@@ -82,8 +82,7 @@ export function createEpdmSleeveTexture(): THREE.CanvasTexture {
 export function buildAioWaterblock(
   item: HardwareCatalogItem,
   rgbEnabled: boolean,
-  fin: PartFinishOverride | null,
-  caseId: CaseId = 'lp-p8'
+  fin: PartFinishOverride | null
 ): THREE.Group {
   const g = new THREE.Group();
   g.name = `hw_aio_block_${item.id}`;
@@ -153,14 +152,12 @@ export function buildAioWaterblock(
   ring.position.set(-pumpH - 0.0005, 0, 0);
   g.add(ring);
 
-  // Two 90-degree rotary compression fittings oriented toward the radiator bay so tubes never clip RAM:
-  // - LP-P8 (socket identity): local +Y = world +Y (UP toward top radiator), spaced along Z
-  // - FormD T1 (socket RotZ(pi)): local +Y = world -Y (DOWN toward bottom 240mm radiator), spaced along Z
-  // In both cases, exiting along local +Y routes cleanly away from the DIMM slots (+Z)!
+  // Two 90-degree rotary compression fittings oriented toward the radiator bay so tubes never clip RAM.
+  // Authored in the legacy block frame; the caller maps it to the cooler datum (Y = growth away from the IHS).
   const portX = -Math.min(pumpH * 0.6, pumpH - 0.01);
   const portYBase = radius * 0.96;
   const portNames = [AIO_PORT_BLOCK_1, AIO_PORT_BLOCK_2] as const;
-  const zOffsets = caseId === 'formd-t1' ? [-0.011, 0.011] : [-0.011, 0.011];
+  const zOffsets = [-0.011, 0.011];
 
   for (let i = 0; i < 2; i++) {
     const pz = zOffsets[i];
@@ -181,7 +178,7 @@ export function buildAioWaterblock(
 
 /**
  * Elements 2 & 3: Shared 120 / 240 / 280 / 360mm Radiator + Attached Fans
- * mounted in `socket_fan_top_1`.
+ * mounted in `socket_rad_top` (`rad.240.v1`).
  * Exposes `aio_port_rad_1` and `aio_port_rad_2` markers for dynamic braided tube routing.
  */
 export function buildAioRadiatorStack(
@@ -189,22 +186,17 @@ export function buildAioRadiatorStack(
   fanItem: HardwareCatalogItem | null,
   coolerFin: PartFinishOverride | null,
   fanFin: PartFinishOverride | null,
-  caseId: CaseId,
   createFanFn: (sizeMm: number, thicknessMm: number, frameHex: string, bladeHex: string) => THREE.Group
 ): THREE.Group {
   const root = new THREE.Group();
   root.name = `hw_aio_rad_${cooler.id}`;
 
-  const rawRadSize = cooler.specs.radiatorSizeMm ?? (caseId === 'formd-t1' ? 240 : 120);
+  const rawRadSize = cooler.specs.radiatorSizeMm ?? 120;
   const radSize = rawRadSize >= 360 ? 360 : rawRadSize >= 280 ? 280 : rawRadSize >= 240 ? 240 : rawRadSize === 140 ? 140 : 120;
   const fanCount = radSize >= 360 ? 3 : radSize >= 240 ? 2 : 1;
   const fanSizeMm = radSize === 280 || radSize === 140 ? 140 : 120;
   const radThkM = Math.max(0.018, Math.min(0.045, (cooler.specs.radiatorThicknessMm ?? 27) * 0.001));
-  const fanThkMm = fanItem
-    ? fanItem.specs.fanThicknessMm ?? fanItem.specs.heightMm ?? 25
-    : caseId === 'formd-t1'
-      ? 15
-      : 25;
+  const fanThkMm = fanItem ? fanItem.specs.fanThicknessMm ?? fanItem.specs.heightMm ?? 25 : 25;
   const fanThkM = fanThkMm * 0.001;
 
   const widthM = fanSizeMm * 0.001;
@@ -223,14 +215,9 @@ export function buildAioRadiatorStack(
   const louverMat = stdMat('#202630', 0.72, 0.45);
   const fittingMat = stdMat('#2b313c', 0.85, 0.25);
 
-  const isT1 = caseId === 'formd-t1';
-  // Positioning inside socket_fan_top_1:
-  // - FormD T1: socket is at Y=36mm above bottom floor (inner floor ~6mm, mobo bottom ~45.5mm).
-  //   Place radiator core on top (local Y = +0.008m downward by radThkM) so ports face +Y into chassis,
-  //   and mount fans directly beneath the radiator facing the bottom mesh.
-  // - LP-P8: socket is at Y=254mm top rail. Place radiator directly below rail (local Y = 0 downward),
-  //   and mount fan directly beneath radiator, ports facing -Y toward CPU/PSU cavity.
-  const radTopY = isT1 ? 0.008 : 0.0;
+  // Authoring frame: radiator core directly below the mount face (Y = 0), fans beneath the core and ports
+  // pointing away from the mount face. `socket_rad_top` (`rad.240.v1`) maps this to the datum (+Y into the case).
+  const radTopY = 0;
   const radCenterY = radTopY - radThkM / 2;
   const fanCenterY = radTopY - radThkM - fanThkM / 2;
   const zOffset = (frontTankM - rearTankM) / 2;
@@ -253,11 +240,9 @@ export function buildAioRadiatorStack(
   addBox(root, widthM, radThkM, frontTankM, 0, radCenterY, frontTankZ, tankMat);
 
   // Two radiator compression fittings on front tank (+Z) facing into the chassis
-  // T1: ports point +Y (up into PSU/mobo cavity) offset toward +X (mobo chamber side!)
-  // LP-P8: ports point -Y (down into interior) centered
-  const portDirY = isT1 ? 1 : -1;
-  const portBaseY = isT1 ? radTopY : radTopY - radThkM;
-  const portXs = isT1 ? [0.012, 0.036] : [-0.016, 0.016];
+  const portDirY = -1;
+  const portBaseY = radTopY - radThkM;
+  const portXs = [-0.016, 0.016];
   const radPortNames = [AIO_PORT_RAD_1, AIO_PORT_RAD_2] as const;
 
   for (let i = 0; i < 2; i++) {

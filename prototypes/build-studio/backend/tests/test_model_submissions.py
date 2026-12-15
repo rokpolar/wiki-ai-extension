@@ -548,11 +548,28 @@ def test_approved_submission_publishes_preview_for_wiki_turntable(settings):
         )
         assert res.status_code == 201, res.text
         sub_id = res.json()["id"]
-        approved = c.post(
-            f"{API}/submissions/{sub_id}/approve",
-            headers={"X-Studio-Admin-Token": settings.STUDIO_ADMIN_TOKEN},
-        )
-        assert approved.status_code == 200
+        with TestClient(create_app(settings)) as reader:
+            index_url = API + "/available-models"
+            title_key = "nvidiacustompreviewcard"
+            before = reader.get(index_url).json()
+            assert title_key not in before["byWikiTitle"]
+            approved = c.post(
+                f"{API}/submissions/{sub_id}/approve",
+                headers={"X-Studio-Admin-Token": settings.STUDIO_ADMIN_TOKEN},
+            )
+            assert approved.status_code == 200
+            after = reader.get(index_url).json()
+            assert after["count"] == before["count"] + 1
+            model = after["byWikiTitle"][title_key]
+            assert model in after["models"]
+            assert model["source"] == "community"
+            assert model["wikiTitle"] == "NVIDIA Custom Preview Card"
+            assert model["mountInterface"] == "pcie.x16.v1"
+            assert model["previewUrl"] == approved.json()["publishedPreviewUrl"]
+            assert model["glbUrl"] == approved.json()["publishedGlbUrl"]
+            assert model["dimensionsMm"] == pytest.approx([137, 304, 40])
+            resolved = reader.get(API + "/resolve-parts", params={"titles": "nvidiacustompreviewcard"})
+            assert resolved.json()["resolved"][title_key]["id"] == model["id"]
         lookup = c.get(API + "/asset-by-page", params={"title": "NVIDIA Custom Preview Card"})
         assert lookup.status_code == 200
         data = lookup.json()
@@ -563,6 +580,35 @@ def test_approved_submission_publishes_preview_for_wiki_turntable(settings):
         assert img.status_code == 200
         assert img.headers["content-type"] == "image/webp"
         assert img.content == webp_bytes
+
+
+def test_available_models_includes_new_community_chassis(settings):
+    with media_client(settings, set()) as c:
+        sub = upload(c, "New Community Chassis", "case")
+        assert sub.status_code == 201, sub.text
+        approved = c.post(
+            f"{QUEUE}/{sub.json()['id']}/approve",
+            headers=ADMIN,
+        )
+        assert approved.status_code == 200, approved.text
+        data = c.get(API + "/available-models").json()
+        model = data["byWikiTitle"]["newcommunitychassis"]
+        assert (model["id"], model["kind"], model["source"]) == ("new-community-chassis", "case", "community")
+        assert model["dimensionsMm"] == pytest.approx([170, 330, 262])
+        assert model["glbUrl"] == approved.json()["publishedGlbUrl"]
+        assert c.get(API + "/asset-by-page", params={"title": "New Community Chassis"}).json()["id"] == model["id"]
+
+
+def test_available_models_uses_psu_mate_interface(settings):
+    doc = scene("psu")
+    doc["nodes"][1]["extras"]["mountInterface"] = "psu.atx.v1"
+    with media_client(settings, set()) as c:
+        sub = upload(c, "New ATX PSU", "psu", data=pack(doc))
+        assert sub.status_code == 201, sub.text
+        approved = c.post(f"{QUEUE}/{sub.json()['id']}/approve", headers=ADMIN)
+        assert approved.status_code == 200, approved.text
+        data = c.get(API + "/available-models").json()
+        assert data["byWikiTitle"]["newatxpsu"]["mountInterface"] == "psu.atx.v1"
 
 
 def test_r2_publish_and_direct_registration(settings, monkeypatch, tmp_path):
@@ -601,6 +647,10 @@ def test_r2_publish_and_direct_registration(settings, monkeypatch, tmp_path):
         (job_dir / "model.glb").write_bytes(pack(scene()))
         reg = c.post(f"{API}/render/{job['job_id']}/register", headers=ADMIN, json={"publish": True})
         assert reg.status_code == 200 and reg.json()["status"] == "approved"
+        model = c.get(API + "/available-models").json()["byWikiTitle"]["nvidiageforcertx5090foundersedition"]
+        assert model["id"] == "rtx-5090-fe"
+        assert model["source"] == "community"
+        assert model["glbUrl"] == reg.json()["publishedGlbUrl"]
 
 
 @pytest.mark.parametrize("outcome", ["smaller", "equal", "oversized", "failed", "invalid", "lost_metadata"])

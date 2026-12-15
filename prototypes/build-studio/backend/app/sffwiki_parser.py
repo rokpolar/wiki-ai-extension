@@ -109,7 +109,7 @@ def _fields(rec: dict) -> dict:
 
 
 def _title(rec: dict) -> str:
-    for key in ("title", "name", "page", "제목", "이름"):
+    for key in ("page_title", "wikiTitle", "title", "name", "page", "제목", "이름"):
         if isinstance(rec.get(key), str) and rec[key].strip():
             return rec[key].strip()
     return ""
@@ -135,7 +135,7 @@ def _normalize_psu_ff(raw: str) -> str:
     if "SFX-L" in up or "SFXL" in up:
         return "SFX-L"
     if "FLEX" in up:
-        return "Flex-ATX"
+        return "Flex ATX"
     if "SFX" in up:
         return "SFX"
     if "TFX" in up:
@@ -207,9 +207,11 @@ def parse_sffwiki_group_payload(template: str, payload: Any) -> list[dict]:
             "wikiUrl": _sanitize_wiki_url(rec.get("url") or rec.get("wikiUrl")),
         }
         if template == "Case":
-            dims = _nums(f.get("사이즈"))
-            if len(dims) >= 3:
-                item["dimensionsMm"] = dims[:3]
+            dims = [_num_val(num_map, f"사이즈.{axis}") for axis in "WDH"]
+            if any(dim is None for dim in dims):
+                dims = _nums(f.get("사이즈"))[:3]
+            if len(dims) == 3:
+                item["dimensionsMm"] = dims
             if (v := _first(f.get("부피"))) is not None:
                 item["volumeL"] = v
             if (v := _first(f.get("CPU 높이"))) is not None:
@@ -306,6 +308,9 @@ def parse_sffwiki_group_payload(template: str, payload: Any) -> list[dict]:
             ff = str(f.get("폼팩터") or "")
             if ff:
                 specs["formFactor"] = _normalize_psu_ff(ff)
+            for spec, axis in (("widthMm", "W"), ("heightMm", "H")):
+                if (value := _num_val(num_map, f"크기.{axis}")) is not None:
+                    specs[spec] = value
             depth = _num_val(num_map, "크기.D")
             if depth is not None:
                 specs["lengthMm"] = depth

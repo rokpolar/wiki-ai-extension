@@ -17,10 +17,10 @@ from .submissions import SubmissionStore
 from .wiki_verifier import WikiPageVerifier
 from . import compatibility
 from .config import StudioSettings, get_settings
-from .models import (AssetLookupResponse, BuildLikeResponse,
+from .models import (AssetLookupResponse, AvailableModelsResponse, BuildLikeResponse,
                      BuildListResponse, CaseAppearanceProfile, CaseId,
                      CatalogResponse, CompatibilityRequest,
-                     CompatibilityResponse, GallerySort, SavedBuildPayload,
+                     CompatibilityResponse, GallerySort, ResolvePartsResponse, SavedBuildPayload,
                      SavedBuildRecord)
 from .sffwiki_adapter import SffwikiAdapter
 from .storage import (BuildStore, InvalidBuildId, RateLimiter, RedisBuildStore,
@@ -156,7 +156,7 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
     @app.get("/api/studio/catalog", response_model=CatalogResponse)
     def catalog(caseId: Optional[str] = None, category: Optional[str] = None,
                 q: Optional[str] = Query(None, max_length=100)) -> CatalogResponse:
-        cat = adapter.get_catalog()
+        cat = adapter.get_catalog(include_unregistered_cases=bool(caseId))
         cases, parts = cat.cases, cat.parts
         if caseId:
             cases = [c for c in cases if c.id == caseId]
@@ -170,6 +170,16 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
             parts = [p for p in parts
                      if needle in f"{p.id} {p.brand} {p.name} {p.subtitle}".lower()]
         return CatalogResponse(source=cat.source, cases=cases, parts=parts)
+
+    @app.get("/api/studio/available-models", response_model=AvailableModelsResponse)
+    def available_models(response: Response) -> AvailableModelsResponse:
+        response.headers["Cache-Control"] = "no-cache"
+        return adapter.available_models()
+
+    @app.get("/api/studio/resolve-parts", response_model=ResolvePartsResponse)
+    def resolve_parts(response: Response, titles: str = Query(..., min_length=1, max_length=2000)) -> ResolvePartsResponse:
+        response.headers["Cache-Control"] = "no-cache"
+        return adapter.resolve_parts([title.strip() for title in titles.split(",") if title.strip()])
 
     @app.get("/api/studio/asset-by-page", response_model=AssetLookupResponse)
     def asset_by_page(response: Response, title: str = Query(..., min_length=1, max_length=160)) -> AssetLookupResponse:

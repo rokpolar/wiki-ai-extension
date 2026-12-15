@@ -8,12 +8,13 @@ the last good live catalog.
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 import json
 import logging
 from pathlib import Path
 import threading
 import time
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Optional, get_args
 from urllib.parse import quote
 
 import httpx
@@ -22,10 +23,17 @@ from .case_appearance import AppearanceInput, CaseAppearanceExtractor
 from .submissions import PUBLIC_PREFIX, SubmissionStore
 from .config import SEED_PATH, StudioSettings
 from .models import (
+    PSU_INTERFACE_BY_FORM_FACTOR,
     AssetLookupResponse,
+    AvailableModel,
+    AvailableModelsResponse,
+    CaseId,
     CaseSpec,
     CatalogResponse,
     HardwarePartSpec,
+    ResolvedProduct,
+    ResolvePartsResponse,
+    derive_mount_interface,
 )
 
 # Keep the adapter's existing import surface while the implementation lives in these modules.
@@ -99,39 +107,77 @@ class SffwikiAdapter:
         approved = self.submission_store.list_approved_submissions()
         if not approved:
             return catalog
-        catalog = catalog.model_copy(deep=True)
+        catalog = catalog.model_copy(update={"cases": list(catalog.cases), "parts": list(catalog.parts)})
         for sub in approved:
+            if not sub.publishedGlbUrl:
+                continue
             category = "cooler" if sub.category == "aio" else sub.category
             records = catalog.cases if category == "case" else catalog.parts
             key = _norm(sub.wikiTitle)
-            candidates = sorted(records, key=lambda item: item.id != sub.partId)
-            match = next((item for item in candidates
-                          if getattr(item, "category", "case") == category
-                          and ((sub.partId and item.id == sub.partId)
-                               or item.wikiTitle == sub.wikiTitle
-                               or (key and key == _norm(item.wikiTitle or "")))), None)
-            if match:
-                if match.wikiTitle and key != _norm(match.wikiTitle) and sub.wikiTitle not in match.wikiAliases:
-                    match.wikiAliases.append(sub.wikiTitle)
-                match.glbUrl = sub.publishedGlbUrl
-                match.previewUrl = sub.publishedPreviewUrl
-                match.wikiTitle = match.wikiTitle or sub.wikiTitle
-                match.wikiUrl = match.wikiUrl or sub.wikiUrl
-                if isinstance(match, HardwarePartSpec):
-                    match.modelTier = "glb"
-                    if sub.category == "aio":
-                        match.specs.coolerStyle = "aio"
-            elif category != "case":
-                part_id = sub.partId or slugify(sub.wikiTitle) or sub.id
-                if any(p.id == part_id for p in catalog.parts):
+            match = next((item for item in records if item.id == sub.partId
+                          and getattr(item, "category", "case") == category), None)
+            if match is None:
+                match = self._title_index(
+                    item for item in records if getattr(item, "category", "case") == category
+                ).get(key)
+            if match is None:
+                live = catalog._live_products.get((category, key), {})
+                part_id = sub.partId or slugify(sub.wikiTitle) or key or sub.id
+                if any(item.id == part_id for item in (*catalog.cases, *catalog.parts)):
                     part_id += "-" + sub.id
-                catalog.parts.append(HardwarePartSpec(
-                    id=part_id, category=category, socketId=SOCKETS[category],
-                    name=sub.wikiTitle, brand=sub.wikiTitle.split()[0], subtitle="SFFWiki Community",
-                    source="community", modelTier="glb", glbUrl=sub.publishedGlbUrl,
-                    wikiTitle=sub.wikiTitle, wikiUrl=sub.wikiUrl, previewUrl=sub.publishedPreviewUrl,
-                    specs={"coolerStyle": "aio"} if sub.category == "aio" else {},
-                ))
+                common = dict(
+                    id=part_id, name=sub.wikiTitle, brand=live.get("brand") or sub.wikiTitle.split()[0],
+                    subtitle="SFFWiki Community", wikiTitle=sub.wikiTitle, wikiUrl=sub.wikiUrl,
+                )
+                if category == "case":
+                    x, y, z = sub.validation.metrics.dimensionsMm
+                    match = CaseSpec(
+                        **common, layout="direct", dimensionsMm=live.get("dimensionsMm") or [x, z, y],
+                        volumeL=live.get("volumeL", x * y * z / 1_000_000),
+                        maxGpuLengthMm=live.get("maxGpuLengthMm", 0),
+                        maxGpuSlots=live.get("maxGpuSlots", 0),
+                        maxCoolerHeightMm=live.get("maxCoolerHeightMm", 0),
+                        supportedPsuFormFactors=[], supportedCategories=[], defaultFinish="default",
+                        defaultSelection={},
+                    )
+                    catalog.cases.append(match)
+                else:
+                    match = HardwarePartSpec(
+                        **common, category=category, socketId=SOCKETS[category],
+                        source="community", modelTier="glb", glbUrl=sub.publishedGlbUrl,
+                        specs=live.get("specs", {}),
+                    )
+                    catalog.parts.append(match)
+            else:
+                index = records.index(match)
+                match = match.model_copy(deep=True)
+                records[index] = match
+
+            if match.wikiTitle and key != _norm(match.wikiTitle) and sub.wikiTitle not in match.wikiAliases:
+                match.wikiAliases.append(sub.wikiTitle)
+            match.glbUrl = sub.publishedGlbUrl
+            match.previewUrl = sub.publishedPreviewUrl
+            match.wikiTitle = match.wikiTitle or sub.wikiTitle
+            match.wikiUrl = match.wikiUrl or sub.wikiUrl
+            match.mountInterface = sub.validation.mount_interface or match.mountInterface
+            match._community_asset = True
+            if isinstance(match, HardwarePartSpec):
+                match.modelTier = "glb"
+                if category == "psu":
+                    form_factor = match.specs.formFactor
+                    if not form_factor or derive_mount_interface(category, form_factor) != match.mountInterface:
+                        match.specs.formFactor = next(
+                            (factor for factor, interface in PSU_INTERFACE_BY_FORM_FACTOR.items()
+                             if interface == match.mountInterface), form_factor,
+                        )
+                if sub.category == "aio":
+                    match.specs.coolerStyle = "aio"
+                # Use measured GLB bounds for axes absent from the product specs.
+                x, y, z = sub.validation.metrics.dimensionsMm
+                fields = ("widthMm", "lengthMm", "heightMm")
+                for field, known, measured in zip(fields, match.specs.dimensions_wdh(), (x, z, y)):
+                    if known is None and measured > 0:
+                        setattr(match.specs, field, measured)
         return catalog
 
     def _asset_root_dirs(self) -> list[Path]:
@@ -235,11 +281,12 @@ class SffwikiAdapter:
         seed = load_seed()
         pending: set[AppearanceInput] = set()
         source, cases, parts, ok = "seed", seed["cases"], seed["parts"], True
+        live_parts, live_cases = [], []
         if self._settings.SFFWIKI_FILTER_API_URL:
             live_parts, live_cases, succeeded = self._fetch_live()
             if succeeded == 0 and not live_cases:
                 if self._last_good_live is not None:
-                    return self._overlay(self._last_good_live), False, pending
+                    return self._last_good_live, False, pending
                 ok = False
             else:
                 cases, cases_changed = merge_live_cases(seed, live_cases, self._extractor, pending.add)
@@ -251,9 +298,13 @@ class SffwikiAdapter:
             cases=[CaseSpec.model_validate(c) for c in cases],
             parts=[HardwarePartSpec.model_validate(p) for p in parts],
         )
+        resp._live_products = {
+            (record.get("category", "case"), _norm(record["title"])): record
+            for record in [*live_cases, *live_parts]
+        }
         if ok and source == "sffwiki+seed":
             self._last_good_live = resp
-        return self._overlay(resp), ok, pending
+        return resp, ok, pending
 
     def _warm_appearances(self, pending: set[AppearanceInput]) -> None:
         enriched = False
@@ -271,15 +322,68 @@ class SffwikiAdapter:
                     self._cache = None
                 self._warming_appearances = False
 
+    @staticmethod
+    def _title_index(items):
+        items = list(items)
+        by_title = {_norm(item.wikiTitle): item for item in reversed(items)
+                    if item.wikiTitle and _norm(item.wikiTitle)}
+        for item in items:
+            for alias in item.wikiAliases:
+                if key := _norm(alias):
+                    by_title.setdefault(key, item)
+        return by_title
+
+    @staticmethod
+    def _product_fields(item) -> dict:
+        case = isinstance(item, CaseSpec)
+        return dict(id=item.id, kind="case" if case else "part",
+                    category="case" if case else item.category, wikiTitle=item.wikiTitle)
+
+    def available_models(self) -> AvailableModelsResponse:
+        catalog = self.get_catalog(include_unregistered_cases=True)
+        items = [item for item in [*catalog.cases, *catalog.parts] if item.glbUrl]
+        models = {}
+        for item in items:
+            preview_url = item.previewUrl or self._resolve_asset_meta(item.glbUrl)[1]
+            model = AvailableModel(
+                **self._product_fields(item), name=item.name, normalizedTitle=_norm(item.wikiTitle),
+                mountInterface=item.mountInterface, glbUrl=item.glbUrl, previewUrl=preview_url,
+                dimensionsMm=(item.dimensionsMm if isinstance(item, CaseSpec) else item.specs.dimensions_wdh()),
+                source="community" if item._community_asset else "seed",
+            )
+            models[(model.kind, model.id)] = model
+        return AvailableModelsResponse(
+            updatedAt=datetime.now(timezone.utc).isoformat(),
+            count=len(models), models=list(models.values()),
+            byWikiTitle={
+                title: models[(("case" if isinstance(item, CaseSpec) else "part"), item.id)]
+                for title, item in self._title_index(items).items()
+            },
+        )
+
+    def resolve_parts(self, titles: list[str]) -> ResolvePartsResponse:
+        catalog = self.get_catalog(include_unregistered_cases=True)
+        by_title = self._title_index([*catalog.cases, *catalog.parts])
+        resolved, unresolved = {}, []
+        for title in titles:
+            item = by_title.get(_norm(title))
+            if item is not None:
+                resolved[title] = ResolvedProduct(**self._product_fields(item))
+            else:
+                unresolved.append(title)
+        return ResolvePartsResponse(resolved=resolved, unresolved=unresolved)
+
     def lookup_asset_by_page(self, title: str) -> AssetLookupResponse:
         """Look up a real 3D GLB case or part by SFFWiki page title or alias."""
         needle = _norm(title)
         if not needle:
             return AssetLookupResponse(found=False)
-        cat = self.get_catalog()
+        cat = self.get_catalog(include_unregistered_cases=True)
+        items = [item for item in [*cat.cases, *cat.parts] if item.glbUrl]
+        match = self._title_index(items).get(needle)
         for c in cat.cases:
             candidates = [c.id, c.name, c.wikiTitle or "", *c.wikiAliases]
-            if any(_norm(cand) == needle for cand in candidates if cand):
+            if c.glbUrl and (match is c or (match is None and needle in map(_norm, candidates))):
                 page_title = c.wikiTitle or c.name
                 file_size, preview_url = self._resolve_asset_meta(c.glbUrl)
                 return AssetLookupResponse(
@@ -297,14 +401,17 @@ class SffwikiAdapter:
                     dimensionsMm=c.dimensionsMm,
                     finishes=c.finishes,
                     fixedParts=c.fixedParts,
-                    embedUrl=f"/build-studio/?embed=case&case={quote(c.id)}",
+                    embedUrl=(
+                        f"/build-studio/?embed=case&case={quote(c.id)}" if c.id in get_args(CaseId)
+                        else f"/build-studio/?embed=case&title={quote(page_title)}"
+                    ),
                     studioUrl=f"/build-studio/?case={quote(c.id)}",
                 )
         for p in cat.parts:
             if p.modelTier != "glb" or not p.glbUrl:
                 continue
             candidates = [p.id, p.name.replace("★", ""), p.wikiTitle or "", *p.wikiAliases]
-            if any(_norm(cand) == needle for cand in candidates if cand):
+            if match is p or (match is None and needle in map(_norm, candidates)):
                 page_title = p.wikiTitle or p.name.replace("★", "").strip()
                 dims: Optional[list[float]] = None
                 if p.specs.lengthMm or p.specs.widthMm or p.specs.heightMm:
@@ -341,7 +448,16 @@ class SffwikiAdapter:
             parts=[HardwarePartSpec.model_validate(p) for p in seed["parts"]],
         )
 
-    def get_catalog(self) -> CatalogResponse:
+    def get_catalog(self, *, include_unregistered_cases: bool = False) -> CatalogResponse:
+        # Read approvals independently of the live catalog TTL, including across workers.
+        base = self._get_base_catalog()
+        catalog = self._overlay(base)
+        if not include_unregistered_cases and len(catalog.cases) > len(base.cases):
+            # Assembly profiles are registered separately from standalone chassis models.
+            return catalog.model_copy(update={"cases": catalog.cases[:len(base.cases)]})
+        return catalog
+
+    def _get_base_catalog(self) -> CatalogResponse:
         now = self._clock()
         with self._lock:
             if self._cache and self._cache[0] > now:
@@ -358,7 +474,7 @@ class SffwikiAdapter:
                 self._last_catalog = resp
             except Exception as exc:
                 log.exception("Catalog build failed; serving fallback catalog: %s", exc)
-                resp = self._overlay(self._last_catalog or self._seed_catalog())
+                resp = self._last_catalog or self._seed_catalog()
                 ok = False
             ttl = self._settings.SFFWIKI_CACHE_TTL_SEC if ok else self.FAILURE_TTL_SEC
             with self._lock:

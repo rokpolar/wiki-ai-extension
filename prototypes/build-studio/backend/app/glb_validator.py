@@ -312,7 +312,13 @@ def _validate(data, category, target_dims, max_bytes, file_name):
     budget = rule["budgets"]
     doc = _document(data, min(max_bytes, budget["maxUploadBytes"]))
     scene, positions, extras, worlds = _scene(doc)
-    m = GlbValidationMetrics(fileName=file_name, fileBytes=len(data), **scene, **_materials(doc))
+    mate = extras.get(MATE)
+    interface = mate.get("mountInterface") if isinstance(mate, dict) else None
+    accepted = rule.get("mountInterfaces") or [rule["mountInterface"]]
+    m = GlbValidationMetrics(
+        fileName=file_name, fileBytes=len(data), **scene, **_materials(doc),
+        mountInterface=interface if interface in accepted else None,
+    )
     checks = []
 
     def add(key, label, severity, detail):

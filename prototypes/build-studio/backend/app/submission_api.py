@@ -17,6 +17,7 @@ from .models import (
     GlbValidationMetrics,
     GlbValidationResult,
     ModelSubmission,
+    PartSpecs,
     SubmissionListResponse,
     SubmissionReview,
     SubmissionStatus,
@@ -32,11 +33,7 @@ from .wiki_verifier import build_wiki_page_url
 def _dimensions(specs):
     if specs.get("dimensionsMm"):
         return specs["dimensionsMm"]
-    if specs.get("fanSizeMm"):
-        return [specs["fanSizeMm"]] * 2 + [
-            v for v in [specs.get("fanThicknessMm") or specs.get("heightMm")] if v
-        ]
-    return [specs[k] for k in ("widthMm", "heightMm", "lengthMm") if specs.get(k)]
+    return [value for value in PartSpecs.model_validate(specs).dimensions_wdh() if value]
 
 
 _MEDIA_BY_EXT = {
@@ -182,7 +179,6 @@ def studio_router(settings, adapter, store, verifier):
             )
             if publish:
                 record = store.approve_submission(record.id, "Studio direct publish")
-                adapter.invalidate_cache()
             return record
         except SubmissionConflict as exc:
             raise HTTPException(409, str(exc)) from exc
@@ -283,7 +279,6 @@ def studio_router(settings, adapter, store, verifier):
             )
             if autoApprove:
                 record = store.approve_submission(record.id, f"Direct publish ({author or 'admin'})")
-                adapter.invalidate_cache()
             return record
         except SubmissionConflict as exc:
             raise HTTPException(409, str(exc)) from exc
@@ -368,7 +363,6 @@ def studio_router(settings, adapter, store, verifier):
                 if verifier.api:
                     require_page(record.wikiTitle, record.category)
                 result = store.approve_submission(submission_id, note)
-                adapter.invalidate_cache()
                 return result
             return store.reject_submission(submission_id, note)
         except SubmissionConflict as exc:

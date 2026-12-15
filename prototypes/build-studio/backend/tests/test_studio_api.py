@@ -444,7 +444,8 @@ def test_parse_live_v3_num_fields_and_filters():
     gpu_payload = {
         "items": [
             {
-                "title": "AMD Radeon PRO W6800",
+                "title": "AMD Radeon PRO W6800 (Reference)",
+                "page_title": "AMD Radeon PRO W6800",
                 "url": "https://sffwiki.org/index.php?title=AMD_Radeon_PRO_W6800",
                 "display": {"제조사": "AMD", "크기": "길이 267 mm, 2슬롯", "TDP": "250 W", "권장 파워": "650 W"},
                 "num": {"크기.length": 267.0, "@slot_width": 2.0, "TDP": 250, "권장 파워": 650},
@@ -453,6 +454,7 @@ def test_parse_live_v3_num_fields_and_filters():
     }
     parsed_gpu = parse_sffwiki_group_payload("GPU", gpu_payload)[0]
     assert parsed_gpu["brand"] == "AMD"
+    assert parsed_gpu["title"] == "AMD Radeon PRO W6800"
     assert parsed_gpu["specs"] == {"lengthMm": 267.0, "slots": 2.0, "tdpW": 250.0, "recommendedPsuW": 650.0}
 
     psu_payload = {
@@ -465,7 +467,9 @@ def test_parse_live_v3_num_fields_and_filters():
         ]
     }
     parsed_psu = parse_sffwiki_group_payload("PSU", psu_payload)[0]
-    assert parsed_psu["specs"] == {"wattage": 1000.0, "formFactor": "SFX", "lengthMm": 100.0}
+    assert parsed_psu["specs"] == {
+        "wattage": 1000.0, "formFactor": "SFX", "lengthMm": 100.0, "widthMm": 125.0, "heightMm": 63.5,
+    }
 
     cooler_payload = {
         "items": [
@@ -1171,3 +1175,46 @@ def test_public_studio_response_field_names(client):
             "schemaVersion", "title", "author", "note", "thumbnail", "caseId", "spineSlotMode",
             "selection", "partFinishes", "studioConfig", "airflow", "cameraPose",
         }
+
+
+def test_available_models_lists_seed_glbs_and_wiki_aliases(client):
+    from app.sffwiki_adapter import load_seed
+
+    seed = load_seed()
+    expected = {item["id"]: item for item in [*seed["cases"], *seed["parts"]] if item.get("glbUrl")}
+    response = client.get("/api/studio/available-models")
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-cache"
+    data = response.json()
+    assert data["updatedAt"]
+    assert data["count"] == len(data["models"]) == len(expected)
+    assert {model["id"] for model in data["models"]} == set(expected)
+    for model in data["models"]:
+        item = expected[model["id"]]
+        assert model["source"] == "seed"
+        assert model["glbUrl"] == item["glbUrl"]
+        assert model["wikiTitle"] == item["wikiTitle"]
+        assert model["mountInterface"] == item["mountInterface"]
+        assert data["byWikiTitle"][model["normalizedTitle"]] == model
+    assert data["byWikiTitle"]["formdt1"]["id"] == "formd-t1"
+    assert data["byWikiTitle"]["corsairsf10002024"]["dimensionsMm"] == [125, 100, 63.5]
+
+
+def test_resolve_parts_matches_case_part_aliases_and_reports_misses(client):
+    case_title = "fOrMdT1 v 2.1"
+    part_title = "NvidiaGeForce RTX5090 FoundersEdition"
+    response = client.get(
+        "/api/studio/resolve-parts",
+        params={"titles": f"{case_title}, {part_title}, FormD T1, Missing Product"},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["resolved"][case_title] == {
+        "id": "formd-t1", "kind": "case", "category": "case", "wikiTitle": "FormD T1 V2.1",
+    }
+    assert data["resolved"]["FormD T1"] == data["resolved"][case_title]
+    assert data["resolved"][part_title] == {
+        "id": "rtx-5090-fe", "kind": "part", "category": "gpu",
+        "wikiTitle": "NVIDIA GeForce RTX 5090 Founders Edition",
+    }
+    assert data["unresolved"] == ["Missing Product"]

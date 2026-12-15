@@ -27,6 +27,18 @@ def _should_include_live_part(rec: dict[str, Any]) -> bool:
     return True
 
 
+def _link_title(record: dict, title: str) -> bool:
+    if not record.get("wikiTitle"):
+        record["wikiTitle"] = title
+        return True
+    aliases = record.setdefault("wikiAliases", [])
+    known = {_norm(value) for value in [record["wikiTitle"], *aliases]}
+    if _norm(title) not in known:
+        aliases.append(title)
+        return True
+    return False
+
+
 def merge_live_cases(
     seed: dict,
     live_cases: list[dict],
@@ -59,8 +71,7 @@ def merge_live_cases(
         if rec.get("wikiUrl") and not match.get("wikiUrl"):
             match["wikiUrl"] = rec["wikiUrl"]
             changed = True
-        if not match.get("wikiTitle"):
-            match["wikiTitle"] = title
+        if _link_title(match, title):
             changed = True
 
         color_text = rec.get("colorText") or ""
@@ -118,7 +129,7 @@ def merge_live_parts(seed: dict, live: list[dict]) -> tuple[list[dict], bool]:
         title = rec["title"]
         match = by_key.get(slugify(title)) or by_key.get(_norm(title))
         specs = {k: v for k, v in rec["specs"].items() if v is not None}
-        if match is not None:
+        if match is not None and match["category"] == rec["category"]:
             for k, v in specs.items():
                 if match["specs"].get(k) is None:
                     match["specs"][k] = v
@@ -126,8 +137,7 @@ def merge_live_parts(seed: dict, live: list[dict]) -> tuple[list[dict], bool]:
             if rec.get("wikiUrl") and not match.get("wikiUrl"):
                 match["wikiUrl"] = rec["wikiUrl"]
                 changed = True
-            if not match.get("wikiTitle"):
-                match["wikiTitle"] = title
+            if _link_title(match, title):
                 changed = True
             continue
         if not _should_include_live_part(rec):

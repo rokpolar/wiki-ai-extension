@@ -6,7 +6,7 @@ import math
 import re
 from typing import Any, Literal, Optional
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, FiniteFloat, field_validator, model_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, FiniteFloat, PrivateAttr, field_validator, model_validator
 
 CaseId = Literal["lp-p8", "formd-t1", "ncase-m2-round"]
 SpineSlotMode = Literal[2.0, 2.25, 2.5, 2.75, 3.0, 3.25]
@@ -61,6 +61,7 @@ class CaseAppearanceProfile(BaseModel):
 
 
 class WikiLinkedModel(BaseModel):
+    _community_asset: bool = PrivateAttr(default=False)
     previewUrl: Optional[str] = None
     wikiTitle: Optional[str] = None
     wikiUrl: Optional[str] = None
@@ -122,6 +123,13 @@ class PartSpecs(BaseModel):
     recommendedPsuW: Optional[float] = None
     formFactor: Optional[str] = None
     coolerStyle: Optional[str] = None
+
+    def dimensions_wdh(self) -> list[float | None]:
+        return [
+            self.widthMm or self.fanSizeMm,
+            self.lengthMm or self.fanSizeMm,
+            self.heightMm or self.fanThicknessMm,
+        ]
 
 
 PSU_INTERFACE_BY_FORM_FACTOR = {
@@ -185,9 +193,39 @@ class AssetLookupResponse(BaseModel):
 
 
 class CatalogResponse(BaseModel):
+    _live_products: dict[tuple[str, str], dict] = PrivateAttr(default_factory=dict)
     source: Literal["seed", "sffwiki+seed"]
     cases: list[CaseSpec]
     parts: list[HardwarePartSpec]
+
+
+class ResolvedProduct(BaseModel):
+    id: str
+    kind: Literal["case", "part"]
+    category: Literal["case"] | PartCategory
+    wikiTitle: str
+
+
+class AvailableModel(ResolvedProduct):
+    name: str
+    normalizedTitle: str
+    mountInterface: str
+    glbUrl: str
+    previewUrl: str | None
+    dimensionsMm: list[float | None]
+    source: Literal["seed", "community"]
+
+
+class AvailableModelsResponse(BaseModel):
+    updatedAt: str
+    count: int
+    models: list[AvailableModel]
+    byWikiTitle: dict[str, AvailableModel]
+
+
+class ResolvePartsResponse(BaseModel):
+    resolved: dict[str, ResolvedProduct]
+    unresolved: list[str]
 
 
 class CompatibilityRequest(BaseModel):
@@ -378,6 +416,7 @@ class GlbValidationMetrics(BaseModel):
     bboxMinMm: Vector
     bboxMaxMm: Vector
     detectedNodes: list[str]
+    mountInterface: str | None = None
     hasNegativeScale: bool
     nonUnitScaleNodes: int
 
@@ -388,6 +427,16 @@ class GlbValidationResult(BaseModel):
     eligibleForSubmission: bool
     metrics: GlbValidationMetrics
     checks: list[GlbValidationCheck]
+
+    @property
+    def mount_interface(self) -> str | None:
+        if self.metrics.mountInterface:
+            return self.metrics.mountInterface
+        # Older approved records stored the verified interface in the datum check.
+        datum = next((check for check in self.checks if check.id == "datum" and check.severity == "pass"), None)
+        if datum:
+            return datum.detail.partition(" · ")[2] or None
+        return None
 
 
 class WikiPageVerification(BaseModel):

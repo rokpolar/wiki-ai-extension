@@ -71,7 +71,26 @@ def _download_error(exc: FetchError) -> str:
     }.get(exc.code, "source_blocked")
 
 
-def fetch_external_image(image_url: str) -> tuple[bytes | None, dict]:
+def _clean_referer(referer: str) -> str:
+    value = str(referer or "").strip()
+    if not value or any(ch in value for ch in ("\r", "\n")):
+        return ""
+    try:
+        parsed = urlparse(value)
+        _ = parsed.port
+    except ValueError:
+        return ""
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+    ):
+        return ""
+    return value
+
+
+def fetch_external_image(image_url: str, *, referer: str = "") -> tuple[bytes | None, dict]:
     """Validate bytes and report quality separately from legacy API error codes."""
     validation = {"requested_url": image_url, "checked_at": time.time()}
 
@@ -98,13 +117,16 @@ def fetch_external_image(image_url: str) -> tuple[bytes | None, dict]:
         return failed("download_failed", "source_blocked", "공개 HTTP 이미지 URL이 필요합니다.")
     session = build_public_session()
     session.cookies.clear()
+    clean_referer = _clean_referer(referer)
+    fetch_kwargs: dict = {
+        "session": session,
+        "timeout": settings.PLUGIN_EXTERNAL_IMAGE_TIMEOUT_SEC,
+        "max_bytes": settings.MAX_IMAGE_SIZE_BYTES,
+    }
+    if clean_referer:
+        fetch_kwargs["headers"] = {"Referer": clean_referer}
     try:
-        result = fetch(
-            image_url,
-            session=session,
-            timeout=settings.PLUGIN_EXTERNAL_IMAGE_TIMEOUT_SEC,
-            max_bytes=settings.MAX_IMAGE_SIZE_BYTES,
-        )
+        result = fetch(image_url, **fetch_kwargs)
     except FetchError as exc:
         return failed("download_failed", _download_error(exc), str(exc))
     finally:

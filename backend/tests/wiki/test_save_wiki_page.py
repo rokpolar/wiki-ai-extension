@@ -545,3 +545,38 @@ def test_read_reports_sections_templates_and_photo(wiki):
     assert read["has_photo"] and read["photo_filename"] == "Old_one.jpg"
     missing = get_page_for_edit("없는 문서", wiki_cookies={})
     assert not missing["exists"] and missing["wikitext"] == ""
+
+
+def test_create_with_photo_and_gallery_filenames_places_gallery_before_tail_sections(wiki):
+    wiki.files.update({"Lead.jpg", "Bench1.png", "Bench2.png"})
+    result = save(
+        wikitext=INFOBOX + BODY,
+        photo_filename="Lead.jpg",
+        gallery_filenames=["Lead.jpg", "Bench1.png", "Bench2.png"],
+    )
+    assert result["saved"] and result["photo"]["applied"] and result["gallery"]["applied"]
+    assert result["gallery"]["filenames"] == ["Bench1.png", "Bench2.png"]
+    saved = wiki.text(TITLE)
+    assert "|사진=Lead.jpg" in saved
+    gallery = '== 사진 ==\n<gallery mode="packed" heights="200">\n파일:Bench1.png\n파일:Bench2.png\n</gallery>'
+    assert gallery in saved
+    assert saved.index(gallery) < saved.index("== 각주 ==")
+
+
+def test_create_general_article_with_photo_and_gallery_filenames(wiki):
+    wiki.files.update({"Guide1.jpg", "Guide2.jpg"})
+    result = save(
+        page_title="SFF 조립 가이드",
+        wikitext=GUIDE,
+        photo_filename="Guide1.jpg",
+        gallery_filenames=["Guide2.jpg"],
+    )
+    assert result["saved"] and result["photo"]["placement"] == "thumbnail"
+    saved = wiki.text("SFF 조립 가이드")
+    assert saved.startswith("[[파일:Guide1.jpg|섬네일|SFF 조립 가이드]]")
+    assert '== 사진 ==\n<gallery mode="packed" heights="200">\n파일:Guide2.jpg\n</gallery>' in saved
+
+
+def test_gallery_filenames_refuses_missing_wiki_file(wiki):
+    result = save(wikitext=INFOBOX + BODY, gallery_filenames=["Missing.png"])
+    assert not result["saved"] and result["error_code"] == "photo_not_found"

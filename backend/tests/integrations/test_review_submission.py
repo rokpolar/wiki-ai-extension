@@ -222,7 +222,7 @@ def test_tool_accepts_chat_photos_and_reports_input_errors(wiki, monkeypatch):
     assert result == {
         "saved": False,
         "error_code": "product_missing",
-        "message": "제품 문서 '없는 제품'가 없습니다.",
+        "message": "문서 '없는 제품'가 없습니다.",
     }
 
 
@@ -400,11 +400,98 @@ def test_tags_that_do_not_hide_a_comment_opener_are_still_caught(wiki, text):
     assert caught.value.error_code == "unclosed_comment"
 
 
-def test_an_infobox_inside_a_template_argument_is_not_a_product(wiki):
+def test_general_main_namespace_article_accepts_reviews(wiki):
     wiki.pages["CPU 구매 가이드"] = "{{#if:|{{CPU|이름=Example}}|CPU 구매 가이드}}\n본문"
+    result = submit(
+        product_title="CPU 구매 가이드", review_text="가이드대로 조립해 본 후기", dry_run=False
+    )
+    assert result["saved"] is True
+    assert result["page_title"] == "CPU 구매 가이드/후기/alice"
+    assert result["review_list"] == {"status": "added", "revision_id": 901}
+
+
+def test_submit_review_auto_extracts_and_uploads_source_post_photos(wiki, monkeypatch):
+    from tests.image_samples import jpeg
+
+    src = "https://gall.dcinside.com/mgallery/board/view/?id=sff&no=1816214&page=1"
+    img1 = "https://dcimg8.dcinside.co.kr/viewimage.php?id=sff&no=1"
+    img2 = "https://dcimg8.dcinside.co.kr/viewimage.php?id=sff&no=2"
+    seen_referers = []
+    uploaded_provenance = []
+
+    monkeypatch.setattr(
+        reviews,
+        "fetch_post_images",
+        lambda url, max_images=20: (
+            [
+                {"image_url": img1, "alt": "", "source_page_url": url},
+                {"image_url": img2, "alt": "", "source_page_url": url},
+            ],
+            None,
+        ),
+    )
+
+    def fake_fetch_image(image_url, *, referer=""):
+        seen_referers.append((image_url, referer))
+        return jpeg(1000, 800), {
+            "status": "validated",
+            "mime": "image/jpeg",
+            "width": 1000,
+            "height": 800,
+        }
+
+    counter = {"n": 0}
+
+    def fake_upload_and_verify(payload, _meta, *, page_title, provenance, **kwargs):
+        counter["n"] += 1
+        uploaded_provenance.append((payload["filename"], provenance["source_page_url"]))
+        return {
+            "status": "verified",
+            "upload_status": "uploaded",
+            "filename": f"Post_{counter['n']}.jpg",
+        }
+
+    monkeypatch.setattr(reviews, "fetch_external_image", fake_fetch_image)
+    monkeypatch.setattr(reviews, "upload_and_verify", fake_upload_and_verify)
+
+    preview = submit(
+        review_text="원문 그대로 보존된 후기",
+        source_url=src,
+        extract_source_photos=True,
+        dry_run=True,
+    )
+    assert preview["dry_run"] and preview["photo_count"] == 2
+    assert preview["extracted_photo_urls"] == [img1, img2]
+    assert not seen_referers
+
+    result = submit(
+        review_text="원문 그대로 보존된 후기",
+        source_url=src,
+        extract_source_photos=True,
+        dry_run=False,
+    )
+    assert result["saved"] is True
+    assert seen_referers == [(img1, src), (img2, src)]
+    # viewimage.php script filename is omitted so MediaWiki uses a clean page-based filename.
+    assert uploaded_provenance == [(None, src), (None, src)]
+    saved = wiki.created[0][1]
+    assert "|대표 사진=Post_1.jpg\n" in saved
+    assert '== 사진 ==\n<gallery mode="packed" heights="200">\n파일:Post_2.jpg\n</gallery>' in saved
+    assert f"== 출처 ==\n* {src}\n" in saved
+
+
+def test_submit_review_rejects_chatgpt_url_in_photo_urls_and_missing_source_url(wiki):
     with pytest.raises(reviews.ReviewInputError) as caught:
-        submit(product_title="CPU 구매 가이드", review_text="x")
-    assert caught.value.error_code == "not_a_product"
+        submit(
+            review_text="x",
+            photo_urls=["https://files.oaiusercontent.com/abc.jpg"],
+            dry_run=False,
+        )
+    assert caught.value.error_code == "use_photo_parameter"
+
+    with pytest.raises(reviews.ReviewInputError) as caught:
+        submit(review_text="x", extract_source_photos=True, dry_run=False)
+    assert caught.value.error_code == "source_url_required"
 
 
 def test_the_tool_posts_in_one_call_by_default(wiki, monkeypatch):

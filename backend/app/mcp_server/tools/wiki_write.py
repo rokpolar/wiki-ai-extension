@@ -23,19 +23,21 @@ def register_tools(mcp):
         section_title: str = "",
         append_section: str = "",
         photo_filename: str = "",
+        gallery_filenames: list[str] | None = None,
         allow_section_delete: bool = False,
         dry_run: bool = False,
     ) -> dict:
-        """Create or edit one main-namespace article and publish it. The only article write.
+        """Create or edit one main-namespace article (product or general) and publish it.
 
-        New page: wikitext = infobox + full body, base_revision_id omitted. A page naming
-        the same product already existing is refused (duplicate_page); similar_pages warns.
+        New page: wikitext = full article (with or without product infobox), base_revision_id
+        omitted. Duplicate product pages are refused (duplicate_page); similar_pages warns.
         Existing page: read get_wiki_page first and pass its revision_id as
         base_revision_id. Prefer section edits: section_title replaces that section's body
         with wikitext; append_section adds a new section (wikitext = its body) before
         각주/같이 보기/외부 링크. photo_filename (from upload_wiki_image) fills an empty
-        infobox photo field or adds a thumbnail when the template has none; alone, without
-        wikitext, it inserts only the photo. Existing photos are never replaced.
+        infobox photo field or adds a thumbnail when the template has none; gallery_filenames
+        inserts additional uploaded photos into a == 사진 == gallery before closing sections.
+        Existing photos are never replaced.
         The server auto-normalizes product infoboxes and maintains 정규화 사양/SKU 사양
         (unparsed values warn with infobox_format_hint without blocking). Removing existing
         sections, <ref>, categories or files is refused unless the user asked for it and
@@ -57,6 +59,7 @@ def register_tools(mcp):
                 section_title=section_title,
                 append_section=append_section,
                 photo_filename=photo_filename,
+                gallery_filenames=gallery_filenames,
                 allow_section_delete=allow_section_delete,
                 dry_run=dry_run,
             )
@@ -64,7 +67,7 @@ def register_tools(mcp):
 
     @mcp.tool(
         title="Post a user's product review",
-        annotations=context.WRITE_NEW,
+        annotations=context.WRITE_EXTERNAL_IMAGE,
         meta={"openai/fileParams": ["photos"]},
     )
     async def submit_review(
@@ -72,16 +75,21 @@ def register_tools(mcp):
         review_text: str = "",
         setup: str = "",
         photos: list[context.ChatGPTFile] | None = None,
+        photo_urls: list[str] | None = None,
         source_url: str = "",
+        extract_source_photos: bool = False,
         dry_run: bool = False,
     ) -> dict:
-        """Post a review the user gave you (their text and optional attached photos) as
-        제품/후기/<connected username>. Never write a review the user did not supply.
+        """Post a review the user supplied (their text/photos, or extracted from a post URL)
+        as <target>/후기/<connected username>. Never invent a review the user did not supply.
 
-        Call once with dry_run=false when the user asks to post. Keep review_text exactly as
-        written. For a community post URL, summarize its facts briefly in your own words and
-        pass the URL as source_url; never copy its images. setup is the optional 사용 구성
-        line. The product page must exist; a saved review is never edited by the AI.
+        Works for any existing main-namespace wiki article (product or general, excluding 대문
+        and review subpages). Call once with dry_run=false when ready to post. Preserve
+        review_text faithfully as written (including extracted community post text). For a
+        community post URL (e.g. DCInside), pass source_url (shown under == 출처 ==) and set
+        extract_source_photos=true (or pass photo_urls) to automatically extract and upload
+        up to 20 post photos (first as 대표 사진, rest in == 사진 == gallery). setup is the
+        optional 사용 구성 line. A saved review is never edited by the AI.
         """
         session = await run_sync(context._write_session)
         try:
@@ -92,7 +100,9 @@ def register_tools(mcp):
                     review_text=review_text,
                     setup=setup,
                     photos=[photo.model_dump() for photo in photos or []],
+                    photo_urls=photo_urls,
                     source_url=source_url,
+                    extract_source_photos=extract_source_photos,
                     dry_run=dry_run,
                 )
             )

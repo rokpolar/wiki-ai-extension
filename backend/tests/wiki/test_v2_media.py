@@ -330,3 +330,91 @@ def test_small_but_real_images_upload(site, monkeypatch):
     serve(monkeypatch, candidates, jpeg(320, 240))
     result = upload(image_url="https://cdn.example/terra-small.jpg")
     assert result["status"] == "verified"
+
+
+def test_url_upload_passes_referer_and_cleans_script_filename(site, monkeypatch):
+    from app.images import candidates
+
+    seen_headers = []
+    content = png(900, 600)
+
+    def fake_fetch(url, **kw):
+        seen_headers.append((url, kw.get("headers")))
+        return FetchResult(url, 200, {"content-type": "application/octet-stream"}, content)
+
+    monkeypatch.setattr(candidates, "fetch", fake_fetch)
+    dc_page = "https://gall.dcinside.com/mgallery/board/view/?id=sff&no=1816214&page=1"
+    dc_img = "https://dcimg8.dcinside.co.kr/viewimage.php?id=sff&no=abc"
+    result = upload(page_title="Seagate ST5000LM000", image_url=dc_img, source_page_url=dc_page)
+    assert result["status"] == "verified"
+    assert seen_headers == [(dc_img, {"Referer": dc_page})]
+    assert "viewimage" not in result["filename"].lower()
+    assert result["filename"].startswith("Seagate_ST5000LM000_")
+
+
+def test_extract_from_source_page_uploads_all_post_images_as_batch(site, monkeypatch):
+    from app.images import candidates
+
+    dc_page = "https://gall.dcinside.com/mgallery/board/view/?id=sff&no=1816214&page=1"
+    img1 = "https://dcimg8.dcinside.co.kr/viewimage.php?id=sff&no=1"
+    img2 = "https://dcimg8.dcinside.co.kr/viewimage.php?id=sff&no=2"
+    img3 = "https://dcimg8.dcinside.co.kr/viewimage.php?id=sff&no=3"
+    monkeypatch.setattr(
+        media,
+        "fetch_post_images",
+        lambda url, max_images=20: (
+            [
+                {"image_url": img1, "alt": "", "source_page_url": url},
+                {"image_url": img2, "alt": "", "source_page_url": url},
+                {"image_url": img3, "alt": "", "source_page_url": url},
+            ],
+            None,
+        ),
+    )
+
+    payloads = {img1: jpeg(1000, 800), img2: png(900, 600), img3: b"not-an-image"}
+    seen_referers = []
+
+    def fake_fetch(url, **kw):
+        seen_referers.append(kw.get("headers"))
+        mime = "application/octet-stream" if url != img3 else "text/html"
+        return FetchResult(url, 200, {"content-type": mime}, payloads[url])
+
+    monkeypatch.setattr(candidates, "fetch", fake_fetch)
+    result = upload(
+        page_title="Seagate ST5000LM000",
+        source_page_url=dc_page,
+        extract_from_source_page=True,
+    )
+    assert result["status"] == "verified"
+    assert result["uploaded_count"] == 2 and result["failed_count"] == 1
+    assert result["filename"] == result["filenames"][0]
+    assert result["gallery_filenames"] == result["filenames"][1:]
+    assert all(hdr == {"Referer": dc_page} for hdr in seen_referers)
+    assert "gallery_filenames" in result["next_action"]
+
+
+def test_find_page_images_extracts_dcinside_post_images_with_referer(monkeypatch):
+    dc_page = "https://gall.dcinside.com/mgallery/board/view/?id=sff&no=1816214&page=1"
+    dc_img = "https://dcimg8.dcinside.co.kr/viewimage.php?id=sff&no=111"
+    dc_html = f"""<html><body>
+    <img src="https://nstatic.dcinside.com/banner.jpg">
+    <div class="write_div">
+      <img class="lazy" src="https://nstatic.dcinside.com/dc/m/img/gallview_loading_ori.gif"
+           data-original="{dc_img}" alt="실물">
+    </div>
+    </body></html>"""
+    seen = []
+
+    monkeypatch.setattr(
+        media, "default_html_fetcher", lambda url: {"url": url, "status": 200, "text": dc_html}
+    )
+
+    def fake_check(url, *, referer=""):
+        seen.append((url, referer))
+        return b"img", {"status": "validated", "mime": "image/png", "width": 1000, "height": 800}
+
+    monkeypatch.setattr(media, "fetch_external_image", fake_check)
+    result = media.find_page_images([dc_page], limit=10)
+    assert seen == [(dc_img, dc_page)]
+    assert [c["image_url"] for c in result["candidates"]] == [dc_img]

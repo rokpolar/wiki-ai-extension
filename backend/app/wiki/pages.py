@@ -48,7 +48,8 @@ TAIL_SECTIONS = frozenset({"각주", "같이 보기", "외부 링크", "출처",
 _FILE_PREFIXES = frozenset({"파일", "file", "그림", "image"})
 _REDIRECT_PREFIXES = ("#redirect", "#넘겨주기")
 _CATEGORY_LINE = re.compile(r"(?:\[\[\s*(?:분류|category)\s*:[^\[\]]*\]\]\s*)+", re.IGNORECASE)
-_MAX_FILE_CHECKS = 10
+_MAX_FILE_CHECKS = 20
+_MAX_GALLERY_FILES = 20
 _MAX_SIMILAR = 10
 # Shortest maker-less model key that alone proves a duplicate product page.
 MIN_MODEL_KEY = 4
@@ -331,6 +332,77 @@ def apply_photo(text: str, filename: str, page_title: str, image_param: str | No
     return {"wikitext": text, "filename": name, "applied": False, "reason": "existing_photo_kept"}
 
 
+def _existing_file_keys(text: str, image_param: str | None) -> set[str]:
+    code = mwparserfromhell.parse(text or "")
+    found = set(_body_files(code))
+    for template in _top_templates(code):
+        for param in template.params:
+            key = str(param.name).strip()
+            if key in PHOTO_PARAMS or (image_param and key == image_param):
+                if value := normalize_file_name(str(param.value)):
+                    found.add(value)
+    for gallery in re.finditer(r"<gallery\b[^>]*>(.*?)</gallery>", text or "", re.DOTALL | re.I):
+        for line in gallery.group(1).splitlines():
+            entry = line.split("|", 1)[0].strip()
+            if ":" in entry and entry.split(":", 1)[0].strip().casefold() in _FILE_PREFIXES:
+                entry = entry.split(":", 1)[1]
+            if value := normalize_file_name(entry):
+                found.add(value)
+    return {name.replace("_", " ").casefold() for name in found}
+
+
+def apply_gallery(
+    text: str, filenames: list[str], revision_id, image_param: str | None = None
+) -> dict:
+    """Insert verified wiki files into a == 사진 == gallery section without duplicating files."""
+    raw_names = list(
+        dict.fromkeys(
+            str(name or "").strip() for name in (filenames or []) if str(name or "").strip()
+        )
+    )[:_MAX_GALLERY_FILES]
+    if not raw_names:
+        return {"wikitext": text, "filenames": [], "applied": False}
+    existing = _existing_file_keys(text, image_param)
+    verified: list[str] = []
+    seen_keys = set(existing)
+    for raw in raw_names:
+        checked = verify_wiki_file(raw)
+        if checked.get("status") != "verified":
+            raise SaveRefused(
+                "photo_not_found",
+                f"위키에 '{raw}' 파일이 없습니다. upload_wiki_image가 돌려준 filename을 쓰세요.",
+                filename=raw,
+            )
+        name = checked["filename"]
+        key = name.replace("_", " ").casefold()
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        verified.append(name)
+    if not verified:
+        return {"wikitext": text, "filenames": [], "applied": False}
+
+    lines = "\n".join(f"파일:{name}" for name in verified)
+    gallery_block = f'<gallery mode="packed" heights="200">\n{lines}\n</gallery>'
+    spans = section_spans(text, revision_id)
+    photo_span = next((s for s in spans if _heading_key(s["heading"]) == "사진"), None)
+    if photo_span is not None:
+        section_body = text[photo_span["body_start"] : photo_span["body_end"]]
+        close_match = re.search(r"</gallery\s*>", section_body, re.IGNORECASE)
+        if close_match:
+            pos = photo_span["body_start"] + close_match.start()
+            prefix = text[:pos].rstrip("\n")
+            updated = f"{prefix}\n{lines}\n{text[pos:]}"
+        else:
+            pos = photo_span["body_end"]
+            head = text[:pos].rstrip("\n")
+            tail = text[pos:].lstrip("\n")
+            updated = f"{head}\n\n{gallery_block}\n" + (f"\n{tail}" if tail.strip() else "")
+    else:
+        updated = append_section(text, revision_id, "사진", gallery_block)
+    return {"wikitext": updated, "filenames": verified, "applied": True}
+
+
 def _new_file_references(old: str, new: str, image_param: str | None) -> list[str]:
     def names(text):
         code = mwparserfromhell.parse(text or "")
@@ -611,13 +683,24 @@ def get_page_for_edit(page_title: str, *, wiki_cookies: dict | None) -> dict:
 # Save.
 
 
-def _mode(wikitext: str, section_title: str, append_title: str, photo_filename: str) -> str:
+def _mode(
+    wikitext: str,
+    section_title: str,
+    append_title: str,
+    photo_filename: str,
+    gallery_filenames: list[str] | None = None,
+) -> str:
     if section_title.strip() and append_title.strip():
         raise SaveRefused(
             "invalid_request", "section_title과 append_section은 함께 쓸 수 없습니다."
         )
+    has_gallery = any(str(name or "").strip() for name in (gallery_filenames or []))
     if not wikitext.strip():
-        if photo_filename.strip() and not section_title.strip() and not append_title.strip():
+        if (
+            (photo_filename.strip() or has_gallery)
+            and not section_title.strip()
+            and not append_title.strip()
+        ):
             return "photo_only"
         raise SaveRefused("empty_wikitext", "저장할 wikitext가 비어 있습니다.")
     if section_title.strip():
@@ -637,6 +720,7 @@ def _compose(
     section_title: str,
     append_title: str,
     photo_filename: str,
+    gallery_filenames: list[str] | None = None,
 ) -> dict:
     """Build the text to save from one base revision. Deterministic for a given base."""
     warnings: list[dict] = []
@@ -681,6 +765,10 @@ def _compose(
                     "filename": photo["filename"],
                 }
             )
+    gallery = None
+    if gallery_filenames:
+        gallery = apply_gallery(new, gallery_filenames, revision_id, image_param=image_param)
+        new = gallery.pop("wikitext")
     normalized = normalize_product_infoboxes(new, old=old, page_title=title, mode=mode)
     new = normalized["wikitext"]
     warnings.extend(normalized["warnings"])
@@ -690,6 +778,7 @@ def _compose(
         "hidden_params_preserved": restored,
         "projection_updated": normalized["projection_updated"],
         "photo": photo,
+        "gallery": gallery,
         "template_name": tname,
         "templatedata": templatedata,
         "image_param": image_param,
@@ -744,6 +833,7 @@ def save_page(
     section_title: str = "",
     append_section: str = "",
     photo_filename: str = "",
+    gallery_filenames: list[str] | None = None,
     allow_section_delete: bool = False,
     dry_run: bool = False,
 ) -> dict:
@@ -758,6 +848,7 @@ def save_page(
             section_title=section_title or "",
             append_title=append_section or "",
             photo_filename=photo_filename or "",
+            gallery_filenames=list(gallery_filenames or []),
             allow_section_delete=allow_section_delete,
             dry_run=dry_run,
         )
@@ -775,11 +866,12 @@ def _save_page(
     section_title: str,
     append_title: str,
     photo_filename: str,
+    gallery_filenames: list[str],
     allow_section_delete: bool,
     dry_run: bool,
 ) -> dict:
     title = clean_title(page_title)
-    mode = _mode(wikitext, section_title, append_title, photo_filename)
+    mode = _mode(wikitext, section_title, append_title, photo_filename, gallery_filenames)
     if is_review_title(title):
         raise SaveRefused(
             "review_page_human_only", ReviewPageError.MESSAGES["review_page_human_only"]
@@ -799,13 +891,14 @@ def _save_page(
         )
     title = current.page_title
     creating = not current.exists
-    compose_args = {
+    compose_args: dict[str, Any] = {
         "title": title,
         "mode": mode,
         "wikitext": wikitext,
         "section_title": section_title,
         "append_title": append_title,
         "photo_filename": photo_filename,
+        "gallery_filenames": gallery_filenames,
     }
     if creating:
         if base_revision_id is not None:
@@ -848,7 +941,10 @@ def _save_page(
     new = built["wikitext"]
     warnings = built["warnings"]
     photo = built["photo"]
-    if mode == "photo_only" and not (photo or {}).get("applied"):
+    gallery = built["gallery"]
+    if mode == "photo_only" and not (
+        (photo or {}).get("applied") or (gallery or {}).get("applied")
+    ):
         raise SaveRefused(
             "existing_photo_kept",
             "이미 사진이 있어 바꾸지 않았습니다. 기존 사진을 바꾸려면 wikitext 전체로 저장하세요.",
@@ -866,7 +962,9 @@ def _save_page(
         image_param=built["image_param"],
     )
     warnings += check_warnings
-    known_photo = {(photo or {}).get("filename", "").replace("_", " ")}
+    known_photo = {(photo or {}).get("filename", "").replace("_", " ")} | {
+        name.replace("_", " ") for name in (gallery or {}).get("filenames") or []
+    }
     missing_files = [
         name
         for name in _new_file_references(old, new, built["image_param"])[:_MAX_FILE_CHECKS]
@@ -917,6 +1015,7 @@ def _save_page(
         "hidden_params_preserved": built["hidden_params_preserved"],
         **({"projection_updated": True} if built["projection_updated"] else {}),
         "photo": photo,
+        **({"gallery": gallery} if gallery and gallery.get("applied") else {}),
     }
     if errors or dry_run:
         clean, _ = strip_hidden_params(new)

@@ -5,50 +5,13 @@
 
 ---
 
-## 1. 핵심 기능 구현 (우선)
-- [ ] **개별 모델링용 표준 프롬프트 제공 (Web Plugin 미사용 사용자 대상)**
-  - GPT 플러그인을 쓰지 않고 외부에서 직접 3D 모델링을 제작하는 사용자를 위해, Build Studio의 Mechanical Datum Contract v2 규격(좌표계, 카테고리별 원점·성장 방향, `mate_primary`/`mountInterface`, 6-DoF `socket_*`/`port_*`, `SFF_*` 재질, 폴리곤·용량 예산)을 바로 복사해 사용할 수 있는 표준 모델링 프롬프트 생성·제공
-- [ ] **분해도용 소켓 규격 CPU 모델링 추가**
-  - 현재 조립/분해도에서 CPU가 보이지 않는 문제 보완
-  - 구체적인 CPU 제품 모델은 구분하지 않고, 분해도 시 메인보드 CPU 소켓이 비어 보이지 않도록 소켓 규격(AM5 등)에 맞는 대표 CPU 모델링만 추가 장착
-- [ ] **전원 케이블 실물 두께화 및 범용 무충돌 라우팅 (근본 구조 개선)**
-  - 현재 지나치게 얇은 전원 케이블을 실물 규격에 맞게 두껍게 개선: 메인보드 전원 케이블(주전원/12핀·24핀) 및 GPU 전원 케이블(8핀 또는 12VHPWR/12V-2×6, GPU 케이블 개수는 파워/GPU 커넥터 구성에 따라 자동 결정)
-  - **근본 수정 원칙**: 특정 케이스·특정 부품만 예외 처리하지 말고, 어떤 케이스와 어떤 부품 객체가 오더라도 충돌 없이 배선되도록 범용 장애물 회피 라우팅을 근본적으로 수정하며, 가능하면 케이스 바깥으로 튀어나가지 않게 내부 공간 안에서 자연스럽게 꺾여 배선되도록 구현
-- [ ] **AIO 수냉 쿨러 호스 연결 및 범용 무충돌 라우팅 (근본 구조 개선)**
-  - 현재 수냉 쿨러 호스가 포트에 제대로 연결되어 보이지 않고 주변 객체와 충돌하는 문제 해결
-  - **근본 수정 원칙**: 특정 케이스·부품에 맞춘 하드코딩을 금지하고, 어떤 케이스·라디에이터 위치·부품 조합이 오더라도 양쪽 포트(`port_tube_*` ↔ `port_rad_*`)에 정확히 직결되며 모든 장애물과 충돌하지 않도록 범용 튜브 라우팅 엔진 자체를 근본적으로 수정
-- [ ] **부품 장착 위치·방향 사용자 자유 선택 및 가변 마운팅 지원**
-  - 부품 장착 위치와 방향을 하나로 고정하지 않고 사용자가 원하는 대로 회전·위치 변경할 수 있도록 지원:
-    - 케이스별 파워 서플라이 장착 위치 선택(전면 파워 / 측면 파워 등) 및 방향 전환
-    - GPU 장착 방식 전환(직결 수평 ↔ 라이저 수직 장착)
-    - 케이스 장착 팬의 방향(흡기/배기) 및 레일 오프셋 조절
-    - 수냉 쿨러(AIO) 호스 장착 방향 변경
-    - 대형 케이스 등에서 CPU 쿨러 수직/수평 장착 방향 전환
-- [ ] **SFFWiki · `filter-extension` 통합성 강화**
-  - SFFWiki 문서 · `filter-extension` 필터/비교 DB · Build Studio 간 부품 식별자(`wikiTitle`/제품 ID)·치수·폼팩터(`mountInterface`) 단일 정합성 확보
-  - `filter-extension` 목록/비교 화면과 Build Studio 간 양방향 연동(3D 모델 보유 여부 표시, 선택한 부품·필터 조건 그대로 Build Studio 바로 열기, Build Studio에서 위키 문서·필터 조건 이동)
-  - 신규 커뮤니티/GPT 3D 모델 승인 시 SFFWiki 문서 턴테이블 임베드 및 `filter-extension` 데이터에 즉시 반영되는 일관된 동기화 경로 정리
+## 1. 운영 최종 수동 확인 (사용자 웹 콘솔 작업)
+- [ ] **ChatGPT 웹 플러그인 UI 메타데이터 새로고침 및 대화 1회 확인**
+  - 서버 `ai_extension_plugin`의 최신 13개 MCP 도구(`generate_3d_model`, `register_3d_model`) 노출 및 `studio_renderer` + `gltfpack` + R2 라이브 E2E 검증은 완료됨
+  - ChatGPT 웹 설정 화면에서 커넥터/플러그인 메타데이터 새로고침 버튼 클릭 후 실제 채팅에서 1회 호출 확인
 
-## 2. 운영 마무리 및 실전 확인
-- [ ] **ChatGPT 플러그인 메타데이터 새로고침 및 실전 E2E 확인**
-  - ChatGPT 플러그인 설정에서 최신 13개 도구(`generate_3d_model`, `register_3d_model`, Mechanical Datum v2 규격) 메타데이터 갱신
-  - 실제 ChatGPT 대화에서 `generate_3d_model` → 프리뷰 확인 → `register_3d_model` 흐름 1회 검증
-- [ ] **운영 Studio API의 Cloudflare R2 쓰기 연동 활성화**
-  - 현재 커뮤니티/GPT 승인 모델은 서버 로컬 저장 모드로 동작 중
-  - `sffwiki` 운영 Studio `.env`에 `STUDIO_R2_ACCOUNT`, `STUDIO_R2_BUCKET`, `STUDIO_R2_PUBLIC_URL=https://models.sffwiki.org`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` 설정 후 R2 직접 업로드·리다이렉트 동작 확인
-- [ ] **로컬 변경사항 Git 정리 및 커밋**
-  - Mechanical Datum v2, 최소 MCP Studio 파이프라인, 신규 GLB 에셋, 커뮤니티 게시글 추출 변경분을 목적별로 정리해 커밋
-
-## 3. 커뮤니티·제작 파이프라인 고도화
-- [ ] **커뮤니티 업로드 모델 승인 시 자동 Meshopt 경량화 및 프리뷰 생성**
-  - 승인 큐 통과 시 서버에서 GLB 경량화·WebP 턴테이블 프리뷰 자동 생성 후 R2 `community/`(또는 `releases/`)로 일괄 승격
-- [ ] **업로드 화면 v2 데이텀 가이드 강화**
-  - `ModelSandboxModal`에서 장착면 기준 평면·축·표준 나사 패턴을 반투명 가이드로 중첩 표시해 원점/방향 실수를 업로드 전 즉시 육안 확인
-
-## 4. 3D 에셋 및 케이스 구조 확충 (v2 데이텀 기준)
-- [ ] **신규 케이스·인기 부품 실물 GLB 확충**
-  - 모든 신규 모델은 `scripts/normalize-datum.mjs --audit` 통과 후 `scripts/sync-models.mjs --execute --release vN`으로 배포 (엔진 코드 수정 없이 확장)
-- [ ] **NCASE M2 브래킷 구조 실측 기반 고도화**
-  - 실물 M2의 SFX/ATX 브래킷 형상 및 다단 조절 레일 위치가 확정되면 독립 브래킷 파츠 + 레일 소켓으로 정교화
-- [ ] **기존 12종 외 누락된 턴테이블 WebP 프리뷰 보충**
-  - 현재 12/25 모델에 정적 WebP 프리뷰 보유 → 나머지 13종 프리뷰 생성해 위키 문서 초기 로딩 폴백 통일
+## 2. 지속적 에셋 확충 (선택 · 운영 중 반복)
+- [ ] **추가 신규 케이스·부품 실물 GLB 확충**
+  - 신규 모델 추가 시 `scripts/normalize-datum.mjs --audit` 통과 → `node scripts/render-previews.mjs` 프리뷰 생성 → `node scripts/sync-models.mjs --execute --release vN`으로 배포
+- [ ] **NCASE M2 브래킷 실물 치수 보정 (실측 데이터 확보 시)**
+  - 현재 공식 스펙 기반 독립 SFX/ATX 브래킷 및 다단 레일 소켓 반영 완료; 실물 캘리퍼스 실측 확보 시 `scripts/build-m2-round.mjs` 미세 치수 갱신

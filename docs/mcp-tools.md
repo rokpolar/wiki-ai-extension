@@ -1,27 +1,44 @@
 # MCP 도구와 통합 계약 (V2)
 
-V2(2.1.0)는 11개 도구를 제공합니다. 등록 코드는 `backend/app/mcp_server/tools/__init__.py`의 `register_tools`, 정확한 입력·설명·annotation 계약은 `backend/tests/fixtures/mcp_*contracts.json`, 작성 지침은 `backend/app/mcp_server/instructions.py`에 있습니다.
+V2는 13개 도구를 제공합니다. 등록 코드는 `backend/app/mcp_server/tools/__init__.py`의 `register_tools`, 정확한 입력·설명·annotation 계약은 `backend/tests/fixtures/mcp_*contracts.json`, 작성 지침은 `backend/app/mcp_server/instructions.py`에 있습니다.
 
 | 도구 | 종류 | 하는 일 |
 |---|---|---|
 | `search_wiki` | 조회 | 제목 검색(`query`만). 목록 요청일 때만 `category`·`manufacturer`·날짜·`sort`·`cursor` 필터, `stats_only=true`면 카테고리별 문서 수와 최근 `recent_days`일 생성·수정 현황 |
 | `get_wiki_page` | 조회 | 최신 리비전의 깔끔한 `wikitext`, `revision_id`, `sections`, `templates`, `has_photo`/`photo_filename`. 숨은 칸(`정규화 사양`, `SKU 사양`)은 빼고 `hidden_params_omitted`에 표시 |
 | `get_wiki_template` | 조회 | 인자 없이 제품 인포박스 목록(`category`, `template_name`, `has_photo_param`), 이름을 주면 TemplateData 칸·형식 힌트(`unit`, `allowed_values`, `format_hint`)와 `photo_param`(사진 칸이 없으면 `null`) |
-| `save_wiki_page` | 쓰기(게시) | 문서 작성·수정의 단일 경로. 아래 참고 |
-| `submit_review` | 쓰기 | 사용자가 준 후기를 `제품/후기/<연결 계정>`으로 게시(첨부 사진 포함) |
+| `save_wiki_page` | 쓰기(게시) | 문서 작성·수정의 단일 경로(제품·일반 문서 모두 허용, 대표 사진 및 `gallery_filenames` 지원). 아래 참고 |
+| `submit_review` | 쓰기 | 사용자가 준 후기나 게시글 URL에서 추출한 원문·사진(최대 20장, `extract_source_photos=true` 또는 `photo_urls`)을 `<문서>/후기/<연결 계정>`으로 게시(제품·일반 문서 모두 연결 가능) |
 | `move_wiki_page` | 쓰기 | 명시적 요청이 있을 때 문서 이동. 기본 `dry_run=true` |
 | `delete_wiki_page` | 쓰기 | 명시적 요청이 있을 때 문서 삭제. 기본 `dry_run=true`, 본인 후기 사진 동시 삭제 |
-| `find_page_images` | 외부 조회 | 최대 5개 페이지에서 대표 사진 후보 탐색. 업로드하지 않음 |
-| `upload_wiki_image` | 쓰기(업로드) | 이미지 URL 또는 ChatGPT 첨부(`photo`) 하나를 업로드. 문서는 바꾸지 않음 |
-| `fetch_source_url` | 외부 조회 | 공개 웹 페이지를 읽기 쉬운 텍스트로(SSRF 방어) |
+| `find_page_images` | 외부 조회 | 최대 5개 페이지에서 대표·본문 사진 후보 탐색(최대 20장, 디시인사이드 게시글 본문 이미지 및 Referer 처리 지원). 업로드하지 않음 |
+| `upload_wiki_image` | 쓰기(업로드) | 이미지 URL(`image_url`/`image_urls`), 원본 게시글 본문 사진 일괄 추출(`extract_from_source_page=true` + `source_page_url`, 최대 20장), 또는 ChatGPT 첨부(`photo`) 업로드. 문서는 바꾸지 않음 |
+| `fetch_source_url` | 외부 조회 | 공개 웹 페이지를 읽기 쉬운 텍스트와 본문 이미지 목록(`images`, `image_count`)으로 추출(SSRF 방어). 디시인사이드 게시글은 갤러리 UI를 제외한 깔끔한 본문·메타데이터(`post`)·사진 목록을 반환 |
 | `get_profile` | 조회 | 연결 계정(`username`, `groups`, `is_admin`, `can_write`)과 `server_version`·`build_commit`·`tool_contract_hash`·`tools`. 작성 전에 부를 필요 없음 |
+
+## Build Studio
+
+- `generate_3d_model`: 관리자가 mm 단위 형상 목록을 Blender로 렌더링해 GLB와 프리뷰 WebP를 생성합니다. `publish=true`면 바로 Studio 카탈로그에 공개합니다.
+- `register_3d_model`: 기존 GLB(+ 선택 프리뷰) 또는 `generate_3d_model`의 `job_id`를 Studio에 등록합니다. 관리자가 `publish=true`를 넘기면 즉시 공개합니다.
+
+MCP의 `STUDIO_API_URL`과 `STUDIO_ADMIN_TOKEN`을 Studio API와 동일하게 설정합니다. 렌더링 시 Compose의 `render` 프로필(`Dockerfile.renderer`)을 활성화합니다.
 
 ## 문서 작성 흐름
 
 1. `search_wiki(query)`로 같은 제품 문서가 있는지 찾습니다. 있으면 새로 만들지 않고 고칩니다.
 2. `fetch_source_url`로 조사하고 `get_wiki_template`으로 인포박스 칸을 확인합니다.
 3. 대표 사진: `find_page_images(urls, product_name)` → `upload_wiki_image(page_title, image_url, source_page_url)` → 돌려받은 `filename`을 `save_wiki_page(photo_filename=...)`에 넘깁니다. 사용자가 첨부한 사진은 `upload_wiki_image(photo=...)`.
-4. `save_wiki_page(page_title, wikitext, summary, photo_filename=...)`로 바로 게시합니다.
+4. `save_wiki_page(page_title, wikitext, summary, photo_filename=..., gallery_filenames=...)`로 바로 게시합니다.
+
+## 커뮤니티 게시글 URL(디시인사이드 등) 기반 작성·후기 추가 흐름
+
+1. `fetch_source_url(url)`로 게시글 본문·메타데이터(`post`)·본문 사진(`images`, 최대 20장)을 자동 추출하고, `search_wiki`로 관련 기존 문서를 찾습니다.
+2. 사용자가 URL만 주거나 의도가 모호하면 추출 결과와 사진 개수를 간단히 안내하고 두 가지 선택지를 제안합니다:
+   - **새 문서 작성**: 모델이 추천 제목을 제안하며, 사용자가 다른 제목을 지정할 수 있습니다(제품·일반 문서 모두 허용).
+   - **기존 문서에 후기 추가**: 모델이 연결할 기존 문서를 추천하며, 사용자가 다른 기존 문서를 지정할 수 있습니다(제품·일반 문서 모두 허용).
+   사용자가 처음부터 작업 방식과 제목/대상 문서를 명시했다면 바로 진행합니다.
+3. **새 문서 작성**: `upload_wiki_image(page_title, source_page_url=url, extract_from_source_page=true)`로 본문 사진을 일괄 업로드(최대 20장)하고, 반환된 `filename`과 `gallery_filenames`를 `save_wiki_page`에 넘겨 대표 사진과 `== 사진 ==` 갤러리로 게시합니다.
+4. **기존 문서에 후기 추가**: 추출된 원문 텍스트를 최대한 그대로 보존해 `submit_review(product_title, review_text=..., source_url=url, extract_source_photos=true, dry_run=false)`로 게시하면 본문 사진(최대 20장, 첫 장 대표 사진 + 나머지 갤러리)과 `== 출처 ==`가 함께 등록되고 대상 문서에 `{{후기 목록}}`이 연결됩니다.
 
 ## `save_wiki_page`
 

@@ -1,6 +1,6 @@
 """Register the public MCP tool contract.
 
-register_tools serves the V2 surface: eleven tools. register_legacy_tools is the 0.40 surface,
+register_tools serves the V2 surface: wiki and Studio tools. register_legacy_tools is the 0.40 surface,
 no longer served; it stays only so a rollback is this one file and so its internal behaviour
 tests keep running until Stage 2 removes those modules.
 """
@@ -16,6 +16,7 @@ from . import (
     products,
     profile,
     sources,
+    studio,
     utility,
     wiki_pages,
     wiki_read,
@@ -34,6 +35,8 @@ V2_TOOLS = (
     "upload_wiki_image",
     "fetch_source_url",
     "get_profile",
+    "generate_3d_model",
+    "register_3d_model",
 )
 
 
@@ -42,6 +45,7 @@ def register_tools(mcp):
     wiki_write.register_tools(mcp)
     media.register_tools(mcp)
     utility.register_tools(mcp)
+    studio.register_tools(mcp)
 
 
 def register_legacy_tools(mcp):

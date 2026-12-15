@@ -1,4 +1,4 @@
-"""The served V2 MCP surface: exactly eleven tools, their annotations, and each tool's
+"""The served V2 MCP surface: registered tools, their annotations, and each tool's
 boundary behaviour through the registered functions.
 """
 
@@ -22,11 +22,11 @@ def call(name, **kwargs):
     return asyncio.run(tool_definition(mcp, name).fn(**kwargs))
 
 
-def test_exactly_eleven_v2_tools_are_served():
+def test_exact_v2_tools_are_served():
     from tests.ops.test_retired_tool_references import RETIRED_TOOLS
 
     served = set(tool_registry(mcp))
-    assert len(V2_TOOLS) == 11 and served == set(V2_TOOLS)
+    assert len(V2_TOOLS) == 13 and served == set(V2_TOOLS)
     assert not RETIRED_TOOLS & served
     for legacy in (
         "prepare_document",
@@ -47,7 +47,7 @@ def test_exactly_eleven_v2_tools_are_served():
         ("fetch_source_url", True, None, True),
         ("find_page_images", True, None, True),
         ("save_wiki_page", False, True, True),
-        ("submit_review", False, False, False),
+        ("submit_review", False, False, True),
         ("move_wiki_page", False, True, False),
         ("delete_wiki_page", False, True, False),
         ("upload_wiki_image", False, False, True),
@@ -71,15 +71,28 @@ def test_parameters_and_file_params():
         "section_title",
         "append_section",
         "photo_filename",
+        "gallery_filenames",
         "allow_section_delete",
         "dry_run",
     }
     assert props["upload_wiki_image"] == {
         "page_title",
         "image_url",
+        "image_urls",
         "source_page_url",
+        "extract_from_source_page",
         "photo",
         "description",
+    }
+    assert props["submit_review"] == {
+        "product_title",
+        "review_text",
+        "setup",
+        "photos",
+        "photo_urls",
+        "source_url",
+        "extract_source_photos",
+        "dry_run",
     }
     assert props["get_wiki_page"] == {"page_title"} and props["get_profile"] == set()
     assert props["find_page_images"] == {"urls", "product_name", "limit"}
@@ -99,7 +112,7 @@ def test_contract_snapshots_cover_exactly_the_v2_tools():
 def test_instructions_are_short_and_name_only_served_tools():
     assert len(INSTRUCTIONS.splitlines()) <= 40
     assert "save_wiki_page" in INSTRUCTIONS and "get_profile" not in INSTRUCTIONS
-    assert SERVER_VERSION == "2.1.0"
+    assert SERVER_VERSION == "2.2.0"
 
 
 # Reads.
@@ -204,7 +217,7 @@ def test_get_profile_reports_account_and_contract(monkeypatch):
     assert result["username"] == "alice"
     assert result["groups"] == ["*", "user", "editor"]
     assert result["can_write"] is True and result["is_admin"] is False
-    assert result["server_version"] == "2.1.0"
+    assert result["server_version"] == "2.2.0"
     assert result["tools"] == sorted(V2_TOOLS)
     assert len(result["tool_contract_hash"]) == 64
 
@@ -259,3 +272,47 @@ def test_find_page_images_tool_runs_the_media_search(monkeypatch):
     )
     result = call("find_page_images", urls=["https://a.test/p"], product_name="X")
     assert result["args"] == [["https://a.test/p"], {"product_name": "X", "limit": 5}]
+
+
+def test_studio_minimal_tools(monkeypatch):
+    import json
+
+    from app.mcp_server.tools import studio
+
+    session = studio.context.WikiSession(username="member", wiki_cookies={})
+    monkeypatch.setattr(studio.context, "_write_session", lambda: session)
+    monkeypatch.setenv("STUDIO_ADMIN_TOKEN", "test")
+
+    blocks = call(
+        "generate_3d_model",
+        page_title="RTX 5090",
+        category="gpu",
+        shapes=[{"kind": "box", "name": "body", "center": [0, 0, 0], "size": [100, 40, 200]}],
+    )
+    assert json.loads(blocks[0].text) == {"error": "admin_required"}
+
+    assert call("register_3d_model", page_title="RTX 5090", category="gpu", job_id="a" * 24, publish=True) == {
+        "error": "admin_required"
+    }
+
+    session.is_admin = True
+
+    def fake_request(path, method="GET", **kwargs):
+        if path == "/render":
+            assert method == "POST" and kwargs["headers"]["X-Studio-Admin-Token"] == "test"
+            return {"job_id": "a" * 24, "status": "ready", "preview": "UklGRg=="}
+        assert path == f"/render/{'a' * 24}/register" and kwargs["json"]["publish"] is True
+        return {"id": "sub12345", "status": "approved", "previewThumbnail": "omit"}
+
+    monkeypatch.setattr(studio, "request", fake_request)
+    blocks = call(
+        "generate_3d_model",
+        page_title="RTX 5090",
+        category="gpu",
+        shapes=[{"kind": "box", "name": "body", "center": [0, 0, 0], "size": [100, 40, 200]}],
+    )
+    assert json.loads(blocks[0].text)["status"] == "ready"
+    assert blocks[1].type == "image" and blocks[1].mime_type == "image/webp"
+
+    reg = call("register_3d_model", page_title="RTX 5090", category="gpu", job_id="a" * 24, publish=True)
+    assert reg == {"id": "sub12345", "status": "approved"}

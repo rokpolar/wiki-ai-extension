@@ -41,7 +41,7 @@ import {
 } from './studioEnvironment';
 import { buildStudioRoom, type StudioRoomHandle } from './studioRooms';
 import { applyPhotographicFinish } from './snapshotPostProcess';
-import { buildAirflowArrows, buildProceduralPart, type ProceduralKind } from './proceduralHardware';
+import { buildAirflowArrows, buildProceduralPart, buildSocketCpuMount, type ProceduralKind } from './proceduralHardware';
 import { AirflowParticleSystem } from './airflowParticles';
 import { buildPowerCables, caseLocalGeometryBounds } from './powerCables';
 import {
@@ -129,6 +129,17 @@ interface PlannedMount {
   kind: ProceduralKind;
   socketId: SocketId;
   isAioRadiator: boolean;
+}
+
+/** Board-local explode offset of a child socket, in the parent anchor's axes. */
+export function boardLocalExplodeDelta(
+  parentQuaternion: THREE.Quaternion,
+  extraTravel: readonly [number, number, number],
+  explode: number,
+): THREE.Vector3 {
+  return new THREE.Vector3(extraTravel[0], extraTravel[1], extraTravel[2])
+    .multiplyScalar(explode)
+    .applyQuaternion(parentQuaternion);
 }
 
 export interface StudioEngineCallbacks {
@@ -793,9 +804,7 @@ export class StudioEngine {
       sock.anchor.position.copy(pose.position);
       sock.anchor.quaternion.copy(pose.quaternion);
       if (explode > 0) {
-        sock.anchor.position.add(
-          new THREE.Vector3(...sock.frame.extraTravel).multiplyScalar(explode).applyQuaternion(parent.anchor.quaternion)
-        );
+        sock.anchor.position.add(boardLocalExplodeDelta(parent.anchor.quaternion, sock.frame.extraTravel, explode));
       }
     }
   }
@@ -1033,7 +1042,10 @@ export class StudioEngine {
     );
     mountToSocket(socket.anchor, group);
     this.mountedHardware.set(mount.socketId, { group, pooled: false });
-    if (mount.kind === 'mobo') this.setBoardFrames(group);
+    if (mount.kind === 'mobo') {
+      this.setBoardFrames(group);
+      this.attachSocketCpu(group, mount.item);
+    }
   }
 
   /** Mounts a pooled GLB; a second socket needing the same part (DIMM, fan, ...) gets a clone sharing its GPU data. */
@@ -1045,11 +1057,54 @@ export class StudioEngine {
     const group = inUse.has(pooled) ? pooled.clone(true) : pooled;
     mountToSocket(socket.anchor, group);
     this.mountedHardware.set(mount.socketId, { group, pooled: true });
-    if (mount.kind === 'mobo') this.setBoardFrames(group);
+    if (mount.kind === 'mobo') {
+      this.setBoardFrames(group);
+      this.attachSocketCpu(group, mount.item);
+    }
     if (this.sandboxPreview && this.sandboxPreview.socketId === mount.socketId) {
       group.visible = false;
       this.sandboxPreview.hiddenGroup = group;
     }
+  }
+
+  /**
+   * Seats a socket-standard CPU on the mounted board, IHS flush with the cooler datum.
+   * Explode travel is half the cooler's so the package lifts between the board and the coldplate.
+   */
+  private attachSocketCpu(board: THREE.Object3D, item: HardwareCatalogItem): void {
+    const previous = this.mountedHardware.get('socket_cpu');
+    if (previous) {
+      this.sockets.get('socket_cpu')?.anchor.remove(previous.group);
+      if (!previous.pooled) disposeObject3D(previous.group, this.sharedEngineTextures);
+      this.mountedHardware.delete('socket_cpu');
+    }
+    this.boardSocketFrames.delete('socket_cpu');
+    const cooler = this.boardSocketFrames.get('socket_cooler_cpu');
+    if (!cooler) {
+      this.syncSocketAnchors();
+      return;
+    }
+    const built = buildSocketCpuMount(board, item, cooler);
+    this.boardSocketFrames.set('socket_cpu', {
+      name: 'socket_cpu',
+      mountInterface: built.mountInterface,
+      compatibleInterfaces: [],
+      exclusiveGroup: 'cpu_package',
+      spineFactor: 0,
+      extraTravel: built.extraTravel,
+      position: built.position,
+      quaternion: built.quaternion,
+    });
+    this.syncSocketAnchors();
+    const sock = this.sockets.get('socket_cpu');
+    if (!sock) {
+      disposeObject3D(built.mesh, this.sharedEngineTextures);
+      return;
+    }
+    mountToSocket(sock.anchor, built.mesh);
+    this.mountedHardware.set('socket_cpu', { group: built.mesh, pooled: false });
+    this.rebuildMateMarkers();
+    this.layoutDirty = true;
   }
 
   public setBuildSelection(selection: BuildSelection): void {

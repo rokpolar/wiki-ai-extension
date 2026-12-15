@@ -152,6 +152,37 @@ it('matches offline cases and never enables server submission', async () => {
   expect(request).not.toHaveBeenCalled();
 });
 
+it('copies a v2 modeling prompt and builds the datum guide', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  await render();
+  expect(host.querySelector('[data-guide]')?.getAttribute('data-guide')).toBe('on');
+  const nodes = () => host.querySelector('[data-guide-nodes]')?.getAttribute('data-guide-nodes') ?? '';
+  expect(nodes()).toContain('datum_plane');
+  expect(nodes()).toContain('axis_gizmo');
+  expect(nodes()).toContain('am5_ihs');
+  expect(host.textContent).toContain('+Y 상단');
+  expect(host.textContent).toContain('+Z 전면');
+  expect(host.textContent).toContain('-X 창/좌측');
+  await click('v2 데이텀 가이드');
+  expect(host.querySelector('[data-guide]')?.getAttribute('data-guide')).toBe('off');
+  expect(nodes()).toContain('growth_arrow');
+  await input('mobo', 'select');
+  expect(nodes()).toContain('itx_outline');
+  expect(nodes()).toContain('itx_hole');
+  await click('표준 모델링 프롬프트');
+  const preview = () => host.querySelector<HTMLTextAreaElement>('textarea[aria-label="표준 모델링 프롬프트"]');
+  expect(preview()?.value).toContain('mate_primary');
+  expect(preview()?.value).toContain('assetSpecVersion: "2.0"');
+  expect(preview()?.value).toContain('mobo.atx_family.v1');
+  expect(host.querySelector('pre')?.textContent).toContain('socket_cooler_cpu');
+  await input('B850-I', 'input[aria-label="제품명"]');
+  expect(preview()?.value).toContain('B850-I');
+  await click('프롬프트 복사');
+  expect(writeText.mock.calls[0][0]).toContain('mate_primary');
+  expect(host.textContent).toContain('복사됨');
+});
+
 it('reviews pending submissions with a token and refreshes the catalog on approval', async () => {
   await render();
   reply({ items: [submission], total: 1 });

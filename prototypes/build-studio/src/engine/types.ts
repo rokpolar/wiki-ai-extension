@@ -212,6 +212,8 @@ export interface HardwareCatalogItem {
     recommendedPsuW?: number;
     formFactor?: string;
     coolerStyle?: 'low-profile' | 'tower' | 'aio';
+    /** CPU socket the motherboard exposes, e.g. `AM5`, `LGA1700`, `LGA1851`. */
+    socket?: string;
   };
   accentColor?: string;
 }

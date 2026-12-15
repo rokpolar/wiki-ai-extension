@@ -1920,7 +1920,8 @@ select {
   gap: 8px;
 }
 
-.sandbox-prompt-content pre {
+.sandbox-prompt-content pre,
+.sandbox-panel > pre {
   margin: 0;
   padding: 9px;
   border-radius: 7px;
@@ -1931,6 +1932,59 @@ select {
   white-space: pre-wrap;
   max-height: 180px;
   overflow-y: auto;
+}
+
+.sandbox-prompt-editor {
+  min-height: 180px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.top-btn.copied {
+  background: #166534;
+  color: #ecfdf5;
+  border-color: transparent;
+}
+
+.sandbox-datum-view {
+  position: relative;
+  height: 220px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: radial-gradient(circle at 50% 42%, #1a2740, #0b1018 70%);
+  overflow: hidden;
+}
+
+.sandbox-datum-view canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.sandbox-datum-toolbar,
+.sandbox-datum-legend {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sandbox-datum-toolbar { top: 8px; right: 8px; }
+.sandbox-datum-legend {
+  left: 8px;
+  bottom: 8px;
+  pointer-events: none;
+  font-size: 10px;
+  color: #e2e8f0;
+}
+
+.sandbox-datum-legend span {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
 }
 
 .sandbox-verdict-row {

@@ -21,18 +21,20 @@
 
 [asset_compat_rules.json](../prototypes/build-studio/backend/data/asset_compat_rules.json)이 브라우저와 서버가 함께 사용하는 규격 원본입니다. `GET /api/studio/spec-rules` 또는 **부품 호환성 규칙** 탭에서 확인할 수 있습니다. `requiredNodes`에 지정된 Empty 이름은 대소문자까지 일치해야 하며 하나라도 빠지면 **FAIL · 제출 불가**입니다. `optionalNodes`는 생략할 수 있습니다.
 
-별도 장착 변환이 없는 모델은 `standardMountRotDeg`로 회전합니다. 메인보드의 `mate_*` 위치는 케이스별 파생 소켓에 반영하며, 누락된 위치는 기본값을 유지합니다. AIO는 모델의 포트를 우선 사용하고 없는 포트에만 기본 연결점을 생성합니다.
+Mechanical Datum Contract v2에서 부품 원점은 곧 `mate_primary`입니다. 장착은 그 원점(항등 회전, 단위 스케일)을 부모의 6-DoF `socket_*` 프레임에 일치시키는 한 번의 강체 결합이며, 치수나 별도의 장착 회전으로 위치를 보정하지 않습니다. 메인보드가 없으면 `socket_cooler_cpu` / `socket_dimm_*` / `socket_gpu_pcie` 기본 프레임을 쓰고, 보드 GLB에 같은 이름의 Empty가 있으면 그 포즈가 우선합니다. AIO는 모델의 `port_tube_*`를 우선 사용하고, 없는 쪽에만 기본 연결점을 만듭니다.
 
-| 카테고리 | 원점 `(0, 0, 0)` 기준 (glTF 공간) | 기본 방향 | 필수 Empty 노드 / 메타데이터 |
-|---|---|---|---|
-| **케이스 (`case`)** | 발바닥 최하단 접지면 중심 (`Y = 0`) | 전면 `+Z`, 창/좌측 `-X`, 후면 `-Z` | `socket_mobo_itx`, `socket_psu_sfx`, `socket_gpu_pcie`, `socket_fan_top_1`, `socket_fan_rear_1` (선택 · 분해도용 `extras.travel`, `extras.label`, `extras.part`) |
-| **메인보드 (`mobo`)** | Mini-ITX 스탠드오프 밑면 중심 | 후면 I/O `-Z`, 부품면 `+Y` (장착 시 자동 회전) | `mate_am5` (CPU 소켓 중심), `mate_ddr5` (RAM 슬롯 중심), `mate_pcie` (PCIe x16 슬롯 기준점) |
-| **그래픽카드 (`gpu`)** | **PCIe x16 골드핑거 장착 기준점** | 브래킷 `-Z`, 쿨러 팬 `-Y`, 백플레이트 `+Y`, 길이 `+Z` | 선택: `port_12v2x6` 또는 `port_pcie8` (전원 케이블 결착점) |
-| **CPU 공랭 쿨러 (`cooler`)** | 히트스프레더 접촉 베이스 밑면 중심 | 히트싱크 성장 방향 `+Y`, 팬 송풍 `-Z` | 없음 |
-| **일체형 수냉 (`aio`)** | 워터블록: 히트스프레더 밑면 중심 / 라디에이터: 장착 나사면 중심 | 워터블록 `+Y` 성장 / 라디에이터 `+Y` 팬 면 | 워터블록: `port_tube_1`, `port_tube_2` / 라디에이터(선택): `port_rad_1`, `port_rad_2` (**튜브 자체는 모델링 금지** — 엔진이 동적 브레이드 튜브 자동 생성) |
-| **메모리 (`ram`)** | DDR5 골드핑거 하단 중심 | 히트스프레더 상단 `+Y`, RGB 바 `+Y` | 없음 |
-| **파워 (`psu`)** | 장착 브래킷 접촉면 중심 | 팬 그릴 `-X` 또는 `+Y`, 모듈러 단자면 지정 | 선택: `port_atx24`, `port_gpu_pwr` |
-| **시스템 팬 (`fan_top`, `fan_rear`)** | 장착 나사면 중심 | **배기(송풍) 방향 `+Y`** | 없음 (엔진이 흡기/배기 토글 시 180° 반전) |
+| 카테고리 | 원점 `(0, 0, 0)` = `mate_primary` | 성장·방향 | 필수 Empty | `mountInterface` |
+|---|---|---|---|---|
+| **케이스 (`case`)** | 발바닥 접지면 중심 (`min Y = 0`) | 전면 `+Z`, 창/좌측 `-X`, 후면 `-Z` | `mate_primary`, `socket_mobo_itx` | `case.chassis.v1` |
+| **메인보드 (`mobo`)** | 후면 I/O 스탠드오프 기준점 (PCB 밑면 `Y = 0`) | 부품면 `+Y`, 전면 `+X`, 확장 `+Z` | `mate_primary`, `socket_cooler_cpu`, `socket_dimm_1`, `socket_gpu_pcie` | `mobo.atx_family.v1` |
+| **그래픽카드 (`gpu`)** | PCIe x16 골드핑거 삽입 기준점 | 브래킷 `-Z`, 길이 `+Z`, 카드 높이 `-X`, 두께 `-Y`, 백플레이트 `+Y` | `mate_primary` | `pcie.x16.v1` |
+| **CPU 공랭 (`cooler`)** | 히트스프레더 접촉면 중심 (`Y = 0`) | 높이 `+Y`, 송풍 `-Z` | `mate_primary` | `cooler.cpu.v1` |
+| **일체형 수냉 (`aio`)** | 콜드플레이트 밑면 중심 (`Y = 0`) | 높이 `+Y` | `mate_primary`, `port_tube_1`, `port_tube_2` | `cooler.cpu.v1` |
+| **메모리 (`ram`)** | 모듈 1개의 골드핑거 하단 중심 (`Y = 0`) | 높이 `+Y` | `mate_primary` | `dimm.ddr5.v1` |
+| **파워 (`psu`)** | AC 인렛 나사면 중심 (`Z = 0`) | 본체 `+Z`, 상단 `+Y`, 팬 그릴 `-Y` | `mate_primary` | `psu.sfx.v1` / `psu.atx.v1` / `psu.flex_atx.v1` |
+| **시스템 팬 (`fan_top`, `fan_rear`)** | 장착 나사면 중심 (`Y = 0`) | 본체 `+Y` `0..27mm`, 배기 `+Y` | `mate_primary` | `fan.120.v1` |
+
+`mate_primary` extras는 `role: "mate"`, `mountInterface`, `assetSpecVersion: "2.0"` 입니다. `socket_*` / `port_*` 는 위치만이 아니라 회전을 가진 6-DoF Empty이며, extras에 `role`, `mountInterface`, `exclusiveGroup`, `extraTravel`(분해도, 미터), `followPartPrefix`, `spineFactor`를 둘 수 있습니다. 케이스의 선택 소켓은 `socket_psu_sfx`, `socket_psu_atx`, `socket_gpu_pcie`, `socket_fan_top_1`, `socket_fan_rear_1`, `socket_rad_top` 입니다. 메인보드 선택 노드는 `socket_dimm_2`, `port_atx24` 입니다. GPU 전원은 `port_12v2x6` 또는 `port_pcie8`, 파워 모듈러는 `port_atx24` / `port_gpu_pwr`, AIO 라디에이터는 `port_rad_1` / `port_rad_2`(`rad.240.v1`)입니다. **튜브·라디에이터 본체는 워터블록 GLB에 넣지 않습니다.** 엔진이 포트를 동적 튜브로 잇습니다.
 
 ### 2.1 케이스 팬·라디에이터 소켓(`socket_fan_*`) 메타데이터 규약
 
@@ -101,20 +103,34 @@ empty["rad_max_stack_mm"] = 46      # 선택: 라디에이터 + 팬 총 허용 �
 
 ## 5. 카테고리별 기본 AI 프롬프트 템플릿 (복붙용)
 
-기여자가 AI(GPT, Claude 등)로 Blender Python(`build.py`) 스크립트를 생성할 때 아래 기본 프롬프트를 그대로 복사해 `[대괄호]` 부분만 채워 사용합니다.
+Web Plugin을 쓰지 않는 기여자는 Build Studio **3D 모델 올리기 → 표준 모델링 프롬프트** 탭에서 같은 규약의 프롬프트를 제품명·치수와 함께 복사할 수 있습니다. 아래 템플릿은 Mechanical Datum Contract v2(`mate_primary`, `assetSpecVersion: "2.0"`, `mountInterface`, 6-DoF `socket_*` / `port_*`)와 같습니다. `[대괄호]`만 제품 값으로 바꿉니다.
 
 ### 5.1 공통 시스템 블록 (모든 카테고리 앞부분에 포함)
 
 ```text
 너는 SFFWiki 3D Build Studio용 Blender 4.x Python 모델링 엔지니어다.
-실제 제품 스펙(mm 단위)에 기반한 포토리얼리스틱 로우~미드폴리 3D 모델을 생성하는 단일 `build.py` 스크립트를 작성하라.
+Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 수동 좌표 보정 없이 결착된다.
+실제 제품 스펙(mm)에 기반한 포토리얼 로우~미드폴리 모델의 단일 build.py를 작성하고 .glb로 내보내라.
 
-[공통 필수 규약]
-1. 단위: Blender에서 mm 치수를 미터(×0.001)로 변환해 정확한 실제 크기로 모델링한다.
-2. Export: 스크립트 마지막에 `bpy.ops.export_scene.gltf(filepath=..., export_format='GLB', export_yup=True, export_extras=True, export_apply=True)`로 `.glb`를 저장한다.
-3. 절대 음수 스케일을 남기지 말고, 모든 메시의 노멀은 바깥쪽을 향해야 한다.
-4. 재질명 프리픽스: 반드시 `SFF_Case_Primary`, `SFF_Case_Secondary`, `SFF_Case_Fixed_*`, `SFF_Alu_Anodized_*`, `SFF_Steel_Powder_*`, `SFF_Heatsink_Fin_*`, `SFF_Copper_Pipe`, `SFF_PCB_Matte`, `SFF_Plastic_Matte_*`, `SFF_Glass_Smoke`, `SFF_Perf_Mesh`, `SFF_LED_Fixed_*`, `SFF_LED_ARGB` 중 하나를 사용한다. 순수 검정(#000000) 대신 #16181d 이상을 사용한다.
-5. 폴리곤 절약: 미세 타공·벌집 그릴은 실제 불리언 구멍 대신 평면 메시(`SFF_Perf_Mesh`)로 두고, 보이지 않는 내부 부품은 생략한다. 베벨 세그먼트는 1~2단 이하로 제한한다.
+[좌표계 · Mechanical Datum Contract v2]
+- assetSpecVersion: "2.0"
+- 1 unit = 1m (mm × 0.001). +Y Up, +Z Front, -X Window/Left, -Z Rear. 오른손 좌표계.
+- 외부 면 노멀은 CCW. Export 전 Apply Scale (1,1,1). 음수 스케일 금지.
+- bpy.ops.export_scene.gltf(..., export_format='GLB', export_yup=True, export_extras=True, export_apply=True). 조명·카메라 제외.
+- mate_primary Empty는 로컬 원점 (0,0,0), 항등 회전, 단위 스케일이다.
+- mate_primary extras: {"role":"mate","mountInterface":"[인터페이스]","assetSpecVersion":"2.0"}
+- socket_* / port_* 는 6-DoF Empty(translation + quaternion)다. 장착은 mate_primary를 그 프레임에 일치시키는 한 번의 강체 결합이다.
+
+[SFF_* PBR]
+- 프리픽스: SFF_Case_Primary, SFF_Case_Secondary, SFF_Case_Fixed_*, SFF_Alu_Anodized_*, SFF_Steel_Powder_*, SFF_Heatsink_Fin_*, SFF_Copper_Pipe, SFF_PCB_Matte, SFF_Plastic_Matte_*, SFF_Glass_Smoke, SFF_Perf_Mesh, SFF_LED_Fixed_*, SFF_LED_ARGB, SFF_LED_RGB_*
+- 순수 #000000 금지(최소 #14161a). Roughness >= 0.04 (SFF_Glass_Smoke 제외).
+- SFF_Perf_Mesh 는 2트라이 평면 + 알파맵. 실제 구멍 지오메트리 금지.
+- SFF_Case_Primary 는 케이스 색을 따른다. SFF_Case_Fixed_* 는 고정색이다.
+- SFF_LED_Fixed_* 는 출고 단색. SFF_LED_ARGB / SFF_LED_RGB_* 는 0이 아닌 emissive.
+
+[검수]
+- node scripts/normalize-datum.mjs --audit
+- Build Studio 브라우저 검증기에서 필수 Empty 누락·음수 스케일은 FAIL.
 ```
 
 ### 5.2 그래픽카드(GPU) 프롬프트 템플릿
@@ -122,18 +138,13 @@ empty["rad_max_stack_mm"] = 46      # 선택: 라디에이터 + 팬 총 허용 �
 ```text
 [공통 필수 규약 포함]
 
-[대상 제품]
-- 모델명: [예: ASUS ProArt RTX 4080 SUPER OC]
-- 실측 치수: 길이 [300] mm × 높이 [120] mm × 두께 [50] mm ([2.5] 슬롯)
-- 팬 구성: [3팬, 직경 90mm]
-- 전원 단자: [12V-2x6 16핀, 상단 중앙에서 전면 쪽 35mm 위치]
-
-[좌표·원점 규약 (glTF 기준)]
-- 원점 (0, 0, 0)은 반드시 **PCIe x16 골드핑거 장착 중심점**에 맞춘다.
-- I/O 브래킷은 -Z 끝단, 카드 길이는 +Z 방향으로 뻗는다.
-- 쿨러 팬 흡기면은 -Y, 백플레이트는 +Y를 향한다.
-- 전원 단자 중심에 `port_12v2x6` Empty를 추가한다.
-- 삼각형 총합 80,000개 이하로 유지하라.
+[대상] 그래픽카드 gpu · 제품명 [예: ASUS ProArt RTX 4080 SUPER OC]
+- 치수 W×D×H mm: [두께 × 길이 × 높이]
+- mountInterface: "pcie.x16.v1"
+- mate_primary = PCIe x16 골드핑거 삽입 기준점.
+- 브래킷 -Z, 길이 +Z, 카드 높이 -X, 두께 -Y, 백플레이트 +Y.
+- 필수 Empty: mate_primary. 선택 6-DoF 포트: port_12v2x6 또는 port_pcie8.
+- 삼각형 상한 150000. GLB 목표 1572864 bytes. 텍스처 1024px.
 ```
 
 ### 5.3 SFF 케이스 프롬프트 템플릿
@@ -141,36 +152,48 @@ empty["rad_max_stack_mm"] = 46      # 선택: 라디에이터 + 팬 총 허용 �
 ```text
 [공통 필수 규약 포함]
 
-[대상 제품]
-- 케이스명: [예: NCASE M2 Grater]
-- 외곽 치수: 폭 [166] mm × 깊이 [366] mm × 높이 [259] mm
-- 레이아웃: [다이렉트 / 샌드위치]
-- 마감 색상: [아노다이징 실버 / 매트 블랙]
-
-[좌표·원점·소켓 규약 (glTF 기준)]
-- 원점 (0, 0, 0)은 케이스 발바닥 최하단 접지면 중심(Y = 0)에 둔다.
-- 전면 패널은 +Z, 창/좌측 패널은 -X, 후면 패널은 -Z를 향한다.
-- 패널·프레임별 독립 오브젝트로 분리하고, 각 오브젝트에 `obj["label"]`, `obj["part"]`(그룹 번호), `obj["travel"]`([dx, dy, dz] mm, 분해도 이동 벡터)을 설정한다.
-- 아래 필수 장착 기준 Empty를 정확한 장착면에 배치한다:
-  - `socket_mobo_itx`, `socket_psu_sfx`, `socket_gpu_pcie`, `socket_fan_top_1`, `socket_fan_rear_1`
-- 타공 메쉬 패널은 반드시 2트라이 평면 + `SFF_Perf_Mesh` 재질로 구성하고, 전체 삼각형 120,000개 이하를 유지하라.
+[대상] 케이스 case · 제품명 [예: NCASE M2 Grater]
+- 외곽 W×D×H mm: [166 × 366 × 259]
+- mountInterface: "case.chassis.v1"
+- mate_primary = 발바닥 접지면 중심, min Y = 0. 전면 +Z, 창/좌측 -X, 후면 -Z.
+- 필수 Empty: mate_primary, socket_mobo_itx (mountInterface "mobo.atx_family.v1").
+- 선택 6-DoF 소켓: socket_psu_sfx ("psu.sfx.v1"), socket_psu_atx ("psu.atx.v1"), socket_gpu_pcie ("pcie.x16.v1"), socket_fan_top_1, socket_fan_rear_1 ("fan.120.v1"), socket_rad_top ("rad.240.v1").
+- 소켓 extras: role, mountInterface, assetSpecVersion "2.0", exclusiveGroup, extraTravel [x,y,z] 미터, followPartPrefix, spineFactor.
+- 팬 소켓 extras: zone, sizes_mm, max_thickness_mm, default_dir, rad_support_mm, rad_max_stack_mm.
+- 패널은 label / part / travel(mm) 로 분해도에 참여. 타공은 SFF_Perf_Mesh 2트라이 평면.
+- 삼각형 상한 180000. GLB 목표 1572864 bytes.
 ```
 
-### 5.4 CPU 공랭 쿨러 / PSU / 시스템 팬 프롬프트 템플릿
+### 5.4 쿨러 · 파워 · 메모리 · 팬 · 메인보드 프롬프트 템플릿
 
 ```text
 [공통 필수 규약 포함]
 
-[대상 제품]
-- 카테고리: [CPU 공랭 쿨러 / SFX 파워 / 시스템 팬]
-- 모델명: [예: Noctua NH-L12S]
-- 실측 치수: [W × D × H mm]
+[CPU 공랭 cooler]
+- mountInterface: "cooler.cpu.v1"
+- mate_primary = 히트스프레더 접촉면 중심 (Y=0). 높이 +Y, 송풍 -Z.
+- 필수 Empty: mate_primary. 삼각형 상한 90000.
 
-[좌표·원점 규약 (glTF 기준)]
-- CPU 쿨러: 히트스프레더 접촉면 중심 = (0, 0, 0), 높이 성장 방향 = +Y.
-- SFX 파워: 브래킷 장착면 중심 = (0, 0, 0), 팬 그릴은 외측, 모듈러 단자면은 반대측.
-- 시스템 팬: 장착 나사면 중심 = (0, 0, 0), 송풍(배기) 방향 = +Y.
-- 삼각형 총합 40,000개 이하로 유지하라.
+[파워 psu]
+- mountInterface: "psu.sfx.v1" | "psu.atx.v1" | "psu.flex_atx.v1" 중 실물 폼팩터 하나.
+- mate_primary = AC 인렛 나사면 중심 (Z=0). 본체 +Z, 상단 +Y, 팬 그릴 -Y.
+- 선택 6-DoF 포트: port_atx24, port_gpu_pwr. 삼각형 상한 90000.
+
+[메모리 ram]
+- mountInterface: "dimm.ddr5.v1"
+- GLB는 모듈 1개. mate_primary = 골드핑거 하단 중심 (Y=0), 높이 +Y.
+- 필수 Empty: mate_primary. 삼각형 상한 50000.
+
+[시스템 팬 fan_top / fan_rear]
+- mountInterface: "fan.120.v1"
+- mate_primary = 장착 나사면 중심 (Y=0). 본체 +Y 0..27mm, 배기 +Y.
+- 필수 Empty: mate_primary. 삼각형 상한 50000.
+
+[메인보드 mobo]
+- mountInterface: "mobo.atx_family.v1"
+- mate_primary = 후면 I/O 스탠드오프 기준점 (PCB 밑면 Y=0). 부품면 +Y, 전면 +X, 확장 +Z.
+- 필수 6-DoF 소켓: socket_cooler_cpu ("cooler.cpu.v1"), socket_dimm_1 ("dimm.ddr5.v1"), socket_gpu_pcie ("pcie.x16.v1").
+- 선택: socket_dimm_2, port_atx24. 삼각형 상한 150000.
 ```
 
 ### 5.5 일체형 수냉(AIO) 워터블록 프롬프트 템플릿
@@ -178,17 +201,14 @@ empty["rad_max_stack_mm"] = 46      # 선택: 라디에이터 + 팬 총 허용 �
 ```text
 [공통 필수 규약 포함]
 
-[대상 제품]
-- 모델명: [예: Cooler Master MasterLiquid 240 Atmos]
-- 워터블록 치수: [W 65 × D 65 × H 53 mm]
-- 지원 라디에이터 규격: [240mm / 두께 27mm]
-
-[좌표·원점·피팅 규약 (glTF 기준)]
-- **워터블록(펌프 캡)만 모델링**한다. 라디에이터·팬·2가닥 수냉 튜브는 엔진 공용 파츠 및 동적 브레이드 튜브가 자동 연결한다.
-- 원점 (0, 0, 0)은 구리 콜드플레이트 밑면 중심, 높이 성장 방향은 +Y로 둔다.
-- 튜브가 연결되는 90° 스위블 피팅 2곳에 `port_tube_1`, `port_tube_2` Empty를 배치한다.
-- RGB 디퓨저/로고는 반드시 `SFF_LED_RGB_*` 재질과 0이 아닌 emissive 색상을 지정한다.
-- 삼각형 총합 35,000개 이하로 유지하라.
+[대상] AIO 워터블록 aio · 제품명 [예: Cooler Master MasterLiquid 240 Atmos]
+- mountInterface: "cooler.cpu.v1"
+- mate_primary = 콜드플레이트 밑면 중심 (Y=0), 높이 +Y.
+- 워터블록만 모델링한다. 라디에이터·팬·튜브는 넣지 않는다.
+- 필수 6-DoF 포트: port_tube_1, port_tube_2 (간격 2mm 이상).
+- 선택: port_rad_1, port_rad_2 (라디에이터 mountInterface "rad.240.v1").
+- RGB는 SFF_LED_ARGB 또는 SFF_LED_RGB_* 와 0이 아닌 emissive.
+- 삼각형 상한 90000. GLB 목표 1048576 bytes.
 ```
 
 ---

@@ -4,7 +4,8 @@ import {
   type WikiPageVerification, type WikiSearchItem,
 } from '../api/studioApi';
 import { isSafeHttpUrl } from '../utils/studioConfig';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { Object3D } from 'three';
 import {
   AlertTriangle,
   Box,
@@ -28,6 +29,8 @@ import {
   getAiPromptTemplate,
   validateGlbBuffer,
 } from '../engine/glbValidator';
+import { mountDatumPreview, type PsuGuideForm } from '../engine/datumGuides';
+import { buildModelingPrompt } from '../engine/modelingPrompts';
 import type { HardwareCatalogItem, PartCategory } from '../engine/types';
 
 interface ModelSandboxModalProps {
@@ -101,10 +104,25 @@ export function ModelSandboxModal({
   const [validating, setValidating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [promptName, setPromptName] = useState('');
+  const [promptW, setPromptW] = useState('');
+  const [promptD, setPromptD] = useState('');
+  const [promptH, setPromptH] = useState('');
+  const [promptNotes, setPromptNotes] = useState('');
+  const [promptIface, setPromptIface] = useState('psu.sfx.v1');
+  const [promptCopied, setPromptCopied] = useState(false);
+  const promptCopiedTimer = useRef<number | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastFileRef = useRef<File | null>(null);
   const budget = SANDBOX_CATEGORY_BUDGETS[category];
+  const modelingPrompt = useMemo(() => buildModelingPrompt({
+    category,
+    productName: promptName,
+    dimensionsMm: { width: Number(promptW), depth: Number(promptD), height: Number(promptH) },
+    mountInterface: category === 'psu' ? promptIface : undefined,
+    notes: promptNotes,
+  }), [category, promptName, promptW, promptD, promptH, promptNotes, promptIface]);
   const localItems = useMemo(() => {
     const items: WikiSearchItem[] = [];
     const source = category === 'case' ? cases : catalogParts.filter(p => p.category === budget.targetPartCategory);
@@ -184,6 +202,9 @@ export function ModelSandboxModal({
   }
 
   useEffect(() => () => verification.current?.abort(), []);
+  useEffect(() => () => {
+    if (promptCopiedTimer.current) window.clearTimeout(promptCopiedTimer.current);
+  }, []);
   useEffect(() => { resetPage(''); }, [apiConnected]);
 
   useEffect(() => {
@@ -337,11 +358,40 @@ export function ModelSandboxModal({
         </div>
 
         <nav className="sandbox-tabs">
-          {['검수 · 직접 업로드', '부품 호환성 규칙', '제출 현황'].map(name =>
+          {['검수 · 직접 업로드', '표준 모델링 프롬프트', '부품 호환성 규칙', '제출 현황'].map(name =>
             <button className="top-btn" aria-pressed={tab === name} key={name}
               onClick={() => setTab(name)}>{name}</button>)}
         </nav>
-        {tab === '제출 현황' ? <SubmissionQueue connected={apiConnected} refresh={onRefreshCatalog} />
+        {tab === '표준 모델링 프롬프트' ? (
+          <ModelingPromptPanel
+            selector={selector}
+            category={category}
+            prompt={modelingPrompt}
+            name={promptName}
+            onName={setPromptName}
+            width={promptW}
+            depth={promptD}
+            height={promptH}
+            onWidth={setPromptW}
+            onDepth={setPromptD}
+            onHeight={setPromptH}
+            notes={promptNotes}
+            onNotes={setPromptNotes}
+            iface={promptIface}
+            onIface={setPromptIface}
+            copied={promptCopied}
+            onCopy={async () => {
+              try {
+                await navigator.clipboard.writeText(modelingPrompt);
+                setPromptCopied(true);
+                if (promptCopiedTimer.current) window.clearTimeout(promptCopiedTimer.current);
+                promptCopiedTimer.current = window.setTimeout(() => setPromptCopied(false), 1600);
+              } catch {
+                onCopyToast('클립보드 복사에 실패했습니다.');
+              }
+            }}
+          />
+        ) : tab === '제출 현황' ? <SubmissionQueue connected={apiConnected} refresh={onRefreshCatalog} />
           : tab === '부품 호환성 규칙' ? (
           <div className="sandbox-col sandbox-panel">
             {selector}
@@ -457,6 +507,10 @@ export function ModelSandboxModal({
 
           {/* RIGHT COLUMN: Automated Checklist & Live Mount Preview */}
           <div className="sandbox-col right">
+            <DatumGuideViewport
+              category={category}
+              modelRoot={previewActive ? null : report?.sceneRoot ?? null}
+            />
             {validating ? (
               <div className="gallery-empty">GLB 지오메트리·재질·소켓 분석 중...</div>
             ) : !report ? (
@@ -598,6 +652,108 @@ export function ModelSandboxModal({
           </div>
         </div>)}
       </div>
+    </div>
+  );
+}
+
+function DatumGuideViewport({ category, modelRoot }: {
+  category: SandboxAssetCategory;
+  modelRoot: Object3D | null;
+}) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [guidesOn, setGuidesOn] = useState(true);
+  const [psuForm, setPsuForm] = useState<PsuGuideForm>('both');
+  useEffect(() => {
+    const el = hostRef.current;
+    if (!el) return undefined;
+    return mountDatumPreview(el, { category, enabled: guidesOn, psuForm, modelRoot });
+  }, [category, guidesOn, psuForm, modelRoot]);
+  return (
+    <div className="sandbox-datum-view" ref={hostRef} role="img" aria-label="v2 데이텀 가이드 뷰포트">
+      <div className="sandbox-datum-toolbar">
+        <button type="button" className="top-btn" aria-pressed={guidesOn} onClick={() => setGuidesOn((on) => !on)}>
+          v2 데이텀 가이드
+        </button>
+        {category === 'psu' && (['sfx', 'atx', 'both'] as const).map((id) => (
+          <button
+            type="button"
+            key={id}
+            className="top-btn"
+            aria-pressed={psuForm === id}
+            onClick={() => setPsuForm(id)}
+          >
+            {id === 'both' ? '둘 다' : id.toUpperCase()}
+          </button>
+        ))}
+      </div>
+      <div className="sandbox-datum-legend">
+        <span>+X</span>
+        <span>+Y 상단</span>
+        <span>+Z 전면</span>
+        <span>-X 창/좌측</span>
+      </div>
+    </div>
+  );
+}
+
+function ModelingPromptPanel({
+  selector, category, prompt, name, onName, width, depth, height, onWidth, onDepth, onHeight,
+  notes, onNotes, iface, onIface, copied, onCopy,
+}: {
+  selector: ReactNode;
+  category: SandboxAssetCategory;
+  prompt: string;
+  name: string;
+  onName: (value: string) => void;
+  width: string;
+  depth: string;
+  height: string;
+  onWidth: (value: string) => void;
+  onDepth: (value: string) => void;
+  onHeight: (value: string) => void;
+  notes: string;
+  onNotes: (value: string) => void;
+  iface: string;
+  onIface: (value: string) => void;
+  copied: boolean;
+  onCopy: () => void;
+}) {
+  return (
+    <div className="sandbox-col sandbox-panel">
+      {selector}
+      <label className="field-group">제품명 (선택)
+        <input className="text-input" aria-label="제품명" maxLength={160} value={name}
+          onChange={(e) => onName(e.target.value)} />
+      </label>
+      <div className="field-group">
+        <span>치수 W × D × H (mm, 선택)</span>
+        <div className="sandbox-dim-row">
+          <input className="text-input" aria-label="프롬프트 폭 mm" placeholder="W" type="number" min={1} value={width}
+            onChange={(e) => onWidth(e.target.value)} />
+          <input className="text-input" aria-label="프롬프트 깊이 mm" placeholder="D" type="number" min={1} value={depth}
+            onChange={(e) => onDepth(e.target.value)} />
+          <input className="text-input" aria-label="프롬프트 높이 mm" placeholder="H" type="number" min={1} value={height}
+            onChange={(e) => onHeight(e.target.value)} />
+        </div>
+      </div>
+      {category === 'psu' && (
+        <label className="field-group">mountInterface
+          <select aria-label="PSU mountInterface" value={iface} onChange={(e) => onIface(e.target.value)}>
+            <option value="psu.sfx.v1">psu.sfx.v1</option>
+            <option value="psu.atx.v1">psu.atx.v1</option>
+            <option value="psu.flex_atx.v1">psu.flex_atx.v1</option>
+          </select>
+        </label>
+      )}
+      <label className="field-group">메모 (선택)
+        <textarea className="text-input" aria-label="모델링 메모" maxLength={2000} value={notes}
+          onChange={(e) => onNotes(e.target.value)} />
+      </label>
+      <pre aria-label="표준 모델링 프롬프트 미리보기">{prompt}</pre>
+      <textarea readOnly className="text-input sandbox-prompt-editor" aria-label="표준 모델링 프롬프트" value={prompt} />
+      <button type="button" className={copied ? 'top-btn copied' : 'top-btn'} aria-pressed={copied} onClick={onCopy}>
+        <Copy size={13} /> {copied ? '복사됨' : '프롬프트 복사'}
+      </button>
     </div>
   );
 }

@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
   Camera,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Cpu,
   ExternalLink,
@@ -14,6 +16,8 @@ import {
   Layers,
   LayoutGrid,
   Lock,
+  PanelLeftClose,
+  PanelRightClose,
   RotateCcw,
   Save,
   Sliders,
@@ -173,6 +177,8 @@ export default function App() {
   const sandboxReportRef = useRef<GlbValidationReport | null>(null);
   const unmountedRef = useRef(false);
   const [mobileDrawer, setMobileDrawer] = useState<'none' | 'parts' | 'studio'>('none');
+  const [leftSidebarCollapsed, setLeftSidebarCollapsed] = useState(false);
+  const [rightSidebarCollapsed, setRightSidebarCollapsed] = useState(false);
   const [savedBuildId, setSavedBuildId] = useState<string | null>(initialUrlRef.current.buildId);
   const [shareUrl, setShareUrl] = useState<string | null>(() =>
     initialUrlRef.current.buildId ? window.location.href : null
@@ -888,16 +894,28 @@ export default function App() {
         )}
 
         {/* LEFT PANEL: Case and Hardware Selection */}
-        <aside id="parts-sheet" className={`studio-sidebar left ${mobileDrawer === 'parts' ? 'mobile-open' : ''}`}>
+        <aside
+          id="parts-sheet"
+          className={`studio-sidebar left ${mobileDrawer === 'parts' ? 'mobile-open' : ''} ${leftSidebarCollapsed ? 'collapsed' : ''}`}
+        >
           <SheetHandle label="조립 · 설정" close={() => setMobileDrawer('none')} />
           <div className="panel-section">
-            <h3 className="case-picker-heading">
+            <h3 className="case-picker-heading sidebar-heading">
               <Cpu size={14} /> 케이스 & 마감
               <PartQuickLinks
                 wikiUrl={activeCaseWikiUrl}
                 wikiTitle={activeCaseWikiTitle}
                 filterTemplate={filterTemplate}
               />
+              <button
+                type="button"
+                className="sidebar-collapse-btn"
+                title="케이스 & 마감 사이드바 접기"
+                aria-label="케이스 & 마감 사이드바 접기"
+                onClick={() => setLeftSidebarCollapsed(true)}
+              >
+                <PanelLeftClose size={14} />
+              </button>
             </h3>
             <SearchableSelect
               ariaLabel="케이스"
@@ -1168,14 +1186,62 @@ export default function App() {
               <LayoutGrid size={14} /> 갤러리
             </button>
           </div>
+          <button
+            type="button"
+            className={`sidebar-edge-toggle left ${leftSidebarCollapsed ? 'is-collapsed' : ''}`}
+            aria-controls="parts-sheet"
+            aria-expanded={!leftSidebarCollapsed}
+            aria-label={leftSidebarCollapsed ? '케이스 & 마감 사이드바 펼치기' : '케이스 & 마감 사이드바 접기'}
+            title={leftSidebarCollapsed ? '케이스 & 마감 펼치기' : '케이스 & 마감 접기'}
+            onClick={() => setLeftSidebarCollapsed((prev) => !prev)}
+          >
+            {leftSidebarCollapsed ? (
+              <>
+                <ChevronRight size={15} />
+                <span className="sidebar-edge-label">케이스 & 마감</span>
+              </>
+            ) : (
+              <ChevronLeft size={15} />
+            )}
+          </button>
+          <button
+            type="button"
+            className={`sidebar-edge-toggle right ${rightSidebarCollapsed ? 'is-collapsed' : ''}`}
+            aria-controls="studio-sheet"
+            aria-expanded={!rightSidebarCollapsed}
+            aria-label={rightSidebarCollapsed ? '스튜디오 환경 & 광원 사이드바 펼치기' : '스튜디오 환경 & 광원 사이드바 접기'}
+            title={rightSidebarCollapsed ? '스튜디오 환경 & 광원 펼치기' : '스튜디오 환경 & 광원 접기'}
+            onClick={() => setRightSidebarCollapsed((prev) => !prev)}
+          >
+            {rightSidebarCollapsed ? (
+              <>
+                <ChevronLeft size={15} />
+                <span className="sidebar-edge-label">스튜디오 환경 & 광원</span>
+              </>
+            ) : (
+              <ChevronRight size={15} />
+            )}
+          </button>
         </section>
 
         {/* RIGHT PANEL: Studio Lighting, Camera and Case Controls */}
-        <aside id="studio-sheet" className={`studio-sidebar right ${mobileDrawer === 'studio' ? 'mobile-open' : ''}`}>
+        <aside
+          id="studio-sheet"
+          className={`studio-sidebar right ${mobileDrawer === 'studio' ? 'mobile-open' : ''} ${rightSidebarCollapsed ? 'collapsed' : ''}`}
+        >
           <SheetHandle label="스튜디오" close={() => setMobileDrawer('none')} />
           <div className="panel-section">
-            <h3>
+            <h3 className="sidebar-heading">
               <Sun size={14} /> 스튜디오 환경 & 광원
+              <button
+                type="button"
+                className="sidebar-collapse-btn"
+                title="스튜디오 환경 & 광원 사이드바 접기"
+                aria-label="스튜디오 환경 & 광원 사이드바 접기"
+                onClick={() => setRightSidebarCollapsed(true)}
+              >
+                <PanelRightClose size={14} />
+              </button>
             </h3>
             <select
               value={config.preset}

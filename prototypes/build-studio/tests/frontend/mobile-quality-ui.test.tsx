@@ -75,3 +75,44 @@ it('opens and dismisses the mobile sheets and allows manual quality and RT overr
     vi.unstubAllGlobals();
   }
 });
+
+it('collapses and expands both desktop sidebars independently', () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('innerWidth', 1440);
+  vi.stubGlobal('fetch', () => new Promise(() => {}));
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const click = (selector: string) => act(() => host.querySelector<HTMLElement>(selector)!.click());
+  try {
+    act(() => root.render(<App />));
+    const leftEdge = host.querySelector('.sidebar-edge-toggle.left')!;
+    const rightEdge = host.querySelector('.sidebar-edge-toggle.right')!;
+    expect(leftEdge.getAttribute('aria-expanded')).toBe('true');
+    expect(rightEdge.getAttribute('aria-expanded')).toBe('true');
+    expect(host.querySelector('#parts-sheet.collapsed')).toBeNull();
+    expect(host.querySelector('#studio-sheet.collapsed')).toBeNull();
+
+    click('#parts-sheet .sidebar-collapse-btn');
+    expect(host.querySelector('#parts-sheet.collapsed')).toBeTruthy();
+    expect(leftEdge.getAttribute('aria-expanded')).toBe('false');
+    expect(leftEdge.textContent).toContain('케이스 & 마감');
+
+    click('.sidebar-edge-toggle.left');
+    expect(host.querySelector('#parts-sheet.collapsed')).toBeNull();
+    expect(leftEdge.getAttribute('aria-expanded')).toBe('true');
+
+    click('#studio-sheet .sidebar-collapse-btn');
+    expect(host.querySelector('#studio-sheet.collapsed')).toBeTruthy();
+    expect(rightEdge.getAttribute('aria-expanded')).toBe('false');
+    expect(rightEdge.textContent).toContain('스튜디오 환경 & 광원');
+
+    click('.sidebar-edge-toggle.right');
+    expect(host.querySelector('#studio-sheet.collapsed')).toBeNull();
+    expect(rightEdge.getAttribute('aria-expanded')).toBe('true');
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});

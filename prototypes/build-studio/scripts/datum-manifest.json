@@ -129,7 +129,10 @@
             0.707106781
           ]
         }
-      ]
+      ],
+      "geometry": {
+        "flipRearIOV": true
+      }
     },
     "TridentZ5.glb": {
       "category": "ram",
@@ -301,8 +304,8 @@
         ],
         "t": [
           -0.0733,
-          -0.00914,
-          0.068
+          -0.01664,
+          0.0645
         ]
       },
       "geometry": {
@@ -657,8 +660,8 @@
         {
           "name": "socket_mobo_itx",
           "translation": [
-            0.06394,
-            0.239,
+            0.07164,
+            0.233,
             -0.157
           ],
           "rotation": [
@@ -817,9 +820,9 @@
         {
           "name": "socket_mobo_itx",
           "translation": [
-            0.01366,
-            0.0515,
-            -0.155
+            0.0115,
+            0.0475,
+            -0.1575
           ],
           "rotation": [
             0.5,
@@ -842,7 +845,7 @@
         {
           "name": "socket_gpu_pcie",
           "translation": [
-            -0.032,
+            -0.018,
             0.0745,
             -0.0765
           ],
@@ -973,7 +976,7 @@
           "name": "socket_mobo_itx",
           "translation": [
             0.07164,
-            0.244,
+            0.234,
             -0.18
           ],
           "rotation": [

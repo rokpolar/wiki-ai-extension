@@ -15,6 +15,7 @@
  * Pure functions for community / Blender pipelines are re-exported below:
  *   normalizeGlbBuffer, rigidFromThreePoints, rigidFromOriginAndRotation, auditGlbBuffer
  */
+import { fitRearPanel } from './rear-panel.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -163,7 +164,10 @@ async function buildAsset(file, srcDir, manifest) {
   const caseEntry = manifest.cases[file];
   if (caseEntry?.sockets) {
     const shift = { q: [0, 0, 0, 1], t: caseEntry.shift };
-    return normalizeGlbBuffer(src, {
+    await geometryReady();
+    const editor = new GlbEditor(src);
+    fitRearPanel(editor, file, caseEntry.sockets);
+    return normalizeGlbBuffer(editor.build(), {
       rigid: shift, mountInterface: MOUNT_INTERFACES.case, sockets: caseEntry.sockets,
       mateExtras: { category: 'case' },
     });
@@ -175,6 +179,16 @@ async function buildAsset(file, srcDir, manifest) {
     await geometryReady();
     const ed = new GlbEditor(src);
     if (entry.keepRootsRegex) keepRootsMatching(ed, new RegExp(entry.keepRootsRegex));
+    if (entry.geometry?.flipRearIOV) {
+      // On the -X rear face U runs along +Z, but image rows must run down (-Y).
+      const face = ed.json.meshes.flatMap(m => m.primitives).find(p => ed.json.materials[p.material]?.name === 'IO');
+      const id = face.attributes.TEXCOORD_0;
+      const uv = ed.readAccessor(id);
+      if (!(uv instanceof Uint16Array)) throw new Error('Expected normalized U16 rear UVs');
+      for (let i = 1; i < uv.length; i += 2) uv[i] = 65535 - uv[i];
+      ed.writeAccessor(id, uv);
+      ed.prune();
+    }
     if (entry.geometry?.mirrorY) bakeMirrorY(ed);
     if (entry.splitZ) splitMeshesByWorldZ(ed, { keep: entry.splitZ.keep, zWorld: 0 });
     buffer = ed.build();

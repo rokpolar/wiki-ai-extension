@@ -1,5 +1,6 @@
 // node scripts/build-datum-expansion.mjs [stem ...]
 // Geometry is authored in glTF axes, in millimeters. Meshes are exported in meters.
+import { itxPosts } from './rear-panel.mjs';
 import assert from 'node:assert/strict';
 import { stat, writeFile } from 'node:fs/promises';
 import * as T from 'three';
@@ -355,12 +356,11 @@ function danCase() {
 
   const rear = casePart(6, 'Rear I/O and three-slot frame', [0, 0, -55]);
   const rearShape = rect(new T.Shape(), 136, 234);
-  for (const [x, y, w, h] of [[35, -21, 44.5, 159], [-35, -35, 54, 124], [31, 82, 28, 20]]) {
+  for (const [x, y, w, h] of [[32.04, -21, 46, 160], [-35, -22, 56, 150], [31, 82, 28, 20]]) {
     rearShape.holes.push(rect(new T.Path(), w, h, x, y));
   }
   plate(rear, 'silver', rearShape, [0, 123, -162], 2);
-  for (const x of [-44, -26]) box(rear, 'coal', [x, 108, -161], [2.1, 119, 1.5], .3);
-  for (const x of [-59, -39, -20, 13, 59]) screw(rear, [x, 174, -162.63], rx(-PI / 2), 1.6);
+  for (const x of [-59, -39, -20, 5, 59]) screw(rear, [x, 186, -162.63], rx(-PI / 2), 1.6);
   box(rear, 'chip', [31, 205, -161], [27.5, 19, 2], .5);
   for (const x of [26, 31, 36]) box(rear, 'steel', [x, 205, -162.2], [1.3, 5, .45], .1);
 
@@ -368,7 +368,11 @@ function danCase() {
   for (const z of [-149, 147]) box(spine, 'coal', [0, 98, z], [5, 181, 12], .75);
   for (const y of [11, 187]) box(spine, 'coal', [0, y, 0], [5, 8, 304], .75);
   box(spine, 'coal', [0, 100, -66], [2, 175, 165], .5);
-  for (const y of [28, 182]) for (const z of [-143, 13]) disk(spine, 'gold', [7.7, y, z], 2.7, 5.4, rz(-PI / 2), 12);
+  const board = [10.4, 22, -156];
+  for (const [y, z] of itxPosts(board, 1)) {
+    const support = y > 183 || z < -143 ? 2.5 : 1;
+    disk(spine, 'gold', [(board[0] + support) / 2, y, z], 2.7, board[0] - support, rz(-PI / 2), 12);
+  }
   box(spine, 'pcb', [-8.1, 27, -73], [2.2, 22, 112], .6);
   box(spine, 'plastic', [-10.6, 32, -73], [5, 8, 101], .55);
   box(spine, 'gold', [-13.18, 32, -73], [.2, .8, 93]);
@@ -387,7 +391,7 @@ function danCase() {
   const radInfo = { followPartPrefix: 'S08', zone: 'top', sizes_mm: [120], max_thickness_mm: 30,
     default_dir: 'exhaust', rad_support_mm: 240, rad_max_stack_mm: 55 };
   return { sockets: [
-    socket('mobo_itx', 'mobo.itx.v1', [10.4, 22, -151], frame([0,0,1], [1,0,0], [0,1,0]),
+    socket('mobo_itx', 'mobo.itx.v1', board, frame([0,0,1], [1,0,0], [0,1,0]),
       { exclusiveGroup: 'mobo_main', followPartPrefix: 'S07' }),
     socket('psu_sfx', 'psu.sfx.v1', [34, 189, 87], frame([0,0,1], [-1,0,0], [0,-1,0]),
       { exclusiveGroup: 'psu_main', followPartPrefix: 'S07' }),

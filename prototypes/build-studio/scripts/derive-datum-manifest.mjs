@@ -114,10 +114,8 @@ for (const f of ['ROG-Astral-RTX-5090-OC.glb', 'MSI-RTX-5080-INSPIRE-3X-OC.glb',
 }
 asset('RTX5090FE.glb', {
   category: 'gpu', iface: IF.gpu, Rold: basis(BASIS.gpuFe), Gk: 'gpu',
-  // Coordinates AFTER the Y-mirror bake. Edge-connector tab outer edge (z=-76) -> +2.7mm like the 4 unified cards.
-  // (The legacy seating pushed the edge 11.6mm past the PCB backside; a unified 144mm card now overhangs the LP-P8
-  // window side by a few mm exactly like the ROG Astral does, which is what the datum contract prescribes.)
-  origin: [-68, 9.14, -73.3],
+  // Mirrored native frame: bracket Z=-87.5 mm, backplate Y=+3.36 mm.
+  origin: [-64.5, 16.64, -73.3],
   geometry: { mirrorY: true, textKeep: true },
   note: 'Y-mirror baked (normals+winding, Text logos upright), PCIe origin at gold-finger insertion reference',
 });
@@ -197,7 +195,7 @@ const lp = OLD['lp-p8'];
 const lpMobo = sNew(lp.mobo, 'B850-I.glb', 'mobo');
 {
   const sockets = [
-    sockDef('socket_mobo_itx', lpMobo, ex(IF.mobo, { exclusiveGroup: 'mobo_main', followPartPrefix: 'C05', spineFactor: 0, extraTravel: [-0.015, 0, 0] }), SHIFT_Y),
+    sockDef('socket_mobo_itx', lpMobo.clone().setPosition(.07164, .227, -.157), ex(IF.mobo, { exclusiveGroup: 'mobo_main', followPartPrefix: 'C05', spineFactor: 0, extraTravel: [-0.015, 0, 0] }), SHIFT_Y),
     sockDef('socket_psu_sfx', sNew(lp.psu, 'SF1000.glb', 'psu'), ex(IF.psuSfx, { exclusiveGroup: 'psu_main', compatibleInterfaces: [IF.psuSfx, IF.psuFlex], followPartPrefix: 'S01', spineFactor: 0, extraTravel: [-0.06, -0.01, 0.02] }), SHIFT_Y),
     sockDef('socket_fan_top_1', sNew(lp.fanTop, 'NF-A12x25.glb', 'fan'), ex(IF.fan, { followPartPrefix: 'S04', spineFactor: 0, extraTravel: [0, 0.025, 0] }), SHIFT_Y),
     sockDef('socket_fan_rear_1', lp.fanRear1.clone().multiply(RotX(90)), ex(IF.fan, { followPartPrefix: 'P07', spineFactor: 0, extraTravel: [0, 0, -0.03] }), SHIFT_Y),
@@ -217,8 +215,8 @@ const t1Mobo = sNew(t1.mobo, 'B850-I.glb', 'mobo');
   const radFrame = t1.fanTop.clone().multiply(new THREE.Matrix4().makeTranslation(...t1.radExtra));
   const fanEx = ex(IF.fan, { followPartPrefix: 'A01', spineFactor: 0, extraTravel: [0, -0.055, 0] });
   const sockets = [
-    sockDef('socket_mobo_itx', t1Mobo, ex(IF.mobo, { exclusiveGroup: 'mobo_main', followPartPrefix: 'C05', spineFactor: 1, extraTravel: [0.06, 0, 0] }), SHIFT_Y),
-    sockDef('socket_gpu_pcie', sNew(t1.gpu, 'ROG-Astral-RTX-5090-OC.glb', 'gpu'), ex(IF.gpu, { exclusiveGroup: 'gpu_main', followPartPrefix: 'E02', spineFactor: 0, extraTravel: [-0.09, 0, 0] }), SHIFT_Y),
+    sockDef('socket_mobo_itx', t1Mobo.clone().setPosition(.0115, .0415, -.1575), ex(IF.mobo, { exclusiveGroup: 'mobo_main', followPartPrefix: 'C05', spineFactor: 1, extraTravel: [0.06, 0, 0] }), SHIFT_Y),
+    sockDef('socket_gpu_pcie', sNew(t1.gpu, 'ROG-Astral-RTX-5090-OC.glb', 'gpu').setPosition(-.018, .0685, -.0765), ex(IF.gpu, { exclusiveGroup: 'gpu_main', followPartPrefix: 'E02', spineFactor: 0, extraTravel: [-0.09, 0, 0] }), SHIFT_Y),
     sockDef('socket_psu_sfx', sNew(t1.psu, 'SF1000.glb', 'psu'), ex(IF.psuSfx, { exclusiveGroup: 'psu_main', compatibleInterfaces: [IF.psuSfx, IF.psuFlex], followPartPrefix: 'S01', spineFactor: 0, extraTravel: [0.05, 0.04, 0.04] }), SHIFT_Y),
     sockDef('socket_fan_top_1', sNew(fanLeft, 'NF-A12x25.glb', 'fan'), fanEx, SHIFT_Y),
     sockDef('socket_fan_top_2', sNew(fanRight, 'NF-A12x25.glb', 'fan'), fanEx, SHIFT_Y),
@@ -243,6 +241,7 @@ const boardSockets = [
   boardChild(MATE_NATIVE.dimm2, 'TridentZ5.glb', 'ram', ex(IF.ram, { exclusiveGroup: 'dimm_b', extraTravel: [0, 0.03, 0] }), 'socket_dimm_2'),
   boardChild(MATE_NATIVE.gpu, 'ROG-Astral-RTX-5090-OC.glb', 'gpu', ex(IF.gpu, { exclusiveGroup: 'gpu_main', extraTravel: [0, 0.06, 0.015] }), 'socket_gpu_pcie'),
 ];
+out.assets['B850-I.glb'].geometry = { flipRearIOV: true };
 out.assets['B850-I.glb'].sockets = boardSockets;
 // 24-pin header mating face center (native 77.4, 12.7, -46) -> datum; empty +Z = mating direction = board normal (+Y)
 out.assets['B850-I.glb'].ports = [
@@ -266,7 +265,7 @@ out.assets['B850-I.glb'].ports = [
   const m2 = OLD['ncase-m2-round'];
   out.cases['M2-Round.glb'] = {
     derived: {
-      socket_mobo_itx: sockDef('socket_mobo_itx', sNew(m2.mobo, 'B850-I.glb', 'mobo'), ex(IF.mobo, { exclusiveGroup: 'mobo_main', followPartPrefix: 'C05', spineFactor: 0, extraTravel: [-0.015, 0, 0] })),
+      socket_mobo_itx: sockDef('socket_mobo_itx', sNew(m2.mobo, 'B850-I.glb', 'mobo').setPosition(.07164, .234, -.18), ex(IF.mobo, { exclusiveGroup: 'mobo_main', followPartPrefix: 'C05', spineFactor: 0, extraTravel: [-0.015, 0, 0] })),
     },
   };
 }

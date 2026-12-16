@@ -10,6 +10,7 @@ import { MOUNT_INTERFACES as IF, normalizeGlbBuffer } from './datum-lib.mjs';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { writeFile } from 'node:fs/promises';
+import { itxPosts } from './rear-panel.mjs';
 import assert from 'node:assert/strict';
 
 const scene = new T.Scene();
@@ -101,18 +102,23 @@ for (const sign of [-1,1]) {
   box(rear,shell,0,133+sign*125,-181.5,150,8,3);
   for (const y of [14,252]) disk(rear,black,sign*79,y,-185.75,3,5.5).rotation.x = Math.PI/2;
 }
-box(rear,mesh,-31,160,-181.5,88,146,3);
-box(rear,shell,0,245.5,-181.5,150,25,3);
+box(rear,mesh,-24,154,-181.5,102,160,3);
+box(rear,shell,0,246,-181.5,150,24,3);
 box(rear,black,-48,245,-183,30,19,2,1);
 for (const x of [-55,-48,-41]) box(rear,nickel,x,245,-184,2,6,1);
-box(rear,rail,71,160,-181.5,8,146,3);
-for (let i=0;i<4;i++) box(rear,mesh,0,21+i*20,-181.5,148,18,2);
+box(rear,rail,74,154,-181.5,2,160,3);
+// Extend the I/O bezel to the shield plane, 6 mm behind the PCB edge.
+for (const x of [26,74]) box(rear,rail,x,154,-184.5,2,160,3);
+box(rear,rail,50,235,-184.5,50,2,3);
+// Open slots through Y=74 to clear the upper row of MSI display connectors.
+box(rear,rail,0,14,-181.5,150,4,3);
 
+const manifest = JSON.parse(readFileSync(new URL('./datum-manifest.json',import.meta.url),'utf8'));
+const board = manifest.cases['M2-Round.glb'].derived.socket_mobo_itx;
 const tray = part('C05_ITX_Tray',7);
-for (const y of [81,238]) {
-  box(tray,rail,78,y,-94,3,12,172);
-  for (const z of [-170,-13]) disk(tray,nickel,74,y,z,3,5).rotation.z = Math.PI/2;
-}
+const posts = itxPosts(board.translation.map(v => v * 1000), -1);
+for (const y of new Set(posts.map(([y]) => y))) box(tray,rail,78,y,-94,3,12,172);
+for (const [y,z] of posts) disk(tray,nickel,74.07,y,z,3,4.86).rotation.z = Math.PI/2;
 for (const z of [-174,-14]) box(tray,rail,78,159,z,3,145,10);
 // Reuse the expansion adapter's hole patterns. Rail travel and folds are estimates.
 const coating = finish('Powder coated steel', 0x303239);
@@ -171,7 +177,6 @@ globalThis.FileReader = class {
 const bytes = await new GLTFExporter().parseAsync(scene,{binary:true});
 
 // ---- v2 sockets (meters, case frame; frames: X/Y/Z columns = datum axes expressed in case axes) ----
-const manifest = JSON.parse(readFileSync(new URL('./datum-manifest.json',import.meta.url),'utf8'));
 const q = (x,y,z,w) => [x,y,z,w];
 const Q_PSU = q(0.5,-0.5,0.5,0.5);        // X_d=+Z, Y_d=-X (grille toward the +X mesh panel), Z_d=-Y (body hangs down)
 const Q_FAN_TOP = q(1,0,0,0);              // RotX(pi): body grows toward -Y from the top panel
@@ -179,7 +184,7 @@ const Q_FAN_REAR = q(Math.SQRT1_2,0,0,Math.SQRT1_2); // RotX(+90): body grows +Z
 const Q_RAD = q(0,0,1,0);                  // RotZ(pi): long axis Z, body grows toward -Y
 const psu = { exclusiveGroup:'psu_main', followPartPrefix:'S01', spineFactor:0, extraTravel:[0,-0.02,0.03] };
 const sockets = [
-  manifest.cases['M2-Round.glb'].derived.socket_mobo_itx,
+  board,
   { name:'socket_gpu_vertical', translation:[.004,.009,-.105], rotation:q(0,0,0,1),
     extras:{ mountInterface:'gpu.vertical.v1', exclusiveGroup:'gpu_main' } },
   { name:'socket_psu_sfx_side', translation:[-.04725,.244,.107], rotation:q(.5,.5,-.5,.5),

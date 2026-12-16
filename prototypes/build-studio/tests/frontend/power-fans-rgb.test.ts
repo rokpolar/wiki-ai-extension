@@ -1,3 +1,4 @@
+import { loadModel } from './datum-scene';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { buildProceduralPart } from '../../src/engine/proceduralHardware';
@@ -6,6 +7,7 @@ import { cloneRgbConfig } from '../../src/engine/presets';
 import {
   FAN_BASE_RPM,
   FanAnimator,
+  collectRotorNodes,
   detectSpinAxis,
   stepFanAngle,
   stepRpmFactor,
@@ -88,6 +90,7 @@ describe('FanAnimator', () => {
     animator.rescan([{ object: host, kind: 'gpu', socketId: 'socket_gpu_pcie' }]);
     expect(host.getObjectByName('fan_rotor_overlay_1')?.userData.isFanOverlay).toBe(true);
     expect(animator.handles[0].rpm).toBe(1350);
+    expect(animator.handles[0].node.getWorldPosition(new THREE.Vector3()).y).toBeCloseTo(-.0131, 6);
 
     animator.primeSpin(1);
     expect(animator.update(0.016, true, mount)).toBe(true);
@@ -222,4 +225,69 @@ describe('3D power button', () => {
     expect(control.pointerUp(4, 5, false)).toBe(false);
     expect(seen).toEqual([false]);
   });
+});
+
+it('spins both FE intake assemblies in place through rescans and quarter turns', async () => {
+  const object = await loadModel('/models/RTX5090FE.glb');
+  const animator = new FanAnimator();
+  const host = { object, kind: 'gpu' as const, socketId: 'socket_gpu_pcie' };
+  animator.rescan([host]);
+  animator.primeSpin(1);
+  const rotors = animator.handles.map(h => h.node);
+  expect(rotors.map(n => n.name)).toEqual(['11__Axial_fan_-1', '16__Axial_fan_1']);
+  const bounds = (node: THREE.Object3D) => new THREE.Box3().setFromObject(node, true);
+  const initial = rotors.map(bounds);
+  for (let turn = 0; turn < 2; turn++) {
+    animator.update(Math.PI / 2 / stepFanAngle(FAN_BASE_RPM.gpu, 1, 1, 1), true, mount);
+    animator.rescan([host]);
+    object.traverse(n => expect(n.userData.isFanOverlay).toBeFalsy());
+    expect(animator.handles).toHaveLength(2);
+    animator.handles.forEach(({ node }, i) => {
+      expect(node).toBe(rotors[i]);
+      const box = bounds(node);
+      expect(box.max.y).toBeLessThan(-.020);
+      expect(box.min.y).toBeGreaterThan(-.03674);
+      expect(box.min.distanceTo(initial[i].min)).toBeLessThan(.0001);
+      expect(box.max.distanceTo(initial[i].max)).toBeLessThan(.0001);
+    });
+  }
+});
+
+it.each([
+  ['MSI-RTX-5080-INSPIRE-3X-OC', 3], ['ROG-Astral-RTX-5090-OC', 4],
+  ['ProArt-RTX-4080-SUPER', 3], ['Radeon-PRO-W7500', 1], ['RTX-4000-SFF-Ada', 1],
+  ['PA120', 1], ['AXP90-X47', 1], ['NF-A12x25', 1], ['ROG-Loki-1000W', 1],
+  ['Atmos240-Black-Rad', 2], ['Atmos240-White-Rad', 2],
+] as const)('finds stable sculpted rotors on %s', async (stem, count) => {
+  const object = await loadModel('/models/' + stem + '.glb');
+  const nodes = collectRotorNodes(object);
+  expect(nodes).toHaveLength(count);
+  const next = collectRotorNodes(object);
+  expect(next).toHaveLength(count);
+  nodes.forEach(n => expect(next.includes(n)).toBe(true));
+});
+
+it('centers a baked impeller once and ignores similarly named non-rotor parts', () => {
+  const host = new THREE.Group();
+  const baked = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .01, 32).translate(-.05, -.02, .15));
+  baked.name = 'Impeller-48';
+  const connector = baked.clone();
+  connector.name = 'Power-Plastic_Matte_Impeller';
+  const shroud = new THREE.Mesh(new THREE.BoxGeometry(.09, .04, .26));
+  shroud.name = 'Plastic_Matte_Impeller';
+  host.add(baked, connector, shroud);
+  const [pivot] = collectRotorNodes(host);
+  expect(pivot).toBe(baked.parent);
+  pivot.rotateY(Math.PI / 2);
+  expect(collectRotorNodes(host).map(n => n.uuid)).toEqual([pivot.uuid]);
+  const center = new THREE.Box3().setFromObject(baked, true).getCenter(new THREE.Vector3());
+  expect(center.distanceTo(new THREE.Vector3(-.05, -.02, .15))).toBeLessThan(.00001);
+});
+
+it.each(['SF1000', 'Seasonic-Focus-GX-1000'])('uses the negative Y grille of %s', async stem => {
+  const object = await loadModel('/models/' + stem + '.glb');
+  const face = new THREE.Box3().setFromObject(object, true).min.y;
+  const animator = new FanAnimator();
+  animator.rescan([{ object, kind: 'psu', socketId: 'socket_psu_sfx' }]);
+  expect(animator.handles[0].node.getWorldPosition(new THREE.Vector3()).y).toBeCloseTo(face - .0006, 5);
 });

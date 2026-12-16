@@ -56,8 +56,8 @@ export const FORMD_T1_LIMITS = {
   maxTopFanThicknessMm: 25,
   maxTopFanSizeMm: 120,
   /** Cooler socket / DIMM seat X at the default 3.0 spine (derived from B850-I mates), mm */
-  coolerBaseXAtDefaultMm: 23.3,
-  ramBaseXAtDefaultMm: 19.8,
+  coolerBaseXAtDefaultMm: 21.14,
+  ramBaseXAtDefaultMm: 17.64,
   safetyMarginMm: 1.0,
 };
 

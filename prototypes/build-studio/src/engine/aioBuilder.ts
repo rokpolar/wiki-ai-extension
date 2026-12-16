@@ -281,29 +281,6 @@ export function buildAioRadiatorStack(
 const hoseRadius = .0056;
 const barbRadius = .002;
 const maxBarbReach = .08;
-const mountPoses = new WeakMap<THREE.Object3D, { initial: THREE.Matrix4; adjusted: THREE.Matrix4 }>();
-
-// Datum mounting planes are local XZ. Retain the mounting depth and try a
-// lateral slide before turning the assembly end-for-end about its mount normal.
-function* radiatorPoses(object: THREE.Object3D, context: PowerCableSceneContext, original: THREE.Matrix4) {
-  const parent = context.caseRoot.matrixWorld.clone().invert().multiply(object.parent!.matrixWorld);
-  const toCase = parent.clone().multiply(original);
-  const normal = new THREE.Vector3(0, 1, 0).transformDirection(toCase);
-  const lateral = new THREE.Vector3(1, 0, 0).transformDirection(toCase);
-  const inverse = parent.clone().invert();
-  const center = context.caseBox.getCenter(new THREE.Vector3());
-  const pitch = 2 * hoseRadius + .0008;
-  for (const flip of [false, true]) {
-    const pose = toCase.clone();
-    if (flip) pose.multiply(new THREE.Matrix4().makeRotationY(Math.PI));
-    const offset = center.clone().sub(new THREE.Vector3().setFromMatrixPosition(pose)).projectOnPlane(normal);
-    for (const slide of flip ? [0,-1,1,-2,2] : [-1,1,-2,2]) {
-      const delta = lateral.clone().multiplyScalar(pitch * slide);
-      if (flip) delta.add(offset);
-      yield inverse.clone().multiply(new THREE.Matrix4().makeTranslation(delta.x, delta.y, delta.z)).multiply(pose);
-    }
-  }
-}
 
 function clearance(point: THREE.Vector3, host: string, obstacles: readonly CableObstacle[]) {
   let gap = Infinity;
@@ -424,80 +401,8 @@ export function buildAioCoolantTubes(
   sharedWeaveTex?: THREE.CanvasTexture,
   whiteSleeve = false
 ): THREE.Group {
-  const root = new THREE.Group();
-  root.name = 'aio_coolant_tubes_root';
-
-  context.caseRoot.updateWorldMatrix(true, true);
-  const radiator = [...context.mountedHardware].find(([,object]) =>
-    object.getObjectByName('port_rad_1') || object.getObjectByName(AIO_PORT_RAD_1));
-  const options = { styleId, sharedWeaveTex, whiteSleeve };
-  if (!radiator) return root;
-  if (!radiator[1].parent) return connectHoses(context, context.obstacles ?? collectCableObstacles(context), options);
-  const [key, object] = radiator;
-  const restore = (pose: THREE.Matrix4) => {
-    pose.decompose(object.position, object.quaternion, object.scale);
-    object.updateMatrix();
-    object.updateWorldMatrix(true, true);
-  };
-  const previous = mountPoses.get(object);
-  const initial = previous && previous.adjusted.equals(object.matrix) ? previous.initial : object.matrix.clone();
-  if (previous) {
-    restore(initial);
-    mountPoses.delete(object);
-    context.obstacles = collectCableObstacles(context);
-  }
+  // Hoses follow rigid mount datums. An obstructed fitting cannot move hardware.
   const obstacles = context.obstacles ?? collectCableObstacles(context);
-  const inverse = context.caseRoot.matrixWorld.clone().invert();
-  const ports = [1, 2].map(index => object.getObjectByName('port_rad_' + index)
-    ?? object.getObjectByName('aio_port_rad_' + index));
-  const gap = () => Math.min(...ports.map(marker => marker
-    ? clearance(marker.getWorldPosition(new THREE.Vector3()).applyMatrix4(inverse), key, obstacles) : Infinity));
-  if (gap() >= barbRadius + .00035) return connectHoses(context, obstacles, options);
-  const fixed = obstacles.filter(o => o.key !== key);
-  const initialBoxes = obstacles.filter(o => o.key === key);
-  const touching = new Set(fixed.filter(o => initialBoxes.some(r => r.box.intersectsBox(o.box))).map(o => o.key));
-  for (const pose of radiatorPoses(object, context, initial)) {
-    restore(pose);
-    if (gap() < hoseRadius + .0005) continue;
-    const moving = { ...context, mountedHardware: new Map([radiator]) };
-    let moved = collectCableObstacles(moving);
-    const occupied = new THREE.Box3();
-    for (const part of moved) occupied.union(part.box);
-    // The mounting face itself sits in the wall allowance. Only constrain
-    // the footprint in the mounting plane.
-    const normal = new THREE.Vector3(0,1,0).transformDirection(inverse.clone().multiply(object.matrixWorld));
-    const overhang = occupied.max.clone().sub(context.caseBox.max).max(context.caseBox.min.clone().sub(occupied.min));
-    if (overhang.toArray().some((value, i) => value > .0001 && Math.abs(normal.getComponent(i)) < .999)) continue;
-    // Keep the slide along the long axis as short as the case allows.
-    const originalCenter = new THREE.Vector3().setFromMatrixPosition(object.parent!.matrixWorld.clone().multiply(initial)).applyMatrix4(inverse);
-    const frame = inverse.clone().multiply(object.matrixWorld);
-    const longitudinal = new THREE.Vector3(0,0,1).transformDirection(frame);
-    const travel = originalCenter.sub(new THREE.Vector3().setFromMatrixPosition(frame)).dot(longitudinal);
-    if (Math.abs(travel) > .0001) {
-      const shift = longitudinal.multiplyScalar(travel).clamp(
-        context.caseBox.min.clone().sub(occupied.min), context.caseBox.max.clone().sub(occupied.max)
-      ).projectOnPlane(normal);
-      const parentFrame = inverse.clone().multiply(object.parent!.matrixWorld);
-      const delta = shift.clone().applyMatrix3(new THREE.Matrix3().setFromMatrix4(parentFrame).invert());
-      restore(new THREE.Matrix4().makeTranslation(delta.x, delta.y, delta.z).multiply(pose));
-      if (gap() < hoseRadius + .0005) restore(pose);
-      else moved = collectCableObstacles(moving);
-    }
-    // Never slide the stack into a previously clear mounted component.
-    if (fixed.some(o => !touching.has(o.key) && moved.some(r => r.box.intersectsBox(o.box)))) continue;
-    const candidate = [...fixed, ...moved];
-    const tubes = connectHoses(context, candidate, options);
-    if (!tubes.children.length) continue;
-    context.obstacles = candidate;
-    mountPoses.set(object, { initial, adjusted: object.matrix.clone() });
-    return tubes;
-  }
-  restore(initial);
-  return root;
-}
-
-function connectHoses(context: PowerCableSceneContext, obstacles: readonly CableObstacle[],
-  { styleId, sharedWeaveTex, whiteSleeve }: { styleId: CableStyleId; sharedWeaveTex?: THREE.CanvasTexture; whiteSleeve: boolean }) {
   const root = new THREE.Group();
   root.name = 'aio_coolant_tubes_root';
   context.caseRoot.updateWorldMatrix(true, true);

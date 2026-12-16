@@ -66,51 +66,42 @@ export function createFallbackPowerButton(): THREE.Group {
   return group;
 }
 
-function pickFrontBezelHost(caseRoot: THREE.Object3D, caseBox: THREE.Box3): THREE.Object3D {
-  let best: THREE.Object3D = caseRoot;
-  let bestScore = Infinity;
-  const box = new THREE.Box3();
-  for (const child of caseRoot.children) {
-    if (child.userData?.isPowerButton || child.name === 'case_rgb_accents') continue;
-    box.setFromObject(child);
-    if (box.isEmpty()) continue;
-    const score = Math.abs(box.max.z - caseBox.max.z);
-    if (score < bestScore) {
-      bestScore = score;
-      best = child;
+// Probe the front quarter only. A slot opening onto the rear panel is not a seat.
+function frontSeat(root: THREE.Object3D, box: THREE.Box3) {
+  root.updateWorldMatrix(true, true);
+  const size = box.getSize(new THREE.Vector3());
+  const ray = new THREE.Raycaster();
+  ray.ray.direction.set(0,0,-1);
+  ray.far = .01 + size.z * .25;
+  const normalMatrix = new THREE.Matrix3();
+  const panels = root instanceof THREE.Mesh ? [root] : root.children.filter(child =>
+    !/^(socket|cable|aio_tube|airflow|mate_marker)_root$/.test(child.name));
+  for (const y of [.2,.8,.5,.1,.9]) for (const x of [.84,.16,.5,.7,.3]) {
+    ray.ray.origin.copy(box.min).add(new THREE.Vector3(size.x*x,size.y*y,size.z+.01));
+    const hit = ray.intersectObjects(panels,true).find(h => h.face && !h.object.userData.isRgb);
+    if (!hit?.face) continue;
+    const normal = hit.face.normal.clone().applyNormalMatrix(normalMatrix.getNormalMatrix(hit.object.matrixWorld));
+    if (normal.z < .5) continue;
+    const rotation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
+    // Reject thin edges, holes and folds crossing the bezel footprint.
+    const probe = new THREE.Raycaster();
+    probe.ray.direction.copy(normal).negate();
+    probe.far = .01001;
+    let supported = true;
+    for (let i=0; i<12; i++) {
+      const a = i*Math.PI/6;
+      probe.ray.origin.set(.0075*Math.cos(a),.01,.0075*Math.sin(a)).applyQuaternion(rotation).add(hit.point);
+      const contact = probe.intersectObject(hit.object,false)[0];
+      if (!contact || Math.abs(contact.distance-.01) > .00001) {
+        supported = false;
+        break;
+      }
     }
+    if (supported) return { host: hit.object, rotation, center: hit.point.addScaledVector(normal,.0011) };
   }
-  return best;
+  return null;
 }
 
-function placeOnFrontFace(button: THREE.Object3D, host: THREE.Object3D, caseBox: THREE.Box3): void {
-  const size = caseBox.getSize(new THREE.Vector3());
-  const world = new THREE.Vector3(
-    THREE.MathUtils.clamp(
-      caseBox.max.x - Math.max(0.016, size.x * 0.16),
-      caseBox.min.x + 0.01,
-      caseBox.max.x - 0.008,
-    ),
-    THREE.MathUtils.clamp(
-      caseBox.min.y + Math.max(0.016, size.y * 0.2),
-      caseBox.min.y + 0.01,
-      caseBox.max.y - 0.01,
-    ),
-    caseBox.max.z - 0.0007,
-  );
-  host.updateWorldMatrix(true, false);
-  host.worldToLocal(world);
-  button.position.copy(world);
-  const worldQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
-  const parentQuat = host.getWorldQuaternion(new THREE.Quaternion());
-  button.quaternion.copy(parentQuat.invert().multiply(worldQuat));
-}
-
-/**
- * Reuses an authored `case_power_button` when the case GLB has one.
- * Otherwise seats a recessed CNC button on the front bezel, inset into the shell.
- * Returns the fallback group when one was created.
- */
 export function discoverOrAttachPowerButton(caseRoot: THREE.Object3D, caseBox: THREE.Box3): THREE.Group | null {
   const existing = findPowerButtons(caseRoot);
   if (existing.length > 0) {
@@ -118,10 +109,13 @@ export function discoverOrAttachPowerButton(caseRoot: THREE.Object3D, caseBox: T
     return null;
   }
   if (caseBox.isEmpty()) return null;
+  const seat = frontSeat(caseRoot,caseBox);
+  if (!seat) return null;
   const button = createFallbackPowerButton();
-  const host = pickFrontBezelHost(caseRoot, caseBox);
-  placeOnFrontFace(button, host, caseBox);
-  host.add(button);
+  button.position.copy(seat.center);
+  button.quaternion.copy(seat.rotation);
+  button.updateMatrixWorld();
+  seat.host.attach(button);
   return button;
 }
 

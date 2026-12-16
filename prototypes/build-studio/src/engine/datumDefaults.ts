@@ -50,7 +50,7 @@ export const BOARD_SOCKET_DEFAULTS: readonly BoardSocketDefault[] = [
 
 export const BOARD_PORT_ATX24_DEFAULT = {
   position: [0.1624, 0.01434, 0.039] as [number, number, number],
-  quaternion: [-0.707107, 0, 0, 0.707107] as [number, number, number, number],
+  quaternion: [-0.5, -0.5, -0.5, 0.5] as [number, number, number, number],
 };
 
 /** Rigid adapter from each procedural builder's authoring frame to the v2 datum frame of its category. */

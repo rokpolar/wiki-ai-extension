@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fitRadiatorFan } from './radiatorFan';
 import type { PartCategory } from './types';
 
 /**
@@ -77,6 +78,7 @@ export interface SocketFrame {
   mountInterface: string;
   /** Extra interfaces accepted on top of `mountInterface` (e.g. Flex ATX on an SFX bracket) */
   compatibleInterfaces: readonly string[];
+  rearFanDepthMm?: number;
   rail?: { axis: THREE.Vector3; min: number; max: number };
   exclusiveGroup?: string;
   /** Case part label prefix whose explode travel this socket follows */
@@ -118,6 +120,7 @@ export function extractSocketFrames(root: THREE.Object3D): Map<string, SocketFra
       name: node.name,
       mountInterface: typeof extras.mountInterface === 'string' ? extras.mountInterface : '',
       compatibleInterfaces: compatible,
+      rearFanDepthMm: extras.rearFanDepthMm,
       rail: Array.isArray(extras.rail_axis) && Number.isFinite(extras.rail_min_mm) && Number.isFinite(extras.rail_max_mm)
         ? { axis: new THREE.Vector3(...asVec3(extras.rail_axis)).normalize(), min: extras.rail_min_mm, max: extras.rail_max_mm }
         : undefined,
@@ -174,6 +177,7 @@ export function matchSockets(
  * Call sites must not add dimension maths, category branches or product-name branches around it.
  */
 export function mountToSocket(socketAnchor: THREE.Object3D, partGroup: THREE.Object3D): void {
+  fitRadiatorFan(partGroup, socketAnchor.userData.rearFanDepthMm);
   socketAnchor.add(partGroup);
   partGroup.position.set(0, 0, 0);
   partGroup.quaternion.identity();

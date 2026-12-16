@@ -839,7 +839,10 @@ function aioRadiatorNotices(
 
   const caseDef = getCaseDefinition(caseId);
   const supported = caseDef.summary.radSupportMm ?? [];
-  const maxStack = caseDef.summary.maxRadiatorStackMm;
+  const atmos = cooler.radiatorGlbUrl?.includes('Atmos240');
+  const splitFans = caseId === 'formd-t1' && atmos;
+  const customSide = caseId === 'lp-p8' && atmos;
+  const maxStack = splitFans ? 39.4 : customSide ? 62.2 : caseDef.summary.maxRadiatorStackMm;
   const radSize =
     cooler.specs.radiatorSizeMm != null ? Math.round(cooler.specs.radiatorSizeMm) : null;
   const radThk = cooler.specs.radiatorThicknessMm ?? 27;
@@ -850,6 +853,11 @@ function aioRadiatorNotices(
     notices.push({
       level: 'info',
       message: `AIO 라디에이터 규격 스펙 미상 (${caseDef.name} 지원: ${supStr} 확인 필요)`,
+    });
+  } else if (customSide) {
+    notices.push({
+      level: 'warn',
+      message: 'LP-P8 기본 상단은 120mm 전용입니다. 240mm 구성은 측면 레일과 SFX 브래킷 위치 변경이 필요합니다.',
     });
   } else if (supported.length > 0 && !supported.includes(radSize)) {
     notices.push({
@@ -864,7 +872,11 @@ function aioRadiatorNotices(
   }
 
   const topFan = getCatalogItem(selection.fan_top);
-  const fanThk = topFan
+  if (splitFans) notices.push({
+    level: 'warn',
+    message: 'T1 역방향 장착은 보드 쪽 12mm 슬림 팬과 전원 쪽 25mm 팬이 필요합니다. 기본 팬 두 개는 장착할 수 없습니다.',
+  });
+  const fanThk = splitFans ? 12 : topFan
     ? topFan.specs.fanThicknessMm ?? topFan.specs.heightMm ?? 25
     : caseId === 'formd-t1'
       ? 15

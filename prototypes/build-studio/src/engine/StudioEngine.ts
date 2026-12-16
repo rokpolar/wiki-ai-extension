@@ -823,6 +823,7 @@ export class StudioEngine {
         sock = { id, anchor, frame, basePosition: frame.position.clone(), parentSocket };
         this.sockets.set(id, sock);
       }
+      sock.anchor.userData.rearFanDepthMm = frame.rearFanDepthMm;
       sock.frame = frame;
       sock.parentSocket = parentSocket;
       sock.basePosition.copy(frame.position);
@@ -1043,7 +1044,11 @@ export class StudioEngine {
       limit = Number.POSITIVE_INFINITY,
       isAioRadiator = false
     ) => {
-      const choice = chooseMount(frames, item, mountInterface, this.config.mountOptions);
+      // The optional side PSU bracket shares the radiator bay.
+      const sideOccupied = aioActive && item.category === 'psu' && this.config.mountOptions.psuPosition === 'side'
+        && frames.has('socket_psu_sfx_side') && frames.get('socket_rad_top')?.exclusiveGroup === 'side_bay';
+      if (sideOccupied) warnings.push('측면 라디에이터와 간섭을 피하기 위해 전면 SFX 브래킷을 사용합니다.');
+      const choice = sideOccupied ? undefined : chooseMount(frames, item, mountInterface, this.config.mountOptions);
       if (choice) {
         mounts.push({ item, kind, isAioRadiator, ...choice });
         return;
@@ -1126,7 +1131,9 @@ export class StudioEngine {
     if (!socket || this.mountedHardware.has(mount.socketId)) return;
     const inUse = new Set<THREE.Object3D>();
     for (const entry of this.mountedHardware.values()) inUse.add(entry.group);
-    const group = inUse.has(pooled) ? pooled.clone(true) : pooled;
+    // Keep the stock fan pair intact in the cache when fitting a slim replacement.
+    const replaceFan = mount.isAioRadiator && socket.frame.rearFanDepthMm != null;
+    const group = replaceFan || inUse.has(pooled) ? pooled.clone(true) : pooled;
     this.seatHardware(mount, socket, group, true);
     if (mount.kind === 'mobo') {
       this.setBoardFrames(group);
@@ -1623,6 +1630,12 @@ export class StudioEngine {
     for (const entry of this.mountedHardware.values()) {
       entry.group.removeFromParent();
       entry.plate?.removeFromParent();
+      // Replacement geometry is local to the mount. Materials belong to the pool.
+      for (const child of entry.group.children) {
+        if (child.userData.replacementFan) child.traverse(n => {
+          if (n instanceof THREE.Mesh) n.geometry.dispose();
+        });
+      }
       // Only dispose procedural hardware; pooled real GLBs stay cached until engine.dispose()
       if (!entry.pooled) {
         disposeObject3D(entry.group, this.sharedEngineTextures);

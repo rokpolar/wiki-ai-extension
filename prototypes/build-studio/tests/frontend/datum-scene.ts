@@ -73,6 +73,7 @@ export async function mountBuild(
   const frames = new Map<string, SocketFrame>(caseFrames);
   for (const [name, frame] of caseFrames) {
     const anchor = new THREE.Group();
+    anchor.userData.rearFanDepthMm = frame.rearFanDepthMm;
     anchor.position.copy(frame.position);
     anchor.position.x += frame.spineFactor * delta;
     anchor.quaternion.copy(frame.quaternion);

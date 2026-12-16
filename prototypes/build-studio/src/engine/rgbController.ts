@@ -121,7 +121,7 @@ function stepFactor(current: number, powerOn: boolean, dt: number): number {
 
 export class RgbController {
   private bindings: RgbBinding[] = [];
-  private accentRoot: THREE.Group | null = null;
+  private accents: THREE.Mesh[] = [];
   private elapsed = 0;
   powerFactor: number;
 
@@ -136,68 +136,36 @@ export class RgbController {
   attachCaseAccents(caseRoot: THREE.Object3D, caseBox: THREE.Box3): void {
     this.detachAccents();
     if (caseBox.isEmpty()) return;
-    const size = caseBox.getSize(new THREE.Vector3());
-    const center = caseBox.getCenter(new THREE.Vector3());
-    const group = new THREE.Group();
-    group.name = 'case_rgb_accents';
-
-    const interiorMat = new THREE.MeshStandardMaterial({
-      name: 'SFF_LED_ARGB',
-      color: '#9ad7ff',
-      emissive: '#9ad7ff',
-      emissiveIntensity: 2.2,
-      roughness: 0.22,
-      metalness: 0.04,
-      toneMapped: false,
-    });
-    interiorMat.userData.isRgb = true;
-    interiorMat.userData.rgbIntensity = 2.2;
-    interiorMat.userData.rgbColor = '#9ad7ff';
-    const alongX = size.x >= size.z;
-    const length = Math.max(0.04, (alongX ? size.x : size.z) * 0.62);
-    const interior = new THREE.Mesh(
-      new THREE.BoxGeometry(alongX ? length : 0.004, 0.004, alongX ? 0.004 : length),
-      interiorMat,
-    );
-    interior.name = 'case_interior_led_strip';
-    interior.userData.rgbZone = 'case_interior';
-    interior.userData.isRgb = true;
-    interior.position.set(center.x, caseBox.max.y - Math.min(0.016, Math.max(0.008, size.y * 0.08)), center.z);
-    group.add(interior);
-
-    const exteriorMat = new THREE.MeshStandardMaterial({
-      name: 'SFF_LED_RGB_Exterior',
-      color: '#7ee7ff',
-      emissive: '#7ee7ff',
-      emissiveIntensity: 2.0,
-      roughness: 0.2,
-      metalness: 0.05,
-      toneMapped: false,
-    });
-    exteriorMat.userData.isRgb = true;
-    exteriorMat.userData.rgbIntensity = 2.0;
-    exteriorMat.userData.rgbColor = '#7ee7ff';
-    const bar = Math.max(0.03, Math.min(size.x * 0.42, 0.1));
-    const exterior = new THREE.Mesh(new THREE.BoxGeometry(bar, 0.004, 0.003), exteriorMat);
-    exterior.name = 'case_exterior_led_bar';
-    exterior.userData.rgbZone = 'case_exterior';
-    exterior.userData.isRgb = true;
-    exterior.position.set(
-      center.x,
-      caseBox.max.y - Math.min(0.022, Math.max(0.01, size.y * 0.12)),
-      caseBox.max.z - 0.002,
-    );
-    group.add(exterior);
-
-    caseRoot.add(group);
-    this.accentRoot = group;
+    // Strip datums are the contact face, +Z out and +X along the diffuser.
+    // Keep the mesh on its panel during exploded views. GLBs may use mm groups.
+    caseRoot.updateWorldMatrix(true, true);
+    for (const side of ['interior', 'exterior'] as const) {
+      const marker = caseRoot.getObjectByName('rgb_strip_' + side);
+      if (!marker) continue;
+      const inside = side === 'interior';
+      const color = inside ? '#9ad7ff' : '#7ee7ff';
+      const intensity = inside ? 2.2 : 2;
+      const material = new THREE.MeshStandardMaterial({
+        name: inside ? 'SFF_LED_ARGB' : 'SFF_LED_RGB_Exterior',
+        color, emissive: color, emissiveIntensity: intensity,
+        roughness: .22, metalness: .04, toneMapped: false,
+      });
+      material.userData = { isRgb: true, rgbIntensity: intensity, rgbColor: color };
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(.05,.002,.001).translate(0,0,.0005), material);
+      strip.name = inside ? 'case_interior_led_strip' : 'case_exterior_led_bar';
+      strip.userData = { isRgb: true, rgbZone: 'case_' + side };
+      strip.scale.divide(marker.getWorldScale(new THREE.Vector3()));
+      marker.add(strip);
+      this.accents.push(strip);
+    }
   }
 
   detachAccents(): void {
-    if (!this.accentRoot) return;
-    this.accentRoot.removeFromParent();
-    disposeObject3D(this.accentRoot);
-    this.accentRoot = null;
+    for (const strip of this.accents) {
+      strip.removeFromParent();
+      disposeObject3D(strip);
+    }
+    this.accents = [];
     this.bindings = this.bindings.filter((binding) => binding.mesh.parent);
   }
 
@@ -231,7 +199,7 @@ export class RgbController {
       });
     };
     for (const host of hosts) visit(host.object, host.zone);
-    if (this.accentRoot) visit(this.accentRoot, null);
+    for (const strip of this.accents) visit(strip, null);
     this.bindings = next;
   }
 

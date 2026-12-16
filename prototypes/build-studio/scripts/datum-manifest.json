@@ -123,10 +123,24 @@
             0.039
           ],
           "rotation": [
-            -0.707106781,
-            0,
-            0,
-            0.707106781
+            -0.5,
+            -0.5,
+            -0.5,
+            0.5
+          ]
+        },
+        {
+          "name": "port_eps8",
+          "translation": [
+            0.0074,
+            0.01434,
+            0.009
+          ],
+          "rotation": [
+            -0.5,
+            -0.5,
+            -0.5,
+            0.5
           ]
         }
       ],
@@ -313,7 +327,23 @@
         "textKeep": true
       },
       "baselineBytes": 1081856,
-      "note": "Y-mirror baked (normals+winding, Text logos upright), PCIe origin at gold-finger insertion reference"
+      "note": "Y-mirror baked (normals+winding, Text logos upright), PCIe origin at gold-finger insertion reference",
+      "ports": [
+        {
+          "name": "port_12v2x6",
+          "translation": [
+            -0.13468,
+            -0.01799,
+            0.10884
+          ],
+          "rotation": [
+            0,
+            -0.544639035,
+            0,
+            0.838670568
+          ]
+        }
+      ]
     },
     "SF1000.glb": {
       "category": "psu",
@@ -685,7 +715,7 @@
         {
           "name": "socket_psu_sfx",
           "translation": [
-            -0.00975,
+            0.02,
             0.23939,
             0.087
           ],
@@ -738,8 +768,8 @@
         {
           "name": "socket_fan_rear_1",
           "translation": [
-            -0.026,
-            0.126,
+            -0.02,
+            0.146,
             -0.157
           ],
           "rotation": [
@@ -786,23 +816,23 @@
         {
           "name": "socket_rad_top",
           "translation": [
-            0,
-            0.26,
-            -0.069
+            -0.074,
+            0.16,
+            0.01
           ],
           "rotation": [
             0,
             0,
-            1,
-            0
+            -0.707106781,
+            0.707106781
           ],
           "extras": {
             "mountInterface": "rad.240.v1",
-            "followPartPrefix": "S04",
+            "followPartPrefix": "P04",
             "spineFactor": 0,
             "extraTravel": [
+              -0.025,
               0,
-              0.025,
               0
             ]
           }
@@ -948,17 +978,18 @@
           "name": "socket_rad_top",
           "translation": [
             0,
-            0.064,
-            -0.004
+            0.0081,
+            0.014
           ],
           "rotation": [
             0,
             0,
-            1,
-            0
+            0,
+            1
           ],
           "extras": {
             "mountInterface": "rad.240.v1",
+            "rearFanDepthMm": 12,
             "followPartPrefix": "A01",
             "spineFactor": 0,
             "extraTravel": [

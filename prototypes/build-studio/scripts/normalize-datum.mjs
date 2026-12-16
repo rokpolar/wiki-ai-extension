@@ -15,6 +15,7 @@
  * Pure functions for community / Blender pipelines are re-exported below:
  *   normalizeGlbBuffer, rigidFromThreePoints, rigidFromOriginAndRotation, auditGlbBuffer
  */
+import { caseDetails } from './case-details.mjs';
 import { fitRearPanel } from './rear-panel.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -190,10 +191,10 @@ async function buildAsset(file, srcDir, manifest) {
     await geometryReady();
     const editor = new GlbEditor(src);
     fitRearPanel(editor, file, caseEntry.sockets);
-    return normalizeGlbBuffer(editor.build(), {
+    return caseDetails(normalizeGlbBuffer(editor.build(), {
       rigid: shift, mountInterface: MOUNT_INTERFACES.case, sockets: caseEntry.sockets,
       mateExtras: { category: 'case' },
-    });
+    }), file);
   }
   if (!entry) throw new Error(`no manifest entry for ${file}`);
   let buffer = src;

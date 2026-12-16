@@ -53,11 +53,10 @@ export function fanHostKindFromSocket(socketId: string): FanHostKind | null {
 }
 
 export function fanDirectionSign(
-  kind: FanHostKind,
-  mount: Pick<MountOptions, 'fanTopDirection' | 'fanRearDirection'>,
+  _kind: FanHostKind,
+  _mount: Pick<MountOptions, 'fanTopDirection' | 'fanRearDirection'>,
 ): 1 | -1 {
-  if (kind === 'fan_top') return mount.fanTopDirection === 'intake' ? -1 : 1;
-  if (kind === 'fan_rear') return mount.fanRearDirection === 'intake' ? -1 : 1;
+  // Intake is already rotated at the socket. Blade pitch stays fixed locally.
   return 1;
 }
 

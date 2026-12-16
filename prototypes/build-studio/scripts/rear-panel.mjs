@@ -48,6 +48,13 @@ export function fitRearPanel(editor, file, sockets) {
       return [x, y];
     });
   } else if (file === 'T1.glb') {
+    // Side flanges outside the full 120 mm fan envelope. The inverted
+    // radiator bolts to the recessed perforated panel, below the spine.
+    for (const [prefix, x] of [['A01', -62.5], ['A02', 62.5], ['C02', 62.5]]) {
+      const rail = part(prefix);
+      rail.translation[0] = x / 1000;
+      rail.scale[0] *= prefix === 'C02' ? 4.8 / 7 : 4.8 / 13;
+    }
     // The three removable slot blanks otherwise cover the installed card.
     const scene = activeScene(j);
     scene.nodes = scene.nodes.filter(i => !/^R0[456] /.test(j.nodes[i].name));

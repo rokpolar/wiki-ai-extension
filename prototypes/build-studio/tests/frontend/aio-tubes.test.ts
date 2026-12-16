@@ -123,8 +123,7 @@ for (const cooler of ['cm-atmos-240', 'cm-atmos-240-white']) {
     const context = { ...build, mountedHardware: build.mounted };
     check(context, 'populated ' + caseId + ' ' + cooler);
     expect(rad.position.y).toBeCloseTo(mount.y, 8);
-    if (caseId === 'formd-t1') expect(rad.position.distanceTo(mount)).toBeLessThan(1e-8);
-    else expect(rad.position.distanceTo(mount)).toBeGreaterThan(0);
+    expect(rad.position.distanceTo(mount)).toBeLessThan(1e-8);
     if (cooler === 'cm-atmos-240') {
       const settled = rad.matrix.clone();
       expect(buildAioCoolantTubes(context).children.filter(node => node.userData.route)).toHaveLength(2);

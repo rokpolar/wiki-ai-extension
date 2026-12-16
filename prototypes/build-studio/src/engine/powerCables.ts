@@ -150,10 +150,22 @@ function buildCombedRibbonCable(params: RibbonBundleParams): THREE.Group {
       const colOff = (c - (params.cols - 1) / 2) * params.strandPitch;
       const pts: THREE.Vector3[] = [];
       for (const f of frames) {
+        // Terminate a flat run in two pin rows at both ends. The breakouts
+        // stay compact through the housing before spreading into the ribbon.
+        if (params.rows === 1) {
+          const end = f.pos.distanceTo(frames[0].pos) < f.pos.distanceTo(frames[samples].pos) ? frames[0] : frames[samples];
+          const rise = f.pos.distanceTo(end.pos);
+          const spread = THREE.MathUtils.smoothstep(rise,.008,.018);
+          const lane = (Math.floor(c/2) - (params.cols/2-1)/2)*params.strandPitch;
+          const side = (c%2-.5)*params.strandPitch;
+          pts.push(f.pos.clone().addScaledVector(params.initialWidthAxis, THREE.MathUtils.lerp(lane,colOff,spread))
+            .addScaledVector(end.tangent.clone().cross(params.initialWidthAxis).normalize(), side*(1-spread)));
+          continue;
+        }
         pts.push(
           f.pos
             .clone()
-            .addScaledVector(params.rows === 1 ? params.initialWidthAxis : f.widthAxis, colOff)
+            .addScaledVector(f.widthAxis, colOff)
             .addScaledVector(f.thickAxis, rowOff)
         );
       }
@@ -179,7 +191,9 @@ function buildCombedRibbonCable(params: RibbonBundleParams): THREE.Group {
     const f = frames[idx];
     const comb = new THREE.Mesh(combGeo, params.combMat);
     comb.position.copy(f.pos);
-    const basis = new THREE.Matrix4().makeBasis(f.widthAxis, f.thickAxis, f.tangent);
+    const across = params.rows === 1 ? params.initialWidthAxis : f.widthAxis;
+    const up = f.tangent.clone().cross(across).normalize();
+    const basis = new THREE.Matrix4().makeBasis(across, up, across.clone().cross(up));
     comb.quaternion.setFromRotationMatrix(basis);
     comb.castShadow = true;
     comb.receiveShadow = true;
@@ -370,13 +384,18 @@ function buildScenePowerCables(styleId: CableStyleId, context: PowerCableSceneCo
           ? pair[0].normal.clone().cross(route.curve.getPointAt(.08).sub(pair[0].position)).normalize()
           : axisNormal(Math.abs(pair[0].normal.y) > .8 ? 'x' : 'y', 1);
         if (rows === 1) {
+          // Lay the ribbon flat against the nearest wall after the angled plug.
+          widthAxis[facingAxis(pair[0].normal)] = 0;
+          widthAxis.normalize();
           // For a flat ribbon the radius covers thickness. Sweep the full
           // width separately along a fixed axis, including through turns.
           if (widthAxis.lengthSq() < .99) continue;
           const extent = widthAxis.clone().multiplyScalar(width / 2);
           extent.set(Math.abs(extent.x), Math.abs(extent.y), Math.abs(extent.z));
           const swept = obstacles.map(({key, box}) => ({key, box: box.clone().expandByVector(extent)}));
-          route = routeCableAvoidingObstacles(pair, context.caseBox.clone().expandByVector(extent.negate()), swept, radius, previous);
+          const reserved = previous.map(r => ({ ...r, radius: r.radius + width / 2 }));
+          route = routeCableAvoidingObstacles(pair, context.caseBox.clone().expandByVector(extent.negate()),
+            swept, radius, reserved);
           if (!route) continue;
         }
         const group = new THREE.Group();
@@ -386,9 +405,11 @@ function buildScenePowerCables(styleId: CableStyleId, context: PowerCableSceneCo
         const sleeve = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: .86, bumpMap: weave, bumpScale: .00015 });
         const plugMat = new THREE.MeshStandardMaterial({ color: style.combHex, roughness: .46 });
         for (const port of pair) {
-          const depth = Math.min(.008, ...axes.map(a => Math.abs(port.normal[a]) < 1e-6 ? Infinity :
+          const depth = Math.min(rows === 1 ? .005 : .008, ...axes.map(a => Math.abs(port.normal[a]) < 1e-6 ? Infinity :
             ((port.normal[a] > 0 ? context.caseBox.max[a] : context.caseBox.min[a]) - port.position[a]) / port.normal[a] - .0003));
-          const plug = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), plugMat);
+          const plugWidth = rows === 1 ? width / 2 : width;
+          const plugHeight = rows === 1 ? height * 2 : height;
+          const plug = new THREE.Mesh(new THREE.BoxGeometry(plugWidth, plugHeight, depth), plugMat);
           plug.position.copy(port.position).addScaledVector(port.normal, depth / 2);
           plug.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), port.normal);
           if (rows === 1) {
@@ -396,16 +417,16 @@ function buildScenePowerCables(styleId: CableStyleId, context: PowerCableSceneCo
             plug.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(axis, port.normal.clone().cross(axis), port.normal));
           }
           plug.castShadow = true;
-          const latch = new THREE.Mesh(new THREE.BoxGeometry(width * .32, .0008, depth * .55), plugMat);
-          latch.position.set(0, -height / 2, depth * .06);
+          const latch = new THREE.Mesh(new THREE.BoxGeometry(plugWidth * .32, .0008, depth * .55), plugMat);
+          latch.position.set(0, -plugHeight / 2, depth * .06);
           plug.add(latch);
           if (pins === 12) {
-            const collar = new THREE.Mesh(new THREE.BoxGeometry(width * .45, .001, depth * .7), plugMat);
-            collar.position.y = height / 2;
+            const collar = new THREE.Mesh(new THREE.BoxGeometry(plugWidth * .45, .001, depth * .7), plugMat);
+            collar.position.y = plugHeight / 2;
             plug.add(collar);
             for (let sense = 0; sense < 4; sense++) {
-              const pin = new THREE.Mesh(new THREE.BoxGeometry(width * .065, .0005, depth * .15), plugMat);
-              pin.position.set((sense - 1.5) * width * .1, height / 2, depth * .415);
+              const pin = new THREE.Mesh(new THREE.BoxGeometry(plugWidth * .065, .0005, depth * .15), plugMat);
+              pin.position.set((sense - 1.5) * plugWidth * .1, plugHeight / 2, depth * .415);
               plug.add(pin);
             }
           }

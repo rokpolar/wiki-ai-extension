@@ -74,7 +74,7 @@ describe('FanAnimator', () => {
     expect(stepFanAngle(1200, 1, 0.04, 1)).toBeCloseTo(stepFanAngle(1200, 1, 0.02, 1) * 2);
 
     animator.update(0.016, true, { fanTopDirection: 'intake', fanRearDirection: 'exhaust' });
-    expect(animator.handles[0].direction).toBe(-1);
+    expect(animator.handles[0].direction).toBe(1);
     expect(animator.handles[1].direction).toBe(1);
   });
 
@@ -154,6 +154,16 @@ describe('RgbController', () => {
     root.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(root);
     const controller = new RgbController(1);
+    controller.attachCaseAccents(root, box);
+    expect(root.getObjectByName('case_interior_led_strip')).toBeUndefined();
+    expect(root.getObjectByName('case_exterior_led_bar')).toBeUndefined();
+    for (const side of ['interior','exterior']) {
+      const marker = new THREE.Group();
+      marker.name = 'rgb_strip_' + side;
+      marker.position.z = side === 'interior' ? -.12 : .12;
+      if (side === 'interior') marker.rotation.y = Math.PI;
+      root.add(marker);
+    }
     controller.attachCaseAccents(root, box);
     controller.sync([{ object: ram.mesh, zone: 'ram' }]);
     controller.update(0, {

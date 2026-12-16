@@ -66,7 +66,12 @@ const face = new T.ExtrudeGeometry(profile,{depth:258,bevelEnabled:false});
 face.rotateX(Math.PI/2);
 add(front,shell,face,0,262,0);
 disk(front,black,0,16,183,6.4,0.5).rotation.x = Math.PI/2;
-const button = disk(front,rail,0,16,183.3,5.6,0.4);
+const strip = new T.Object3D();
+strip.name = 'rgb_strip_interior';
+strip.position.set(0,55,174);
+strip.rotation.y = Math.PI;
+front.add(strip);
+const button = disk(front,rail,0,16,183.45,5.6,0.4);
 button.name = 'case_power_button';
 button.rotation.x = Math.PI/2;
 for (const sign of [-1,1]) {
@@ -80,6 +85,7 @@ for (const sign of [-1,1]) {
   const side = part(sign < 0 ? 'P04_Left' : 'P05_Right',sign < 0 ? 4 : 5);
   const x = sign*82.25;
   box(side,mesh,x,133,-3,1.5,240,340);
+  if (sign < 0) for (const y of [107.5,212.5]) box(side,rail,-79.75,y,0,3.5,8,348);
   for (const end of [-1,1]) {
     box(side,shell,x,133+end*123,-3,1.5,6,354);
     box(side,shell,x,133,-3+end*173.5,1.5,240,7);
@@ -148,7 +154,7 @@ function bracket(name,x,z,w,d,pattern) {
   for (const sign of [-1,1]) box(group,coating,x+sign*(w/2+1),241,z,1,8,d+2,.4);
 }
 const sfx = [[-58,-26.4],[58,-26.4],[-58,26.4],[58,26.4]];
-bracket('SFX',47.25,113.5,63.5,125,sfx);
+bracket('SFX',47.25,110.5,63.5,125,sfx);
 bracket('Side',-47.25,107,63.5,125,sfx);
 bracket('ATX',36,101,86,150,[[-69,-36],[69,-36],[-69,36],[62,36]]);
 const rails = part('S04_Adjustable_Rails',2);
@@ -181,7 +187,8 @@ const q = (x,y,z,w) => [x,y,z,w];
 const Q_PSU = q(0.5,-0.5,0.5,0.5);        // X_d=+Z, Y_d=-X (grille toward the +X mesh panel), Z_d=-Y (body hangs down)
 const Q_FAN_TOP = q(1,0,0,0);              // RotX(pi): body grows toward -Y from the top panel
 const Q_FAN_REAR = q(Math.SQRT1_2,0,0,Math.SQRT1_2); // RotX(+90): body grows +Z into the case
-const Q_RAD = q(0,0,1,0);                  // RotZ(pi): long axis Z, body grows toward -Y
+// Side rail, longitudinal Z, stack grows inward along +X.
+const Q_RAD = q(0,0,-Math.SQRT1_2,Math.SQRT1_2);
 const psu = { exclusiveGroup:'psu_main', followPartPrefix:'S01', spineFactor:0, extraTravel:[0,-0.02,0.03] };
 const sockets = [
   board,
@@ -189,16 +196,16 @@ const sockets = [
     extras:{ mountInterface:'gpu.vertical.v1', exclusiveGroup:'gpu_main' } },
   { name:'socket_psu_sfx_side', translation:[-.04725,.244,.107], rotation:q(.5,.5,-.5,.5),
     extras:{ mountInterface:IF.psuSfx, ...psu } },
-  // SFX / SFX-L: 125 x 63.5 face, flush to the right panel (X<=79) and the front inner face (Z<=176)
-  { name:'socket_psu_sfx', translation:[0.04725,0.244,0.1135], rotation:Q_PSU,
+  // SFX / SFX-L: 125 x 63.5 face, flush to the right panel (X<=79) and the front inner face (Z<174)
+  { name:'socket_psu_sfx', translation:[0.04725,0.244,0.1105], rotation:Q_PSU,
     extras:{ mountInterface:IF.psuSfx, compatibleInterfaces:[IF.psuSfx,IF.psuFlex], ...psu } },
   // ATX: 150 x 86 face, same plane (Y=244), body spans Y[104,244] X[-7,79] Z[26,176] -> clear of a 5090 at Y[13,89]
   { name:'socket_psu_atx', translation:[0.036,0.244,0.101], rotation:Q_PSU,
     extras:{ mountInterface:IF.psuAtx, ...psu } },
   { name:'socket_fan_top_1', translation:[0,0.259,-0.06], rotation:Q_FAN_TOP,
     extras:{ mountInterface:IF.fan, compatibleInterfaces:['fan.140.v1'], rail_axis:[0,0,1], rail_min_mm:-30, rail_max_mm:30, followPartPrefix:'S04', spineFactor:0, extraTravel:[0,0.025,0] } },
-  { name:'socket_rad_top', translation:[0,0.259,-0.01], rotation:Q_RAD,
-    extras:{ mountInterface:IF.rad, followPartPrefix:'S04', spineFactor:0, extraTravel:[0,0.025,0] } },
+  { name:'socket_rad_top', translation:[-.078,.16,0], rotation:Q_RAD,
+    extras:{ mountInterface:IF.rad, exclusiveGroup:'side_bay', followPartPrefix:'P04', spineFactor:0, extraTravel:[-.025,0,0] } },
   { name:'socket_fan_rear_1', translation:[-0.031,0.16,-0.18], rotation:Q_FAN_REAR,
     extras:{ mountInterface:IF.fan, rail_axis:[0,1,0], rail_min_mm:-30, rail_max_mm:30, followPartPrefix:'P07', spineFactor:0, extraTravel:[0,0,-0.03] } },
 ];

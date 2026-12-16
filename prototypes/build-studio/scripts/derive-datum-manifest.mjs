@@ -196,11 +196,11 @@ const lpMobo = sNew(lp.mobo, 'B850-I.glb', 'mobo');
 {
   const sockets = [
     sockDef('socket_mobo_itx', lpMobo.clone().setPosition(.07164, .227, -.157), ex(IF.mobo, { exclusiveGroup: 'mobo_main', followPartPrefix: 'C05', spineFactor: 0, extraTravel: [-0.015, 0, 0] }), SHIFT_Y),
-    sockDef('socket_psu_sfx', sNew(lp.psu, 'SF1000.glb', 'psu'), ex(IF.psuSfx, { exclusiveGroup: 'psu_main', compatibleInterfaces: [IF.psuSfx, IF.psuFlex], followPartPrefix: 'S01', spineFactor: 0, extraTravel: [-0.06, -0.01, 0.02] }), SHIFT_Y),
+    sockDef('socket_psu_sfx', sNew(lp.psu, 'SF1000.glb', 'psu').setPosition(.020,.23339,.087), ex(IF.psuSfx, { exclusiveGroup: 'psu_main', compatibleInterfaces: [IF.psuSfx, IF.psuFlex], followPartPrefix: 'S01', spineFactor: 0, extraTravel: [-0.06, -0.01, 0.02] }), SHIFT_Y),
     sockDef('socket_fan_top_1', sNew(lp.fanTop, 'NF-A12x25.glb', 'fan'), ex(IF.fan, { followPartPrefix: 'S04', spineFactor: 0, extraTravel: [0, 0.025, 0] }), SHIFT_Y),
-    sockDef('socket_fan_rear_1', lp.fanRear1.clone().multiply(RotX(90)), ex(IF.fan, { followPartPrefix: 'P07', spineFactor: 0, extraTravel: [0, 0, -0.03] }), SHIFT_Y),
+    sockDef('socket_fan_rear_1', RotX(90).setPosition(-.020,.140,-.157), ex(IF.fan, { followPartPrefix: 'P07', spineFactor: 0, extraTravel: [0, 0, -0.03] }), SHIFT_Y),
     sockDef('socket_fan_rear_2', lp.fanRear2.clone().multiply(RotX(90)), ex(IF.fan, { followPartPrefix: 'P07', spineFactor: 0, extraTravel: [0, 0, -0.03] }), SHIFT_Y),
-    sockDef('socket_rad_top', sNew(lp.fanTop, 'Atmos240-Black-Rad.glb', 'rad'), ex(IF.rad, { followPartPrefix: 'S04', spineFactor: 0, extraTravel: [0, 0.025, 0] }), SHIFT_Y),
+    sockDef('socket_rad_top', new THREE.Matrix4().makeRotationZ(-Math.PI/2).setPosition(-.074,.154,.010), ex(IF.rad, { followPartPrefix: 'P04', spineFactor: 0, extraTravel: [-.025, 0, 0] }), SHIFT_Y),
   ];
   out.cases['LP-P8.glb'] = { shift: rv(V(SHIFT_Y)), baselineBytes: sizeOf('LP-P8.glb'), sockets };
 }
@@ -212,7 +212,8 @@ const t1Mobo = sNew(t1.mobo, 'B850-I.glb', 'mobo');
 {
   const fanLeft = t1.fanTop.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, -t1.dualFanOffsetZ));
   const fanRight = t1.fanTop.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, t1.dualFanOffsetZ));
-  const radFrame = t1.fanTop.clone().multiply(new THREE.Matrix4().makeTranslation(...t1.radExtra));
+  // Inverted bay. The board half requires a 12 mm fan.
+  const radFrame = new THREE.Matrix4().makeTranslation(0, .0021, .014);
   const fanEx = ex(IF.fan, { followPartPrefix: 'A01', spineFactor: 0, extraTravel: [0, -0.055, 0] });
   const sockets = [
     sockDef('socket_mobo_itx', t1Mobo.clone().setPosition(.0115, .0415, -.1575), ex(IF.mobo, { exclusiveGroup: 'mobo_main', followPartPrefix: 'C05', spineFactor: 1, extraTravel: [0.06, 0, 0] }), SHIFT_Y),
@@ -220,7 +221,7 @@ const t1Mobo = sNew(t1.mobo, 'B850-I.glb', 'mobo');
     sockDef('socket_psu_sfx', sNew(t1.psu, 'SF1000.glb', 'psu'), ex(IF.psuSfx, { exclusiveGroup: 'psu_main', compatibleInterfaces: [IF.psuSfx, IF.psuFlex], followPartPrefix: 'S01', spineFactor: 0, extraTravel: [0.05, 0.04, 0.04] }), SHIFT_Y),
     sockDef('socket_fan_top_1', sNew(fanLeft, 'NF-A12x25.glb', 'fan'), fanEx, SHIFT_Y),
     sockDef('socket_fan_top_2', sNew(fanRight, 'NF-A12x25.glb', 'fan'), fanEx, SHIFT_Y),
-    sockDef('socket_rad_top', sNew(radFrame, 'Atmos240-Black-Rad.glb', 'rad'), ex(IF.rad, { followPartPrefix: 'A01', spineFactor: 0, extraTravel: [0, -0.055, 0] }), SHIFT_Y),
+    sockDef('socket_rad_top', radFrame, ex(IF.rad, { rearFanDepthMm: 12, followPartPrefix: 'A01', spineFactor: 0, extraTravel: [0, -0.055, 0] }), SHIFT_Y),
   ];
   out.cases['T1.glb'] = { shift: rv(V(SHIFT_Y)), baselineBytes: sizeOf('T1.glb'), sockets };
 }
@@ -244,8 +245,14 @@ const boardSockets = [
 out.assets['B850-I.glb'].geometry = { flipRearIOV: true };
 out.assets['B850-I.glb'].sockets = boardSockets;
 // 24-pin header mating face center (native 77.4, 12.7, -46) -> datum; empty +Z = mating direction = board normal (+Y)
+// Header long axis +Z, mating normal +Y. FE contact face is tilted 24° about Y.
+out.assets['RTX5090FE.glb'].ports = [{
+  name: 'port_12v2x6', translation: [-.13468, -.01799, .10884],
+  rotation: rq(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0), -66*Math.PI/180)),
+}];
 out.assets['B850-I.glb'].ports = [
-  { name: 'port_atx24', translation: rv(V(mm([77.4 + 85, 12.7 + 1.64, -46 + 85]))), rotation: rq(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)) },
+  { name: 'port_atx24', translation: rv(V(mm([77.4 + 85, 12.7 + 1.64, -46 + 85]))), rotation: [-.5,-.5,-.5,.5] },
+  { name: 'port_eps8', translation: [.0074,.01434,.009], rotation: [-.5,-.5,-.5,.5] },
 ];
 
 // --- Validation of the derivation: the cooler origin must land where the legacy engine put it -----

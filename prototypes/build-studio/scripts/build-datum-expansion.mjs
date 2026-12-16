@@ -324,13 +324,14 @@ function danCase() {
   const front = casePart(1, 'Anodized front panel', [0, 0, 66]);
   box(front, 'silver', [0, 123, 161.7], [140, 239, 2.6], .75);
   box(front, 'coal', [0, 124, 159.98], [135, 226, .8], .25);
-  const io = group('Front side I/O', front, [68.91, 156, 144], ry(PI / 2));
+  group('rgb_strip_interior', front, [0, 55, 159.58], ry(PI));
+  const io = group('Front side I/O', front, [70.2, 156, 144], ry(PI / 2));
   box(io, 'coal', [0, 0, 0], [14, 52, .8], .65);
   for (const [y, w, h, finish] of [[-10, 5.7, 13, 'blue'], [-22, 4, 8, 'steel']]) {
     box(io, 'chip', [0, y, .43], [w + .6, h + .7, .5], .45);
     box(io, finish, [0, y, .7], [w * .44, h * .78, .24], .1);
   }
-  const button = group('case_power_button', io, [0, 14, .45]);
+  const button = group('case_power_button', io, [0, 14, .405]);
   disk(button, 'coal', [0, 0, .27], 5.5, .55, rx(PI / 2));
   ring(button, 'led', [0, 0, .56], 4.55, 4.9, .14);
 
@@ -356,7 +357,7 @@ function danCase() {
 
   const rear = casePart(6, 'Rear I/O and three-slot frame', [0, 0, -55]);
   const rearShape = rect(new T.Shape(), 136, 234);
-  for (const [x, y, w, h] of [[32.04, -21, 46, 160], [-35, -22, 56, 150], [31, 82, 28, 20]]) {
+  for (const [x, y, w, h] of [[32.04, -27, 46, 160], [-35, -22, 56, 150], [31, 82, 28, 20]]) {
     rearShape.holes.push(rect(new T.Path(), w, h, x, y));
   }
   plate(rear, 'silver', rearShape, [0, 123, -162], 2);
@@ -365,39 +366,39 @@ function danCase() {
   for (const x of [26, 31, 36]) box(rear, 'steel', [x, 205, -162.2], [1.3, 5, .45], .1);
 
   const spine = casePart(7, 'Internal spine and PCIe riser', [0, 0, 0]);
-  for (const z of [-149, 147]) box(spine, 'coal', [0, 98, z], [5, 181, 12], .75);
-  for (const y of [11, 187]) box(spine, 'coal', [0, y, 0], [5, 8, 304], .75);
-  box(spine, 'coal', [0, 100, -66], [2, 175, 165], .5);
-  const board = [10.4, 22, -156];
+  for (const z of [-149, 147]) box(spine, 'coal', [0, 95, z], [5, 175, 12], .75);
+  for (const y of [11, 181]) box(spine, 'coal', [0, y, 0], [5, 8, 304], .75);
+  box(spine, 'coal', [0, 97, -66], [2, 169, 165], .5);
+  const board = [10.4, 16, -156];
   for (const [y, z] of itxPosts(board, 1)) {
-    const support = y > 183 || z < -143 ? 2.5 : 1;
+    const support = y > 177 || z < -143 ? 2.5 : 1;
     disk(spine, 'gold', [(board[0] + support) / 2, y, z], 2.7, board[0] - support, rz(-PI / 2), 12);
   }
   box(spine, 'pcb', [-8.1, 27, -73], [2.2, 22, 112], .6);
   box(spine, 'plastic', [-10.6, 32, -73], [5, 8, 101], .55);
   box(spine, 'gold', [-13.18, 32, -73], [.2, .8, 93]);
-  box(spine, 'coal', [32, 190, 82], [56, 2, 138], .55);
-  box(spine, 'coal', [2, 173, 82], [3, 32, 138], .5);
+  box(spine, 'coal', [32, 184, 82], [56, 2, 138], .55);
+  box(spine, 'coal', [2, 167, 82], [3, 32, 138], .5);
 
   const rad = casePart(8, '240 mm radiator bracket', [0, 34, 0]);
-  for (const x of [-64, 64]) box(rad, 'coal', [x, 239, 0], [6, 2, 296], .5);
-  for (const z of [-145, 145]) box(rad, 'coal', [0, 239, z], [122, 2, 6], .5);
+  for (const x of [-64, 64]) box(rad, 'coal', [x, 240, 0], [6, 2, 296], .5);
+  for (const z of [-145, 145]) box(rad, 'coal', [0, 240, z], [122, 2, 6], .5);
   const tabs = rect(new T.Shape(), 12, 15);
   hole(tabs, 0, 0, 2);
   for (const x of [-52.5, 52.5]) for (const z of [-112.5, -7.5, 7.5, 112.5]) {
-    plate(rad, 'coal', tabs, [x, 239, z], 1.6, rx(-PI / 2));
-    box(rad, 'coal', [Math.sign(x) * 60, 239, z], [7, 1.6, 9]);
+    plate(rad, 'coal', tabs, [x, 240, z], 1.6, rx(-PI / 2));
+    box(rad, 'coal', [Math.sign(x) * 60, 240, z], [7, 1.6, 9]);
   }
   const radInfo = { followPartPrefix: 'S08', zone: 'top', sizes_mm: [120], max_thickness_mm: 30,
     default_dir: 'exhaust', rad_support_mm: 240, rad_max_stack_mm: 55 };
   return { sockets: [
     socket('mobo_itx', 'mobo.itx.v1', board, frame([0,0,1], [1,0,0], [0,1,0]),
       { exclusiveGroup: 'mobo_main', followPartPrefix: 'S07' }),
-    socket('psu_sfx', 'psu.sfx.v1', [34, 189, 87], frame([0,0,1], [-1,0,0], [0,-1,0]),
+    socket('psu_sfx', 'psu.sfx.v1', [34, 183, 87], frame([0,0,1], [-1,0,0], [0,-1,0]),
       { exclusiveGroup: 'psu_main', followPartPrefix: 'S07' }),
     socket('gpu_pcie', 'gpu.pcie.v1', [-13.3, 32, -74], rz(-PI / 2),
       { exclusiveGroup: 'gpu_main', followPartPrefix: 'S07' }),
-    socket('rad_top', 'rad.240.v1', [0, 238, 0], rz(PI), { followPartPrefix: 'S08' }),
+    socket('rad_top', 'rad.240.v1', [0, 239, 0], rz(PI), { followPartPrefix: 'S08' }),
     ...[-60, 60].map((z, i) => socket('fan_top_' + (i + 1), 'fan.120.v1', [0, 212.2, z], new T.Quaternion(), radInfo)),
   ] };
 }

@@ -301,8 +301,6 @@ function facePosition(box: THREE.Box3, normal: THREE.Vector3, position: THREE.Ve
 }
 
 interface ResolvedCablePorts {
-  alternateEps: [CablePort, CablePort][];
-  eps?: [CablePort, CablePort];
   split?: CablePort;
   atx?: [CablePort, CablePort];
   gpu?: [CablePort, CablePort];
@@ -405,7 +403,6 @@ export function resolveCablePorts(
 
   const board = port('mobo', /^portatx24$/, /^12atx24pin$/);
   const card = port('gpu', /^port(?:12v2x6|pcie8\d*)$/, /^1912v2x6$/);
-  const cpu = port('mobo', /^porteps8$/, /^13eps8pin$/, true);
   const loki = context.mountedHardware.get('psu')?.getObjectByName('Socket001');
   const split = port('psu', /^portatx10$/, loki ? /^socket$/ : /^d11atx10p$/, true);
   const psuAtx = port('psu', /^portatx24$/, /^(?:d10atx18p|socket001)$/);
@@ -416,18 +413,8 @@ export function resolveCablePorts(
   }
   const psuGpu = port('psu', /^port(?:gpupwr|12v2x6|pcie8)\d*$/, /^(?:d02(?:pciecpu8p|12v2x6)|socket006)$/);
   const alternate = port('psu', /^port(?:gpupwr|12v2x6|pcie8)\d*$/, /^(?:d03(?:pciecpu8p|12v2x6)|socket004)$/, true);
-  const spare = port('psu', /^porteps82$/, /^socket005$/, true);
-  const otherCpu = port('psu', /^portcpu8$/, /^(d04pciecpu8p|socket003)$/, true);
-  let psuCpu = port('psu', /^porteps8$/, /^(d01pciecpu8p|socket002)$/, true)
-    ?? otherCpu;
-  // Focus GX has a CPU/PCIe bank 43 mm along the panel from the MB marker.
-  if (!psuCpu && psuAtx && [750,850,1000].some(w => context.mountedHardware.get('psu')?.getObjectByName('Seasonic-Focus-GX-' + w))) {
-    psuCpu = { ...psuAtx, position: psuAtx.position.clone().addScaledVector(psuAtx.widthAxis!, .043) };
-  }
   return {
     split,
-    alternateEps: [otherCpu,spare].flatMap(p => cpu && p && p !== psuCpu ? [[cpu,p] as [CablePort,CablePort]] : []),
-    eps: cpu && psuCpu ? [cpu, psuCpu] : undefined,
     atx: board && psuAtx ? [board, psuAtx] : undefined,
     gpu: card && psuGpu ? [card, psuGpu] : undefined,
     alternateGpu: card && alternate && !alternate.position.equals(psuGpu?.position ?? card.position)
@@ -501,8 +488,6 @@ function buildScenePowerCables(styleId: CableStyleId, context: PowerCableSceneCo
     // Fold the 24-wire ribbon into shorter rows in narrow SFF passages.
     for (const [cols, pitch] of pins === 24 ? [[12, .00185], [8, .0025], [6, .0028], [6, .002], [6, .0018]]
       : [[pins / 2, .0036], [pins / 2, .0032], [pins / 2, .0028], [pins / 2, .0022], [pins / 2, .0018], [4, .0018], [pins, .0018]]) {
-      // With hoses already in the shared duct, leave space for the CPU lead.
-      if (pins !== 8 && context.previous?.length && pitch * cols > .011) continue;
       const rows = pins / cols;
       const width = cols * pitch;
       const height = rows * pitch;
@@ -622,6 +607,5 @@ function buildScenePowerCables(styleId: CableStyleId, context: PowerCableSceneCo
         !i && ports.alternateGpu ? [pair, ports.alternateGpu] : [pair], plan.type === '12v2x6' ? 12 : 8);
     }
   }
-  if (ports.eps) bundle('cable_eps_8pin', [ports.eps, ...ports.alternateEps], 8);
   return root;
 }

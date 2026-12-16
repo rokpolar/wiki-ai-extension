@@ -1,5 +1,4 @@
 import { MountControls } from './components/MountControls';
-import { PartQuickLinks } from './components/PartQuickLinks';
 import { PowerRgbControls } from './components/PowerRgbControls';
 import { cases as seedCases, parts as seedParts } from '../backend/data/sffwiki_seed.json';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -37,7 +36,6 @@ import {
   getCaseDefinition,
   getCaseDefaultSpineMode,
   getCaseFinishes,
-  getCaseFixedParts,
   getCaseSpineLimits,
   getCaseSpineModes,
   setRuntimeCaseAppearance,
@@ -79,7 +77,6 @@ import type {
   HardwareCatalogItem,
   PartCategory,
   QualityTier,
-  SceneMetrics,
   StudioConfig,
   StudioPresetId,
 } from './engine/types';
@@ -164,7 +161,6 @@ export default function App() {
   }), [catalogParts]);
   const [remoteCases, setRemoteCases] = useState<RemoteCaseSpec[] | null>(null);
   const [apiConnected, setApiConnected] = useState(false);
-  const [catalogSource, setCatalogSource] = useState<'seed' | 'sffwiki+seed'>('seed');
   const [savingBuild, setSavingBuild] = useState(false);
   const [saveModalOpen, setSaveModalOpen] = useState(false);
   const [savePreviewThumb, setSavePreviewThumb] = useState<string | null>(null);
@@ -184,7 +180,6 @@ export default function App() {
     initialUrlRef.current.buildId ? window.location.href : null
   );
 
-  const [metrics, setMetrics] = useState<SceneMetrics | null>(null);
   const [selectedPart, setSelectedPart] = useState<CasePartInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [hwLoadingCount, setHwLoadingCount] = useState(0);
@@ -205,10 +200,6 @@ export default function App() {
     [catalogParts, selection.cooler]
   );
   const isAioSelected = isAioCooler(selectedCoolerItem);
-  const activeRemoteCase = useMemo(
-    () => remoteCases?.find((c) => c.id === config.caseId) ?? null,
-    [remoteCases, config.caseId]
-  );
   const caseOptions = useMemo(() => Object.values(CASE_REGISTRY).flatMap((def) => {
     const remote = remoteCases?.find((item) => item.id === def.id);
     const seed = seedCases.find((item) => item.id === def.id);
@@ -217,12 +208,9 @@ export default function App() {
       value: def.id,
       label: remote?.name ?? def.name,
       brand: remote?.brand ?? seed?.brand,
-      subtitle: remote?.subtitle || seed?.subtitle,
+      searchText: [remote?.subtitle || seed?.subtitle, remote?.wikiTitle || seed?.wikiTitle].filter(Boolean).join(' '),
     }];
   }), [remoteCases]);
-  const activeCaseWikiUrl = activeRemoteCase?.wikiUrl;
-  const activeCaseWikiTitle = activeRemoteCase?.wikiTitle
-    ?? seedCases.find((item) => item.id === config.caseId)?.wikiTitle;
   const modeledParts = useMemo(() => catalogParts.filter((item) => item.glbUrl || item.category === 'fan_rear'), [catalogParts]);
   const spineModes = getCaseSpineModes(config.caseId);
   const activeSpineLimits = getCaseSpineLimits(config.caseId, config.spineSlotMode);
@@ -237,9 +225,8 @@ export default function App() {
     const init = initialUrlRef.current;
 
     const engine = new StudioEngine(container, init.config, {
-      onLoaded: (_parts, nextMetrics) => {
+      onLoaded: () => {
         if (!cancelled) {
-          setMetrics(nextMetrics);
           setLoading(false);
         }
       },
@@ -248,9 +235,6 @@ export default function App() {
       },
       onHardwareLoadingChange: (count) => {
         if (!cancelled) setHwLoadingCount(count);
-      },
-      onMetricsUpdate: (nextMetrics) => {
-        if (!cancelled) setMetrics(nextMetrics);
       },
       onPartSelected: (part) => {
         if (!cancelled) setSelectedPart(part);
@@ -683,7 +667,6 @@ export default function App() {
       engineRef.current?.refreshCaseAppearance();
       setCatalogParts(cat.parts);
       setRemoteCases(cat.cases);
-      setCatalogSource(cat.source);
       setApiConnected(true);
       engineRef.current?.setCatalog(cat.parts);
       engineRef.current?.setCommunityCases(cat.cases);
@@ -758,8 +741,6 @@ export default function App() {
 
   const visibleCategories = activeCaseDef.supportedCategories;
 
-  const loadingFilename = activeCaseDef.glbUrl.split('/').pop();
-
   return (
     <div className="studio-shell">
       <dialog ref={preview} className="rt-preview" aria-label="RT 패스트레이싱 프리뷰"
@@ -774,40 +755,19 @@ export default function App() {
           <a
             href="https://sffwiki.org/"
             className="wiki-home-link"
-            title="SFFWiki 홈으로 돌아가기"
+            title="SFFWiki 홈"
           >
             SFFWiki
           </a>
           <span className="brand-sep">/</span>
           <Sparkles size={15} />
           <span className="brand-title">BUILD STUDIO</span>
-          <span className="badge">{activeCaseDef.name}</span>
-          <span className={`api-pill ${apiConnected ? 'online' : 'offline'}`}>
-            <span className="api-dot" />
-            {apiConnected
-              ? catalogSource === 'sffwiki+seed'
-                ? 'SFFWiki DB 연동'
-                : 'Studio API 연동'
-              : '로컬 오프라인'}
-          </span>
-        </div>
-
-        <div className="topbar-metrics">
-          {metrics && (
-            <>
-              <span>케이스 {metrics.caseTriangles.toLocaleString()} tris</span>
-              <span>부품 {metrics.hardwareTriangles.toLocaleString()} tris</span>
-              <span>GLB {(metrics.glbBytes / 1024 / 1024).toFixed(2)} MB</span>
-              <span>로딩 {metrics.loadTimeMs}ms</span>
-            </>
-          )}
         </div>
 
         <div className="topbar-actions">
           <button
             type="button"
             className={`top-btn power-toggle ${config.systemPowerOn ? 'on' : 'off'}`}
-            title={config.systemPowerOn ? '시스템 전원 끄기' : '시스템 전원 켜기'}
             onClick={() => patchConfig({ systemPowerOn: !config.systemPowerOn })}
           >
             <span className={`power-led-dot ${config.systemPowerOn ? 'on' : ''}`} />
@@ -819,9 +779,8 @@ export default function App() {
               className="top-btn wiki-nav-btn"
               target="_blank"
               rel="noopener noreferrer"
-              title="필터 확장으로 돌아가기"
             >
-              <span>필터로 돌아가기 ↗</span>
+              <span>필터 ↗</span>
             </a>
           )}
           <a
@@ -829,13 +788,11 @@ export default function App() {
             className="top-btn wiki-nav-btn"
             target="_blank"
             rel="noopener noreferrer"
-            title="SFFWiki 제품 검색·비교 열기"
           >
             <ExternalLink size={13} /> <span>제품 비교</span>
           </a>
           <button
             className={`top-btn ${sandboxPreviewActive ? 'locked' : ''}`}
-            title="커뮤니티 3D 모델(.glb) 자동 검수 및 케이스 임시 장착 샌드박스"
             onClick={() => setSandboxOpen(true)}
           >
             <Box size={14} /> <span>3D 모델 올리기</span>
@@ -843,11 +800,6 @@ export default function App() {
           <button
             className="top-btn"
             disabled={!apiConnected}
-            title={
-              apiConnected
-                ? '저장된 커뮤니티 빌드 갤러리 열기'
-                : 'API 연결 시 사용자 빌드 갤러리를 볼 수 있습니다'
-            }
             onClick={() => setGalleryOpen(true)}
           >
             <LayoutGrid size={14} /> <span>갤러리</span>
@@ -864,22 +816,16 @@ export default function App() {
           <button
             className="top-btn"
             disabled={loading || savingBuild || !apiConnected}
-            title={
-              apiConnected
-                ? '현재 부품 구성과 스튜디오 설정을 서버에 저장하고 갤러리·링크로 공유합니다'
-                : '백엔드 API 연결 시 빌드를 저장하고 URL로 공유할 수 있습니다'
-            }
             onClick={handleOpenSaveModal}
           >
             <Save size={14} /> <span>{savingBuild ? '저장 중...' : '저장 · 공유'}</span>
           </button>
           <button
             className={`top-btn hide-mobile ${config.cameraLocked ? 'locked' : ''}`}
-            title="카메라 시점 고정/해제"
             onClick={() => patchConfig({ cameraLocked: !config.cameraLocked })}
           >
             {config.cameraLocked ? <Lock size={14} /> : <Unlock size={14} />}
-            <span>{config.cameraLocked ? '시점 고정됨' : '시점 고정'}</span>
+            <span>{config.cameraLocked ? '고정됨' : '시점 고정'}</span>
           </button>
         </div>
       </header>
@@ -902,11 +848,6 @@ export default function App() {
           <div className="panel-section">
             <h3 className="case-picker-heading sidebar-heading">
               <Cpu size={14} /> 케이스 & 마감
-              <PartQuickLinks
-                wikiUrl={activeCaseWikiUrl}
-                wikiTitle={activeCaseWikiTitle}
-                filterTemplate={filterTemplate}
-              />
               <button
                 type="button"
                 className="sidebar-collapse-btn"
@@ -930,18 +871,13 @@ export default function App() {
             {spineModes.length > 0 && (
               <div className="spine-box">
                 <div className="spine-header">
-                  <span>스파인 슬롯 오프셋</span>
-                  <span className="spine-readout">
-                    CPU ≤{activeSpineLimits.maxCoolerHeightMm}mm · GPU ≤
-                    {activeSpineLimits.maxGpuSlots}슬롯
-                  </span>
+                  <span>스파인 슬롯</span>
                 </div>
                 <div className="spine-pills">
                   {spineModes.map((m) => (
                     <button
                       key={m.mode}
                       className={`spine-pill ${activeSpineSlot === m.mode ? 'active' : ''}`}
-                      title={`CPU 쿨러 최대 ${m.maxCoolerHeightMm}mm / GPU 최대 ${m.maxGpuThicknessMm}mm`}
                       onClick={() => patchConfig({ spineSlotMode: m.mode })}
                     >
                       {m.mode}
@@ -973,43 +909,26 @@ export default function App() {
                 </button>
               ))}
             </div>
-            {getCaseFixedParts(config.caseId).length > 0 && (
-              <div className="hint-line" style={{ marginTop: 6, fontSize: 11, opacity: 0.78 }}>
-                고정 파츠: {getCaseFixedParts(config.caseId).map((fp) => fp.label ?? fp.role).join(' · ')}
-              </div>
-            )}
           </div>
 
           <div className="panel-section">
             <h3>
-              <Wrench size={14} /> 조립 · 설정
-              <span className="case-chip">{activeCaseDef.name}</span>
-              <span className="warning-count" aria-label={`경고 ${mountWarnings.length}개`}>⚠ {mountWarnings.length}</span> 장착 (3D 모델 {modeledParts.length}종)
+              <Wrench size={14} /> 부품
             </h3>
 
             {visibleCategories.map((category) => {
               const allCatItems = modeledParts.filter((item) => item.category === category);
-              const selectedItem = allCatItems.find((item) => item.id === selection[category]);
               const label =
                 category === 'fan_top' && isAioSelected
-                  ? config.caseId === 'formd-t1'
-                    ? `라디에이터 팬 (${Math.round(selectedCoolerItem?.specs.radiatorSizeMm ?? 240)}mm AIO · 슬림 권장)`
-                    : `라디에이터 팬 (${Math.round(selectedCoolerItem?.specs.radiatorSizeMm ?? 120)}mm AIO)`
+                  ? '라디에이터 팬'
                   : config.caseId === 'formd-t1' && category === 'fan_top'
-                    ? '하단 듀얼 팬 (120×2)'
+                    ? '하단 팬'
                     : CATEGORY_LABELS[category];
 
               return (
                 <div key={category} className="field-group">
                   <div className="field-label-row">
                     <span>{label}</span>
-                    {selectedItem && (
-                      <PartQuickLinks
-                        wikiUrl={sandboxParts.find((item) => item.id === selectedItem.id)?.wikiUrl ?? selectedItem.wikiUrl}
-                        wikiTitle={sandboxParts.find((item) => item.id === selectedItem.id)?.wikiTitle ?? selectedItem.wikiTitle}
-                        filterTemplate={filterTemplate}
-                      />
-                    )}
                   </div>
                   <SearchableSelect
                     ariaLabel={label}
@@ -1018,8 +937,7 @@ export default function App() {
                       value: item.id,
                       label: item.name.replace(/^★\s*|\s*★$/g, ''),
                       brand: item.brand,
-                      subtitle: item.subtitle,
-                      searchText: [item.wikiTitle, ...(item.wikiAliases ?? [])].join(' '),
+                      searchText: [item.subtitle, item.wikiTitle, ...(item.wikiAliases ?? [])].join(' '),
                     }))}
                     searchPlaceholder="부품 검색"
                     allowEmpty
@@ -1042,13 +960,10 @@ export default function App() {
         <section className="viewport-area">
           <div ref={viewportRef} className="viewport-canvas-host" />
 
-          {loading && <div className="viewport-overlay">{loadingFilename} 로딩 중...</div>}
-          {!loading && hwLoadingCount > 0 && (
-            <div className="toast-pill">실물 3D 부품 GLB 로딩 중 ({hwLoadingCount}개)...</div>
-          )}
+          {loading && <div className="viewport-overlay">로딩 중...</div>}
           {contextLost && (
             <div className="viewport-overlay error">
-              WebGL 컨텍스트가 일시 중단되었습니다. 복구 중...
+              WebGL 컨텍스트 복구 중...
             </div>
           )}
           {error && <div className="viewport-overlay error">오류: {error}</div>}
@@ -1116,7 +1031,6 @@ export default function App() {
           {selectedPart && (
             <div className="part-pill">
               <strong>{selectedPart.label}</strong>
-              <span>{selectedPart.dimensionsMm.join(' × ')} mm</span>
               <button onClick={() => engineRef.current?.resetAllPartVisibility()}>
                 <RotateCcw size={12} /> 전체 보기
               </button>
@@ -1163,7 +1077,9 @@ export default function App() {
             >
               <Wrench size={14} /> 조립 · 설정
               <span className="case-chip">{activeCaseDef.name}</span>
-              <span className="warning-count" aria-label={`경고 ${mountWarnings.length}개`}>⚠ {mountWarnings.length}</span>
+              {mountWarnings.length > 0 && (
+                <span className="warning-count" aria-label={`경고 ${mountWarnings.length}개`}>⚠ {mountWarnings.length}</span>
+              )}
             </button>
             <button
               type="button"
@@ -1253,7 +1169,6 @@ export default function App() {
                 </option>
               ))}
             </select>
-            <p className="preset-desc">{STUDIO_PRESETS[config.preset].description}</p>
 
             <label className="slider-row">
               <span>노출 ({config.exposure.toFixed(2)})</span>
@@ -1282,7 +1197,7 @@ export default function App() {
 
           <div className="panel-section">
             <h3>
-              <Camera size={14} /> 렌즈 & 실시간 품질
+              <Camera size={14} /> 렌즈 & 품질
             </h3>
             <div className="segmented">
               {FOCAL_LENGTHS.map((mm) => (
@@ -1325,14 +1240,14 @@ export default function App() {
 
           <div className="panel-section">
             <label className="toggle-row">
-              <span>실사 RT 조명 · 유리 반사</span>
+              <span>실사 RT 조명</span>
               <input type="checkbox" checked={config.rtLightingEnabled}
                 onChange={e => patchConfig({ rtLightingEnabled: e.target.checked })} />
             </label>
             <button className="top-btn" onClick={renderPreview}
               disabled={loading || hwLoadingCount > 0 || contextLost || config.qualityTier === 'mobile'
                 || !engineRef.current?.getGpuProfile().pathtraceSupported}>
-              RT 패스트레이싱 프리뷰
+              RT 프리뷰
             </button>
             <PowerRgbControls
               powerOn={config.systemPowerOn}
@@ -1363,7 +1278,7 @@ export default function App() {
             </button>
 
             <label className="slider-row">
-              <span>케이스 불투명도 ({Math.round(config.caseOpacity * 100)}%)</span>
+              <span>불투명도 ({Math.round(config.caseOpacity * 100)}%)</span>
               <input
                 type="range"
                 min={0.18}
@@ -1387,7 +1302,7 @@ export default function App() {
             </label>
 
             <label className="toggle-row">
-              <span>전원 케이블 (24핀 · 12V-2x6)</span>
+              <span>전원 케이블</span>
               <input
                 type="checkbox"
                 checked={config.showPowerCables}
@@ -1410,7 +1325,7 @@ export default function App() {
             )}
 
             <label className="toggle-row">
-              <span>부품 결착점 표시 (PCIe·AM5·DDR5)</span>
+              <span>결착점 표시</span>
               <input
                 type="checkbox"
                 checked={config.showMatePoints}

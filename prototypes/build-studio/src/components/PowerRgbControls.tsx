@@ -55,7 +55,7 @@ export function PowerRgbControls({
   };
 
   return (
-    <details className="power-rgb-panel" open>
+    <details className="power-rgb-panel">
       <summary>전원 · RGB 조명</summary>
       <div className="power-rgb-body">
         <button

@@ -3,21 +3,49 @@ import { QUALITY_SETTINGS } from './gpuProfile';
 import { isControllableRgbMaterial, type InteriorRgbSample } from './rgbController';
 import type { QualityTier, StudioConfig } from './types';
 
+function isSmokedGlassName(name: string): boolean {
+  return /smoke|tint|dark/i.test(name);
+}
+
 export function configureGlass(mat: THREE.MeshPhysicalMaterial, tier: QualityTier, opacity = 1, enabled = true) {
   const transmit = enabled && QUALITY_SETTINGS[tier].glassTransmission;
-  mat.transmission = transmit ? 0.78 : 0;
-  mat.opacity = opacity * (transmit ? 1 : 0.24);
-  mat.envMapIntensity = enabled ? (transmit ? 1.65 : 1.5) : 0.8;
-  mat.clearcoat = enabled ? 1 : 0;
+  const smoke = isSmokedGlassName(mat.name);
+  const nextTransparent = !transmit || opacity < 0.999;
+  const transparentChanged = mat.transparent !== nextTransparent;
+
+  mat.transmission = transmit ? (smoke ? 0.95 : 0.97) : 0;
+  mat.color.set(
+    transmit
+      ? (smoke ? '#cfd6de' : '#f4f7fa')
+      : (smoke ? '#141920' : '#1e2730')
+  );
+  mat.opacity = transmit ? opacity : opacity * (smoke ? 0.16 : 0.09);
+  mat.transparent = nextTransparent;
+  mat.roughness = transmit ? 0.008 : 0.012;
+  mat.envMapIntensity = enabled ? (transmit ? 0.72 : 0.75) : 0.5;
+  mat.clearcoat = 0;
+  if (transparentChanged) mat.needsUpdate = true;
 }
 
 export function createTemperedGlass(name: string, tier: QualityTier) {
-  // Three derives reflectivity from IOR. Setting both would change the refraction angle.
+  const smoke = isSmokedGlassName(name);
+  // Real soda-lime tempered glass: single IOR 1.52 interface with optical smoothness
+  // (no double Fresnel clearcoat and no milky diffuse washout).
   const mat = new THREE.MeshPhysicalMaterial({
-    name, color: '#b5c7d6', ior: 1.52, roughness: 0.045, metalness: 0,
-    attenuationColor: new THREE.Color('#202a34'), attenuationDistance: 0.14,
-    thickness: 0.004, clearcoatRoughness: 0.03, specularIntensity: 1,
-    transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
+    name,
+    color: smoke ? '#cfd6de' : '#f4f7fa',
+    ior: 1.52,
+    roughness: 0.008,
+    metalness: 0,
+    attenuationColor: new THREE.Color(smoke ? '#1b222c' : '#dce8e6'),
+    attenuationDistance: smoke ? 0.045 : 0.25,
+    thickness: 0.003,
+    clearcoat: 0,
+    specularIntensity: 0.85,
+    transparent: false,
+    depthWrite: false,
+    fog: false,
+    side: THREE.FrontSide,
     forceSinglePass: true,
   });
   configureGlass(mat, tier);

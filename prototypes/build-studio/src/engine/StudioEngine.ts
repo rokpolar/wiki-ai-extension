@@ -2414,6 +2414,7 @@ export class StudioEngine {
   private applyQualityTier(tier: QualityTier): void {
     const { shadowMapSize } = QUALITY_SETTINGS[tier];
     this.keyLight.shadow.mapSize.setScalar(shadowMapSize);
+    this.renderer.transmissionResolutionScale = tier === 'high' ? 1 : 0.75;
     this.applyCaseOpacity(this.config.caseOpacity, true);
     this.syncEffectivePixelRatio();
 

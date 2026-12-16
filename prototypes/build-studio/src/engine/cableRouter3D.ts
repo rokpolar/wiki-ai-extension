@@ -42,11 +42,6 @@ export function collectCableObstacles(context: PowerCableSceneContext): CableObs
   for (const [key, root] of context.mountedHardware) {
     root.traverse(node => {
       if (!(node instanceof THREE.Mesh)) return;
-      let cursor: THREE.Object3D | null = node;
-      while (cursor) {
-        if (cursor.userData?.isFanOverlay) return;
-        cursor = cursor.parent;
-      }
       const geometry = node.geometry;
       if (!geometry.boundingBox) geometry.computeBoundingBox();
       const box = geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, node.matrixWorld));

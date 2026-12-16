@@ -5,6 +5,10 @@ from math import pi, sin, cos, tau
 from mathutils import Matrix, Vector
 from pathlib import Path
 import subprocess, tempfile
+import os
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from blender_rotor import split_rotor
 
 b.ops.wm.read_factory_settings(use_empty=True)
 s=b.context.scene
@@ -45,7 +49,6 @@ def mesh(name,v,f,m):
     d=b.data.meshes.new(name);d.from_pydata(v,[],f);d.update()
     o=b.data.objects.new(name,d);s.collection.objects.link(o);d.materials.append(m);return o
 # Reference https://seasonic.com/focus-gx-atx-3/ (black, 2024)
-import sys, os
 w=int(sys.argv[-1])
 assert w in (750,850,1000)
 stem=f'Seasonic-Focus-GX-{w}'
@@ -120,7 +123,7 @@ for j in range(4):
     for a in (0,pi/2):
         box('Phillips',(x,y,43.03),(4,.75,.05),blade,0).rotation_euler.z=a
 for r,z,h,m in [(20,31,19,dark),(18.5,42.9,.12,metal),(18,43,.1,edge)]:
-    cyl('Bearing',(0,-70,z),r,h,m,64)
+    cyl('Fan hub' if r==20 else 'Bearing',(0,-70,z),r,h,m,64)
 label('Seasonic',(0,-70,43.08),6)
 for k in (-1,1):
     for i in (0,1):
@@ -314,16 +317,19 @@ for part in list(s.objects):
 s.unit_settings.scale_length=1
 b.ops.object.select_all(action='SELECT');b.context.view_layer.objects.active=s.objects[0]
 b.ops.object.convert(target='MESH')
+fan = split_rotor(['135 mm rotor', 'Fan hub'], (0, -70, 31))
 # Bake the housing envelope including lacquer and switch relief.
-b.context.view_layer.objects.active=s.objects[0]
 b.ops.object.join()
 o=b.context.object
 b.ops.object.transform_apply(location=True,rotation=True,scale=True)
 o.name=stem
 lo=[min(v.co[i] for v in o.data.vertices) for i in range(3)]
 hi=[max(v.co[i] for v in o.data.vertices) for i in range(3)]
-for v in o.data.vertices:
-    for i,(width,start) in enumerate([(150,-75),(140,-140),(86,-43)]):
+envelope = [(150,-75),(140,-140),(86,-43)]
+# Fit the shaft location to the housing without stretching the circular rotor.
+for i,(width,start) in enumerate(envelope):
+    fan.location[i]=start+width*(fan.location[i]-lo[i])/(hi[i]-lo[i])
+    for v in o.data.vertices:
         v.co[i]=start+width*(v.co[i]-lo[i])/(hi[i]-lo[i])
 seen=set()
 for o in s.objects:

@@ -1,3 +1,4 @@
+import { addRotorDetails, normalizeGpu, checkGpuBounds } from './gpu-rotor.mjs';
 // Run node scripts/build-rog-astral.mjs from build-studio.
 // https://rog.asus.com/kr/graphics-cards/graphics-cards/rog-astral/rog-astral-rtx5090-o32g-gaming/spec/
 // Dimensions per ASUS, local feature locations scaled from the front, side and rear photos.
@@ -358,13 +359,15 @@ for(const [i,x] of [...centers,293].entries()){
   fan.position.set(x,cy,z).applyMatrix4(basis).multiplyScalar(.001);
   if(rear)fan.rotation.z=Math.PI;
   scene.add(fan);
-  disk(blade,x,cy,z+sign*7.8,18,15.5,48);
-  disk(shell,x,cy,z+sign*15.7,17.15,.4,64);
-  turned(metal,x,rear,[[16.1,15.91],[16.1,16.02],[16.55,16.02],[16.55,15.91]],56);
-  turned(white,x,rear,[[17,15.55],[17.15,16],[17.62,16],[17.95,15.55]],56);
+  addRotorDetails(groups, basis, fan, () => {
+    disk(blade,x,cy,z+sign*7.8,18,15.5,48);
+    disk(shell,x,cy,z+sign*15.7,17.15,.4,64);
+    turned(metal,x,rear,[[16.1,15.91],[16.1,16.02],[16.55,16.02],[16.55,15.91]],56);
+    turned(white,x,rear,[[17,15.55],[17.15,16],[17.62,16],[17.95,15.55]],56);
+    badge(x,cy,z+sign*16.08,.655,rear?'rear':'front',white);
+  });
   turned(rim,x,rear,[[52,1],[52,14.72],[52.3,15.15],[53.2,15.15],[53.38,14.87],[53.38,1],[52,1]]);
   turned(i>=2?satin:shell,x,rear,[[53.65,0],[53.65,15.5],[54.1,16.06],[54.7,16.14],[56.48,15.1],[56.48,0],[53.65,0]]);
-  badge(x,cy,z+sign*16.08,.655,rear?'rear':'front',white);
   if(i>=2){
     const trim=new T.RingGeometry(54.22,58.14,90,1,-2.28,4.56);
     if(rear)trim.rotateX(Math.PI);
@@ -383,7 +386,7 @@ finishSection('Fan-4');
 globalThis.FileReader=class {
   async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend();}
 };
-const data=await new GLTFExporter().parseAsync(scene,{binary:true});
+const data=normalizeGpu(await new GLTFExporter().parseAsync(scene,{binary:true}), gpu);
 const {scene:loaded}=await new GLTFLoader().parseAsync(data,'');
 let tris=0;
 loaded.traverse(o=>{
@@ -398,6 +401,6 @@ const bounds=new T.Box3().setFromObject(loaded,true);
 const mm=bounds.getSize(new T.Vector3()).multiplyScalar(1000).toArray();
 console.log({mm,tris,bytes:data.byteLength,required:gpu.requiredNodes});
 assert(mm.every((v,i)=>Math.abs(v-[H,76,L][i])<=1));
-assert(bounds.min.z*1000<=gpu.originCheck.maxMinZMm && bounds.max.z*1000>=gpu.originCheck.minMaxZMm);
+checkGpuBounds(bounds, gpu);
 assert(tris<=gpu.budgets.maxTris && data.byteLength<=1500000);
 fs.writeFileSync('public/models/ROG-Astral-RTX-5090-OC.glb',new Uint8Array(data));

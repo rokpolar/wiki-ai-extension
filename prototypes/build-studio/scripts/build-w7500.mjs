@@ -1,3 +1,4 @@
+import { addRotorDetails, normalizeGpu, checkGpuBounds } from './gpu-rotor.mjs';
 // node scripts/build-w7500.mjs from build-studio.
 // https://www.amd.com/en/products/graphics/workstations/radeon-pro/w7500.html
 // 216 mm; use full-height and single-slot reference envelopes for the other axes.
@@ -98,22 +99,30 @@ plate(shell,cover,14.6,1.79,.4);
 disk(dark,cx,cy,2.1,30,2.35,80);
 ring(rim,cx,cy,15.84,27.35,.87);
 ring(label,cx,cy,16.46,28.28,.39);
-disk(blade,cx,cy,9.45,13.4,12.55,64);
-disk(shell,cx,cy,15.8,12.85,.21,64);
-for(let i=0;i<3;i++){
-  const a=i*Math.PI*2/3+Math.PI;
-  box(metal,cx+7.3*Math.cos(a),cy+7.3*Math.sin(a),15.94,5.2,1,.06,0,a);
-}
-for(let i=0;i<32;i++){
-  const path=new T.Shape();
-  path.moveTo(13,0);
-  path.bezierCurveTo(17,0,22,2.9,24.5,9);
-  path.lineTo(24.9,8.52);
-  path.bezierCurveTo(22,2.25,17,-1,13,-1);
-  path.closePath();
-  add(blade,new T.ExtrudeGeometry(path,{depth:11.7,bevelEnabled:true,bevelSize:.1,
-    bevelThickness:.09,bevelSegments:2,curveSegments:9}),cx,cy,3.4,Math.PI*i/16);
-}
+const scene=new T.Scene();
+const basis=new T.Matrix4().set(0,-1,0,2.7, 0,0,-1,0, 1,0,0,-87.5, 0,0,0,1);
+const fan=new T.Group();
+fan.name='fan_rotor_1';
+fan.position.set(cx,cy,9.45).applyMatrix4(basis).multiplyScalar(.001);
+scene.add(fan);
+addRotorDetails(groups, basis, fan, () => {
+  disk(blade,cx,cy,9.45,13.4,12.55,64);
+  disk(shell,cx,cy,15.8,12.85,.21,64);
+  for(let i=0;i<3;i++){
+    const a=i*Math.PI*2/3+Math.PI;
+    box(metal,cx+7.3*Math.cos(a),cy+7.3*Math.sin(a),15.94,5.2,1,.06,0,a);
+  }
+  for(let i=0;i<32;i++){
+    const path=new T.Shape();
+    path.moveTo(13,0);
+    path.bezierCurveTo(17,0,22,2.9,24.5,9);
+    path.lineTo(24.9,8.52);
+    path.bezierCurveTo(22,2.25,17,-1,13,-1);
+    path.closePath();
+    add(blade,new T.ExtrudeGeometry(path,{depth:11.7,bevelEnabled:true,bevelSize:.1,
+      bevelThickness:.09,bevelSegments:2,curveSegments:9}),cx,cy,3.4,Math.PI*i/16);
+  }
+});
 // Mirrored painted traces, interrupted at the intake. No mirrored node scales.
 function decal(points) {
   add(label,new T.ShapeGeometry(shape(points)),0,0,16.81);
@@ -157,9 +166,8 @@ const uv=tile.attributes.uv;
 for(let i=0;i<4;i++)uv.setXY(i,uv.getX(i),uv.getY(i)*.65);
 add(perf,tile,.31,97,6.8);
 // Bake the right-handed coordinate transform. Gold contact midpoint = (0,0,0).
-const scene=new T.Scene();
-const basis=new T.Matrix4().set(0,-1,0,2.7, 0,0,-1,0, 1,0,0,-87.5, 0,0,0,1);
 for(const [material,parts] of groups){
+  if(!parts.length)continue;
   const g=mergeGeometries(parts.map(p=>p.index?p.toNonIndexed():p));
   if(material!==perf)g.deleteAttribute('uv');
   const model=mergeVertices(g,1e-5).applyMatrix4(basis).scale(.001,.001,.001);
@@ -170,7 +178,7 @@ for(const [material,parts] of groups){
 globalThis.FileReader=class {
   async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend();}
 };
-const data=await new GLTFExporter().parseAsync(scene,{binary:true});
+const data=normalizeGpu(await new GLTFExporter().parseAsync(scene,{binary:true}), gpu);
 const {scene:loaded}=await new GLTFLoader().parseAsync(data,'');
 let tris=0;
 loaded.traverse(o=>{
@@ -185,6 +193,6 @@ const bounds=new T.Box3().setFromObject(loaded,true);
 const mm=bounds.getSize(new T.Vector3()).multiplyScalar(1000).toArray();
 console.log({mm,tris,bytes:data.byteLength,required:gpu.requiredNodes});
 assert(mm.every((v,i)=>Math.abs(v-[H,20,L][i])<=1));
-assert(bounds.min.z*1000<=gpu.originCheck.maxMinZMm && bounds.max.z*1000>=gpu.originCheck.minMaxZMm);
+checkGpuBounds(bounds, gpu);
 assert(tris<=gpu.budgets.maxTris && data.byteLength<=1500000);
 fs.writeFileSync('public/models/Radeon-PRO-W7500.glb',new Uint8Array(data));

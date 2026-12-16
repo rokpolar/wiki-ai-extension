@@ -1,3 +1,4 @@
+import { addRotorDetails, normalizeGpu, checkGpuBounds } from './gpu-rotor.mjs';
 // Run from build-studio with node scripts/build-rtx4000-sff.mjs.
 // https://www.nvidia.com/en-us/products/workstations/rtx-4000-sff/
 // 6.6 x 2.7 inches. Dual slot envelope 40 mm; details scaled from LP photos.
@@ -90,16 +91,24 @@ for(let i=0;i<38;i++)box(fin,53+i*1.32,40,29, .52,48,12);
 disk(dark,cx,cy,24,21,2,80);
 ring(rim,cx,cy,36,19.65,.81);
 ring(fin,cx,cy,35.55,18.7,.28);
-disk(blade,cx,cy,30,9.25,10.8,72);
-ring(shell,cx,cy,35.4,9,.21);
-disk(rim,cx,cy,35.46,8.56,.12,72);
-for(let i=0;i<48;i++){
-  const a=i*Math.PI/24;
-  const path=new T.Shape();
-  path.moveTo(9,0);path.bezierCurveTo(12,0,14,3,17.65,4.8);
-  path.lineTo(17.78,4.47);path.bezierCurveTo(14,2.35,12,-.5,9,-.48);path.closePath();
-  add(blade,new T.ExtrudeGeometry(path,{depth:9.9,bevelEnabled:true,bevelSize:.055,bevelThickness:.055,bevelSegments:2,curveSegments:7}),cx,cy,25,a);
-}
+const scene=new T.Scene();
+const basis=new T.Matrix4().set(0,-1,0,2.7, 0,0,-1,0, 1,0,0,-87.5, 0,0,0,1);
+const fan=new T.Group();
+fan.name='fan_rotor_1';
+fan.position.set(cx,cy,30).applyMatrix4(basis).multiplyScalar(.001);
+scene.add(fan);
+addRotorDetails(groups, basis, fan, () => {
+  disk(blade,cx,cy,30,9.25,10.8,72);
+  ring(shell,cx,cy,35.4,9,.21);
+  disk(rim,cx,cy,35.46,8.56,.12,72);
+  for(let i=0;i<48;i++){
+    const a=i*Math.PI/24;
+    const path=new T.Shape();
+    path.moveTo(9,0);path.bezierCurveTo(12,0,14,3,17.65,4.8);
+    path.lineTo(17.78,4.47);path.bezierCurveTo(14,2.35,12,-.5,9,-.48);path.closePath();
+    add(blade,new T.ExtrudeGeometry(path,{depth:9.9,bevelEnabled:true,bevelSize:.055,bevelThickness:.055,bevelSegments:2,curveSegments:7}),cx,cy,25,a);
+  }
+});
 // Low-profile plate, folded tab, four miniDP sockets and UV-tiled exhaust.
 box(metal,.71,34.29,17,1.02,H,39.84,.28);
 box(metal,5,H-.46,17,10,.92,39.84,.2);
@@ -123,9 +132,8 @@ for(const y of [11,66])for(const z of [3,31]){
   add(rim,new T.CylinderGeometry(1.3,1.3,.36,16).rotateZ(Math.PI/2),.18,y,z);
 }
 // Bake the right-handed coordinate transform. Gold contact midpoint = (0,0,0).
-const scene=new T.Scene();
-const basis=new T.Matrix4().set(0,-1,0,2.7, 0,0,-1,0, 1,0,0,-87.5, 0,0,0,1);
 for(const [material,parts] of groups){
+  if(!parts.length)continue;
   const g=mergeGeometries(parts.map(p=>p.index?p.toNonIndexed():p));
   if(material!==perf)g.deleteAttribute('uv');
   const model=mergeVertices(g,1e-5).applyMatrix4(basis).scale(.001,.001,.001);
@@ -136,7 +144,7 @@ for(const [material,parts] of groups){
 globalThis.FileReader=class {
   async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend();}
 };
-const data=await new GLTFExporter().parseAsync(scene,{binary:true});
+const data=normalizeGpu(await new GLTFExporter().parseAsync(scene,{binary:true}), gpu);
 const {scene:loaded}=await new GLTFLoader().parseAsync(data,'');
 let tris=0;
 loaded.traverse(o=>{
@@ -151,6 +159,6 @@ const bounds=new T.Box3().setFromObject(loaded,true);
 const mm=bounds.getSize(new T.Vector3()).multiplyScalar(1000).toArray();
 console.log({mm,tris,bytes:data.byteLength,required:gpu.requiredNodes});
 assert(mm.every((v,i)=>Math.abs(v-[H,40,L][i])<=1));
-assert(bounds.min.z*1000<=gpu.originCheck.maxMinZMm && bounds.max.z*1000>=gpu.originCheck.minMaxZMm);
+checkGpuBounds(bounds, gpu);
 assert(tris<=gpu.budgets.maxTris && data.byteLength<=1500000);
 fs.writeFileSync('public/models/RTX-4000-SFF-Ada.glb',new Uint8Array(data));

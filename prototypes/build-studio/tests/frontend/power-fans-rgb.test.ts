@@ -1,4 +1,5 @@
-import { loadModel } from './datum-scene';
+import { enclosingCenter } from '../../src/engine/rotorCircle';
+import { loadModel, mountBuild } from './datum-scene';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { buildProceduralPart } from '../../src/engine/proceduralHardware';
@@ -41,12 +42,12 @@ function ledMesh(zone?: string): { mesh: THREE.Mesh; material: THREE.MeshStandar
 }
 
 describe('FanAnimator', () => {
-  it('discovers explicit fan_rotor nodes and procedural rotors, then spins with dt', () => {
+  it('spins authored rotors with dt and leaves placeholders stationary', async () => {
     const fanItem = HARDWARE_CATALOG.find((item) => item.category === 'fan_top')!;
     const procedural = buildProceduralPart('fan_top', fanItem, true);
-    const rotor = procedural.getObjectByName('fan_rotor_1');
-    expect(rotor).toBeTruthy();
-    expect(detectSpinAxis(rotor!)).toBe('z');
+    expect(collectRotorNodes(procedural)).toHaveLength(0);
+    const classic = await loadModel('/models/NF-A12x25.glb');
+    expect(detectSpinAxis(classic.getObjectByName('Rotor')!)).toBe('y');
 
     const named = new THREE.Group();
     const explicit = new THREE.Group();
@@ -56,7 +57,7 @@ describe('FanAnimator', () => {
 
     const animator = new FanAnimator();
     animator.rescan([
-      { object: procedural, kind: 'fan_top', socketId: 'socket_fan_top_1' },
+      { object: classic, kind: 'fan_top', socketId: 'socket_fan_top_1' },
       { object: named, kind: 'psu', socketId: 'socket_psu_sfx' },
     ]);
     expect(animator.handles.map((fan) => fan.rpm)).toEqual([FAN_BASE_RPM.fan_top, FAN_BASE_RPM.psu]);
@@ -88,10 +89,8 @@ describe('FanAnimator', () => {
     host.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, 0.12)));
     const animator = new FanAnimator();
     animator.rescan([{ object: host, kind: 'gpu', socketId: 'socket_gpu_pcie' }]);
-    expect(host.getObjectByName('fan_rotor_overlay_1')?.userData.isFanOverlay).toBe(true);
-    expect(animator.handles[0].rpm).toBe(1350);
-    expect(animator.handles[0].node.getWorldPosition(new THREE.Vector3()).y).toBeCloseTo(-.0131, 6);
-
+    expect(animator.handles).toHaveLength(0);
+    expect(host.children).toHaveLength(1);
     animator.primeSpin(1);
     expect(animator.update(0.016, true, mount)).toBe(true);
     animator.primeSpin(0);
@@ -240,7 +239,6 @@ it('spins both FE intake assemblies in place through rescans and quarter turns',
   for (let turn = 0; turn < 2; turn++) {
     animator.update(Math.PI / 2 / stepFanAngle(FAN_BASE_RPM.gpu, 1, 1, 1), true, mount);
     animator.rescan([host]);
-    object.traverse(n => expect(n.userData.isFanOverlay).toBeFalsy());
     expect(animator.handles).toHaveLength(2);
     animator.handles.forEach(({ node }, i) => {
       expect(node).toBe(rotors[i]);
@@ -251,20 +249,6 @@ it('spins both FE intake assemblies in place through rescans and quarter turns',
       expect(box.max.distanceTo(initial[i].max)).toBeLessThan(.0001);
     });
   }
-});
-
-it.each([
-  ['MSI-RTX-5080-INSPIRE-3X-OC', 3], ['ROG-Astral-RTX-5090-OC', 4],
-  ['ProArt-RTX-4080-SUPER', 3], ['Radeon-PRO-W7500', 1], ['RTX-4000-SFF-Ada', 1],
-  ['PA120', 1], ['AXP90-X47', 1], ['NF-A12x25', 1], ['ROG-Loki-1000W', 1],
-  ['Atmos240-Black-Rad', 2], ['Atmos240-White-Rad', 2],
-] as const)('finds stable sculpted rotors on %s', async (stem, count) => {
-  const object = await loadModel('/models/' + stem + '.glb');
-  const nodes = collectRotorNodes(object);
-  expect(nodes).toHaveLength(count);
-  const next = collectRotorNodes(object);
-  expect(next).toHaveLength(count);
-  nodes.forEach(n => expect(next.includes(n)).toBe(true));
 });
 
 it('centers a baked impeller once and ignores similarly named non-rotor parts', () => {
@@ -284,10 +268,142 @@ it('centers a baked impeller once and ignores similarly named non-rotor parts', 
   expect(center.distanceTo(new THREE.Vector3(-.05, -.02, .15))).toBeLessThan(.00001);
 });
 
-it.each(['SF1000', 'Seasonic-Focus-GX-1000'])('uses the negative Y grille of %s', async stem => {
+it.each([5, 7, 9, 11])('recovers an offset shaft from %i asymmetric tips', count => {
+  const center = new THREE.Vector2(-.051, .147);
+  const tips = Array.from({length: count}, (_, i) => {
+    const a = .42 + i * 2 * Math.PI / count;
+    return new THREE.Vector2(Math.sin(a), Math.cos(a)).multiplyScalar(.043).add(center);
+  });
+  expect(enclosingCenter([...tips, ...tips, center]).distanceTo(center)).toBeLessThan(1e-12);
+});
+
+const fanModels = [
+  ['NF-A12x25', 1], ['NF-A12x15-chromax-black', 1], ['Phanteks-T30-120', 1], ['NF-A14x25-G2', 1],
+  ['SF1000', 1], ['ROG-Loki-1000W', 1], ['Seasonic-Focus-GX-750', 1], ['Seasonic-Focus-GX-850', 1],
+  ['Seasonic-Focus-GX-1000', 1], ['Enhance-ENP-7660L', 1], ['TFX-500W', 1],
+  ['PA120', 1], ['AXP90-X47', 1], ['NH-D12L-chromax-black', 1], ['NH-L9a-AM5-chromax-black', 1],
+  ['AXP90-X53-Black', 1], ['Atmos240-Black-Rad', 2], ['Atmos240-White-Rad', 2],
+  ['RTX5090FE', 2], ['MSI-RTX-5080-INSPIRE-3X-OC', 3], ['ROG-Astral-RTX-5090-OC', 4],
+  ['ProArt-RTX-4080-SUPER', 3], ['RTX-4000-SFF-Ada', 1], ['Radeon-PRO-W7500', 1],
+] as const;
+
+function meshes(root: THREE.Object3D) {
+  const list: THREE.Mesh[] = [];
+  root.traverse(o => { if (o instanceof THREE.Mesh) list.push(o); });
+  return list;
+}
+
+function vertices(mesh: THREE.Mesh, visit: (p: THREE.Vector3) => void) {
+  const a = mesh.geometry.attributes.position;
+  const p = new THREE.Vector3();
+  for (let i = 0; i < a.count; i++) visit(p.fromBufferAttribute(a, i).applyMatrix4(mesh.matrixWorld));
+}
+
+it.each(fanModels)('checks real rotor sweep and hub alignment on %s', async (stem, count) => {
   const object = await loadModel('/models/' + stem + '.glb');
-  const face = new THREE.Box3().setFromObject(object, true).min.y;
+  object.updateMatrixWorld(true);
+  const before = new Map(meshes(object).map(m => [m, m.matrixWorld.clone()]));
   const animator = new FanAnimator();
-  animator.rescan([{ object, kind: 'psu', socketId: 'socket_psu_sfx' }]);
-  expect(animator.handles[0].node.getWorldPosition(new THREE.Vector3()).y).toBeCloseTo(face - .0006, 5);
+  const hosts = [{ object, kind: 'gpu' as const, socketId: 'socket_gpu_pcie' }];
+  animator.rescan(hosts);
+  expect(animator.handles).toHaveLength(count);
+  const rotors = animator.handles.map(h => h.node);
+  object.traverse(n => {
+    if (/fan.*overlay/i.test(n.name) || Object.keys(n.userData).some(k => /fan.*overlay/i.test(k)))
+      throw Error('Unexpected fan overlay on ' + n.name);
+  });
+  const moving = new Set(rotors.flatMap(meshes));
+  const housing = new THREE.Box3();
+  object.updateMatrixWorld(true);
+  expect(meshes(object)).toHaveLength(before.size);
+  for (const mesh of meshes(object)) {
+    const original = before.get(mesh)!;
+    const delta = original.clone().invert().premultiply(mesh.matrixWorld);
+    const moved = new THREE.Vector3();
+    vertices(mesh, p => {
+      if (!moving.has(mesh)) housing.expandByPoint(p);
+      if (p.distanceTo(moved.copy(p).applyMatrix4(delta)) >= .000001) throw Error(mesh.name + ' moved during scan');
+    });
+  }
+  if (stem === 'NF-A12x25') expect(rotors[0].name).toBe('Rotor');
+  if (stem === 'ROG-Loki-1000W') {
+    for (const name of ['Motor', 'ROG_emblem', 'ROG_emblem001', 'ROG_emblem002'])
+      expect(moving.has(object.getObjectByName(name) as THREE.Mesh)).toBe(true);
+    for (const name of ['Aura_rim', 'Fan_shroud', 'ROG_emblem003'])
+      expect(moving.has(object.getObjectByName(name) as THREE.Mesh)).toBe(false);
+  }
+  const centers: string[] = [];
+  const initial = new Map<THREE.Object3D, THREE.Vector2>();
+  let drift = 0, outside = 0;
+  const rest = rotors.map(node => node.quaternion.clone());
+  const axes = ['x','y','z'] as const;
+  animator.primeSpin(1);
+  for (let step = 0; step < 24; step++) {
+    object.updateMatrixWorld(true);
+    for (const [index, {node, axis}] of animator.handles.entries()) {
+      const angle = Math.min(step, 24-step) * Math.PI / 12;
+      expect(node.quaternion.angleTo(rest[index])).toBeCloseTo(angle, 6);
+      const direction = new THREE.Vector3();
+      direction[axis] = 1;
+      direction.transformDirection(node.matrixWorld);
+      const spin = axes.find(a => Math.abs(direction[a]) > .999999)!;
+      const [u,v] = axes.filter(a => a !== spin);
+      expect(spin).toBeDefined();
+      const points: THREE.Vector2[] = [];
+      const hubs = new Map<THREE.Mesh, THREE.Vector2>();
+      for (const mesh of meshes(node)) {
+        const start = points.length;
+        vertices(mesh, p => {
+          outside = Math.max(outside, housing.distanceToPoint(p));
+          points.push(new THREE.Vector2(p[u], p[v]));
+          if (stem === 'NF-A12x25' && Math.hypot(p.x,p.z) >= .0554) throw Error('Frame contact');
+          if (stem === 'SF1000' && (p.y <= -.0305 || p.y >= -.01425 || Math.hypot(p.x,p.z-.05049) >= .0448))
+            throw Error('Impeller crossed grille, frame or rear support');
+        });
+        // Packed multi-material meshes may have only an autogenerated name.
+        const surface = points.slice(start);
+        const size = new THREE.Box2().setFromPoints(surface).getSize(new THREE.Vector2());
+        const round = size.x > .002 && Math.abs(size.x - size.y) <= .0006;
+        if (/^(Bearing_cap\d*|Hub\d*|Motor|10__Rotor_hub_\d|14__Rotor_2|\d+__Axial_fan_.*_[234])$/.test(mesh.name))
+          hubs.set(mesh, enclosingCenter(surface));
+        else if (round && !step) {
+          const origin = node.getWorldPosition(new THREE.Vector3());
+          const candidate = enclosingCenter(surface);
+          if (candidate.distanceTo(new THREE.Vector2(origin[u], origin[v])) < .00025)
+            hubs.set(mesh, candidate);
+        } else if (initial.has(mesh)) hubs.set(mesh, enclosingCenter(surface));
+      }
+      const center = enclosingCenter(points);
+      if (!step) centers.push(spin + ' ' + center.toArray().map(x => (1000*x).toFixed(4)).join(','));
+      for (const [part, point] of [[node, center] as const, ...hubs]) {
+        if (!step) initial.set(part, point);
+        drift = Math.max(drift, point.distanceTo(initial.get(part)!));
+        if (stem === 'NF-A12x25') expect(point.length()).toBeLessThan(.00005);
+      }
+    }
+    animator.update(Math.PI / 12 / stepFanAngle(FAN_BASE_RPM.gpu, 1, 1, 1), true, mount);
+  }
+  console.log(stem, count, centers.join(' / '), 'drift mm', (drift*1000).toFixed(6), 'outside mm', (outside*1000).toFixed(6));
+  expect(drift).toBeLessThan(.0001);
+  expect(outside).toBeLessThanOrEqual(.0005);
+  animator.rescan(hosts);
+  expect(animator.handles.map(h => h.node.uuid)).toEqual(rotors.map(n => n.uuid));
+});
+
+it.each(['lp-p8','ncase-m2-round','formd-t1','dan-a4-h2o'] as const)('rescans mounted fans in %s', async id => {
+  const { StudioEngine } = await import('../../src/engine/StudioEngine');
+  const { mounted } = await mountBuild(id, { mobo: 'rog-b850i', gpu: 'rtx-5090-fe', psu: 'sf1000' });
+  const animator = new FanAnimator();
+  const engine = Object.assign(Object.create(StudioEngine.prototype), {
+    mountedHardware: new Map([...mounted].map(([key,group]) => [key,{group}])),
+    fanAnimator: animator, rgbController: new RgbController(),
+    config: { systemPowerOn: true, rgbEnabled: false, rgbConfig: cloneRgbConfig() },
+  });
+  engine.refreshMotionAndLights();
+  expect(animator.handles).toHaveLength(3);
+  const initial = animator.handles.map(h => h.node.quaternion.clone());
+  animator.update(.02, true, mount);
+  engine.refreshMotionAndLights();
+  expect(animator.handles).toHaveLength(3);
+  animator.handles.forEach(({ node }, i) => expect(node.quaternion.angleTo(initial[i])).toBeGreaterThan(0));
 });

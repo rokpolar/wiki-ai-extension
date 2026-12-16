@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { disposeObject3D } from './disposeThree';
+import { enclosingCenter } from './rotorCircle';
 import type { MountOptions } from './types';
 
 export type FanSpinAxis = 'x' | 'y' | 'z';
@@ -83,19 +83,14 @@ export function stepFanAngle(
 export function detectSpinAxis(node: THREE.Object3D): FanSpinAxis {
   const box = localBounds(node);
   if (box.isEmpty()) return 'z';
+  return thinAxis(box);
+}
+
+function thinAxis(box: THREE.Box3): FanSpinAxis {
   const size = box.getSize(new THREE.Vector3());
   if (size.x <= size.y && size.x <= size.z) return 'x';
   if (size.y <= size.x && size.y <= size.z) return 'y';
   return 'z';
-}
-
-function isUnder(node: THREE.Object3D, ancestor: THREE.Object3D): boolean {
-  let cursor: THREE.Object3D | null = node.parent;
-  while (cursor) {
-    if (cursor === ancestor) return true;
-    cursor = cursor.parent;
-  }
-  return false;
 }
 
 /** Evaluate bounds in the host frame, independent of case orientation and explode transforms. */
@@ -112,21 +107,58 @@ function boundsInFrame(nodes: THREE.Object3D[], inverse: THREE.Matrix4): THREE.B
   return box;
 }
 
+const axes: FanSpinAxis[] = ['x', 'y', 'z'];
+
+function rotorCenter(nodes: THREE.Object3D[], inverse: THREE.Matrix4, bounds: THREE.Box3) {
+  const axis = thinAxis(bounds);
+  const [u, v] = axes.filter(a => a !== axis);
+  const points: THREE.Vector2[] = [];
+  const hubs: THREE.Vector2[] = [];
+  const diameter = bounds.max[u] - bounds.min[u];
+  const p = new THREE.Vector3();
+  for (const node of nodes) node.traverse(child => {
+    if (!(child instanceof THREE.Mesh)) return;
+    const matrix = new THREE.Matrix4().multiplyMatrices(inverse, child.matrixWorld);
+    const positions = child.geometry.attributes.position;
+    const start = points.length;
+    const box = new THREE.Box2();
+    for (let i = 0; i < positions.count; i++) {
+      p.fromBufferAttribute(positions, i).applyMatrix4(matrix);
+      const point = new THREE.Vector2(p[u], p[v]);
+      points.push(point);
+      box.expandByPoint(point);
+    }
+    const size = box.getSize(new THREE.Vector2());
+    if (size.x > 0 && size.x < diameter * .65 && Math.abs(size.x - size.y) <= .0006) {
+      hubs.push(enclosingCenter(points.slice(start)));
+    }
+  });
+  const outer = enclosingCenter(points);
+  const hub = hubs.find(h => h.distanceTo(outer) < .000025) ?? outer;
+  const center = new THREE.Vector3();
+  center[axis] = (bounds.min[axis] + bounds.max[axis]) / 2;
+  center[u] = hub.x;
+  center[v] = hub.y;
+  return { center, axis };
+}
+
 export function collectRotorNodes(root: THREE.Object3D): THREE.Object3D[] {
   root.updateWorldMatrix(true, true);
   const inverse = root.matrixWorld.clone().invert();
+  const loki = !!root.getObjectByName('Axial_blade');
   const clusters = new Map<string, THREE.Object3D[]>();
   const result: THREE.Object3D[] = [];
   function visit(node: THREE.Object3D) {
-    if (node.userData.isFanOverlay) return;
     if (node.userData.isRotorPivot) {
       result.push(node);
       return;
     }
     const name = node.name;
     let key: string | undefined;
-    if (/^(fan_rotor|(?:\d+__)?Rotor$|(?:Astral-)?Impeller-\d+$|Plastic_Matte_Impeller$)/i.test(name)) {
+    if (/^(fan_rotor_?\d*$|F02_곡면_임펠러$|Impeller$|(?:\d+__)?Rotor$|(?:Astral-)?Impeller-\d+$|Plastic_Matte_Impeller$)/i.test(name)) {
       key = node.uuid;
+    } else if (loki && /^(Motor|ROG_emblem(?:001|002)?)$/.test(name)) {
+      key = 'single';
     } else if (/^\d+__Axial_fan_/i.test(name)) {
       key = name.replace(/(_-?1)_\d+$/, '$1');
     } else if (/^(?:10__Rotor_hub|11__Nine_swept_blades|Axial_blade|14__Rotor_)/i.test(name)) {
@@ -147,10 +179,11 @@ export function collectRotorNodes(root: THREE.Object3D): THREE.Object3D[] {
     // Reject merged shrouds, connectors and isolated hub caps.
     if (nodes.every(n => /^(Hub\d*|10__Rotor_hub.*)$/i.test(n.name))) continue;
     if (width < .02 || width < .88 * height || depth > .55 * width) continue;
-    const center = bounds.getCenter(new THREE.Vector3());
+    const { center, axis } = rotorCenter(nodes, inverse, bounds);
     const first = nodes[0];
     const origin = first.getWorldPosition(new THREE.Vector3()).applyMatrix4(inverse);
-    if (nodes.length === 1 && origin.distanceTo(center) <= .001) {
+    origin[axis] = center[axis];
+    if (nodes.length === 1 && origin.distanceTo(center) <= .00025) {
       result.push(first);
       continue;
     }
@@ -170,95 +203,6 @@ function localBounds(root: THREE.Object3D): THREE.Box3 {
   return boundsInFrame([root], root.matrixWorld.clone().invert());
 }
 
-function makeOverlayRotor(diameterM: number): THREE.Group {
-  const rotor = new THREE.Group();
-  rotor.userData.isFanOverlay = true;
-  const bladeMat = new THREE.MeshStandardMaterial({
-    color: '#2a313c',
-    roughness: 0.42,
-    metalness: 0.22,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
-  });
-  const hubMat = new THREE.MeshStandardMaterial({ color: '#14181e', roughness: 0.35, metalness: 0.45 });
-  const thickness = Math.max(0.0011, diameterM * 0.035);
-  const hub = new THREE.Mesh(
-    new THREE.CylinderGeometry(diameterM * 0.12, diameterM * 0.12, thickness, 16),
-    hubMat,
-  );
-  hub.rotation.x = Math.PI / 2;
-  hub.userData.isFanOverlay = true;
-  rotor.add(hub);
-  const bladeGeo = new THREE.BoxGeometry(diameterM * 0.34, diameterM * 0.07, thickness * 0.7);
-  for (let i = 0; i < 7; i++) {
-    const pivot = new THREE.Group();
-    pivot.rotation.z = (i / 7) * Math.PI * 2;
-    pivot.userData.isFanOverlay = true;
-    const blade = new THREE.Mesh(bladeGeo, bladeMat);
-    blade.position.x = diameterM * 0.26;
-    blade.rotation.x = 0.42;
-    blade.userData.isFanOverlay = true;
-    blade.castShadow = false;
-    pivot.add(blade);
-    rotor.add(pivot);
-  }
-  return rotor;
-}
-
-function removeOverlays(root: THREE.Object3D): void {
-  const marked: THREE.Object3D[] = [];
-  root.traverse((node) => {
-    if (node !== root && node.userData?.isFanOverlay) marked.push(node);
-  });
-  const tops = marked.filter((node) => !marked.some((other) => other !== node && isUnder(node, other)));
-  for (const node of tops) {
-    node.removeFromParent();
-    disposeObject3D(node);
-  }
-}
-
-function attachFallbackRotors(root: THREE.Object3D, kind: FanHostKind): THREE.Object3D[] {
-  // A merged tower exposes no safe exterior fan plane.
-  if (kind === 'cooler') return [];
-  const box = localBounds(root);
-  if (box.isEmpty()) return [];
-  const size = box.getSize(new THREE.Vector3());
-  const center = box.getCenter(new THREE.Vector3());
-  const axes: FanSpinAxis[] = ['x', 'y', 'z'];
-  // GPU intakes and the SF1000 / Focus grille share the -Y datum.
-  const intake = kind === 'gpu' || kind === 'psu';
-  const spin = intake ? 'y' : axes.reduce((best, axis) => (size[axis] < size[best] ? axis : best));
-  const inPlane = axes.filter((axis) => axis !== spin);
-  const longAxis = size[inPlane[0]] >= size[inPlane[1]] ? inPlane[0] : inPlane[1];
-  const span = size[longAxis];
-  const face = Math.min(size[inPlane[0]], size[inPlane[1]]);
-  let count = 1;
-  if (kind === 'gpu') count = Math.max(1, Math.min(4, Math.round(span / Math.max(0.07, face * 0.85))));
-  else if (kind === 'radiator') count = Math.max(1, Math.min(3, Math.round(span / 0.12)));
-  else if (kind === 'fan_top' || kind === 'fan_rear') count = span > face * 1.75 ? 2 : 1;
-
-  const diameter = Math.max(0.028, Math.min(face * 0.72, span / count * 0.86));
-  const created: THREE.Object3D[] = [];
-  for (let i = 0; i < count; i++) {
-    const mount = new THREE.Group();
-    mount.name = `fan_overlay_mount_${i + 1}`;
-    mount.userData.isFanOverlay = true;
-    const position = center.clone();
-    position[spin] = intake ? box.min.y - 0.0006 : box.max[spin] + 0.0011;
-    position[longAxis] = center[longAxis] + (i - (count - 1) / 2) * (span / (count + 0.4));
-    mount.position.copy(position);
-    if (spin === 'y') mount.rotation.x = (intake ? 1 : -1) * Math.PI / 2;
-    else if (spin === 'x') mount.rotation.y = -Math.PI / 2;
-    const rotor = makeOverlayRotor(diameter);
-    rotor.name = `fan_rotor_overlay_${i + 1}`;
-    mount.add(rotor);
-    root.add(mount);
-    created.push(rotor);
-  }
-  return created;
-}
-
 export class FanAnimator {
   private fans: SpinningFanHandle[] = [];
   rpmFactor = 0;
@@ -274,9 +218,7 @@ export class FanAnimator {
   rescan(hosts: readonly FanScanHost[]): void {
     this.fans = [];
     for (const host of hosts) {
-      removeOverlays(host.object);
-      let rotors = collectRotorNodes(host.object);
-      if (rotors.length === 0) rotors = attachFallbackRotors(host.object, host.kind);
+      const rotors = collectRotorNodes(host.object);
       for (const node of rotors) {
         this.fans.push({
           node,

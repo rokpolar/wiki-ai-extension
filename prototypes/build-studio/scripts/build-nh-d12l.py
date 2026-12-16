@@ -6,6 +6,9 @@ from math import pi, sin, cos, tau
 from mathutils import Matrix, Vector
 from pathlib import Path
 import subprocess, tempfile
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from blender_rotor import split_rotor
 
 b.ops.wm.read_factory_settings(use_empty=True)
 s=b.context.scene
@@ -116,6 +119,7 @@ for side in [-1,1]:
     tube('Fan clip',[(side*x,y,z) for x,y,z in [(48,-14,43),(56,-14,43),(62,1,45),(62,4,68),(62,25,69),(62,29,77),(62,29,91),(62,25,99),(62,4,100),(62,1,123),(56,-14,125),(48,-14,125)]],.5,steel)
 b.ops.object.select_all(action='SELECT');b.context.view_layer.objects.active=o
 b.ops.object.convert(target='MESH')
+split_rotor(['Motor', 'Bearing', 'Cap', 'Swept vane'], (0, -2, 84))
 seen=set()
 for o in s.objects:
     if o.data not in seen:
@@ -133,7 +137,7 @@ s.render.resolution_x=1024;s.render.resolution_y=768;s.render.film_transparent=T
 with tempfile.TemporaryDirectory() as t:
     raw=t+'/source.glb'
     b.ops.export_scene.gltf(filepath=raw,export_format='GLB')
-    subprocess.run(['gltfpack','-i',raw,'-o',str(base/'models'/(stem+'.glb')),'-cc','-km','-vpf','-vp','16'],check=True)
+    subprocess.run(['gltfpack','-i',raw,'-o',str(base/'models'/(stem+'.glb')),'-cc','-kn','-km','-vpf','-vp','16'],check=True)
     s.render.filepath=t+'/preview.png'
     b.ops.render.render(write_still=True)
     subprocess.run(['cwebp','-quiet','-q','94',s.render.filepath,'-o',str(base/'previews'/(stem+'.webp'))],check=True)

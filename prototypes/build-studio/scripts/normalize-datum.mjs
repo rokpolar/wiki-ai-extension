@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import {
   CATEGORY_INTERFACE, MATE_NODE, MOUNT_INTERFACES, SPEC_VERSION,
-  activeScene, composeRigid, isNormalized, normalizeGlbBuffer, parseGlb, rigidFromOriginAndRotation, rigidFromThreePoints,
+  activeScene, composeRigid, isNormalized, normalizeGlbBuffer, parseGlb, serializeGlb, rigidFromOriginAndRotation, rigidFromThreePoints,
 } from './datum-lib.mjs';
 import { GlbEditor, bakeMirrorY, keepRootsMatching, ready as geometryReady, splitMeshesByWorldZ } from './datum-geometry.mjs';
 import { bounds, loadGlb } from './inspect-glb.mjs';
@@ -158,6 +158,29 @@ export async function auditGlbBuffer(buf, { category, expectedInterface, baselin
 // ---------------------------------------------------------------------------------------------
 const readManifest = () => JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
 
+// Quantization puts the mesh origin at the bounds midpoint. Restore the measured
+// shaft datum on a parent, preserving every compressed vertex and its world position.
+export function restoreRotorDatum(file, buffer) {
+  const shaft = {
+    'SF1000.glb': { name: 'F02 곡면 임펠러', x: 0, z: .05049 },
+    'PA120.glb': { name: '14  Rotor', x: 0, y: .075 },
+  }[file];
+  if (!shaft) return buffer;
+  const parsed = parseGlb(buffer);
+  const { nodes } = parsed.json;
+  const node = nodes.find(n => n.name === shaft.name);
+  if (!node || node.mesh == null) return buffer;
+  const translation = ['x','y','z'].map((axis, i) => shaft[axis] ?? node.translation[i]);
+  const child = { mesh: node.mesh, rotation: node.rotation, scale: node.scale,
+    translation: node.translation.map((x, i) => x - translation[i]) };
+  delete node.mesh;
+  delete node.rotation;
+  delete node.scale;
+  node.translation = translation;
+  node.children = [nodes.push(child) - 1];
+  return serializeGlb(parsed);
+}
+
 async function buildAsset(file, srcDir, manifest) {
   const src = fs.readFileSync(path.join(srcDir, file));
   const entry = manifest.assets[file];
@@ -201,13 +224,13 @@ async function buildAsset(file, srcDir, manifest) {
       rigid = composeRigid(rigid, shiftNative);
     }
   }
-  return normalizeGlbBuffer(buffer, {
+  return restoreRotorDatum(file, normalizeGlbBuffer(buffer, {
     rigid,
     mountInterface: entry.mountInterface,
     sockets: entry.sockets,
     ports: entry.ports,
     mateExtras: { category: entry.category },
-  });
+  }));
 }
 
 async function apply(opts) {

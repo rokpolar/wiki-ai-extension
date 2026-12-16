@@ -1,3 +1,4 @@
+import { addRotorDetails, normalizeGpu, checkGpuBounds } from './gpu-rotor.mjs';
 // Run node scripts/build-msi-inspire.mjs from the Build Studio directory.
 // https://www.msi.com/Graphics-Card/GeForce-RTX-5080-16G-INSPIRE-3X-OC/Specification
 // Exterior 288 x 112 x 50 mm. Detail positions scaled from MSI gallery views.
@@ -206,13 +207,15 @@ for(const x of centers){
   fan.name='Impeller-'+x;
   fan.position.set(x,cy,0).applyMatrix4(basis).multiplyScalar(.001);
   scene.add(fan);
-  disk(blade,x,cy,35.3,14.4,17,48);
-  disk(gloss,x,cy,43.93,13.7,.25,48);
-  ring(metal,x,cy,44,13.9,.26);
-  for(let j=0;j<6;j++){
-    const sector=new T.CircleGeometry(13.6,9,j*Math.PI/3,.54);
-    add(j%2?rim:blade,sector,x,cy,44.08);
-  }
+  addRotorDetails(groups, basis, fan, () => {
+    disk(blade,x,cy,35.3,14.4,17,48);
+    disk(gloss,x,cy,43.93,13.7,.25,48);
+    ring(metal,x,cy,44,13.9,.26);
+    for(let j=0;j<6;j++){
+      const sector=new T.CircleGeometry(13.6,9,j*Math.PI/3,.54);
+      add(j%2?rim:blade,sector,x,cy,44.08);
+    }
+  });
 }
 for(const [material,parts] of groups){
   const g=mergeGeometries(parts.map(p=>p.index?p.toNonIndexed():p));
@@ -225,7 +228,7 @@ for(const [material,parts] of groups){
 globalThis.FileReader=class {
   async readAsArrayBuffer(blob){this.result=await blob.arrayBuffer();this.onloadend();}
 };
-const data=await new GLTFExporter().parseAsync(scene,{binary:true});
+const data=normalizeGpu(await new GLTFExporter().parseAsync(scene,{binary:true}), gpu);
 const {scene:loaded}=await new GLTFLoader().parseAsync(data,'');
 let tris=0;
 loaded.traverse(o=>{
@@ -240,6 +243,6 @@ const bounds=new T.Box3().setFromObject(loaded,true);
 const mm=bounds.getSize(new T.Vector3()).multiplyScalar(1000).toArray();
 console.log({mm,tris,bytes:data.byteLength,required:gpu.requiredNodes});
 assert(mm.every((v,i)=>Math.abs(v-[H,50,L][i])<=1));
-assert(bounds.min.z*1000<=gpu.originCheck.maxMinZMm && bounds.max.z*1000>=gpu.originCheck.minMaxZMm);
+checkGpuBounds(bounds, gpu);
 assert(tris<=gpu.budgets.maxTris && data.byteLength<=1500000);
 fs.writeFileSync('public/models/MSI-RTX-5080-INSPIRE-3X-OC.glb',new Uint8Array(data));

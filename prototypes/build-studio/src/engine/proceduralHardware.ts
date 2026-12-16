@@ -106,14 +106,13 @@ function createFanAssembly(
   sizeMm: number,
   thicknessMm: number,
   frameHex: string,
-  bladeHex: string
+  hubHex: string
 ): THREE.Group {
   const group = new THREE.Group();
   const s = sizeMm * 0.001;
   const t = thicknessMm * 0.001;
   const frameMat = stdMat(frameHex, 0.15, 0.55);
-  const bladeMat = stdMat(bladeHex, 0.18, 0.48);
-  const hubMat = stdMat('#1c2028', 0.5, 0.32);
+  const hubMat = stdMat(hubHex, 0.5, 0.32);
 
   // Outer square bezel walls (4 bars leaving circular center open)
   const wall = s * 0.095;
@@ -132,32 +131,13 @@ function createFanAssembly(
   ring.receiveShadow = true;
   group.add(ring);
 
-  const rotor = new THREE.Group();
-  rotor.name = 'fan_rotor_1';
-
-  // Center hub
+  // The placeholder shows only the stationary frame and motor.
   const hub = new THREE.Mesh(
     new THREE.CylinderGeometry(s * 0.16, s * 0.16, t * 0.72, 20),
     hubMat
   );
   hub.rotation.x = Math.PI / 2;
-  rotor.add(hub);
-
-  // 9 angled blades, grouped on the hub so the rotor can spin as one piece
-  const bladeCount = 9;
-  const bladeGeo = new THREE.BoxGeometry(s * 0.29, s * 0.085, t * 0.18);
-  for (let i = 0; i < bladeCount; i++) {
-    const angle = (i / bladeCount) * Math.PI * 2;
-    const pivot = new THREE.Group();
-    pivot.rotation.z = angle;
-    const blade = new THREE.Mesh(bladeGeo, bladeMat);
-    blade.position.set(s * 0.27, 0, 0);
-    blade.rotation.x = 0.48;
-    blade.castShadow = true;
-    pivot.add(blade);
-    rotor.add(pivot);
-  }
-  group.add(rotor);
+  group.add(hub);
 
   const ledMat = new THREE.MeshStandardMaterial({
     color: '#7ee7ff',
@@ -398,7 +378,6 @@ function buildPsu(item: HardwareCatalogItem, fin: PartFinishOverride | null): TH
   const w = (item.specs.widthMm ?? 125) * 0.001; // X
   const t = (item.specs.heightMm ?? 63.5) * 0.001; // Y
   const len = (item.specs.lengthMm ?? 100) * 0.001; // Z (AC face -> modular face)
-  const isSfxL = formFactor === 'SFX-L';
 
   const isSilver = item.id.includes('silver');
   const bodyMat = fin
@@ -420,12 +399,6 @@ function buildPsu(item: HardwareCatalogItem, fin: PartFinishOverride | null): TH
   }
   addEmpty(g, 'port_atx24', [-0.044, 0, len + 0.005], [0, 0, 0, 1], { role: 'port' });
   addEmpty(g, 'port_gpu_pwr', [0.044, 0, len + 0.005], [0, 0, 0, 1], { role: 'port' });
-
-  // Intake fan behind the -Y grille (SFX: 92mm class, SFX-L: 120mm class)
-  const fan = createFanAssembly(isSfxL ? 112 : 86, 4, '#20252e', '#2d333f');
-  fan.rotation.x = Math.PI / 2;
-  fan.position.set(0, -t / 2 + 0.002, len / 2 - 0.005);
-  g.add(fan);
 
   addEmpty(g, MATE_NODE, [0, 0, 0], [0, 0, 0, 1], {
     role: 'mate',
@@ -576,11 +549,11 @@ function buildFan(item: HardwareCatalogItem, fin: PartFinishOverride | null, def
   const thk = item.specs.fanThicknessMm ?? item.specs.heightMm ?? defaults.thicknessMm;
   const isBrown = item.id.includes('brown') || item.id === 'nf-a14x25' || item.id === 'dual-nf-a9x25';
   const frameHex = fin?.bodyHex ?? (isBrown ? '#cbb494' : '#1e232b');
-  const bladeHex = fin?.accentHex ?? (isBrown ? '#6d412a' : '#2c323e');
+  const hubHex = fin?.accentHex ?? (isBrown ? '#6d412a' : '#2c323e');
 
   const wrap = new THREE.Group();
   wrap.name = `hw_${item.id}`;
-  const fan = createFanAssembly(size, thk, frameHex, bladeHex);
+  const fan = createFanAssembly(size, thk, frameHex, hubHex);
   fan.name = `hw_${item.id}_fan`;
   // createFanAssembly builds in the XY plane with its thickness along Z; stand it up so thickness runs +Y.
   fan.rotation.x = -Math.PI / 2;

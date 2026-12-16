@@ -14,6 +14,10 @@ function check(context: PowerCableSceneContext, label: string) {
   expect(routes).toHaveLength(2);
   const fittings = root.children.filter(node => node.name === 'compression_fitting');
   expect(fittings).toHaveLength(4);
+  for (const fitting of fittings) for (const ring of fitting.children as THREE.Mesh<THREE.CylinderGeometry>[]) {
+    expect(ring.geometry.parameters.radiusTop).toBeGreaterThanOrEqual(.0042);
+    expect(ring.geometry.parameters.radiusBottom).toBeGreaterThanOrEqual(.0042);
+  }
   for (const part of context.mountedHardware.values()) part.traverse(marker => {
     if (!/^(port_(tube|rad)|aio_port_(block|rad))_[12]$/.test(marker.name)) return;
     const point = context.caseRoot.worldToLocal(marker.getWorldPosition(new THREE.Vector3()));
@@ -37,8 +41,19 @@ function check(context: PowerCableSceneContext, label: string) {
   }
   const profiles = routes.map(route => route.samples.map(p => ({ p, r: route.radiusAt?.(p) ?? route.radius })));
   for (const profile of profiles) {
+    const reduced = profile.filter(({r})=>r<.0056);
+
+    let travelled = 0;
+    for (let i=1;i<profile.length;i++) {
+      travelled += profile[i].p.distanceTo(profile[i-1].p);
+      if (travelled > .020 && profile[i].r < .0056) {
+        const remaining = profile.slice(i+1).reduce((sum,next,j)=>sum+next.p.distanceTo(profile[i+j].p),0);
+        expect(remaining).toBeLessThanOrEqual(.020);
+      }
+    }
+    expect(reduced.every(({p}) => Math.min(p.distanceTo(profile[0].p),p.distanceTo(profile.at(-1)!.p))<=.020)).toBe(true);
     expect(Math.max(...profile.map(point => point.r))).toBeCloseTo(.0056, 6);
-    expect(Math.min(...profile.map(point => point.r))).toBeGreaterThanOrEqual(.002);
+    expect(Math.min(...profile.map(point => point.r))).toBeGreaterThanOrEqual(.0042);
   }
   for (const a of profiles[0]) for (const b of profiles[1]) {
     separation = Math.min(separation, a.p.distanceTo(b.p) - a.r - b.r);
@@ -76,19 +91,21 @@ function check(context: PowerCableSceneContext, label: string) {
         bounds.max.x - p.x, bounds.max.y - p.y, bounds.max.z - p.z);
       for (const {key,box,part} of components) {
         if (part && populated) gaps[part] = Math.min(gaps[part], box.distanceToPoint(p));
-        if (!box.containsPoint(p)) continue;
-        if (!routes.some(route => route.ports.some(port => port.host === key && p.distanceTo(port.position) < .012))) meshGap = 0;
+        if (routes.some(route => route.ports.some(port => port.host === key && p.distanceTo(port.position) < .012))) continue;
+        meshGap = Math.min(meshGap,box.distanceToPoint(p));
       }
     }
   });
   expect(Math.min(meshGap,gaps.wall)).toBeGreaterThan(0);
   if (label.startsWith('populated')) {
     expect(Object.values(gaps).every(gap => Number.isFinite(gap) && gap > 0)).toBe(true);
+    console.log(label, 'min component mm', (1000*meshGap).toFixed(3),
+      'min hose diameter mm',Math.min(...profiles.flat().map(({r})=>r))*2000);
     console.log(label, 'vertices RAM/GPU/PSU/wall mm', Object.values(gaps).map(gap => (gap * 1000).toFixed(3)));
   }
 }
 
-const cases = ['lp-p8','formd-t1','ncase-m2-round'] as const;
+const cases = ['lp-p8','formd-t1','ncase-m2-round','dan-a4-h2o'] as const;
 for (const cooler of ['cm-atmos-240','cm-atmos-240-white','procedural']) {
   test.each(cases)(cooler + ' in %s', async caseId => {
     const procedural = cooler === 'procedural';

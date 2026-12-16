@@ -157,6 +157,7 @@ const scene=new T.Scene();
 const basis=new T.Matrix4().set(0,-1,0,2.7, 0,0,-1,0, 1,0,0,-87.5, 0,0,0,1);
 const port=new T.Object3D();
 port.name='port_12v2x6';
+port.rotation.y=-Math.PI/2;
 port.position.set(148,109.4,6).applyMatrix4(basis).multiplyScalar(.001);
 scene.add(port);
 function rotor(){

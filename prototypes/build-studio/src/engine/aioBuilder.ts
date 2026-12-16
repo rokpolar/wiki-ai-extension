@@ -279,8 +279,8 @@ export function buildAioRadiatorStack(
 }
 
 const hoseRadius = .0056;
-const barbRadius = .002;
-const maxBarbReach = .08;
+const barbRadius = .0042;
+const maxBarbReach = .020;
 
 function clearance(point: THREE.Vector3, host: string, obstacles: readonly CableObstacle[]) {
   let gap = Infinity;
@@ -319,11 +319,11 @@ function routeHose(pair: [CablePort, CablePort], bounds: THREE.Box3, obstacles: 
   if (!tight.some(Boolean)) {
     const direct = routeCableAvoidingObstacles(pair, bounds, obstacles, hoseRadius, previous, .021);
     if (direct) return direct;
+    // A clear outlet may still need a swivel to get past the pump cover.
+    tight[0] = true;
   }
   const rotated: [CablePort, CablePort] = [swivel(pair[0], obstacles, bounds), swivel(pair[1], obstacles, bounds)];
-  // Start with a short barb. A long adjacent heat spreader can require a
-  // longer reduced section before the hose can expand to its full diameter.
-  for (const length of [.014, .04, maxBarbReach]) {
+  for (const length of [.014, maxBarbReach]) {
     const radiusAt = (point: THREE.Vector3) => {
       const distance = Math.min(tight[0] ? point.distanceTo(pair[0].position) : Infinity,
         tight[1] ? point.distanceTo(pair[1].position) : Infinity);
@@ -334,7 +334,6 @@ function routeHose(pair: [CablePort, CablePort], bounds: THREE.Box3, obstacles: 
       if (route) return route;
       if (pair.every((port, i) => port.normal.equals(rotated[i].normal))) break;
     }
-    if (!tight.some(Boolean)) break;
   }
 }
 
@@ -368,12 +367,40 @@ function flareBarb(route: CableRoute, obstacles: readonly CableObstacle[], other
   limits.fill(barbRadius, 0, 5);
   for (let i = 1; i < limits.length; i++) limits[i] = Math.min(limits[i], limits[i-1] + .0004);
   for (let i = limits.length-2; i >= 0; i--) limits[i] = Math.min(limits[i], limits[i+1] + .0004);
-  route.radiusAt = p => {
+  // Bound the transition by distance travelled around a bend. The chord
+  // to the socket can be shorter than the actual length of the fitting.
+  const paths = ends.map(port => {
+    const samples = port === route.ports[0] ? route.samples : [...route.samples].reverse();
+    const edges = [];
+    let length = 0;
+    for (let i=1; i<samples.length && length < maxBarbReach; i++) {
+      const line = new THREE.Line3(samples[i-1],samples[i]);
+      edges.push({ line, length });
+      length += line.distance();
+    }
+    return edges;
+  });
+  const nearest = new THREE.Vector3();
+  const profile = (p: THREE.Vector3) => {
     const t = distance(p) / pitch;
     const i = Math.floor(t);
     if (i >= limits.length - 1) return hoseRadius;
-    return Math.max(minimum(p), THREE.MathUtils.lerp(limits[i], limits[i+1], t-i));
+    let arc = Infinity, error = Infinity;
+    for (const path of paths) for (const {line,length} of path) {
+      line.closestPointToPoint(p,true,nearest);
+      const delta = nearest.distanceToSquared(p);
+      if (delta < error) {
+        error = delta;
+        arc = length + line.start.distanceTo(nearest);
+      }
+    }
+    const flare = THREE.MathUtils.smoothstep(arc, maxBarbReach - .01, maxBarbReach);
+    return Math.max(minimum(p), THREE.MathUtils.lerp(limits[i], limits[i+1], t-i),
+      THREE.MathUtils.lerp(barbRadius,hoseRadius,flare));
   };
+  // The immutable sweep samples are queried repeatedly by the cable router.
+  const radii = new Map(route.samples.map(p => [p, profile(p)]));
+  route.radiusAt = p => radii.get(p) ?? profile(p);
 }
 
 function hoseGeometry(route: CableRoute) {
@@ -490,7 +517,7 @@ export function buildAioCoolantTubes(
         }
       }
       for (const [offset, length, outer] of [[.003,.006,.006], [.001,.002,.0066], [.005,.001,.0064]]) {
-        const lip = Math.min(outer, clearance);
+        const lip = Math.max(barbRadius, Math.min(outer, clearance));
         const ring = new THREE.Mesh(new THREE.CylinderGeometry(lip, lip, length * lengthScale, 24), collarMat);
         ring.position.y = offset * lengthScale;
         fitting.add(ring);

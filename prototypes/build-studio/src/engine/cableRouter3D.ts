@@ -14,6 +14,8 @@ export interface PowerCableSceneContext {
 }
 
 export interface CablePort {
+  widthAxis?: THREE.Vector3;
+  bankWidth?: number;
   position: THREE.Vector3;
   normal: THREE.Vector3;
   host: string;
@@ -43,6 +45,24 @@ export function collectCableObstacles(context: PowerCableSceneContext): CableObs
     root.traverse(node => {
       if (!(node instanceof THREE.Mesh)) return;
       const geometry = node.geometry;
+      // The VRM sink and pump wrap around outlets. An aggregate bounding
+      // box fills the connector cutout, so bound the individual faces there.
+      if (/VRM_heatsink|^Pump$/i.test(node.name)) {
+        const matrix = new THREE.Matrix4().multiplyMatrices(inverse, node.matrixWorld);
+        const vertex = new THREE.Vector3();
+        const cells = new Map<string, THREE.Box3>();
+        for (let i = 0; i < (geometry.index?.count ?? geometry.attributes.position.count); i += 3) {
+          const face = new THREE.Box3();
+          for (let j = i; j < i + 3; j++) {
+            face.expandByPoint(node.getVertexPosition(geometry.index?.getX(j) ?? j, vertex).applyMatrix4(matrix));
+          }
+          const id = face.getCenter(vertex).multiplyScalar(100).floor().toArray().join();
+          if (!cells.has(id)) cells.set(id, face);
+          else cells.get(id)!.union(face);
+        }
+        for (const box of cells.values()) result.push({ key, box });
+        return;
+      }
       if (!geometry.boundingBox) geometry.computeBoundingBox();
       const box = geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, node.matrixWorld));
       if (!box.isEmpty()) result.push({ key, box });

@@ -3,9 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { expect, test, vi } from 'vitest';
 import { buildPowerCables, gpuPowerPlan, collectCableObstacles, resolveCablePorts, routeCableAvoidingObstacles, type CableRoute, type PowerCableSceneContext } from '../../src/engine/powerCables';
+import { buildAioCoolantTubes } from '../../src/engine/aioBuilder';
 import { CASE_REGISTRY } from '../../src/engine/caseRegistry';
 import { makeGlb } from './glb-fixture';
-import { mountBuild } from './datum-scene';
+import { loadModel, mountBuild } from './datum-scene';
 import type { CaseId, SpineSlotMode } from '../../src/engine/types';
 
 vi.stubGlobal('self', globalThis);
@@ -27,6 +28,10 @@ async function mount(caseId: CaseId, psu: string, cooler: string, spine: SpineSl
 // Unified datum GPUs sit with their PCB edge 2.7mm past the slot origin, so the 144mm 5090 FE overhangs the narrow
 // LP-P8 / M2 interior; those two cases route the shorter 12V-2x6 MSI Inspire instead (FE stays on the roomier T1).
 const combinations = [
+  ['dan-a4-h2o','sf1000','axp90-x47-cu',3,'msi-rtx-5080-inspire-3x-oc'],
+  ...['cm-atmos-240','cm-atmos-240-white'].flatMap(cooler =>
+    (['lp-p8','formd-t1','dan-a4-h2o','ncase-m2-round'] as const).map(id =>
+      [id,'sf1000',cooler,3,'msi-rtx-5080-inspire-3x-oc'] as const)),
   ['lp-p8', 'sf1000', 'pa120-mini', 3, 'msi-rtx-5080-inspire-3x-oc'],
   ['lp-p8', 'loki-1000-sfxl', 'pa120-mini', 3, 'msi-rtx-5080-inspire-3x-oc'],
   ...([2, 2.5, 3, 3.25] as const).map(spine => ['formd-t1', 'sf1000', 'axp90-x47-cu', spine, 'rtx-5090-fe'] as const),
@@ -37,20 +42,88 @@ const combinations = [
 
 function verifyClearance(context: PowerCableSceneContext, label: string) {
   const obstacles = collectCableObstacles(context);
-  const root = buildPowerCables(CASE_REGISTRY['lp-p8'].defaultSelection, 'carbon-black', undefined, undefined, 0,
+  const style = label.includes('white') ? 'titanium-grey' : 'carbon-black';
+  const root = buildPowerCables(CASE_REGISTRY['lp-p8'].defaultSelection, style, undefined, undefined, 0,
     { ...context, obstacles });
-  expect(root.children.map(child => child.name)).toEqual(['cable_atx_24pin', 'cable_gpu_12v2x6']);
+  root.updateMatrixWorld(true);
+  expect(root.children.map(child => child.name)).toEqual(['cable_atx_24pin', 'cable_gpu_12v2x6', ...label.startsWith('community') ? [] : ['cable_eps_8pin']]);
   root.children.forEach((group, index) => {
     const strands = group.children.at(-1)!.children.filter(node => node instanceof THREE.Mesh && node.geometry instanceof THREE.TubeGeometry);
-    expect(strands).toHaveLength(index === 0 ? 24 : 12);
-    const housing = (group.children[0] as THREE.Mesh<THREE.BoxGeometry>).geometry.parameters;
-    expect(housing.width).toBeGreaterThanOrEqual(index === 0 ? .0108 : .0072);
-    console.log(label, group.name, 'section mm', (housing.width * 1000).toFixed(1), (housing.height * 1000).toFixed(1));
+    expect(strands).toHaveLength(index === 0 ? 24 : index === 1 ? 12 : 8);
+    const plugs = group.children.slice(0,-1) as THREE.Mesh<THREE.BoxGeometry>[];
+    const route: CableRoute = group.userData.route;
+    const [width,height] = [[.0516,.0102],[.0189,.0076],[.0184,.0102]][index];
+    const marker = context.mountedHardware.get(route.ports[0].host)!.getObjectByName(['port_atx24','port_12v2x6','port_eps8'][index])!;
+    const frame = context.caseRoot.matrixWorld.clone().invert().multiply(marker.matrixWorld);
+    const across = new THREE.Vector3(1,0,0).transformDirection(frame);
+    const normal = new THREE.Vector3(0,0,1).transformDirection(frame);
+    const plug = plugs[0];
+    expect(plug.geometry.parameters).toMatchObject({width,height});
+    expect(new THREE.Vector3(1,0,0).applyQuaternion(plug.quaternion).dot(across)).toBeCloseTo(1,8);
+    expect(new THREE.Vector3(0,0,1).applyQuaternion(plug.quaternion).dot(normal)).toBeCloseTo(1,8);
+    const seat = (mesh: THREE.Mesh<THREE.BoxGeometry>) => new THREE.Vector3(0,0,-mesh.geometry.parameters.depth/2).applyMatrix4(mesh.matrix);
+    expect(seat(plug).distanceTo(new THREE.Vector3().setFromMatrixPosition(frame))).toBeLessThan(.00002);
+    expect(new Set(strands.map(s=>(s as THREE.Mesh<THREE.TubeGeometry,THREE.MeshStandardMaterial>).material.color.getHex())).size).toBe(1);
+    if (index === 0) {
+      expect(plug.geometry.parameters.depth).toBeCloseTo(.013,6);
+      const pins = strands.map(node => plug.worldToLocal((node as THREE.Mesh<THREE.TubeGeometry>).geometry.parameters.path.getPoint(0)));
+      expect([...new Set(pins.map(p=>Math.round(p.x*1e6)))].sort((a,b)=>a-b)).toEqual(Array.from({length:12},(_,i)=>4200*i-23100));
+      expect(new Set(pins.map(p=>Math.round(p.y*1e6)))).toEqual(new Set([-2100,2100]));
+      expect(new Set(pins.map(p=>[p.x,p.y].map(x=>Math.round(x*1e6)).join())).size).toBe(24);
+      if (label.includes('sf1000')) {
+        expect(plugs).toHaveLength(3);
+        for (const [i,name] of ['D10_ATX_18P','D11_ATX_10P'].entries()) {
+          const socket = context.mountedHardware.get('psu')!.getObjectByName(name)!;
+          const mesh = plugs[i+1];
+          expect(mesh.geometry.parameters.width).toBeCloseTo([.03065,.01865][i],6);
+          expect(mesh.geometry.parameters.height).toBe(.0102);
+          const axis = new THREE.Vector3(1,0,0).transformDirection(socket.matrixWorld);
+          expect(Math.abs(axis.dot(new THREE.Vector3(1,0,0).applyQuaternion(mesh.quaternion)))).toBeCloseTo(1,8);
+          const delta = seat(mesh).sub(socket.getWorldPosition(new THREE.Vector3()));
+          expect(Math.abs(delta.dot(axis))).toBeLessThan(.00001);
+          expect(delta.length()).toBeLessThan(.0065);
+          const ends = strands.map(node => mesh.worldToLocal((node as THREE.Mesh<THREE.TubeGeometry>).geometry.parameters.path.getPoint(1)));
+          expect(ends.filter(p=>Math.abs(p.x)<mesh.geometry.parameters.width/2 && Math.abs(p.y)<.0051)).toHaveLength(i ? 8 : 16);
+        }
+      }
+    } else if (index === 1) {
+      if (label.startsWith('formd-t1') && !label.includes('cm-atmos')) {
+        console.log('FE depth mm',plug.geometry.parameters.depth*1000);
+        expect(THREE.MathUtils.radToDeg(normal.angleTo(new THREE.Vector3(0,1,0)))).toBeCloseTo(24,4);
+      }
+      const sense = plug.children.filter(c=>c.name==='sense_pin') as THREE.Mesh<THREE.BoxGeometry>[];
+      expect(sense).toHaveLength(4);
+      for (const pin of sense) expect(pin.position.y+pin.geometry.parameters.height/2).toBeLessThanOrEqual(height/2);
+    } else {
+      expect(plugs[1].geometry.parameters).toMatchObject({width,height});
+      for (const other of root.children.slice(0,2)) {
+        expect(route.ports[1].position.distanceTo(other.userData.route.ports[1].position)).toBeGreaterThan(.012);
+      }
+    }
+    for (const comb of group.children.at(-1)!.children.slice(strands.length) as THREE.Mesh<THREE.BoxGeometry>[]) {
+      const {width:w,height:h,depth} = comb.geometry.parameters;
+      expect(depth).toBeGreaterThanOrEqual(.0035);
+      const inverse = comb.matrix.clone().invert();
+      const p = new THREE.Vector3();
+      let gap = Infinity;
+      for (const strand of strands as THREE.Mesh<THREE.TubeGeometry>[]) {
+        const positions = strand.geometry.attributes.position;
+        let nearest = Infinity;
+        for (let i=0;i<positions.count;i++) {
+          p.fromBufferAttribute(positions,i).applyMatrix4(inverse);
+          if (Math.abs(p.z)>depth/2) continue;
+          nearest = Math.min(nearest, p.length());
+          if (p.length() < Math.hypot(w,h,depth)*.6) gap = Math.min(gap,w/2-Math.abs(p.x),h/2-Math.abs(p.y));
+        }
+        expect(nearest).toBeLessThan(Math.hypot(w,h)/2);
+      }
+      expect(gap,label+' '+group.name+' comb').toBeGreaterThan(0);
+    }
     for (const strand of strands) expect((strand as THREE.Mesh<THREE.TubeGeometry>).geometry.parameters.radius).toBeGreaterThanOrEqual(.00087);
     expect(group.children.at(-1)!.children.length).toBe(strands.length + 2);
   });
   const routes = root.children.map(group => group.userData.route as CableRoute);
-  const hardwareGap = [Infinity, Infinity];
+  const hardwareGap = routes.map(() => Infinity);
   let wallGap = Infinity;
   let centerlineGap = Infinity;
   const nearest = new THREE.Vector3();
@@ -88,27 +161,35 @@ function verifyClearance(context: PowerCableSceneContext, label: string) {
         meshHardware = Math.min(meshHardware, hardwareDistance(p));
       }
     });
+    if (index === 2) console.log(label,'EPS vertices hardware/wall mm', (meshHardware*1000).toFixed(4),(meshWall*1000).toFixed(4));
     expect(meshWall, label + ' rendered wall gap').toBeGreaterThan(0);
     expect(meshHardware, label + ' rendered hardware gap').toBeGreaterThan(0);
   });
-  const [atx, gpu] = routes;
-  for (const point of atx.curve.getSpacedPoints(Math.ceil(atx.curve.getLength() / 0.0002))) {
-    for (let i = 1; i < gpu.samples.length; i++) {
-      edge.set(gpu.samples[i - 1], gpu.samples[i]);
-      centerlineGap = Math.min(centerlineGap, edge.closestPointToPoint(point, true, nearest).distanceTo(point));
+  for (const [index,a] of routes.entries()) {
+    for (const b of routes.slice(index+1)) {
+      let gap = Infinity;
+      for (const point of a.curve.getSpacedPoints(Math.ceil(a.curve.getLength() / .0002))) {
+        for (let i = 1; i < b.samples.length; i++) {
+          edge.set(b.samples[i - 1], b.samples[i]);
+          gap = Math.min(gap, edge.closestPointToPoint(point,true,nearest).distanceTo(point));
+        }
+      }
+      expect(gap,label+' inter-cable spacing').toBeGreaterThan(a.radius+b.radius);
+      centerlineGap = Math.min(centerlineGap,gap);
     }
   }
   expect(wallGap, label + ' wall gap').toBeGreaterThan(0);
   expect(Math.min(...hardwareGap), label + ' hardware gap').toBeGreaterThan(0);
-  expect(centerlineGap, label + ' inter-cable spacing').toBeGreaterThan(atx.radius + gpu.radius);
   const mm = (distance: number) => (distance * 1000).toFixed(2);
-  console.log(label, 'mm | wall', mm(wallGap), '| ATX/GPU hardware', hardwareGap.map(mm).join('/'),
+  console.log(label, 'mm | wall', mm(wallGap), '| ATX/GPU/EPS hardware', hardwareGap.map(mm).join('/'),
     '| centerlines', mm(centerlineGap));
 }
 
 test.each(combinations)('%s / %s / %s / %s / %s', async (caseId, psu, cooler, spine, gpu) => {
   const context = await mount(caseId, psu, cooler, spine, gpu);
-  verifyClearance(context, [caseId, psu, spine].join(' / '));
+  const previous = cooler.startsWith('cm-') ? buildAioCoolantTubes(context).children.flatMap(c => c.userData.route ? [c.userData.route] : []) : [];
+  if (cooler.startsWith('cm-')) expect(previous).toHaveLength(2);
+  verifyClearance({...context, previous}, [caseId, psu, spine, cooler].join(' / '));
 }, 30000);
 
 test('routes to community GLB Empties under a transformed case root', async () => {
@@ -118,7 +199,7 @@ test('routes to community GLB Empties under a transformed case root', async () =
   const mountedHardware = new Map<string, THREE.Object3D>();
   const makePart = async (key: string, position: number[], nodes: Record<string, unknown>[]) => {
     const { scene } = await loader.parseAsync(makeGlb({
-      min: [-0.02, -0.02, -0.02], max: [0.02, 0.02, 0.02], nodes,
+      min: [key === 'psu' ? -.06 : -.02, -.02, -.02], max: [key === 'psu' ? .06 : .02, .02, .02], nodes,
     }), '');
     scene.position.fromArray(position);
     caseRoot.add(scene);
@@ -127,8 +208,8 @@ test('routes to community GLB Empties under a transformed case root', async () =
   await makePart('mobo', [-0.09, 0, -0.07], [{ name: 'port_atx24', translation: [0, 0, 0.02] }]);
   await makePart('gpu', [0.09, 0, -0.07], [{ name: 'port_12v2x6', translation: [0, 0, 0.02] }]);
   await makePart('psu', [0, 0, 0.09], [
-    { name: 'port_atx24', translation: [-0.013, 0, -0.02] },
-    { name: 'port_gpu_pwr', translation: [0.013, 0, -0.02] },
+    { name: 'port_atx24', translation: [-0.025, 0, -0.02] },
+    { name: 'port_gpu_pwr', translation: [0.025, 0, -0.02] },
   ]);
   await makePart('cooler', [-0.06, 0, 0.01], []);
   await makePart('ram', [0.06, 0, 0.01], []);
@@ -204,6 +285,9 @@ test('routes three distinct 8-pin leads to numbered GPU and PSU connectors', () 
     undefined, undefined, 0, { caseRoot, mountedHardware, caseBox });
   expect(root.children).toHaveLength(3);
   for (const lead of root.children) {
+    for (const housing of lead.children.slice(0,2) as THREE.Mesh<THREE.BoxGeometry>[]) {
+      expect(housing.geometry.parameters).toMatchObject({width:.0184,height:.0102});
+    }
     const route: CableRoute = lead.userData.route;
     expect(route.ports[0].position.x).toBeCloseTo(route.ports[1].position.x);
     const strands = lead.children.at(-1)!.children.filter(o => (o as THREE.Mesh).geometry instanceof THREE.TubeGeometry);
@@ -217,5 +301,17 @@ test.each(['rtx-4000-sff-ada','radeon-pro-w7500'])('%s draws slot power only', a
   expect(context.mountedHardware.has('gpu')).toBe(true);
   const root = buildPowerCables({ ...CASE_REGISTRY['lp-p8'].defaultSelection, gpu }, 'carbon-black',
     undefined, undefined, 0, context);
-  expect(root.children.map(group => group.name)).toEqual(['cable_atx_24pin']);
+  expect(root.children.map(group => group.name)).toEqual(['cable_atx_24pin','cable_eps_8pin']);
+});
+
+test.each(['MATX-B850M','ATX-X870E'])('%s marker axes follow both keyed headers',async id => {
+  const board = await loadModel('/models/'+id+'.glb');
+  board.updateMatrixWorld();
+  for (const name of ['port_atx24','port_eps8']) {
+    const marker = board.getObjectByName(name)!;
+    const header = board.getObjectsByProperty('type','Object3D').find(n => n.name.startsWith('Keyed_power_header') && n.position.distanceTo(marker.position)<1e-6)!;
+    const size = new THREE.Box3().setFromObject(header).getSize(new THREE.Vector3());
+    expect(size.z).toBeGreaterThan(size.x);
+    expect(new THREE.Vector3(1,0,0).transformDirection(marker.matrixWorld).z).toBeCloseTo(1);
+  }
 });

@@ -23,18 +23,20 @@ describe('tempered glass', () => {
     for (const { object } of nodes) {
       const mat = object.material as THREE.MeshPhysicalMaterial;
       const isSmoke = /smoke/i.test(mat.name);
-      const expectedTransmission = tier === 'mobile' ? 0 : (isSmoke ? 0.95 : 0.97);
+      const expectedTransmission = tier === 'mobile' ? 0 : (isSmoke ? 0.92 : 0.96);
       expect(mat).toBeInstanceOf(THREE.MeshPhysicalMaterial);
-      expect(mat.ior).toBeCloseTo(1.52);
-      expect(mat.clearcoat).toBe(0);
+      expect(mat.ior).toBeCloseTo(1.56);
+      expect(mat.clearcoat).toBe(1);
+      expect(mat.clearcoatRoughness).toBeLessThanOrEqual(0.01);
       expect(mat.side).toBe(THREE.FrontSide);
-      expect(mat.roughness).toBeLessThanOrEqual(0.015);
+      expect(mat.roughness).toBeLessThanOrEqual(0.01);
+      expect(mat.envMapIntensity).toBeGreaterThanOrEqual(2);
       expect(mat.transmission).toBeCloseTo(expectedTransmission);
       configureGlass(mat, 'mobile', 0.5);
-      expect(mat.opacity).toBeCloseTo(isSmoke ? 0.08 : 0.045);
+      expect(mat.opacity).toBeCloseTo(isSmoke ? 0.19 : 0.11);
       expect(mat.transparent).toBe(true);
       configureGlass(mat, 'high');
-      expect(mat.transmission).toBeCloseTo(isSmoke ? 0.95 : 0.97);
+      expect(mat.transmission).toBeCloseTo(isSmoke ? 0.92 : 0.96);
       expect(mat.opacity).toBe(1);
       expect(mat.transparent).toBe(false);
     }
@@ -53,7 +55,7 @@ describe('tempered glass', () => {
     const before = led.emissiveIntensity;
     const capture = preparePathtraceLighting(scene, { ...DEFAULT_STUDIO_CONFIG, rgbConfig: rgb });
     expect(capture.glassMeshes).toHaveLength(1);
-    expect(glass).toMatchObject({ transmission: 0.95, clearcoat: 0, roughness: 0.008, ior: 1.52 });
+    expect(glass).toMatchObject({ transmission: 0.92, clearcoat: 1, roughness: 0.005, ior: 1.56 });
     expect(led.emissive.getHexString()).toBe('36afff');
     expect(led.emissiveIntensity).toBe(before * 1.25);
     capture.restore();

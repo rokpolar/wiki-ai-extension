@@ -13,35 +13,40 @@ export function configureGlass(mat: THREE.MeshPhysicalMaterial, tier: QualityTie
   const nextTransparent = !transmit || opacity < 0.999;
   const transparentChanged = mat.transparent !== nextTransparent;
 
-  mat.transmission = transmit ? (smoke ? 0.95 : 0.97) : 0;
+  // Real dark smoked tempered glass: crisp mirror-like reflections obscure the dark
+  // interior at viewing angles while keeping straight-through details razor sharp
+  // (no frosted blur and no pale milky semi-transparent veil).
+  mat.transmission = transmit ? (smoke ? 0.92 : 0.96) : 0;
   mat.color.set(
     transmit
-      ? (smoke ? '#cfd6de' : '#f4f7fa')
-      : (smoke ? '#141920' : '#1e2730')
+      ? (smoke ? '#8c96a2' : '#dfe7ee')
+      : (smoke ? '#0c1016' : '#182028')
   );
-  mat.opacity = transmit ? opacity : opacity * (smoke ? 0.16 : 0.09);
+  mat.opacity = transmit ? opacity : opacity * (smoke ? 0.38 : 0.22);
   mat.transparent = nextTransparent;
-  mat.roughness = transmit ? 0.008 : 0.012;
-  mat.envMapIntensity = enabled ? (transmit ? 0.72 : 0.75) : 0.5;
-  mat.clearcoat = 0;
+  mat.metalness = transmit ? 0 : (smoke ? 0.14 : 0.08);
+  mat.roughness = 0.005;
+  mat.clearcoat = 1;
+  mat.clearcoatRoughness = 0.008;
+  mat.specularIntensity = 1;
+  mat.envMapIntensity = enabled ? (smoke ? 2.5 : 2.1) : 1.4;
   if (transparentChanged) mat.needsUpdate = true;
 }
 
 export function createTemperedGlass(name: string, tier: QualityTier) {
   const smoke = isSmokedGlassName(name);
-  // Real soda-lime tempered glass: single IOR 1.52 interface with optical smoothness
-  // (no double Fresnel clearcoat and no milky diffuse washout).
   const mat = new THREE.MeshPhysicalMaterial({
     name,
-    color: smoke ? '#cfd6de' : '#f4f7fa',
-    ior: 1.52,
-    roughness: 0.008,
+    color: smoke ? '#8c96a2' : '#dfe7ee',
+    ior: 1.56,
+    roughness: 0.005,
     metalness: 0,
-    attenuationColor: new THREE.Color(smoke ? '#1b222c' : '#dce8e6'),
-    attenuationDistance: smoke ? 0.045 : 0.25,
-    thickness: 0.003,
-    clearcoat: 0,
-    specularIntensity: 0.85,
+    attenuationColor: new THREE.Color(smoke ? '#141a22' : '#cfdce0'),
+    attenuationDistance: smoke ? 0.018 : 0.16,
+    thickness: 0.0035,
+    clearcoat: 1,
+    clearcoatRoughness: 0.008,
+    specularIntensity: 1,
     transparent: false,
     depthWrite: false,
     fog: false,

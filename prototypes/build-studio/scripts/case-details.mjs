@@ -52,11 +52,5 @@ export function caseDetails(input, file) {
     rotation: lp ? [.5,-.5,.5,.5] : [0,1,0,0],
   };
   (host.children ??= []).push(json.nodes.push(marker)-1);
-  if (lp) {
-    const window = json.nodes.find(n => n.name.startsWith('P04 '));
-    const rail = mesh('Side rail',new T.BoxGeometry(7,8,282));
-    for (const y of [107.5,212.5]) root({name:'P04 side rail '+y,mesh:rail,
-      translation:mm([-77.5,y,12]),extras:{part:4,travel:window.extras.travel}});
-  }
   return serializeGlb({json,bin:Buffer.concat(chunks)});
 }

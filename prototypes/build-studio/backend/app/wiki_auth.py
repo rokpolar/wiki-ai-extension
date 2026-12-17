@@ -131,6 +131,19 @@ class WikiSessionAuth:
         except Exception as exc:
             raise WikiAuthUnavailable("wiki user lookup failed") from exc
 
+    def is_cached(self, cookie_header: str) -> bool:
+        """Return True if resolving this cookie header will NOT trigger an upstream MediaWiki call."""
+        cookies = wiki_cookies(cookie_header or "")
+        if not cookies:
+            return True
+        key = hashlib.sha256(
+            "\n".join(f"{k}={v}" for k, v in sorted(cookies.items())).encode()
+        ).hexdigest()
+        now = self.clock()
+        with self._lock:
+            hit = self._cache.get(key)
+            return bool(hit and hit[0] > now)
+
     def resolve(self, cookie_header: str) -> WikiUser:
         cookies = wiki_cookies(cookie_header or "")
         if not cookies:

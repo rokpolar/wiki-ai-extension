@@ -444,10 +444,15 @@ class RedisBuildStore(BuildStore):
 
 
 class RateLimiter:
-    """Sliding-window limiter keyed by client IP (in-process)."""
+    """Sliding-window limiter keyed by client IP (in-process), bounded in memory."""
 
-    def __init__(self, limit_per_min: int, clock: Callable[[], float] = time.monotonic):
-        self.limit, self._clock = limit_per_min, clock
+    def __init__(
+        self,
+        limit_per_min: int,
+        clock: Callable[[], float] = time.monotonic,
+        max_keys: int = 10_000,
+    ):
+        self.limit, self._clock, self.max_keys = limit_per_min, clock, max(16, max_keys)
         self._hits: dict[str, deque] = defaultdict(deque)
         self._lock = threading.Lock()
 
@@ -458,6 +463,12 @@ class RateLimiter:
             if len(self._hits) > 512:
                 stale_keys = [k for k, dq in self._hits.items() if not dq or now - dq[-1] >= 60]
                 for k in stale_keys:
+                    del self._hits[k]
+            if key not in self._hits and len(self._hits) >= self.max_keys:
+                # Hard cap: evict oldest-seen keys so distributed IP floods cannot exhaust RAM.
+                drop = len(self._hits) - self.max_keys + 1
+                oldest = sorted(self._hits.items(), key=lambda item: item[1][-1] if item[1] else 0.0)[:drop]
+                for k, _ in oldest:
                     del self._hits[k]
             q = self._hits[key]
             while q and now - q[0] >= 60:

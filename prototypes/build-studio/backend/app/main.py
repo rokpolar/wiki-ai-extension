@@ -126,7 +126,9 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
                wiki_auth: Optional[WikiSessionAuth] = None,
                render_limiter: Optional[RateLimiter] = None,
                wiki_editor: Optional[WikiPageCreator] = None,
-               converter=None) -> FastAPI:
+               converter=None,
+               read_limiter: Optional[RateLimiter] = None,
+               auth_miss_limiter: Optional[RateLimiter] = None) -> FastAPI:
     settings = settings or get_settings()
     store = store or _make_store(settings)
     adapter = adapter or SffwikiAdapter(settings)
@@ -142,8 +144,15 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
     limiter = limiter or RateLimiter(settings.STUDIO_BUILD_RATE_LIMIT_PER_MIN)
     like_limiter = like_limiter or RateLimiter(settings.STUDIO_LIKE_RATE_LIMIT_PER_MIN)
     list_limiter = list_limiter or RateLimiter(120)
+    read_limiter = read_limiter or RateLimiter(settings.STUDIO_READ_RATE_LIMIT_PER_MIN)
+    auth_miss_limiter = auth_miss_limiter or RateLimiter(settings.STUDIO_AUTH_MISS_RATE_LIMIT_PER_MIN)
     wiki_limiter = RateLimiter(settings.STUDIO_WIKI_RATE_LIMIT_PER_MIN)
     view_limiter = RateLimiter(60)
+
+    def enforce_read_limit(request: Request) -> None:
+        retry = read_limiter.check(_client_ip(request))
+        if retry is not None:
+            raise HTTPException(429, "too many requests", headers={"Retry-After": str(retry)})
 
     docs_url = "/docs" if settings.STUDIO_ENABLE_DOCS else None
     redoc_url = "/redoc" if settings.STUDIO_ENABLE_DOCS else None
@@ -166,6 +175,8 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
             render_limiter=render_limiter,
             wiki_editor=wiki_editor,
             converter=converter,
+            read_limiter=read_limiter,
+            auth_miss_limiter=auth_miss_limiter,
         )
     )
 
@@ -192,8 +203,9 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
         }
 
     @app.get("/api/studio/catalog", response_model=CatalogResponse)
-    def catalog(caseId: Optional[str] = None, category: Optional[str] = None,
+    def catalog(request: Request, caseId: Optional[str] = None, category: Optional[str] = None,
                 q: Optional[str] = Query(None, max_length=100)) -> CatalogResponse:
+        enforce_read_limit(request)
         cat = adapter.get_catalog(include_unregistered_cases=bool(caseId))
         cases, parts = cat.cases, cat.parts
         if caseId:
@@ -210,22 +222,26 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
         return CatalogResponse(source=cat.source, cases=cases, parts=parts)
 
     @app.get("/api/studio/available-models", response_model=AvailableModelsResponse)
-    def available_models(response: Response) -> AvailableModelsResponse:
+    def available_models(request: Request, response: Response) -> AvailableModelsResponse:
+        enforce_read_limit(request)
         response.headers["Cache-Control"] = "no-cache"
         return adapter.available_models()
 
     @app.get("/api/studio/resolve-parts", response_model=ResolvePartsResponse)
-    def resolve_parts(response: Response, titles: str = Query(..., min_length=1, max_length=2000)) -> ResolvePartsResponse:
+    def resolve_parts(request: Request, response: Response, titles: str = Query(..., min_length=1, max_length=2000)) -> ResolvePartsResponse:
+        enforce_read_limit(request)
         response.headers["Cache-Control"] = "no-cache"
         return adapter.resolve_parts([title.strip() for title in titles.split(",") if title.strip()])
 
     @app.get("/api/studio/asset-by-page", response_model=AssetLookupResponse)
-    def asset_by_page(response: Response, title: str = Query(..., min_length=1, max_length=160)) -> AssetLookupResponse:
+    def asset_by_page(request: Request, response: Response, title: str = Query(..., min_length=1, max_length=160)) -> AssetLookupResponse:
+        enforce_read_limit(request)
         response.headers["Cache-Control"] = "no-cache"
         return adapter.lookup_asset_by_page(title)
 
     @app.get("/api/studio/cases/{case_id}/appearance", response_model=CaseAppearanceProfile)
-    def case_appearance(case_id: str) -> CaseAppearanceProfile:
+    def case_appearance(case_id: str, request: Request) -> CaseAppearanceProfile:
+        enforce_read_limit(request)
         cat = adapter.get_catalog()
         case = next((c for c in cat.cases if c.id == case_id), None)
         if case is None:
@@ -240,7 +256,8 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
         )
 
     @app.post("/api/studio/compatibility", response_model=CompatibilityResponse)
-    def check_compat(req: CompatibilityRequest) -> CompatibilityResponse:
+    def check_compat(req: CompatibilityRequest, request: Request) -> CompatibilityResponse:
+        enforce_read_limit(request)
         cat = adapter.get_catalog()
         case = next(c for c in cat.cases if c.id == req.caseId)
         return compatibility.evaluate(req, case, {p.id: p for p in cat.parts})

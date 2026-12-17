@@ -53,6 +53,9 @@ class StudioSettings(BaseSettings):
     STUDIO_CONVERT_TIMEOUT_SEC: float = Field(default=45.0, ge=1, le=170, allow_inf_nan=False)
     STUDIO_LIKE_RATE_LIMIT_PER_MIN: int = 40
     STUDIO_WIKI_RATE_LIMIT_PER_MIN: int = 60
+    STUDIO_READ_RATE_LIMIT_PER_MIN: int = 120
+    # Cap uncached cookie lookups on /me per IP to prevent random-cookie upstream amplification.
+    STUDIO_AUTH_MISS_RATE_LIMIT_PER_MIN: int = 15
     STUDIO_ENABLE_DOCS: bool = False
     STUDIO_MAX_PAYLOAD_BYTES: int = 65536
     # Directory of the built frontend (vite dist). Unset = API only.

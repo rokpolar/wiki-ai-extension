@@ -151,7 +151,8 @@ class Actor:
 
 
 def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_ip=None, wiki_auth=None,
-                  render_limiter=None, wiki_editor=None, converter=None):
+                  render_limiter=None, wiki_editor=None, converter=None,
+                  read_limiter=None, auth_miss_limiter=None):
     router = APIRouter(prefix="/api/studio")
     wiki_auth = wiki_auth or WikiSessionAuth(settings)
     wiki_editor = wiki_editor or WikiPageCreator(settings)
@@ -219,6 +220,27 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         if retry is not None:
             raise HTTPException(429, "too many requests", headers={"Retry-After": str(retry)})
 
+    def enforce_read_limit(request: Request):
+        if read_limiter is None:
+            return
+        ip = client_ip(request) if client_ip else (request.client.host if request.client else "unknown")
+        retry = read_limiter.check(ip)
+        if retry is not None:
+            raise HTTPException(429, "too many requests", headers={"Retry-After": str(retry)})
+
+    def enforce_auth_miss_limit(request: Request, cookie_header: str):
+        if auth_miss_limiter is None:
+            return
+        is_cached = getattr(wiki_auth, "is_cached", None)
+        if callable(is_cached) and is_cached(cookie_header):
+            return
+        if not callable(is_cached) and not cookie_header:
+            return
+        ip = client_ip(request) if client_ip else (request.client.host if request.client else "unknown")
+        retry = auth_miss_limiter.check(ip)
+        if retry is not None:
+            raise HTTPException(429, "too many auth checks", headers={"Retry-After": str(retry)})
+
     def check_admin(token: str):
         secret = settings.STUDIO_ADMIN_TOKEN
         if not secret:
@@ -234,6 +256,8 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
     def me(request: Request, response: Response) -> dict:
         response.headers["Cache-Control"] = "no-store"
         enforce_wiki_limit(request)
+        cookie_header = request.headers.get("cookie") or ""
+        enforce_auth_miss_limit(request, cookie_header)
         result = dict(
             authenticated=False,
             username=None,
@@ -250,7 +274,7 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
             signupUrl=signup_url(settings),
         )
         try:
-            user = wiki_auth.resolve(request.headers.get("cookie") or "")
+            user = wiki_auth.resolve(cookie_header)
         except WikiAuthUnavailable:
             user = ANONYMOUS
             result.update(authUnavailable=True, reason="auth_unavailable")
@@ -733,6 +757,7 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
 
     @router.get("/submissions")
     def submissions(
+        request: Request,
         status: SubmissionStatus | None = None,
         category: AssetCategory | None = None,
         q: str = Query("", max_length=160),
@@ -740,6 +765,7 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         offset: int = Query(0, ge=0),
         x_studio_admin_token: str = Header(""),
     ) -> SubmissionListResponse:
+        enforce_read_limit(request)
         effective_status = status
         if effective_status in ("pending", "rejected"):
             check_admin(x_studio_admin_token)

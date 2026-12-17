@@ -1,6 +1,9 @@
 // Run with Node >=22. Coordinates are mm until the GLB boundary.
 // Danawa specification plates and assembly illustrations. Internal offsets
 // and panel margins are photo estimates, not dimensioned manufacturing CAD.
+import { moodDetail, moodMount } from './mood-detail.mjs';
+import { ridgeDetail, ridgeMount } from './ridge-detail.mjs';
+import { terraDetail, packCase } from './terra-detail.mjs';
 import * as T from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -269,6 +272,26 @@ const quat = (q) => new T.Quaternion(...q),
 for (const c of cases) {
   const [W, D, H] = c.dimensionsMm,
     [terra, ridge, z20, mood, ch] = cases.map((x) => x === c);
+  if (terra) {
+    for (const [id, label, color, trim] of [
+      ['jade', 'Jade', '#899888', '#778774'],
+      ['graphite', 'Graphite', '#414143', '#353538'],
+    ]) {
+      c.finishes.push({ ...c.finishes[0], id, label, swatchHex: color, albedoHex: color, secondaryHex: trim });
+    }
+  }
+  if (ridge) {
+    const dark = c.finishes[0];
+    Object.assign(dark, { albedoHex:'#25262a', secondaryHex:'#45444a', metalness:.32, roughness:.48 });
+    c.finishes.push({ ...dark, id:'white', label:'White', swatchHex:'#f1f0ef', albedoHex:'#efefed', secondaryHex:'#b1adb0' });
+    c.reference = { url:'https://www.fractal-design.com/products/cases/ridge-series/', sections:['Official gallery', 'Ridge manual pp. 3–28'] };
+  }
+  if (mood) {
+    const dark = c.finishes[0];
+    Object.assign(dark, { swatchHex:'#232325', albedoHex:'#242426', secondaryHex:'#39393b', metalness:.14, roughness:.57 });
+    c.finishes.push({ ...dark, id:'light-gray', label:'Light Gray', swatchHex:'#c9c8c5', albedoHex:'#d1d0cc', secondaryHex:'#e5e3dd' });
+    c.reference = {url:'https://www.fractal-design.com/products/cases/mood-series/', sections:['Official gallery', 'Mood user guide pp. 6–30']};
+  }
   const scene = new T.Scene(),
     sockets = [],
     tiles = new Map();
@@ -309,19 +332,15 @@ for (const c of cases) {
       return [255, 255, 255, hole ? 0 : 255];
     }),
   );
-  const cloth = (mood || ridge) && fixed('Fabric', 'Woven fabric', '#48494d', 0, 0.94);
-  if (cloth)
-    tiles.set(
-      cloth.name,
-      png(128, (x, y) => {
-        const warp = Math.sin(x * Math.PI * 32);
-        const weft = Math.sin(y * Math.PI * 32);
-        const weave = (warp * weft > 0 ? 1 : -1) * 10;
-        const grain = 6 * Math.sin(x * 137 + y * 293);
-        const v = Math.max(0, Math.min(255, Math.round(166 + weave + grain)));
-        return [v, v, v, 255];
-      }),
-    );
+  const cloth = ridge ? mat('SFF_Ridge_Textile', c.finishes[0].secondaryHex, 0, .94) : mood && mat('SFF_Mood_Textile',c.finishes[0].secondaryHex,0,.94);
+  if (ridge) {
+    tiles.set(cloth.name, png(256, (x,y) => {
+      const warp = Math.sin(x * Math.PI * 60), fill = Math.sin(y * Math.PI * 54);
+      const fleck = Math.sin(900*x+67*y) * Math.sin(1250*y-71*x);
+      const v = Math.round(196 + 25*warp*fill + 14*warp + 12*fleck + 7*Math.cos(175*y));
+      return [v,v,v,255];
+    }));
+  }
   function group(name, part, travel) {
     const g = new T.Group();
     g.name = name;
@@ -400,9 +419,9 @@ for (const c of cases) {
   const board = terra
     ? [12, 201, -161.5]
     : ridge
-      ? [-39, 32, -167]
+      ? ridgeMount.board
       : mood
-        ? [-25, -85, 10]
+        ? [moodMount.board[2],moodMount.board[0],moodMount.board[1]-base]
         : ch
           ? [89, 118, 10]
           : [88, 258, -181];
@@ -421,9 +440,9 @@ for (const c of cases) {
   const gpu = terra
     ? [29, 189, bz + 88.5]
     : ridge
-      ? [38, 221, bz + 88.5]
+      ? ridgeMount.gpu
       : mood
-        ? [-39, -77, bz + 88.5]
+        ? [moodMount.gpu[2],moodMount.gpu[0],moodMount.gpu[1]-base]
         : [bx - 8.64, by - 159, bz + 88.5];
   const gq = terra ? Z : ridge || mood ? negZ : I;
   socket('gpu_pcie', world(gpu), mul(turn, gq), 'pcie.x16.v1', { exclusiveGroup: 'gpu_main' });
@@ -471,6 +490,7 @@ for (const c of cases) {
   for (const sign of [-1, 1]) {
     const g = sign < 0 ? left : right,
       x = sign * (w - 1);
+    if (terra || ridge || mood) continue;
     if (z20 && sign < 0) {
       const glass = mat('SFF_Glass_Smoke', '#606878', 0.12, 0.14);
       glass.transparent = true;
@@ -483,23 +503,18 @@ for (const c of cases) {
         for (const y of [base + 10, top - 10])
           mesh(g, frame, new T.CylinderGeometry(4, 4, 2, 20), x, y, k * (d - 10), Z);
       }
-    } else if (mood) box(g, cloth, x, mid, 0, 2, h - 4, D - 5, 1);
-    else {
-      const margin = terra ? 33 : ridge ? 25 : 12,
+    } else {
+      const margin = 12,
         a = 2 * (d - margin),
-        b = terra ? 145 : ridge && sign < 0 ? 142 : ridge ? 332 : h - 27;
-      const y = terra ? 126 : ridge && sign < 0 ? 285 : mid;
+        b = h - 27;
+      const y = mid;
       for (const k of [-1, 1]) box(g, primary, x, mid, k * (d - margin / 2 - 1), 2, h - 2, margin - 2);
       for (const [lo, hi] of [
         [base + 1, y - b / 2],
         [y + b / 2, top - 1],
       ])
         box(g, primary, x, (lo + hi) / 2, 0, 2, hi - lo, a);
-      if (terra) {
-        for (let i = 0; i < 36; i++)
-          box(g, primary, x, y, -a / 2 + ((i + 0.5) * a) / 36, 2, b, a / 36 - 3.1, 0.8);
-        box(g, primary, x, y - 6, 0, 2, 3, a);
-      } else if (ch && sign < 0) {
+      if (ch && sign < 0) {
         screen(g, x, y, -11, a - 22, b, sideQ);
         box(g, secondary, x, y, a / 2 - 11, 1, b, 22);
       } else screen(g, x, y, 0, a, b, sideQ);
@@ -509,33 +524,27 @@ for (const c of cases) {
       box(y > mid ? lid : floor, secondary, sign * (w - 5), y, 0, 6, 2, 2 * d - 4);
   }
   if (terra) {
-    box(front, primary, 0, 137, d - 5, 153, 162, 10, 3);
-    const wood = fixed('Walnut', 'Solid walnut', '#bb8457', 0.01, 0.61);
-    tiles.set(
-      wood.name,
-      png(256, (x, y) => {
-        const t = y + 0.017 * Math.sin(7 * x + 9 * y) + 0.009 * Math.sin(13 * x + 21 * y);
-        const v =
-          198 +
-          19 * Math.sin(119 * t) +
-          13 * Math.cos(317 * t) +
-          10 * Math.sin(717 * t + x * 10) +
-          10 * Math.cos(8400 * x + 2401 * y);
-        return [v, v * 0.95, v * 0.91, 255];
-      }),
-    );
-    box(front, wood, 0, 28, d - 6, 152, 56, 9, 2);
-    for (const k of [-1, 1]) for (const l of [-1, 1]) box(floor, primary, k * 71, 9, l * 133, 10, 18, 57, 2);
-    for (let i = 0; i < 42; i++) box(lid, primary, 0, H - 1.6, (i - 20.5) * 7, 138, 3.2, 4, 1);
-    for (const k of [-1, 1]) box(lid, primary, 0, H - 1.6, k * 155, 138, 3.2, 17);
-  } else {
-    const rim = mood ? 7 : ridge ? 10 : 12;
+    const wood = fixed('Walnut', 'Solid walnut', '#926346', 0.01, 0.54);
+    tiles.set(wood.name, png(512, (x, y) => {
+      // Cathedral grain around a growth centre beyond the board edge.
+      const t = Math.hypot((x + 0.3) * 0.29, y - 0.54 + 0.09 * x + 0.012 * Math.sin(x * 8));
+      const phase = 94 * t + 1.5 * Math.sin(31 * t) + 0.24 * Math.sin(79 * t + x * 6);
+      const pores = Math.sin(y * 1283 + 98 * t + Math.sin(65 * x + 150 * y));
+      const v = Math.round(190 + 14 * Math.sin(17 * t) + 7 * Math.sin(phase)
+        - 21 * Math.pow((1 + Math.cos(phase)) / 2, 9) + 6 * pores + 4 * Math.cos(7311 * x + y * 4137));
+      return [v, v, v, 255];
+    }));
+    terraDetail({ front, rear, lid, floor, left, right, tray, psu }, {
+      Alloy: primary, Trim: secondary, Walnut: wood, Black: frame, Seal: black,
+    });
+  } else if (!ridge && !mood) {
+    const rim = 12;
     for (const k of [-1, 1]) {
       box(lid, primary, 0, top - 2, k * (d - rim / 2 - 1), 2 * w - 4, 4, rim - 2, 1);
       box(lid, primary, k * (w - 1 - rim / 2), top - 2, 0, rim - 2, 4, 2 * (d - rim), 1);
     }
     screen(lid, 0, top - 1, 0, 2 * (w - rim), 2 * (d - rim), X);
-    if (mood || ch) {
+    if (ch) {
       screen(rear, 0, mid, -d + 1, W - 24, h - 20);
       for (const k of [-1, 1]) {
         box(rear, secondary, k * (w - 7), mid, -d + 1, 10, h, 2);
@@ -543,14 +552,6 @@ for (const c of cases) {
       }
       box(floor, black, 0, base / 2, d - 7, W - 4, base, 14, 3);
       for (const k of [-1, 1]) box(floor, secondary, k * (w - 7), base / 2, 0, 12, base, D - 6, 3);
-    }
-    if (mood) box(front, cloth, 0, mid, d - 2, W - 4, h - 4, 4, 2);
-    if (ridge) {
-      // Recess primary front bezel (front at d - 1.2) behind cloth panel (d - 1.0 .. d) to eliminate Z-fighting.
-      box(front, primary, 0, mid, d - 5.6, 2 * w, h, 8.8, 4.4);
-      box(front, cloth, 0, mid + 9, d - 0.5, 2 * w - 17, h - 37, 1.0, 0.4);
-      box(floor, primary, 0, 5, 0, W, 10, D, 3);
-      for (const k of [-1, 1]) box(floor, black, 0, 15.2, k * 107, 70, 10.4, 21, 2);
     }
     if (z20 || ch) {
       for (const k of [-1, 1]) {
@@ -596,35 +597,37 @@ for (const c of cases) {
       }
     }
   }
-  if (!mood && !ch) screen(floor, 0, base, 0, 2 * w - 12, 2 * d - 18, X);
-  const ui = ch ? left : mood ? floor : front;
-  const frontZ = ridge ? d - 1.2 : d;
-  const px = terra ? -51 : ch ? -w + 1 : z20 ? 80 : 0,
-    py = terra ? 30 : ridge ? 32 : mood ? 16 : ch ? 347 : z20 ? 82 : base + 7,
-    pz = ch ? 102 : frontZ - 1;
-  const button = mesh(ui, secondary, new T.CylinderGeometry(5, 5, 2, 32), px, py, pz, ch ? Z : X);
-  button.name = 'case_power_button';
-  mesh(
-    ui,
-    led,
-    new T.TorusGeometry(4, 0.28, 6, 36),
-    ch ? -w + 0.3 : px,
-    py,
-    ch ? pz : frontZ - 0.3,
-    ch ? sideQ : I,
-  ).name = 'power_led_ring';
-  for (const [i, k] of (terra ? [18, 32] : [-1, 1, 2]).entries()) {
-    const x = terra ? px + k : z20 ? px : k * 15;
-    box(
+  if (!terra && !ridge && !mood && !ch) screen(floor, 0, base, 0, 2 * w - 12, 2 * d - 18, X);
+  const ui = ch ? left : front;
+  const frontZ = d;
+  if (!terra && !ridge && !mood) {
+    const px = ch ? -w + 1 : z20 ? 80 : 0,
+      py = ch ? 347 : z20 ? 82 : base + 7,
+      pz = ch ? 102 : frontZ - 1;
+    const button = mesh(ui, secondary, new T.CylinderGeometry(5, 5, 2, 32), px, py, pz, ch ? Z : X);
+    button.name = 'case_power_button';
+    mesh(
       ui,
-      black,
-      ch ? -w + 0.5 : x,
-      ch || z20 ? py - 15 * (i + 1) : py,
-      ch ? pz : frontZ - 0.5,
-      ch ? 1 : terra || z20 ? 5 : 11,
-      terra || z20 ? 13 : 5,
-      ch ? 12 : 1,
-    );
+      led,
+      new T.TorusGeometry(4, 0.28, 6, 36),
+      ch ? -w + 0.3 : px,
+      py,
+      ch ? pz : frontZ - 0.3,
+      ch ? sideQ : I,
+    ).name = 'power_led_ring';
+    for (const [i, k] of ([-1, 1, 2]).entries()) {
+      const x = z20 ? px : k * 15;
+      box(
+        ui,
+        black,
+        ch ? -w + 0.5 : x,
+        ch || z20 ? py - 15 * (i + 1) : py,
+        ch ? pz : frontZ - 0.5,
+        ch ? 1 : z20 ? 5 : 11,
+        z20 ? 13 : 5,
+        ch ? 12 : 1,
+      );
+    }
   }
   if (ch) {
     box(floor, black, -98, 23, 0, 4, 44, 244, 1);
@@ -651,24 +654,33 @@ for (const c of cases) {
       }
     }
   }
+  // The SFX datum is the underside of the horizontal plate, excluding its folded returns.
+  let terraSeat;
+  if (terra) {
+    const plate = psu.getObjectByName('SFX_cradle').geometry;
+    plate.computeBoundingBox();
+    const center = plate.boundingBox.getCenter(new T.Vector3());
+    center.y = plate.boundingBox.min.y;
+    terraSeat = center.toArray().map(v => +v.toFixed(2));
+  }
   for (const atx of c.supportedPsuFormFactors.includes('ATX') ? [false, true] : [false]) {
     const f = atx ? 'atx' : 'sfx',
       a = atx ? 150 : 125,
       b = atx ? 86 : 63.5;
     const p = terra
-      ? [-36, 204, 94]
+      ? terraSeat
       : ridge
-        ? [0, 191, 94]
+        ? ridgeMount.psu
         : mood
-          ? [0, 380, 44]
+          ? moodMount.psu
           : ch
             ? [0, 373, atx ? -25 : -77]
             : [w - b / 2 - 9, 266, 185 - a / 2];
-    const q = mood || ch ? X : B;
+    const q = ridge ? [-.5,.5,.5,.5] : mood ? mul(turn,U) : ch ? X : B;
     socket('psu_' + f, p, q, 'psu.' + f + '.v1', { exclusiveGroup: 'psu_main', followPartPrefix: 'S01' });
-    if (!atx)
+    if (!atx && !terra && !ridge && !mood)
       for (const sign of [-1, 1]) {
-        const k = mood || ch;
+        const k = ch;
         box(
           psu,
           frame,
@@ -687,14 +699,14 @@ for (const c of cases) {
         diameter = Math.max(...sizes_mm),
         v = (i - (options.length - 1) / 2) * diameter;
       const [pos, q] = {
-        top: [[0, top - 5, ch ? 53 : v], down],
+        top: [[0, ridge ? ridgeMount.roof : mood ? moodMount.roof : top - 5, ch ? 53 : v], down],
         bottom: [[0, base + 3, terra ? 85 : ch ? -55 : v], I],
         rear: [[ch ? 0 : -30, ch ? 189 + v : 145, -d + 3], X],
         front: [
-          [0, 218 + v, d - 5],
+          [0, mood ? moodMount.center + v : 218 + v, mood ? moodMount.front : d - 5],
           [-s, 0, 0, s],
         ],
-        side: [[-w + 3, ridge ? 292 : 210 + v, ridge ? v : 0], negZ],
+        side: [[ridge ? ridgeMount.fanX : -w + 3, ridge ? ridgeMount.fanY : 210 + v, ridge ? v : 0], negZ],
       }[zone];
       socket('fan_' + zone + '_' + (i + 1), pos, q, 'fan.' + sizes_mm[0] + '.v1', {
         zone,
@@ -708,9 +720,9 @@ for (const c of cases) {
   const [zone, pos, rot, size] = terra
     ? ['side', [73, 101, 100], Z, 120]
     : ridge
-      ? ['side', [-44, 291, 0], negZ, 280]
+      ? ['side', [ridgeMount.fanX, ridgeMount.fanY, 0], negZ, 280]
       : mood
-        ? ['front', [0, 219, 101], [-s, 0, 0, s], 280]
+        ? ['front', [0, moodMount.center, moodMount.front], [-s, 0, 0, s], 280]
         : ch
           ? ['side', [-97, 209, 0], mul(negZ, [0, s, 0, s]), 240]
           : ['top', [0, 289, -40], down, 240];
@@ -720,8 +732,11 @@ for (const c of cases) {
     rad_support_mm: size,
     compatibleInterfaces: c.radSupportMm.map((n) => 'rad.' + n + '.v1'),
   });
-  const raw = await new GLTFExporter().parseAsync(scene, { binary: true });
-  const data = normalizeGlbBuffer(texture(Buffer.from(raw), tiles), {
+  if (mood) moodDetail({front,rear,left,right,lid,floor,tray,psu},{primary,cloth,frame,black,mat,png,tiles});
+  if (ridge) ridgeDetail({front, rear, left, right, lid, floor, tray, psu}, {primary, cloth, frame, black, mat, group});
+  const raw = await new GLTFExporter().parseAsync(scene, { binary: true, trs: ridge || mood });
+  const textured = texture(Buffer.from(raw), tiles);
+  const data = normalizeGlbBuffer(terra || ridge || mood ? await packCase(textured) : textured, {
     mountInterface: c.mountInterface,
     sockets,
     mateExtras: { category: 'case' },

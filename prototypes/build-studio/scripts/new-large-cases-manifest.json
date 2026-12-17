@@ -285,7 +285,7 @@
     "wikiAliases": [
       "Fractal Design North TG Dark Tint (차콜 블랙)"
     ],
-    "subtitle": "ATX · Walnut · 45.073L",
+    "subtitle": "ATX · Walnut / Oak · 45.073L",
     "glbUrl": "/models/North.glb",
     "layout": "direct",
     "volumeL": 45.073,
@@ -362,35 +362,11 @@
     "defaultFinish": "obsidian",
     "fixedParts": [
       {
-        "role": "chassis",
-        "label": "Internal chassis",
-        "hex": "#393b40",
-        "materialMatch": [
-          "SFF_Case_Fixed_Chassis"
-        ]
-      },
-      {
         "role": "rubber",
         "label": "Feet and seals",
         "hex": "#131417",
         "materialMatch": [
           "SFF_Case_Fixed_Rubber"
-        ]
-      },
-      {
-        "role": "timber",
-        "label": "Walnut",
-        "hex": "#a06341",
-        "materialMatch": [
-          "SFF_Case_Fixed_Timber"
-        ]
-      },
-      {
-        "role": "trim",
-        "label": "Metal trim",
-        "hex": "#bd935a",
-        "materialMatch": [
-          "SFF_Case_Fixed_Trim"
         ]
       }
     ],
@@ -398,13 +374,46 @@
     "finishes": [
       {
         "id": "obsidian",
-        "label": "Charcoal Black",
-        "swatchHex": "#303136",
-        "albedoHex": "#303136",
-        "secondaryHex": "#212225",
-        "railHex": "#212225",
-        "metalness": 0.66,
-        "roughness": 0.38,
+        "label": "Charcoal Black TG Light",
+        "swatchHex": "#343537",
+        "albedoHex": "#343537",
+        "secondaryHex": "#995d39",
+        "railHex": "#c89b61",
+        "metalness": 0.48,
+        "roughness": 0.44,
+        "isTwoTone": false
+      },
+      {
+        "id": "snow",
+        "label": "Chalk White TG Clear",
+        "swatchHex": "#edece8",
+        "albedoHex": "#edece8",
+        "secondaryHex": "#ebc28b",
+        "railHex": "#bec1c5",
+        "metalness": 0.48,
+        "roughness": 0.44,
+        "isTwoTone": false
+      },
+      {
+        "id": "obsidian-mesh",
+        "label": "Charcoal Black Mesh",
+        "swatchHex": "#343537",
+        "albedoHex": "#343537",
+        "secondaryHex": "#995d39",
+        "railHex": "#c89b61",
+        "metalness": 0.48,
+        "roughness": 0.44,
+        "isTwoTone": false
+      },
+      {
+        "id": "snow-mesh",
+        "label": "Chalk White Mesh",
+        "swatchHex": "#edece8",
+        "albedoHex": "#edece8",
+        "secondaryHex": "#ebc28b",
+        "railHex": "#bec1c5",
+        "metalness": 0.48,
+        "roughness": 0.44,
         "isTwoTone": false
       }
     ],

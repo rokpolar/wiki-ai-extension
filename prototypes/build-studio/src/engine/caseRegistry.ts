@@ -68,6 +68,7 @@ export interface CaseGroupTravel {
 }
 
 export interface CaseDefinition {
+  supportsPowerCables?: boolean;
   id: CaseId;
   name: string;
   glbUrl: string;
@@ -128,7 +129,7 @@ const CASE_SIDE_PANEL_LABELS: Partial<Record<CaseId, string>> = {
   'jonsplus-z20': '강화유리 측판',
   'fractal-design-meshify-2': '강화유리 측판',
   'fractal-design-define-7': '강화유리 측판',
-  'fractal-design-north': '강화유리 측판',
+  'fractal-design-north': '좌측 패널',
   'fractal-design-north-xl': '강화유리 측판',
   'fractal-design-mood': '패브릭 쉘',
   'deepcool-ch170': '측면 메쉬',
@@ -175,10 +176,10 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
   'fractal-design-terra': fixedCase('fractal-design-terra'),
   'fractal-design-ridge': fixedCase('fractal-design-ridge'),
   'jonsplus-z20': fixedCase('jonsplus-z20'),
-  'fractal-design-mood': fixedCase('fractal-design-mood'),
+  'fractal-design-mood': { ...fixedCase('fractal-design-mood'), supportsPowerCables: false },
   'fractal-design-meshify-2': fixedCase('fractal-design-meshify-2'),
   'fractal-design-define-7': fixedCase('fractal-design-define-7'),
-  'fractal-design-north': fixedCase('fractal-design-north'),
+  'fractal-design-north': { ...fixedCase('fractal-design-north'), supportsPowerCables: false },
   'fractal-design-north-xl': fixedCase('fractal-design-north-xl'),
   'deepcool-ch170': fixedCase('deepcool-ch170'),
   'lp-p8': {

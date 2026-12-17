@@ -70,3 +70,25 @@ it('normalizes Studio and embed materials equally and restores the original role
   expect(sharedDisposed).not.toHaveBeenCalled();
   shared.dispose();
 });
+
+it('switches Terra finishes while preserving the walnut front', () => {
+  const terra = getCaseDefinition('fractal-design-terra');
+  expect(terra.finishes.map(f => f.id)).toEqual(['silver', 'jade', 'graphite']);
+  const texture = new THREE.Texture();
+  const shell = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ name: 'SFF_Case_Primary' }));
+  const wood = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({
+    name: 'SFF_Case_Fixed_Walnut', color: '#926346', map: texture,
+  }));
+  const { entries } = prepareCaseMaterials(
+    [{ object: new THREE.Group().add(shell, wood), partGroup: 1 }], terra.id,
+    () => { throw new Error('Unexpected perforation texture'); }, new Set([texture])
+  );
+  for (const finish of [...terra.finishes, terra.finishes[0]]) {
+    applyCaseFinish(entries, finish);
+    expect(shell.material.color.getHexString()).toBe(finish.albedoHex.slice(1));
+    expect(wood.material.color.getHexString()).toBe('926346');
+    expect(wood.material.map).toBe(texture);
+  }
+  disposeObject3D(shell);
+  disposeObject3D(wood);
+});

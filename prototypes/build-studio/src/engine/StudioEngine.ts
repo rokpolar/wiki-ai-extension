@@ -14,7 +14,7 @@ import {
   type CaseMaterials,
 } from './caseMaterials';
 import { QUALITY_SETTINGS, detectGpuOsProfile, type GpuOsProfile } from './gpuProfile';
-import { applyRailOffset, chooseMount, seatPart, type Adapter } from './variableMounting';
+import { applyRailOffset, chooseMount, seatPart, openMoodPanel, type Adapter } from './variableMounting';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -66,7 +66,7 @@ import {
   createEpdmSleeveTexture,
   isAioCooler,
 } from './aioBuilder';
-import { getCatalogItem, setRuntimeCatalog } from './hardwareCatalog';
+import { getCatalogItem, setRuntimeCatalog, ridgeStockFansFit } from './hardwareCatalog';
 import {
   CASE_REGISTRY,
   getCaseDefinition,
@@ -1374,6 +1374,29 @@ export class StudioEngine {
     this.airflow.top = options.fanTopDirection;
     this.airflow.rear = options.fanRearDirection;
     this.releaseAirflowCache();
+    if (this.caseDef.id === 'fractal-design-mood') {
+      const stock = this.caseRoot.getObjectByName('F01_Dynamic_180');
+      const replaced = mounts.some(m => m.socketId === 'socket_fan_top_1');
+      stock?.children.forEach(mesh => { mesh.visible = !replaced; });
+    }
+    if (this.caseDef.id === 'fractal-design-ridge') {
+      const gpu = mounts.find(m => m.kind === 'gpu')?.item;
+      const plug = this.caseRoot.getObjectByName('Ridge_AC_plug');
+      if (plug) {
+        // The inlet centers differ on the SF1000 and Loki. Coordinates are local mm.
+        const loki = selection.psu === 'loki-1000-sfxl';
+        plug.visible = !!selection.psu && !options.psuFlip;
+        plug.position.set(loki ? 10 : 6.75, loki ? 37.2 : 37.89, 54);
+      }
+      const fans = this.caseRoot.getObjectByName('F01_RidgeFans');
+      const showFans = ridgeStockFansFit(gpu, mounts.some(m => m.isAioRadiator));
+      fans?.children.forEach(mesh => { mesh.visible = showFans; });
+      const occupied = gpu ? Math.ceil(gpu.specs.slots ?? (gpu.specs.heightMm ?? 40) / 20.32) : 0;
+      for (let i = 0; i < 3; i++) {
+        const cover = this.caseRoot.getObjectByName('Ridge_slot_' + i);
+        if (cover) cover.visible = i < 3 - occupied;
+      }
+    }
     const bay = mounts.find(m => m.kind === 'psu')?.socketId;
     const bracket = bay === 'socket_psu_atx' ? 'ATX' : bay === 'socket_psu_sfx_side' ? 'Side' : 'SFX';
     for (const node of this.caseNodes) {
@@ -1587,6 +1610,10 @@ export class StudioEngine {
     this.invalidate();
   }
 
+  private get showPowerCables(): boolean {
+    return this.caseDef.supportsPowerCables !== false && this.config.showPowerCables;
+  }
+
   private rebuildPowerCables(): void {
     while (this.cableRoot.children.length > 0) {
       const ch = this.cableRoot.children[0];
@@ -1594,8 +1621,8 @@ export class StudioEngine {
       disposeObject3D(ch, this.sharedEngineTextures);
     }
     const moving = this.currentExplode > 0.00001 || this.spineAnimating;
-    this.cableRoot.userData.routesPending = this.config.showPowerCables && moving;
-    if (!moving && this.caseNodes.length && (this.config.showPowerCables || isAioCooler(getCatalogItem(this.selection.cooler)))) {
+    this.cableRoot.userData.routesPending = this.showPowerCables && moving;
+    if (!moving && this.caseNodes.length && (this.showPowerCables || isAioCooler(getCatalogItem(this.selection.cooler)))) {
       this.caseRoot.updateMatrixWorld(true);
       const inverse = this.caseRoot.matrixWorld.clone().invert();
       const caseBox = new THREE.Box3();
@@ -1616,7 +1643,7 @@ export class StudioEngine {
       const context: PowerCableSceneContext = { caseRoot: this.caseRoot, caseBox, mountedHardware: hardware };
       context.obstacles = collectCableObstacles(context);
       this.rebuildAioTubes(context);
-      if (this.config.showPowerCables) {
+      if (this.showPowerCables) {
         this.cableRoot.add(buildPowerCables(
           this.selection, this.config.cableStyle, undefined, undefined, 0, context
         ));
@@ -1675,7 +1702,7 @@ export class StudioEngine {
     if (canShow && this.currentExplode <= 0.00001 && this.cableRoot.userData.routesPending) {
       this.rebuildPowerCables();
     }
-    this.cableRoot.visible = this.config.showPowerCables && canShow && this.currentExplode <= 0.00001;
+    this.cableRoot.visible = this.showPowerCables && canShow && this.currentExplode <= 0.00001;
     this.aioTubeRoot.visible = canShow && this.aioTubeRoot.children.length > 0;
   }
 
@@ -1697,7 +1724,7 @@ export class StudioEngine {
     for (const entry of this.mountedHardware.values()) {
       hwTris += countTriangles(entry.plate ?? entry.group).triangles;
     }
-    if (this.config.showPowerCables && this.cableRoot.children.length > 0) {
+    if (this.showPowerCables && this.cableRoot.children.length > 0) {
       hwTris += countTriangles(this.cableRoot).triangles;
     }
     if (this.aioTubeRoot.children.length > 0) {
@@ -2962,7 +2989,11 @@ export class StudioEngine {
       }
       const panel = sidePanels.find((p) => p.group === node.partGroup);
       if (panel && this.currentSideOpen > 0 && this.currentExplode < 0.05) {
-        node.object.position.x += panel.dirX * this.caseDef.sidePanelTravelM * this.currentSideOpen;
+        if (this.caseDef.id === 'fractal-design-mood') {
+          openMoodPanel(node.object.position, panel.group, this.currentSideOpen);
+        } else {
+          node.object.position.x += panel.dirX * this.caseDef.sidePanelTravelM * this.currentSideOpen;
+        }
         node.object.visible =
           !node.userHidden &&
           this.currentSideOpen < 0.96 &&

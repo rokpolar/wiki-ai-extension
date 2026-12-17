@@ -79,6 +79,10 @@ function gpuThicknessMm(item: HardwareCatalogItem): number | undefined {
   return undefined;
 }
 
+export function ridgeStockFansFit(gpu: HardwareCatalogItem | null | undefined, sideRadiator: boolean): boolean {
+  return !sideRadiator && (!gpu || (gpuThicknessMm(gpu) ?? 0) <= 57);
+}
+
 /** Spine modes (ascending) where `ok(limits)` holds, or [] */
 function spineModesWhere(
   ok: (limits: SpineModeLimits) => boolean
@@ -272,6 +276,9 @@ function evaluateDirect(selection: BuildSelection, caseId: CaseId): Compatibilit
   aioRadiatorNotices(selection, notices, caseId);
 
   const gpu = getCatalogItem(selection.gpu);
+  if (caseId === 'fractal-design-ridge' && !ridgeStockFansFit(gpu, false)) {
+    notices.push({ level: 'info', message: 'GPU 두께가 57mm를 넘어 측면 기본 팬 2개를 분리했습니다.' });
+  }
   if (gpu?.specs.lengthMm) {
     const specs = getSeedCase(caseId).specs;
     const atx = getCatalogItem(selection.psu)?.formFactor === 'ATX';

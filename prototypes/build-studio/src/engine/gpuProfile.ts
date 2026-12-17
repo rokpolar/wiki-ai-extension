@@ -250,6 +250,7 @@ export function detectGpuOsProfile(
     hardwareConcurrency: device?.hardwareConcurrency,
     deviceMemoryGb: device?.deviceMemory,
     maxTextureSize: gl?.getParameter(gl.MAX_TEXTURE_SIZE),
+    // Blank desktop OS renderer strings so Windows ARM laptops (Snapdragon X Adreno) are not misclassified as mobile
     rendererString: os === 'windows' || os === 'macos' ? '' : rendererString,
   }).tier;
 

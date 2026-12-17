@@ -45,3 +45,10 @@ export function applyRailOffset(position: THREE.Vector3, frame: SocketFrame, off
   const rail = frame.rail;
   if (rail) position.addScaledVector(rail.axis, THREE.MathUtils.clamp(offset, rail.min, rail.max) / 1000);
 }
+
+// Mood user guide pp. 13–15. The rear grille releases before the fabric sleeve lifts.
+export function openMoodPanel(position: THREE.Vector3, group: number, progress: number) {
+  const release = 0.24;
+  if (group === 5) position.z -= .085 * Math.min(1, progress / release);
+  if (group === 4) position.y += .44 * Math.max(0, (progress - release) / (1 - release));
+}

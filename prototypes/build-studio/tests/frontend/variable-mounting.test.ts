@@ -214,3 +214,30 @@ it.each(['fractal-design-meshify-2', 'fractal-design-define-7', 'fractal-design-
     const seat = build.caseRoot.getObjectByName('socket_gpu_pcie')!;
     expect(gpu.getWorldPosition(new THREE.Vector3()).distanceTo(seat.getWorldPosition(new THREE.Vector3()))).toBeLessThan(1e-6);
   });
+
+it.each(['sf1000', 'loki-1000-sfxl'])('seats %s against the Terra SFX plate between both flanges', async psu => {
+  const { caseRoot, byCategory } = await mountBuild('fractal-design-terra', { psu });
+  const unit = byCategory.get('psu')!;
+  const plate = worldBoxMm(caseRoot.getObjectByName('SFX_cradle')!);
+  const center = plate.getCenter(new THREE.Vector3());
+  const datum = unit.getObjectByName('mate_primary')!.getWorldPosition(new THREE.Vector3()).multiplyScalar(1000);
+  expect(datum.x).toBeCloseTo(center.x, 2);
+  expect(datum.z).toBeCloseTo(center.z, 2);
+  expect(datum.y).toBeCloseTo(plate.min.y, 2);
+  const body = worldBoxMm(unit);
+  const flange = caseRoot.getObjectByName('PSU_flange') as THREE.Mesh;
+  const vertices = flange.geometry.attributes.position;
+  const point = new THREE.Vector3();
+  for (let i = 0; i < vertices.count; i++) {
+    point.fromBufferAttribute(vertices, i).applyMatrix4(flange.matrixWorld).multiplyScalar(1000);
+    expect(point.z < body.min.z || point.z > body.max.z).toBe(true);
+  }
+  if (psu === 'sf1000') {
+    const plug = worldBoxMm(caseRoot.getObjectByName('Angled_AC_plug')!);
+    const inlet = worldBoxMm(unit.getObjectByName('R01_AC_인렛')!);
+    expect(plug.min.y).toBeCloseTo(inlet.max.y, 1);
+    for (const axis of ['x', 'z'] as const) {
+      expect(plug.getCenter(point)[axis]).toBeCloseTo(inlet.getCenter(new THREE.Vector3())[axis], 1);
+    }
+  }
+});

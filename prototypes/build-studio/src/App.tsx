@@ -1334,27 +1334,31 @@ export default function App() {
               />
             </label>
 
-            <label className="toggle-row">
-              <span>전원 케이블</span>
-              <input
-                type="checkbox"
-                checked={config.showPowerCables}
-                onChange={(e) => patchConfig({ showPowerCables: e.target.checked })}
-              />
-            </label>
+            {activeCaseDef.supportsPowerCables !== false && (
+              <>
+                <label className="toggle-row">
+                  <span>전원 케이블</span>
+                  <input
+                    type="checkbox"
+                    checked={config.showPowerCables}
+                    onChange={(e) => patchConfig({ showPowerCables: e.target.checked })}
+                  />
+                </label>
 
-            {config.showPowerCables && (
-              <div className="segmented">
-                {(Object.keys(CABLE_STYLES) as CableStyleId[]).map((id) => (
-                  <button
-                    key={id}
-                    className={config.cableStyle === id ? 'active' : ''}
-                    onClick={() => patchConfig({ cableStyle: id })}
-                  >
-                    {CABLE_STYLES[id].label}
-                  </button>
-                ))}
-              </div>
+                {config.showPowerCables && (
+                  <div className="segmented">
+                    {(Object.keys(CABLE_STYLES) as CableStyleId[]).map((id) => (
+                      <button
+                        key={id}
+                        className={config.cableStyle === id ? 'active' : ''}
+                        onClick={() => patchConfig({ cableStyle: id })}
+                      >
+                        {CABLE_STYLES[id].label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
 
           </div>

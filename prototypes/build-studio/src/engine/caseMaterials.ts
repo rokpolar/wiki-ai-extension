@@ -44,7 +44,7 @@ export interface CaseMaterials {
 function classifySource(name: string, perf: boolean, caseId: string): MaterialRole {
   if (name.toLowerCase().includes('glass')) return 'glass';
   if (name.startsWith('SFF_Case_Fixed_')) return 'fixed';
-  if (name === 'SFF_Case_Primary') return 'alu';
+  if (name === 'SFF_Case_Primary' || name === 'SFF_Mood_Grille') return 'alu';
   if (name === 'SFF_Case_Secondary') return 'carbon';
   if (perf) return name.includes('Top') ? 'frost' : 'carbon';
   if (name.includes('6061')) return 'alu';
@@ -207,9 +207,25 @@ export function applyCaseFinish(
   entries: readonly CaseMaterialEntry[],
   finish: CaseFinishSpec
 ): void {
-  for (const { material, role, source } of entries) {
+  for (const entry of entries) {
+    const { material, role, source } = entry;
+    const mesh = finish.id.endsWith('-mesh');
+    if (source.name === 'SFF_North_Side') {
+      material.visible = mesh;
+      material.opacity = entry.origOpacity = 1;
+    }
+    if (source.name.startsWith('SFF_Glass_North')) {
+      material.visible = !mesh;
+      material.name = finish.id === 'snow' ? 'SFF_Glass_North_Clear' : 'SFF_Glass_North_LightTint';
+    }
     if (!(material instanceof THREE.MeshStandardMaterial)) continue;
-    if (role === 'alu' || role === 'frost') {
+    if (source.name === 'SFF_North_Trim') {
+      material.color.set(finish.railHex);
+    } else if (source.name === 'SFF_North_Screen' || source.name === 'SFF_North_Side') {
+      material.color.set(finish.albedoHex);
+    } else if (source.name === 'SFF_Ridge_Textile' || source.name === 'SFF_Mood_Textile') {
+      material.color.set(finish.secondaryHex);
+    } else if (role === 'alu' || role === 'frost') {
       material.color.set(finish.albedoHex);
       material.metalness = finish.metalness;
       material.roughness = finish.roughness;

@@ -13,7 +13,7 @@ interface BatchOptions {
 
 // Superset of collectRotorNodes, including Loki's motor and badge cluster.
 // Do not run the animator's pivot-building pass on a pooled template.
-const dynamic = /rotor|blade|impeller|임펠러|fan_hub|^hub\d*$|^\d+__axial_fan_|^motor$|^rog_emblem|power.?button|전원.?키|glass|(?:^|_)(?:socket|port|mate)_|^socket\d*$|vrm.?heatsink|^pump$|rgb_strip|__288_contacts|modular.?p(?:anel|late)|p05.?type.?5|atx.?24|atx.?1[08]p|pcie.*8p|^d0[1-6]|^d1[01]|12v[2h]/i;
+const dynamic = /^F01_Dynamic_180|^F01_RidgeFans|^Ridge_AC_plug|^Ridge_slot_|rotor|blade|impeller|임펠러|fan_hub|^hub\d*$|^\d+__axial_fan_|^motor$|^rog_emblem|power.?button|전원.?키|glass|(?:^|_)(?:socket|port|mate)_|^socket\d*$|vrm.?heatsink|^pump$|rgb_strip|__288_contacts|modular.?p(?:anel|late)|p05.?type.?5|atx.?24|atx.?1[08]p|pcie.*8p|^d0[1-6]|^d1[01]|12v[2h]/i;
 
 function bake(mesh: Leaf, transform: THREE.Matrix4, floor: number) {
   const src = mesh.geometry;

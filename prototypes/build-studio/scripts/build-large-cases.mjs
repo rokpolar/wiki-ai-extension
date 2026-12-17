@@ -10,6 +10,8 @@ import { crc32, deflateSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 import { loadGlb, bounds } from './inspect-glb.mjs';
 
+import { packCase } from './terra-detail.mjs';
+import { northDetail } from './north-detail.mjs';
 const models = [
   [
     'Meshify 2',
@@ -209,6 +211,14 @@ for (const [
       isTwoTone: false,
     },
   ];
+  if(model==='North'){
+    c.subtitle='ATX · Walnut / Oak · '+volumeL+'L';
+    const base=c.finishes[0];
+    c.finishes=['obsidian','snow','obsidian-mesh','snow-mesh'].map(id=>{
+      const light=id.startsWith('snow'),hex=light?'#edece8':'#343537';
+      return {...base,id,label:(light?'Chalk White':'Charcoal Black')+(id.endsWith('mesh')?' Mesh':light?' TG Clear':' TG Light'),swatchHex:hex,albedoHex:hex,secondaryHex:light?'#ebc28b':'#995d39',railHex:light?'#bec1c5':'#c89b61',metalness:.48,roughness:.44}
+    });
+  }
   cases.push({
     ...c,
     source: { pcode, url: 'https://prod.danawa.com/info/?pcode=' + pcode, detailImages, official },
@@ -351,7 +361,12 @@ for (const [
         compatibleInterfaces: ['fan.120.v1'],
       }),
     );
-  const grain = north
+  let grain;
+  if(model==='North'){
+    c.fixedParts.splice(0,1);
+    northDetail({front,lid,floor,left,right,rear,tray,psu},{mat,primary,secondary,black,perf,png,tiles,led});
+  } else {
+  grain = north
     ? fixed('Timber', white ? 'Oak' : 'Walnut', white ? '#e1c08e' : '#a06341', 0.02, 0.56)
     : define
       ? fixed('Door', 'Brushed aluminium', '#48494c', 0.82, 0.32)
@@ -503,8 +518,10 @@ for (const [
     mesh(front, perf, geo, 0, 0, 0);
     box(front, gold, 43 - w, 72, d - 2, 45, 16, 2, 1);
   }
-  const raw = await new GLTFExporter().parseAsync(scene, { binary: true });
-  const data = normalizeGlbBuffer(texture(Buffer.from(raw), tiles), {
+  }
+  const raw = await new GLTFExporter().parseAsync(scene, { binary: true, trs:model==="North" });
+  const bytes=texture(Buffer.from(raw), tiles);
+  const data = normalizeGlbBuffer(model==="North"?await packCase(bytes):bytes, {
     mountInterface: c.mountInterface,
     sockets,
     mateExtras: { category: 'case' },

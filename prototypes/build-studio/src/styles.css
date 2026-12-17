@@ -3040,3 +3040,61 @@ output.text-input { display: block; }
 .custom-paint-color input[type='color'] { width: 28px; height: 18px; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .custom-paint-color code { color: var(--muted); font-size: 11px; }
 .custom-paint-textures { flex-wrap: wrap; }
+
+/* Volumetric interference (체적 간섭) */
+.interference-block {
+  display: grid;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+.interference-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-strong);
+}
+.interference-toggle {
+  padding: 2px 8px;
+  font-size: 11px;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.interference-toggle:hover { color: var(--text-strong); border-color: var(--sff-link); }
+.interference-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.interference-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 6px;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.interference-item:hover { border-color: var(--sff-link); }
+.interference-item.critical { border-color: rgba(255, 59, 48, 0.5); }
+.interference-badge {
+  flex: none;
+  padding: 0 6px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 18px;
+  border-radius: 4px;
+  color: #101418;
+  background: #f59e0b;
+}
+.interference-badge.critical { color: #fff; background: #ff3b30; }
+.interference-message { overflow-wrap: anywhere; }

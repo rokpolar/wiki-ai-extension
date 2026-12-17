@@ -332,3 +332,21 @@ export interface SnapshotProgress {
   percent: number; // 0 .. 100
   detail: string;
 }
+
+export interface VolumetricInterferenceItem {
+  id: string;
+  kind: 'part-part' | 'case-protrusion';
+  socketA: SocketId;
+  socketB: SocketId | 'case_shell';
+  categoryA: PartCategory | 'aio_radiator';
+  categoryB: PartCategory | 'aio_radiator' | 'case_shell';
+  labelA: string;
+  labelB: string;
+  /** Minimum overlap axis in mm (for part-part) or maximum protrusion beyond case shell in mm (for case-protrusion) */
+  penetrationMm: number;
+  /** World-space intersection or protrusion box in meters */
+  boxMin: [number, number, number];
+  boxMax: [number, number, number];
+  severity: 'warn' | 'critical';
+  message: string;
+}

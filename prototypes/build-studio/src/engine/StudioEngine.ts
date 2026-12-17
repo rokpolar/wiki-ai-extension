@@ -1,3 +1,5 @@
+import { batchStaticMeshes } from './meshBatcher';
+import { layoutCases, type CompareSlot } from './multiCaseCompare';
 import { configureGlass, InteriorRgbLighting } from './interiorLighting';
 import { AirflowFrameCache } from './AirflowFrameCache';
 import { assetUrl } from './assetUrl';
@@ -218,7 +220,29 @@ function findPort(root: THREE.Object3D, legacy: string, standard: string) {
   return hit;
 }
 
+const earlyCaseBuffers = new Map<string, Promise<ArrayBuffer>>();
+
+export function contactShadowScales(width: number, depth: number) {
+  return { core: [width * 1.16, depth * 1.16, 1], soft: [width * 1.72, depth * 1.55, 1] } as const;
+}
+
 export class StudioEngine {
+  /** Kick off high-priority case GLB fetch before WebGL/PMREM init so network overlaps GPU setup. */
+  public static preloadCaseGlb(glbUrl: string): void {
+    const url = assetUrl(glbUrl);
+    if (earlyCaseBuffers.has(url)) return;
+    const pending = fetch(url, { priority: 'high' } as RequestInit)
+      .then((res) => {
+        if (!res.ok) throw new Error(`Failed to fetch ${glbUrl}: ${res.status} ${res.statusText}`);
+        return res.arrayBuffer();
+      })
+      .catch((err) => {
+        earlyCaseBuffers.delete(url);
+        throw err;
+      });
+    pending.catch(() => {});
+    earlyCaseBuffers.set(url, pending);
+  }
   private container: HTMLElement;
   private callbacks: StudioEngineCallbacks;
   private config: StudioConfig;
@@ -264,6 +288,8 @@ export class StudioEngine {
   private backdropMat: THREE.MeshBasicMaterial;
   private backdropTex: THREE.CanvasTexture | null = null;
 
+  private contactCore: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private caseBatches: { batch: THREE.Mesh; sources: THREE.Mesh[]; anchor: TrackedNode }[] = [];
   private contactTex: THREE.CanvasTexture;
 
   private roomRoot: THREE.Group;
@@ -362,7 +388,8 @@ export class StudioEngine {
   constructor(
     container: HTMLElement,
     initialConfig: Partial<StudioConfig> = {},
-    callbacks: StudioEngineCallbacks = {}
+    callbacks: StudioEngineCallbacks = {},
+    private readonly owner?: StudioEngine
   ) {
     this.container = container;
     this.callbacks = callbacks;
@@ -380,125 +407,150 @@ export class StudioEngine {
     this.targetSpineDeltaX = getSpineDeltaX(this.config.caseId, this.config.spineSlotMode);
     this.currentSpineDeltaX = this.targetSpineDeltaX;
 
-    // Renderer (PCFShadowMap enables shadow.radius softness; AgX matches Blender reference)
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: true,
-      powerPreference: 'high-performance',
-    });
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.AgXToneMapping;
-    this.renderer.toneMappingExposure = this.config.exposure;
-    this.renderer.shadowMap.enabled = this.config.shadowsEnabled;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.shadowMap.autoUpdate = false;
-    this.renderer.shadowMap.needsUpdate = true;
+    // Additional builds own only their assembly and hardware pool. One renderer,
+    // one animation loop and one texture cache serve the entire row.
+    if (owner) {
+      this.renderer = owner.renderer;
+      this.scene = owner.scene;
+      this.camera = owner.camera;
+      this.controls = owner.controls;
+      this.gpuProfile = owner.gpuProfile;
+      this.gltfLoader = owner.gltfLoader;
+      this.ktx2Loader = owner.ktx2Loader;
+      this.pmremGenerator = owner.pmremGenerator;
+      this.aluGrain = owner.aluGrain;
+      this.sharedEngineTextures = owner.sharedEngineTextures;
+      this.backdropDome = owner.backdropDome;
+      this.backdropMat = owner.backdropMat;
+      this.roomRoot = owner.roomRoot;
+      this.hemiLight = owner.hemiLight;
+      this.keyLight = owner.keyLight;
+      this.fillLight = owner.fillLight;
+      this.rimLight = owner.rimLight;
+      this.perfTextureCache = owner.perfTextureCache;
+      this.communityCaseUrls = owner.communityCaseUrls;
+    } else {
+      // Renderer (PCFShadowMap enables shadow.radius softness; AgX matches Blender reference)
+      this.renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
+      });
+      this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+      this.renderer.toneMapping = THREE.AgXToneMapping;
+      this.renderer.toneMappingExposure = this.config.exposure;
+      this.renderer.shadowMap.enabled = this.config.shadowsEnabled;
+      this.renderer.shadowMap.type = THREE.PCFShadowMap;
+      this.renderer.shadowMap.autoUpdate = false;
+      this.renderer.shadowMap.needsUpdate = true;
 
-    this.renderer.domElement.style.display = 'block';
-    this.renderer.domElement.style.width = '100%';
-    this.renderer.domElement.style.height = '100%';
-    this.container.appendChild(this.renderer.domElement);
+      this.renderer.domElement.style.display = 'block';
+      this.renderer.domElement.style.width = '100%';
+      this.renderer.domElement.style.height = '100%';
+      this.container.appendChild(this.renderer.domElement);
 
-    this.gpuProfile = detectGpuOsProfile(this.renderer.getContext());
-    if (initialConfig?.qualityTier === undefined) {
-      this.config.qualityTier = this.gpuProfile.recommendedQualityTier;
+      this.gpuProfile = detectGpuOsProfile(this.renderer.getContext());
+      if (initialConfig?.qualityTier === undefined) {
+        this.config.qualityTier = this.gpuProfile.recommendedQualityTier;
+      }
+
+      const maxAniso = Math.min(16, this.renderer.capabilities.getMaxAnisotropy());
+      this.aluGrain = createAnodizedAluminumGrain(maxAniso);
+      this.sharedEngineTextures = new Set<THREE.Texture>([
+        this.aluGrain.roughnessMap,
+        this.aluGrain.bumpMap,
+      ]);
+
+      // Persistent shared loaders (Meshopt + local KTX2 Basis transcoder ready)
+      this.ktx2Loader = new KTX2Loader();
+      this.ktx2Loader.setTranscoderPath(assetUrl('/basis/'));
+      this.ktx2Loader.detectSupport(this.renderer);
+      this.gltfLoader = new GLTFLoader();
+      this.gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+      this.gltfLoader.setKTX2Loader(this.ktx2Loader);
+
+      // Persistent PMREM generator (avoids shader recompiles on preset switch)
+      this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
+
+      // Scene (no Fog — seamless tone-mapped cyclorama dome + radial alpha floor)
+      this.scene = new THREE.Scene();
+
+      // Tone-mapped seamless cyclorama backdrop dome
+      this.backdropMat = new THREE.MeshBasicMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+        toneMapped: true,
+      });
+      this.backdropDome = new THREE.Mesh(new THREE.SphereGeometry(9, 32, 24), this.backdropMat);
+      this.backdropDome.renderOrder = -10;
+      this.scene.add(this.backdropDome);
+
+      // Camera
+      const width = Math.max(1, container.clientWidth);
+      const height = Math.max(1, container.clientHeight);
+      const fov = focalLengthToVerticalFovDeg(this.config.focalLengthMm);
+      this.camera = new THREE.PerspectiveCamera(fov, width / height, 0.01, 25);
+      this.renderer.setSize(width, height, false);
+
+      // Controls
+      this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+      this.controls.enableDamping = true;
+      const touch = navigator.maxTouchPoints > 0;
+      this.controls.dampingFactor = touch ? 0.12 : 0.08;
+      this.controls.touches.ONE = THREE.TOUCH.ROTATE;
+      this.controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
+      if (touch) {
+        this.controls.rotateSpeed = 0.72;
+        this.controls.zoomSpeed = 0.85;
+      }
+      this.controls.maxPolarAngle = Math.PI * 0.495;
+      this.controls.enabled = !this.config.cameraLocked;
+      this.updateOrbitDistanceLimits(this.config.focalLengthMm);
+      this.controls.addEventListener('change', () => {
+        this.viewChanged = true;
+        this.controlsMoving = true;
+        this.invalidate();
+      });
+      this.controls.addEventListener('start', () => {
+        this.activeCameraLerp = null;
+        this.invalidate();
+      });
+
+      // Lights
+      this.hemiLight = new THREE.HemisphereLight('#ffffff', '#8892a0', 0.25);
+      this.scene.add(this.hemiLight);
+
+      this.keyLight = new THREE.DirectionalLight('#ffffff', 2.5);
+      this.keyLight.castShadow = true;
+      this.keyLight.shadow.camera.near = 0.1;
+      this.keyLight.shadow.camera.far = 3.5;
+      const shadowBound = 0.78;
+      this.keyLight.shadow.camera.left = -shadowBound;
+      this.keyLight.shadow.camera.right = shadowBound;
+      this.keyLight.shadow.camera.top = shadowBound;
+      this.keyLight.shadow.camera.bottom = -shadowBound;
+      this.keyLight.shadow.bias = -0.0002;
+      this.keyLight.shadow.normalBias = 0.0012;
+      this.keyLight.shadow.radius = 2.8;
+      this.scene.add(this.keyLight);
+
+      this.fillLight = new THREE.DirectionalLight('#e6efff', 0.75);
+      this.scene.add(this.fillLight);
+
+      this.rimLight = new THREE.DirectionalLight('#fff7ea', 1.9);
+      this.scene.add(this.rimLight);
+
+      // Apply quality tier AFTER lights exist
+      this.applyQualityTier(this.config.qualityTier);
+
+      // 3D Physical Studio Room Root (tabletop / cyclorama floor sits at local y = 0)
+      this.roomRoot = new THREE.Group();
+      this.roomRoot.name = 'studio_room_root';
+      this.roomRoot.position.y = this.feetBottomY;
+      this.scene.add(this.roomRoot);
+
     }
-
-    const maxAniso = Math.min(16, this.renderer.capabilities.getMaxAnisotropy());
-    this.aluGrain = createAnodizedAluminumGrain(maxAniso);
-    this.sharedEngineTextures = new Set<THREE.Texture>([
-      this.aluGrain.roughnessMap,
-      this.aluGrain.bumpMap,
-    ]);
-
-    // Persistent shared loaders (Meshopt + local KTX2 Basis transcoder ready)
-    this.ktx2Loader = new KTX2Loader();
-    this.ktx2Loader.setTranscoderPath(assetUrl('/basis/'));
-    this.ktx2Loader.detectSupport(this.renderer);
-    this.gltfLoader = new GLTFLoader();
-    this.gltfLoader.setMeshoptDecoder(MeshoptDecoder);
-    this.gltfLoader.setKTX2Loader(this.ktx2Loader);
-
-    // Persistent PMREM generator (avoids shader recompiles on preset switch)
-    this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
-
-    // Scene (no Fog — seamless tone-mapped cyclorama dome + radial alpha floor)
-    this.scene = new THREE.Scene();
-
-    // Tone-mapped seamless cyclorama backdrop dome
-    this.backdropMat = new THREE.MeshBasicMaterial({
-      side: THREE.BackSide,
-      depthWrite: false,
-      fog: false,
-      toneMapped: true,
-    });
-    this.backdropDome = new THREE.Mesh(new THREE.SphereGeometry(9, 32, 24), this.backdropMat);
-    this.backdropDome.renderOrder = -10;
-    this.scene.add(this.backdropDome);
-
-    // Camera
-    const width = Math.max(1, container.clientWidth);
-    const height = Math.max(1, container.clientHeight);
-    const fov = focalLengthToVerticalFovDeg(this.config.focalLengthMm);
-    this.camera = new THREE.PerspectiveCamera(fov, width / height, 0.01, 25);
-    this.renderer.setSize(width, height, false);
-
-    // Controls
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.enableDamping = true;
-    const touch = navigator.maxTouchPoints > 0;
-    this.controls.dampingFactor = touch ? 0.12 : 0.08;
-    this.controls.touches.ONE = THREE.TOUCH.ROTATE;
-    this.controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
-    if (touch) {
-      this.controls.rotateSpeed = 0.72;
-      this.controls.zoomSpeed = 0.85;
-    }
-    this.controls.maxPolarAngle = Math.PI * 0.495;
-    this.controls.enabled = !this.config.cameraLocked;
-    this.updateOrbitDistanceLimits(this.config.focalLengthMm);
-    this.controls.addEventListener('change', () => {
-      this.viewChanged = true;
-      this.controlsMoving = true;
-      this.invalidate();
-    });
-    this.controls.addEventListener('start', () => {
-      this.activeCameraLerp = null;
-      this.invalidate();
-    });
-
-    // Lights
-    this.hemiLight = new THREE.HemisphereLight('#ffffff', '#8892a0', 0.25);
-    this.scene.add(this.hemiLight);
-
-    this.keyLight = new THREE.DirectionalLight('#ffffff', 2.5);
-    this.keyLight.castShadow = true;
-    this.keyLight.shadow.camera.near = 0.1;
-    this.keyLight.shadow.camera.far = 3.5;
-    const shadowBound = 0.78;
-    this.keyLight.shadow.camera.left = -shadowBound;
-    this.keyLight.shadow.camera.right = shadowBound;
-    this.keyLight.shadow.camera.top = shadowBound;
-    this.keyLight.shadow.camera.bottom = -shadowBound;
-    this.keyLight.shadow.bias = -0.0002;
-    this.keyLight.shadow.normalBias = 0.0012;
-    this.keyLight.shadow.radius = 2.8;
-    this.scene.add(this.keyLight);
-
-    this.fillLight = new THREE.DirectionalLight('#e6efff', 0.75);
-    this.scene.add(this.fillLight);
-
-    this.rimLight = new THREE.DirectionalLight('#fff7ea', 1.9);
-    this.scene.add(this.rimLight);
-
-    // Apply quality tier AFTER lights exist
-    this.applyQualityTier(this.config.qualityTier);
-
-    // 3D Physical Studio Room Root (tabletop / cyclorama floor sits at local y = 0)
-    this.roomRoot = new THREE.Group();
-    this.roomRoot.name = 'studio_room_root';
-    this.roomRoot.position.y = this.feetBottomY;
-    this.scene.add(this.roomRoot);
 
     // Contact shadow grounding plane
     this.contactTex = createContactShadowTexture();
@@ -509,7 +561,12 @@ export class StudioEngine {
       depthWrite: false,
       fog: false,
     });
-    this.contactShadowMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.48), contactMat);
+    this.contactShadowMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), contactMat);
+    const coreMat = contactMat.clone();
+    coreMat.map = createContactShadowTexture(true);
+    this.contactCore = new THREE.Mesh(this.contactShadowMesh.geometry as THREE.PlaneGeometry, coreMat);
+    this.contactCore.position.z = .0001;
+    this.contactShadowMesh.add(this.contactCore);
     this.contactShadowMesh.rotation.x = -Math.PI / 2;
     this.contactShadowMesh.position.set(0, this.feetBottomY + 0.0006, 0);
     this.scene.add(this.contactShadowMesh);
@@ -541,6 +598,12 @@ export class StudioEngine {
     this.mateMarkerRoot.name = 'mate_marker_root';
     this.caseRoot.add(this.mateMarkerRoot);
 
+    if (this.owner) {
+      this.resizeObserver = this.owner.resizeObserver;
+      this.intersectionObserver = this.owner.intersectionObserver;
+      return;
+    }
+
     // Listeners
     this.renderer.domElement.addEventListener('dblclick', this.onDoubleClick);
     this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown);
@@ -569,11 +632,109 @@ export class StudioEngine {
     this.setBuildSelection(this.selection);
   }
 
-  public getSceneMetrics(): SceneMetrics {
-    return { ...this.metrics };
+  public getRenderStats() {
+    const { render, memory } = this.renderer.info;
+    return { calls: render.calls, triangles: render.triangles, geometries: memory.geometries, textures: memory.textures };
+  }
+
+  public getSceneMetrics(): SceneMetrics & { drawCalls: number } {
+    return { ...this.metrics, drawCalls: this.getRenderStats().calls };
+  }
+
+  private peers: StudioEngine[] = [];
+  private shellBounds = new THREE.Box3();
+  private compareKey = '';
+  private compareFocus?: (index: number) => void;
+  private press?: THREE.Vector2;
+
+  public compareWarnings(index: number) {
+    const unit = index ? this.peers[index - 1] : this;
+    return unit?.caseRoot.visible ? unit.getMountWarnings() : undefined;
+  }
+
+  public syncComparison(slots: CompareSlot[], focus: (index: number) => void, changed: () => void) {
+    this.compareFocus = focus;
+    if (!slots.length) {
+      // No-op when not leaving an active multi-case comparison (prevents resetting camera on normal edits)
+      if (!this.peers.length && !this.compareKey) return;
+      this.compareKey = '';
+      for (const peer of this.peers.splice(0)) peer.dispose();
+      this.caseRoot.position.set(0,0,0);
+      this.shellBounds.getCenter(this.contactShadowMesh.position);
+      this.contactShadowMesh.position.y = this.feetBottomY + .0006;
+      this.roomRoot.position.y = this.feetBottomY;
+      this.layoutDirty = true;
+      this.updateOrbitDistanceLimits(this.config.focalLengthMm);
+      this.setCameraAngle('hero', false);
+      this.markShadowDirty();
+      this.invalidate();
+      return;
+    }
+    const key = slots.map(s => s.caseId).join(',');
+    const reframe = this.compareKey !== key;
+    this.compareKey = key;
+    for (const peer of this.peers.splice(Math.max(0, slots.length - 1))) peer.dispose();
+    slots.forEach(({ selection, ...settings }, i) => {
+      let unit = i ? this.peers[i-1] : this;
+      if (!unit) {
+        unit = new StudioEngine(this.container, { ...this.config, ...settings }, {
+          onMountWarnings: changed, onLoaded: changed, onError: this.callbacks.onError,
+        }, this);
+        this.peers.push(unit);
+      }
+      const different = JSON.stringify(selection) !== JSON.stringify(unit.selection);
+      if (unit.requestedCaseId !== settings.caseId) {
+        unit.config = { ...unit.config, ...settings };
+        unit.selection = { ...selection };
+        unit.caseRoot.visible = false;
+        unit.contactShadowMesh.visible = false;
+        void unit.loadCaseById(settings.caseId).catch(() => {});
+      } else {
+        unit.updateConfig(settings);
+        if (different) unit.setBuildSelection(selection);
+      }
+    });
+    this.positionComparison();
+    if (reframe) this.frameComparison();
+  }
+
+  private positionComparison() {
+    if (!this.peers.length) return;
+    const units = [this, ...this.peers];
+    const gap = 90 + 420 * this.config.explodeAmount + (this.config.sidePanelOpen ? 180 : 0);
+    layoutCases(units.map(u => u.config.caseId), gap).forEach(({x,z,d}, i) => {
+      const unit = units[i];
+      const box = unit.shellBounds;
+      if (box.isEmpty()) return;
+      unit.caseRoot.position.set(x/1000 - (box.min.x + box.max.x)/2, -box.min.y, (z+d/2)/1000 - box.max.z);
+      unit.contactShadowMesh.position.set(x/1000, .0006, z/1000);
+    });
+    this.roomRoot.position.y = 0;
+    this.markShadowDirty();
+    this.invalidate();
+  }
+
+  private frameComparison(direction = new THREE.Vector3(.18,.32,1)) {
+    if (!this.peers.length) return;
+    const bounds = new THREE.Box3();
+    for (const unit of [this, ...this.peers]) {
+      if (unit.caseRoot.visible) bounds.union(unit.shellBounds.clone().translate(unit.caseRoot.position));
+    }
+    if (bounds.isEmpty()) return;
+    bounds.expandByScalar(.21 * this.config.explodeAmount + (this.config.sidePanelOpen ? .09 : 0));
+    this.activeCameraLerp = null;
+    bounds.getCenter(this.controls.target);
+    const half = THREE.MathUtils.degToRad(this.camera.getEffectiveFOV()/2);
+    const angle = Math.min(half, Math.atan(Math.tan(half)*this.camera.aspect));
+    const distance = bounds.getBoundingSphere(new THREE.Sphere()).radius * 1.08 / Math.sin(angle);
+    this.controls.maxDistance = Math.max(this.controls.maxDistance, distance*1.3);
+    this.camera.position.copy(this.controls.target).addScaledVector(direction.normalize(), distance);
+    this.controls.update();
+    this.invalidate();
   }
 
   public invalidate(): void {
+    if (this.owner) return this.owner.invalidate();
     if (this.disposed || this.isCapturing) return;
     this.airflowCache?.invalidate();
     this.needsRender = true;
@@ -630,11 +791,15 @@ export class StudioEngine {
       Object.values(CASE_REGISTRY).find((c) => c.glbUrl === glbUrl)?.id ??
       this.config.caseId;
     try {
-      const response = await fetch(assetUrl(glbUrl));
-      if (!response.ok) {
-        throw new Error(`Failed to fetch ${glbUrl}: ${response.status} ${response.statusText}`);
-      }
-      const buffer = await response.arrayBuffer();
+      const fullUrl = assetUrl(glbUrl);
+      const preloaded = earlyCaseBuffers.get(fullUrl);
+      if (preloaded) earlyCaseBuffers.delete(fullUrl);
+      const buffer = await (preloaded ?? fetch(fullUrl, { priority: 'high' } as RequestInit).then((response) => {
+        if (!response.ok) {
+          throw new Error(`Failed to fetch ${glbUrl}: ${response.status} ${response.statusText}`);
+        }
+        return response.arrayBuffer();
+      }));
       if (this.disposed || loadVersion !== this.caseLoadVersion) return;
 
       const gltf = await this.gltfLoader.parseAsync(buffer, '');
@@ -718,11 +883,18 @@ export class StudioEngine {
         this.config.qualityTier
       );
 
+      this.caseRoot.position.set(0,0,0);
+      this.caseRoot.updateMatrixWorld(true);
       const caseBox = new THREE.Box3();
       for (const node of this.caseNodes) {
         caseBox.expandByObject(node.object);
       }
       if (!caseBox.isEmpty()) {
+        const { x, z } = caseBox.getSize(new THREE.Vector3());
+        const scales = contactShadowScales(x, z);
+        this.contactShadowMesh.scale.set(...scales.soft);
+        this.contactCore.scale.set(...scales.core).divide(this.contactShadowMesh.scale);
+        caseBox.getCenter(this.contactShadowMesh.position);
         this.feetBottomY = caseBox.min.y;
         this.roomRoot.position.y = this.feetBottomY;
         this.contactShadowMesh.position.y = this.feetBottomY + 0.0006;
@@ -734,6 +906,23 @@ export class StudioEngine {
 
       this.applyCurrentCaseAppearance();
       this.installCasePowerAndAccents(caseBox);
+      this.shellBounds.copy(caseBox);
+      const tracked = new Map(this.caseNodes.map(n => [n.object, n]));
+      batchStaticMeshes(this.caseRoot, {
+        motionKey: child => {
+          const n = tracked.get(child);
+          if (n) return [n.partGroup, n.spineFactor, ...n.travelMeters.toArray()].join(',');
+        },
+        onBatch: (batch, sources) => {
+          let part: THREE.Object3D = sources[0];
+          while (part.parent !== this.caseRoot) part = part.parent!;
+          this.caseBatches.push({ batch, sources, anchor: tracked.get(part)! });
+        },
+      });
+      this.caseRoot.visible = this.contactShadowMesh.visible = true;
+      const host = this.owner ?? this;
+      host.positionComparison();
+      host.frameComparison();
 
       this.metrics = {
         ...this.metrics,
@@ -747,7 +936,7 @@ export class StudioEngine {
       this.invalidate();
       this.callbacks.onLoaded?.(this.getCaseParts(), { ...this.metrics });
     } catch (err) {
-      if (loadVersion !== this.caseLoadVersion) return;
+      if (this.disposed || loadVersion !== this.caseLoadVersion) return;
       const error = err instanceof Error ? err : new Error(String(err));
       this.callbacks.onError?.(error);
       throw error;
@@ -956,6 +1145,8 @@ export class StudioEngine {
           disposeObject3D(wrapper, this.sharedEngineTextures);
           throw new Error('Engine disposed while loading hardware GLB');
         }
+        // Slim-fan substitution needs the original per-screw bounds.
+        if (!gltf.animations.length && !inner.getObjectByName('SickleFlow_frame')) batchStaticMeshes(inner, { rigidHardware: true });
         this.glbHardwarePool.set(url, wrapper);
         return wrapper;
       })().finally(() => {
@@ -1006,13 +1197,27 @@ export class StudioEngine {
         ) {
           m.roughnessMap = this.aluGrain.roughnessMap;
           m.bumpMap = this.aluGrain.bumpMap;
-          m.bumpScale = 0.00024;
+          m.bumpScale = 0.00008;
           m.roughness = THREE.MathUtils.clamp(m.roughness, 0.2, 0.42);
         } else if (matName.startsWith('SFF_Plastic_Matte_')) {
           m.metalness = Math.min(m.metalness, 0.08);
           m.roughness = THREE.MathUtils.clamp(m.roughness, 0.45, 0.72);
         }
 
+        if (!hasEmissive && !m.metalnessMap && !/mirror/i.test(matName)) {
+          if (/copper|heat.?pipe|구리|^Cu$/i.test(matName) && !m.roughnessMap) {
+            m.metalness = .96;
+            m.roughness = .21;
+            m.envMapIntensity = 1.24;
+          } else if (/pcb|solder.?mask/i.test(matName) && !m.roughnessMap) {
+            m.metalness = .05;
+            m.roughness = .64;
+            m.envMapIntensity = .88;
+          } else if (/SFF_Heatsink_Fin_|anodized|^aluminium fins/i.test(matName)) {
+            m.metalness = /fin/i.test(matName) ? .94 : .84;
+            m.envMapIntensity = 1.22;
+          }
+        }
         if (hasEmissive && !m.userData._rgbRegistered) {
           m.userData._rgbRegistered = true;
           m.userData.isRgb = true;
@@ -1313,6 +1518,7 @@ export class StudioEngine {
     if (background instanceof THREE.Texture) textures.add(background);
     if (this.backdropTex) textures.add(this.backdropTex);
     textures.add(this.contactTex);
+    textures.add(this.contactCore.material.map!);
     return textures;
   }
 
@@ -1532,6 +1738,48 @@ export class StudioEngine {
     this.callbacks.onMetricsUpdate?.({ ...this.metrics });
   }
 
+  private fitShadowCamera() {
+    const light = this.keyLight;
+    const cam = light.shadow.camera;
+    light.updateMatrixWorld();
+    light.target.updateMatrixWorld();
+    light.shadow.updateMatrices(light);
+    const bounds = new THREE.Box3();
+    const lightDir = new THREE.Vector3()
+      .subVectors(light.target.position, light.position)
+      .normalize();
+    const corner = new THREE.Vector3();
+    for (const unit of [this, ...this.peers]) {
+      if (!unit.caseRoot.visible || unit.shellBounds.isEmpty()) continue;
+      const box = unit.shellBounds.clone().translate(unit.caseRoot.position);
+      box.expandByScalar(.024 + .24 * unit.currentExplode + unit.currentSideOpen * unit.caseDef.sidePanelTravelM);
+      bounds.union(box.clone().applyMatrix4(cam.matrixWorldInverse));
+      // Extend cam.far to cover the floor-projected shadow of tall ATX & compare builds without widening X/Y
+      if (lightDir.y < -0.05) {
+        const floorY = this.peers.length ? 0 : this.feetBottomY;
+        const t = Math.max(0, (floorY - box.max.y) / lightDir.y);
+        for (const x of [box.min.x, box.max.x]) {
+          for (const z of [box.min.z, box.max.z]) {
+            corner.set(x + lightDir.x * t, floorY, z + lightDir.z * t).applyMatrix4(cam.matrixWorldInverse);
+            bounds.expandByPoint(corner);
+          }
+        }
+      }
+    }
+    if (bounds.isEmpty()) return;
+    cam.left = bounds.min.x;
+    cam.right = bounds.max.x;
+    cam.bottom = bounds.min.y;
+    cam.top = bounds.max.y;
+    cam.near = Math.max(.005, -bounds.max.z - 0.02);
+    cam.far = Math.max(cam.near + .1, -bounds.min.z + 0.06);
+    cam.updateProjectionMatrix();
+    const texel = Math.max(cam.right - cam.left, cam.top - cam.bottom) / light.shadow.mapSize.x;
+    light.shadow.normalBias = THREE.MathUtils.clamp(texel * 1.5, .00025, .0014);
+    light.shadow.bias = -.18 * texel / (cam.far - cam.near);
+    light.shadow.radius = THREE.MathUtils.clamp(.00085 / texel, 1.4, 3.2);
+  }
+
   private markShadowDirty(): void {
     if (this.renderer.shadowMap.enabled) {
       this.renderer.shadowMap.needsUpdate = true;
@@ -1673,6 +1921,15 @@ export class StudioEngine {
     }
     this.config = { ...this.config, ...safePatch };
 
+    if (this.peers?.length) {
+      const { caseId, caseFinish, partFinishes, mountOptions, spineSlotMode, preset, colorTempK,
+        focalLengthMm, cameraLocked, qualityTier, shadowsEnabled, exposure, ...visual } = patch;
+      if (Object.keys(visual).length) for (const peer of this.peers) peer.updateConfig(visual);
+      if (patch.explodeAmount !== undefined || patch.sidePanelOpen !== undefined) {
+        this.positionComparison();
+        this.frameComparison();
+      }
+    }
     if (safePatch.cameraLocked !== undefined) {
       this.controls.enabled = !this.config.cameraLocked && !this.isCapturing;
       if (this.config.cameraLocked) {
@@ -1787,6 +2044,7 @@ export class StudioEngine {
     if (this.config.cameraLocked || this.isCapturing) return;
 
     const preset = CAMERA_PRESETS[angleId];
+    if (this.peers.length) return this.frameComparison(new THREE.Vector3(...preset.direction));
     const targetArr =
       (angleId === 'interior' ? this.caseDef.cameraInteriorTarget : this.caseDef.cameraTarget) ??
       preset.target;
@@ -2414,7 +2672,7 @@ export class StudioEngine {
   private applyQualityTier(tier: QualityTier): void {
     const { shadowMapSize } = QUALITY_SETTINGS[tier];
     this.keyLight.shadow.mapSize.setScalar(shadowMapSize);
-    this.renderer.transmissionResolutionScale = tier === 'high' ? 1 : 0.75;
+    this.renderer.transmissionResolutionScale = tier === 'mobile' ? 0.75 : 1;
     this.applyCaseOpacity(this.config.caseOpacity, true);
     this.syncEffectivePixelRatio();
 
@@ -2671,6 +2929,7 @@ export class StudioEngine {
       this.powerClick?.cancel();
       return;
     }
+    if (this.peers.length) this.press = new THREE.Vector2(event.clientX, event.clientY);
     this.powerClick?.pointerDown(event.clientX, event.clientY);
   };
 
@@ -2686,6 +2945,17 @@ export class StudioEngine {
 
   private onPointerUp = (event: PointerEvent): void => {
     if (!this.powerClick || this.isCapturing || event.button !== 0) return;
+    const press = this.press;
+    this.press = undefined;
+    if (press && this.peers.length && press.distanceTo(new THREE.Vector2(event.clientX,event.clientY)) < 5) {
+      const rect = this.renderer.domElement.getBoundingClientRect();
+      this.raycaster.setFromCamera(new THREE.Vector2(
+        (event.clientX-rect.left)*2/rect.width-1, 1-(event.clientY-rect.top)*2/rect.height), this.camera);
+      const roots = [this, ...this.peers].map(unit => unit.caseRoot);
+      let obj: THREE.Object3D | null = this.raycaster.intersectObjects(roots, true)[0]?.object;
+      while (obj && obj.parent !== this.scene) obj = obj.parent;
+      if (obj?.visible) this.compareFocus?.(roots.indexOf(obj as THREE.Group));
+    }
     const toggled = this.powerClick.pointerUp(event.clientX, event.clientY, this.pointerHitsPower(event));
     if (toggled) this.paintPowerLed();
   };
@@ -2771,10 +3041,11 @@ export class StudioEngine {
 
     const bottomTravelMm = this.caseDef.fallbackGroupTravelMm?.[3]?.[1] ?? -125;
     const floorDrop = bottomTravelMm * 0.001 * this.currentExplode;
-    this.roomRoot.position.y = this.feetBottomY + floorDrop;
-    this.contactShadowMesh.position.y = this.feetBottomY + 0.0006 + floorDrop;
+    const ground = this.owner || this.peers?.length ? 0 : this.feetBottomY;
+    if (!this.owner) this.roomRoot.position.y = ground + floorDrop;
+    this.contactShadowMesh.position.y = ground + 0.0006 + floorDrop;
     const contactMat = this.contactShadowMesh.material as THREE.MeshBasicMaterial;
-    contactMat.opacity = 0.56 * (1 - 0.75 * this.currentExplode);
+    this.contactCore.material.opacity = contactMat.opacity = 0.56 * (1 - 0.75 * this.currentExplode);
 
     return (
       Math.abs(this.currentExplode - targetExplode) > 0.0005 ||
@@ -2841,7 +3112,39 @@ export class StudioEngine {
     this.camera.updateProjectionMatrix();
     this.releaseAirflowCache();
     this.renderer.setSize(width, height, false);
+    this.frameComparison();
     this.invalidate();
+  }
+
+  private animateBuild(dtSec: number) {
+    let animating = false;
+    if (this.updateExplodeAndPanelOffsets(dtSec)) {
+      animating = true;
+    }
+
+    if (this.fanAnimator) {
+      const fansLive = this.fanAnimator.update(dtSec, this.config.systemPowerOn, this.config.mountOptions);
+      if (fansLive) animating = true;
+    }
+    if (this.rgbController) {
+      const lightsLive = this.rgbController.update(dtSec, this.rgbDriveState());
+      const { systemPowerOn: powerOn, rgbEnabled, rtLightingEnabled, qualityTier } = this.config;
+      const samples = powerOn && rgbEnabled && rtLightingEnabled
+        ? this.rgbController.getActiveInteriorRgbColors() : [];
+      const fading = this.interiorLighting.sync(samples, { powerOn, rgbEnabled, rtLightingEnabled, qualityTier }, dtSec);
+      if (lightsLive || fading) animating = true;
+    }
+    if (this.powerClick) {
+      const target = this.config.systemPowerOn ? 1 : 0;
+      const duration = target > this.powerLedFactor ? 0.55 : 0.8;
+      const step = dtSec / Math.max(0.05, duration);
+      if (this.powerLedFactor < target) this.powerLedFactor = Math.min(target, this.powerLedFactor + step);
+      else if (this.powerLedFactor > target) this.powerLedFactor = Math.max(target, this.powerLedFactor - step);
+      this.paintPowerLed();
+      if (Math.abs(this.powerLedFactor - target) > 0.001) animating = true;
+    }
+
+    return animating;
   }
 
   private tick = (now: number): void => {
@@ -2881,31 +3184,8 @@ export class StudioEngine {
       animating ||= this.controlsMoving;
     }
 
-    if (this.updateExplodeAndPanelOffsets(dtSec)) {
-      animating = true;
-    }
-
-    if (this.fanAnimator) {
-      const fansLive = this.fanAnimator.update(dtSec, this.config.systemPowerOn, this.config.mountOptions);
-      if (fansLive) animating = true;
-    }
-    if (this.rgbController) {
-      const lightsLive = this.rgbController.update(dtSec, this.rgbDriveState());
-      const { systemPowerOn: powerOn, rgbEnabled, rtLightingEnabled, qualityTier } = this.config;
-      const samples = powerOn && rgbEnabled && rtLightingEnabled
-        ? this.rgbController.getActiveInteriorRgbColors() : [];
-      const fading = this.interiorLighting.sync(samples, { powerOn, rgbEnabled, rtLightingEnabled, qualityTier }, dtSec);
-      if (lightsLive || fading) animating = true;
-    }
-    if (this.powerClick) {
-      const target = this.config.systemPowerOn ? 1 : 0;
-      const duration = target > this.powerLedFactor ? 0.55 : 0.8;
-      const step = dtSec / Math.max(0.05, duration);
-      if (this.powerLedFactor < target) this.powerLedFactor = Math.min(target, this.powerLedFactor + step);
-      else if (this.powerLedFactor > target) this.powerLedFactor = Math.max(target, this.powerLedFactor - step);
-      this.paintPowerLed();
-      if (Math.abs(this.powerLedFactor - target) > 0.001) animating = true;
-    }
+    if (this.animateBuild(dtSec)) animating = true;
+    for (const peer of this.peers) if (peer.animateBuild(dtSec)) animating = true;
 
     const moving = animating || this.viewChanged;
     this.viewChanged = false;
@@ -2933,24 +3213,50 @@ export class StudioEngine {
         this.activeRoom?.updateForCamera(this.camera.position);
         this.airflowCache?.invalidate();
       }
-      // During orbit the next frame cannot reuse the bake. Avoid the MSAA resolve and copy.
-      if (airflowActive && this.airflowParticleSystem) {
-        const hideContacts = this.currentExplode === 0 && (moving || this.needsRender);
-        if (hideContacts) for (const contact of this.dimmContacts) contact.visible = false;
-        try {
-          if (moving) {
-            this.renderer.render(this.scene, this.camera);
-          } else {
-            this.airflowCache ??= new AirflowFrameCache(this.renderer);
-            this.airflowCache.render(
-              this.renderer, this.scene, this.camera, this.airflowParticleSystem, this.mateMarkerRoot
-            );
-          }
-        } finally {
-          if (hideContacts) for (const contact of this.dimmContacts) contact.visible = true;
+      if (this.renderer.shadowMap.needsUpdate) this.fitShadowCamera();
+      // Substitute only during rasterization. Picking, snapshots and layout see authored nodes.
+      const active = [];
+      for (const unit of [this, ...this.peers]) {
+        if (!unit.caseRoot.visible || unit.isolatedUuid || unit.isCurrentlyXray) continue;
+        for (const entry of unit.caseBatches) {
+          const { batch, sources, anchor } = entry;
+          if (!sources.every(m => {
+            for (let n: THREE.Object3D | null = m; n !== unit.caseRoot; n = n.parent) {
+              if (!n?.visible) return false;
+            }
+            return true;
+          })) continue;
+          batch.position.subVectors(anchor.object.position, anchor.basePosition);
+          unit.caseRoot.add(batch);
+          sources.forEach(m => { m.visible = false; });
+          active.push(entry);
         }
-      } else {
-        this.renderer.render(this.scene, this.camera);
+      }
+      try {
+        // During orbit the next frame cannot reuse the bake. Avoid the MSAA resolve and copy.
+        if (airflowActive && this.airflowParticleSystem) {
+          const hideContacts = this.currentExplode === 0 && (moving || this.needsRender);
+          if (hideContacts) for (const contact of this.dimmContacts) contact.visible = false;
+          try {
+            if (moving) {
+              this.renderer.render(this.scene, this.camera);
+            } else {
+              this.airflowCache ??= new AirflowFrameCache(this.renderer);
+              this.airflowCache.render(
+                this.renderer, this.scene, this.camera, this.airflowParticleSystem, this.mateMarkerRoot
+              );
+            }
+          } finally {
+            if (hideContacts) for (const contact of this.dimmContacts) contact.visible = true;
+          }
+        } else {
+          this.renderer.render(this.scene, this.camera);
+        }
+      } finally {
+        for (const { batch, sources } of active) {
+          batch.removeFromParent();
+          sources.forEach(m => { m.visible = true; });
+        }
       }
       this.needsRender = false;
       this.frameCounter++;
@@ -2973,7 +3279,15 @@ export class StudioEngine {
     }
   };
 
+  private disposeContactTextures() {
+    this.contactTex.dispose();
+    this.contactCore.material.map?.dispose();
+    this.contactCore.material.dispose();
+  }
+
   private clearCaseNodes(): void {
+    for (const { batch } of this.caseBatches) batch.geometry.dispose();
+    this.caseBatches = [];
     this.fallbackPowerButton?.removeFromParent();
     if (this.fallbackPowerButton) disposeObject3D(this.fallbackPowerButton, this.sharedEngineTextures);
     this.fallbackPowerButton = null;
@@ -2986,8 +3300,40 @@ export class StudioEngine {
     this.caseMaterials = null;
   }
 
+  private disposeBuild() {
+    this.clearSandboxPreview();
+    this.clearMountedHardware();
+    for (const pooledGroup of this.glbHardwarePool.values()) {
+      disposeObject3D(pooledGroup, this.sharedEngineTextures);
+    }
+    this.glbHardwarePool.clear();
+    this.glbLoadingPromises.clear();
+    this.clearCaseNodes();
+    disposeObject3D(this.cableRoot, this.sharedEngineTextures);
+    disposeObject3D(this.aioTubeRoot, this.sharedEngineTextures);
+    if (this.epdmSleeveTex) {
+      this.sharedEngineTextures.delete(this.epdmSleeveTex);
+      this.epdmSleeveTex.dispose();
+      this.epdmSleeveTex = null;
+    }
+    disposeObject3D(this.airflowRoot, this.sharedEngineTextures);
+    disposeObject3D(this.mateMarkerRoot, this.sharedEngineTextures);
+
+  }
+
   public dispose(): void {
+    if (this.disposed) return;
     this.disposed = true;
+    for (const peer of this.peers.splice(0)) peer.dispose();
+    if (this.owner) {
+      this.caseRoot.removeFromParent();
+      this.contactShadowMesh.removeFromParent();
+      this.disposeContactTextures();
+      this.contactShadowMesh.geometry.dispose();
+      (this.contactShadowMesh.material as THREE.Material).dispose();
+      this.disposeBuild();
+      return;
+    }
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
@@ -3009,24 +3355,7 @@ export class StudioEngine {
     this.pathtracerModule?.disposeCachedPathTracer(this.renderer);
     this.pathtracerModule = null;
     this.controls.dispose();
-    this.clearSandboxPreview();
-    this.clearMountedHardware();
-    for (const pooledGroup of this.glbHardwarePool.values()) {
-      disposeObject3D(pooledGroup, this.sharedEngineTextures);
-    }
-    this.glbHardwarePool.clear();
-    this.glbLoadingPromises.clear();
-    this.clearCaseNodes();
-    disposeObject3D(this.cableRoot, this.sharedEngineTextures);
-    disposeObject3D(this.aioTubeRoot, this.sharedEngineTextures);
-    if (this.epdmSleeveTex) {
-      this.sharedEngineTextures.delete(this.epdmSleeveTex);
-      this.epdmSleeveTex.dispose();
-      this.epdmSleeveTex = null;
-    }
-    disposeObject3D(this.airflowRoot, this.sharedEngineTextures);
-    disposeObject3D(this.mateMarkerRoot, this.sharedEngineTextures);
-
+    this.disposeBuild();
     for (const rt of this.envCache.values()) rt.dispose();
     this.envCache.clear();
     this.pmremGenerator.dispose();
@@ -3048,7 +3377,7 @@ export class StudioEngine {
     this.backdropDome.geometry.dispose();
     this.backdropMat.dispose();
 
-    this.contactTex.dispose();
+    this.disposeContactTextures();
     this.contactShadowMesh.geometry.dispose();
     (this.contactShadowMesh.material as THREE.Material).dispose();
     this.keyLight.shadow.dispose();

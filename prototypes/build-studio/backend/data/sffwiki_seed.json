@@ -81,6 +81,9 @@
       "supportedPsuInterfaces": [
         "psu.flex_atx.v1",
         "psu.sfx.v1"
+      ],
+      "supportedMotherboards": [
+        "Mini-ITX"
       ]
     },
     {
@@ -244,6 +247,9 @@
       "supportedPsuInterfaces": [
         "psu.flex_atx.v1",
         "psu.sfx.v1"
+      ],
+      "supportedMotherboards": [
+        "Mini-ITX"
       ]
     },
     {
@@ -296,7 +302,8 @@
       "wikiTitle": "NCASE M2 Round",
       "wikiAliases": [
         "M2 Round",
-        "NCASE M2-Round"
+        "NCASE M2-Round",
+        "NCASE M2"
       ],
       "finishes": [
         {
@@ -328,6 +335,10 @@
       "supportedPsuInterfaces": [
         "psu.atx.v1",
         "psu.sfx.v1"
+      ],
+      "supportedMotherboards": [
+        "Mini-ITX",
+        "Micro-ATX"
       ]
     },
     {
@@ -405,6 +416,1178 @@
       "mountInterface": "case.chassis.v1",
       "supportedPsuInterfaces": [
         "psu.sfx.v1"
+      ],
+      "supportedMotherboards": [
+        "Mini-ITX"
+      ]
+    },
+    {
+      "id": "fractal-design-terra",
+      "name": "Fractal Design Terra",
+      "brand": "Fractal Design",
+      "subtitle": "Walnut sandwich · 10.4L",
+      "wikiTitle": "Fractal Design Terra",
+      "wikiAliases": [
+        "Terra",
+        "Fractal Design Terra (실버)",
+        "Fractal Terra"
+      ],
+      "glbUrl": "/models/Terra.glb",
+      "layout": "sandwich",
+      "dimensionsMm": [
+        153,
+        343,
+        218
+      ],
+      "volumeL": 10.4,
+      "volumeBasis": "Danawa product sheet",
+      "maxGpuLengthMm": 322,
+      "maxGpuSlots": 3,
+      "maxGpuThicknessMm": 72,
+      "maxCoolerHeightMm": 77,
+      "fanSupport": {
+        "bottom": [
+          120
+        ]
+      },
+      "radSupportMm": [
+        120
+      ],
+      "maxRadiatorStackMm": null,
+      "conditions": "GPU <131 mm high: 72/43 mm thick at 48/77 mm CPU clearance. 131–145 mm: 62/33 mm. Side 120 radiator requires 200 mm GPU and no SSD. PSU ≤130 mm.",
+      "supportedMotherboards": [
+        "Mini-ITX"
+      ],
+      "supportedPsuFormFactors": [
+        "SFX",
+        "SFX-L"
+      ],
+      "supportedPsuInterfaces": [
+        "psu.sfx.v1"
+      ],
+      "mountInterface": "case.chassis.v1",
+      "supportedCategories": [
+        "mobo",
+        "ram",
+        "gpu",
+        "psu",
+        "cooler"
+      ],
+      "defaultFinish": "silver",
+      "finishes": [
+        {
+          "id": "silver",
+          "label": "Silver",
+          "swatchHex": "#c9caca",
+          "albedoHex": "#c9caca",
+          "secondaryHex": "#bcbec0",
+          "railHex": "#37393c",
+          "metalness": 0.78,
+          "roughness": 0.33,
+          "isTwoTone": false
+        }
+      ],
+      "fixedParts": [
+        {
+          "role": "chassis",
+          "label": "Internal chassis",
+          "hex": "#393b40",
+          "materialMatch": [
+            "SFF_Case_Fixed_Chassis"
+          ]
+        },
+        {
+          "role": "rubber",
+          "label": "Feet and seals",
+          "hex": "#131417",
+          "materialMatch": [
+            "SFF_Case_Fixed_Rubber"
+          ]
+        },
+        {
+          "role": "walnut",
+          "label": "Solid walnut",
+          "hex": "#bb8457",
+          "materialMatch": [
+            "SFF_Case_Fixed_Walnut"
+          ]
+        }
+      ],
+      "defaultLed": null,
+      "defaultSelection": {
+        "mobo": "rog-b850i",
+        "ram": "trident-z5-rgb",
+        "gpu": "rtx-5090-fe",
+        "psu": "sf1000",
+        "cooler": "axp90-x47-cu",
+        "fan_top": null,
+        "fan_rear": null
+      },
+      "isGeneric": false,
+      "specs": {
+        "dimensionsMm": [
+          153,
+          343,
+          218
+        ],
+        "maxGpuLengthMm": 322,
+        "maxGpuSlots": 3,
+        "maxGpuThicknessMm": 72,
+        "maxCoolerHeightMm": 77,
+        "maxRadiatorStackMm": null,
+        "maxGpuHeightMm": 145,
+        "combinedCoolerGpuMm": 120,
+        "tallGpuThresholdMm": 131,
+        "tallGpuPenaltyMm": 10
+      }
+    },
+    {
+      "id": "fractal-design-ridge",
+      "name": "Fractal Design Ridge",
+      "brand": "Fractal Design",
+      "subtitle": "Upright console · 16.267L",
+      "wikiTitle": "Fractal Design Ridge",
+      "wikiAliases": [
+        "Ridge",
+        "Fractal Design Ridge (블랙)"
+      ],
+      "glbUrl": "/models/Ridge.glb",
+      "layout": "sandwich",
+      "dimensionsMm": [
+        110,
+        374,
+        395.4
+      ],
+      "volumeL": 16.267,
+      "volumeBasis": "W × D × H / 1000000 (external envelope, rounded to 0.001 L)",
+      "maxGpuLengthMm": 335,
+      "maxGpuSlots": 3,
+      "maxGpuThicknessMm": 82,
+      "maxCoolerHeightMm": 70,
+      "fanSupport": {
+        "top": [
+          80,
+          80,
+          80
+        ],
+        "side": [
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ]
+        ]
+      },
+      "radSupportMm": [
+        120,
+        280
+      ],
+      "maxRadiatorStackMm": null,
+      "conditions": "Vertical with stand. GPU 325 mm with SSD, thickness 57 mm with side fans, height 125/137 mm with/without top fan. Side 120 radiator with ≤175 mm GPU, 280 without GPU. PSU ≤130 mm.",
+      "supportedMotherboards": [
+        "Mini-ITX"
+      ],
+      "supportedPsuFormFactors": [
+        "SFX",
+        "SFX-L"
+      ],
+      "supportedPsuInterfaces": [
+        "psu.sfx.v1"
+      ],
+      "mountInterface": "case.chassis.v1",
+      "supportedCategories": [
+        "mobo",
+        "ram",
+        "gpu",
+        "psu",
+        "cooler",
+        "fan_top"
+      ],
+      "defaultFinish": "obsidian",
+      "finishes": [
+        {
+          "id": "obsidian",
+          "label": "Black",
+          "swatchHex": "#303136",
+          "albedoHex": "#303136",
+          "secondaryHex": "#252629",
+          "railHex": "#37393c",
+          "metalness": 0.78,
+          "roughness": 0.33,
+          "isTwoTone": false
+        }
+      ],
+      "fixedParts": [
+        {
+          "role": "chassis",
+          "label": "Internal chassis",
+          "hex": "#393b40",
+          "materialMatch": [
+            "SFF_Case_Fixed_Chassis"
+          ]
+        },
+        {
+          "role": "rubber",
+          "label": "Feet and seals",
+          "hex": "#131417",
+          "materialMatch": [
+            "SFF_Case_Fixed_Rubber"
+          ]
+        },
+        {
+          "role": "fabric",
+          "label": "Woven fabric",
+          "hex": "#48494d",
+          "materialMatch": [
+            "SFF_Case_Fixed_Fabric"
+          ]
+        }
+      ],
+      "defaultLed": null,
+      "defaultSelection": {
+        "mobo": "rog-b850i",
+        "ram": "trident-z5-rgb",
+        "gpu": "msi-rtx-5080-inspire-3x-oc",
+        "psu": "sf1000",
+        "cooler": "axp90-x47-cu",
+        "fan_top": null,
+        "fan_rear": null
+      },
+      "isGeneric": false,
+      "specs": {
+        "dimensionsMm": [
+          110,
+          374,
+          395.4
+        ],
+        "maxGpuLengthMm": 335,
+        "maxGpuSlots": 3,
+        "maxGpuThicknessMm": 82,
+        "maxCoolerHeightMm": 70,
+        "maxRadiatorStackMm": null,
+        "maxGpuHeightMm": 137,
+        "maxGpuHeightWithTopFanMm": 125
+      }
+    },
+    {
+      "id": "jonsplus-z20",
+      "name": "JONSPLUS Z20",
+      "brand": "JONSPLUS",
+      "subtitle": "Handle · tempered glass · mATX · 25.338L",
+      "wikiTitle": "JONSPLUS Z20",
+      "wikiAliases": [
+        "Z20",
+        "JONSPLUS Z20 (블랙)"
+      ],
+      "glbUrl": "/models/Z20.glb",
+      "layout": "direct",
+      "dimensionsMm": [
+        198,
+        382,
+        335
+      ],
+      "volumeL": 25.338,
+      "volumeBasis": "W × D × H / 1000000 (external envelope, rounded to 0.001 L)",
+      "maxGpuLengthMm": 363,
+      "maxGpuSlots": 4,
+      "maxGpuThicknessMm": 89,
+      "maxCoolerHeightMm": 164,
+      "fanSupport": {
+        "top": [
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ]
+        ],
+        "bottom": [
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ]
+        ],
+        "rear": [
+          [
+            91,
+            120
+          ]
+        ]
+      },
+      "radSupportMm": [
+        120,
+        240
+      ],
+      "maxRadiatorStackMm": 60,
+      "conditions": "Height includes handle. CPU Intel 164 / AMD 163 mm. 89 mm includes optional bottom fans. ATX ≤180 mm, GPU length depends on PSU position and top stack. Top 240 stack ≤60 mm.",
+      "supportedMotherboards": [
+        "Mini-ITX",
+        "Micro-ATX"
+      ],
+      "supportedPsuFormFactors": [
+        "SFX",
+        "SFX-L",
+        "ATX"
+      ],
+      "supportedPsuInterfaces": [
+        "psu.sfx.v1",
+        "psu.atx.v1"
+      ],
+      "mountInterface": "case.chassis.v1",
+      "supportedCategories": [
+        "mobo",
+        "ram",
+        "gpu",
+        "psu",
+        "cooler",
+        "fan_top",
+        "fan_rear"
+      ],
+      "defaultFinish": "obsidian",
+      "finishes": [
+        {
+          "id": "obsidian",
+          "label": "Black",
+          "swatchHex": "#303136",
+          "albedoHex": "#303136",
+          "secondaryHex": "#252629",
+          "railHex": "#37393c",
+          "metalness": 0.78,
+          "roughness": 0.33,
+          "isTwoTone": false
+        }
+      ],
+      "fixedParts": [
+        {
+          "role": "chassis",
+          "label": "Internal chassis",
+          "hex": "#393b40",
+          "materialMatch": [
+            "SFF_Case_Fixed_Chassis"
+          ]
+        },
+        {
+          "role": "rubber",
+          "label": "Feet and seals",
+          "hex": "#131417",
+          "materialMatch": [
+            "SFF_Case_Fixed_Rubber"
+          ]
+        },
+        {
+          "role": "front_mesh",
+          "label": "Front steel mesh",
+          "hex": "#38393d",
+          "materialMatch": [
+            "SFF_Case_Fixed_FrontPattern"
+          ]
+        }
+      ],
+      "defaultLed": null,
+      "defaultSelection": {
+        "mobo": "rog-b850i",
+        "ram": "trident-z5-rgb",
+        "gpu": "rtx-5090-fe",
+        "psu": "sf1000",
+        "cooler": "pa120-mini",
+        "fan_top": null,
+        "fan_rear": null
+      },
+      "isGeneric": false,
+      "specs": {
+        "dimensionsMm": [
+          198,
+          382,
+          335
+        ],
+        "maxGpuLengthMm": 363,
+        "maxGpuSlots": 4,
+        "maxGpuThicknessMm": 89,
+        "maxCoolerHeightMm": 164,
+        "maxRadiatorStackMm": 60,
+        "maxAtxPsuLengthMm": 180
+      }
+    },
+    {
+      "id": "fractal-design-mood",
+      "name": "Fractal Design Mood",
+      "brand": "Fractal Design",
+      "subtitle": "Fabric vertical sandwich · 20.36L",
+      "wikiTitle": "Fractal Design Mood",
+      "wikiAliases": [
+        "Mood",
+        "Fractal Design Mood (블랙)"
+      ],
+      "glbUrl": "/models/Mood.glb",
+      "layout": "sandwich",
+      "dimensionsMm": [
+        212,
+        212,
+        453
+      ],
+      "volumeL": 20.36,
+      "volumeBasis": "W × D × H / 1000000 (external envelope, rounded to 0.001 L)",
+      "maxGpuLengthMm": 325,
+      "maxGpuSlots": 2.75,
+      "maxGpuThicknessMm": 56,
+      "maxCoolerHeightMm": 114,
+      "fanSupport": {
+        "top": [
+          180
+        ],
+        "front": [
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ]
+        ]
+      },
+      "radSupportMm": [
+        280
+      ],
+      "maxRadiatorStackMm": null,
+      "conditions": "Front radiator up to 280 mm. Two bracket openings. GPU height 145 mm, 158 with cables. PSU ≤130 mm.",
+      "supportedMotherboards": [
+        "Mini-ITX"
+      ],
+      "supportedPsuFormFactors": [
+        "SFX",
+        "SFX-L"
+      ],
+      "supportedPsuInterfaces": [
+        "psu.sfx.v1"
+      ],
+      "mountInterface": "case.chassis.v1",
+      "supportedCategories": [
+        "mobo",
+        "ram",
+        "gpu",
+        "psu",
+        "cooler",
+        "fan_top"
+      ],
+      "defaultFinish": "obsidian",
+      "finishes": [
+        {
+          "id": "obsidian",
+          "label": "Black",
+          "swatchHex": "#303136",
+          "albedoHex": "#303136",
+          "secondaryHex": "#252629",
+          "railHex": "#37393c",
+          "metalness": 0.78,
+          "roughness": 0.33,
+          "isTwoTone": false
+        }
+      ],
+      "fixedParts": [
+        {
+          "role": "chassis",
+          "label": "Internal chassis",
+          "hex": "#393b40",
+          "materialMatch": [
+            "SFF_Case_Fixed_Chassis"
+          ]
+        },
+        {
+          "role": "rubber",
+          "label": "Feet and seals",
+          "hex": "#131417",
+          "materialMatch": [
+            "SFF_Case_Fixed_Rubber"
+          ]
+        },
+        {
+          "role": "fabric",
+          "label": "Woven fabric",
+          "hex": "#48494d",
+          "materialMatch": [
+            "SFF_Case_Fixed_Fabric"
+          ]
+        }
+      ],
+      "defaultLed": null,
+      "defaultSelection": {
+        "mobo": "rog-b850i",
+        "ram": "trident-z5-rgb",
+        "gpu": "rtx-5090-fe",
+        "psu": "sf1000",
+        "cooler": "axp90-x47-cu",
+        "fan_top": null,
+        "fan_rear": null
+      },
+      "isGeneric": false,
+      "specs": {
+        "dimensionsMm": [
+          212,
+          212,
+          453
+        ],
+        "maxGpuLengthMm": 325,
+        "maxGpuSlots": 2.75,
+        "maxGpuThicknessMm": 56,
+        "maxCoolerHeightMm": 114,
+        "maxRadiatorStackMm": null,
+        "maxGpuHeightMm": 145
+      }
+    },
+    {
+      "id": "deepcool-ch170",
+      "name": "DEEPCOOL CH170 DIGITAL",
+      "brand": "DEEPCOOL",
+      "subtitle": "Vertical direct · digital base · 19L",
+      "wikiTitle": "DEEPCOOL CH170 DIGITAL",
+      "wikiAliases": [
+        "CH170 DIGITAL",
+        "DEEPCOOL CH170 DIGITAL (블랙)"
+      ],
+      "glbUrl": "/models/CH170-DIGITAL.glb",
+      "layout": "direct",
+      "dimensionsMm": [
+        200,
+        250,
+        380
+      ],
+      "volumeL": 19,
+      "volumeBasis": "W × D × H / 1000000 (external envelope, rounded to 0.001 L)",
+      "maxGpuLengthMm": 305,
+      "maxGpuSlots": 3,
+      "maxGpuThicknessMm": 65,
+      "maxCoolerHeightMm": 172,
+      "fanSupport": {
+        "top": [
+          120
+        ],
+        "rear": [
+          120,
+          120
+        ],
+        "bottom": [
+          120
+        ],
+        "side": [
+          120,
+          120
+        ]
+      },
+      "radSupportMm": [
+        240
+      ],
+      "maxRadiatorStackMm": null,
+      "conditions": "Side 240 radiator. GPU height 138 mm. ATX ≤140 mm reduces GPU length to 230 mm.",
+      "supportedMotherboards": [
+        "Mini-ITX"
+      ],
+      "supportedPsuFormFactors": [
+        "SFX",
+        "SFX-L",
+        "ATX"
+      ],
+      "supportedPsuInterfaces": [
+        "psu.sfx.v1",
+        "psu.atx.v1"
+      ],
+      "mountInterface": "case.chassis.v1",
+      "supportedCategories": [
+        "mobo",
+        "ram",
+        "gpu",
+        "psu",
+        "cooler",
+        "fan_top",
+        "fan_rear"
+      ],
+      "defaultFinish": "obsidian",
+      "finishes": [
+        {
+          "id": "obsidian",
+          "label": "Black",
+          "swatchHex": "#303136",
+          "albedoHex": "#303136",
+          "secondaryHex": "#252629",
+          "railHex": "#37393c",
+          "metalness": 0.78,
+          "roughness": 0.33,
+          "isTwoTone": false
+        }
+      ],
+      "fixedParts": [
+        {
+          "role": "chassis",
+          "label": "Internal chassis",
+          "hex": "#393b40",
+          "materialMatch": [
+            "SFF_Case_Fixed_Chassis"
+          ]
+        },
+        {
+          "role": "rubber",
+          "label": "Feet and seals",
+          "hex": "#131417",
+          "materialMatch": [
+            "SFF_Case_Fixed_Rubber"
+          ]
+        }
+      ],
+      "defaultLed": null,
+      "defaultSelection": {
+        "mobo": "rog-b850i",
+        "ram": "trident-z5-rgb",
+        "gpu": "msi-rtx-5080-inspire-3x-oc",
+        "psu": "sf1000",
+        "cooler": "pa120-mini",
+        "fan_top": null,
+        "fan_rear": null
+      },
+      "isGeneric": false,
+      "specs": {
+        "dimensionsMm": [
+          200,
+          250,
+          380
+        ],
+        "maxGpuLengthMm": 305,
+        "maxGpuSlots": 3,
+        "maxGpuThicknessMm": 65,
+        "maxCoolerHeightMm": 172,
+        "maxRadiatorStackMm": null,
+        "maxGpuHeightMm": 138,
+        "maxAtxPsuLengthMm": 140,
+        "maxGpuLengthWithAtxMm": 230
+      }
+    },
+    {
+      "id": "fractal-design-meshify-2",
+      "name": "Fractal Design Meshify 2",
+      "brand": "Fractal Design",
+      "wikiTitle": "Fractal Design Meshify 2",
+      "wikiAliases": [
+        "Fractal Design Meshify 2 Dark 강화유리 (블랙)"
+      ],
+      "subtitle": "ATX · Faceted mesh · 61.658L",
+      "glbUrl": "/models/Meshify-2.glb",
+      "layout": "direct",
+      "volumeL": 61.658,
+      "dimensionsMm": [
+        240,
+        542,
+        474
+      ],
+      "maxGpuLengthMm": 450,
+      "maxAtxPsuLengthMm": 250,
+      "maxCoolerHeightMm": 185,
+      "maxGpuSlots": 7,
+      "maxGpuThicknessMm": 140,
+      "maxRadiatorStackMm": 52,
+      "specs": {
+        "dimensionsMm": [
+          240,
+          542,
+          474
+        ],
+        "maxGpuLengthMm": 450,
+        "maxAtxPsuLengthMm": 250,
+        "maxCoolerHeightMm": 185,
+        "maxGpuSlots": 7,
+        "maxGpuThicknessMm": 140,
+        "maxRadiatorStackMm": 52
+      },
+      "fanSupport": {
+        "top": [
+          120,
+          120
+        ],
+        "rear": [
+          120
+        ]
+      },
+      "radSupportMm": [
+        240
+      ],
+      "conditions": "Open layout. SFX/SFX-L via adapter. Studio models the top 240 mm bay.",
+      "supportedMotherboards": [
+        "Mini-ITX",
+        "Micro-ATX",
+        "ATX"
+      ],
+      "supportedPsuFormFactors": [
+        "ATX",
+        "SFX",
+        "SFX-L"
+      ],
+      "supportedPsuInterfaces": [
+        "psu.atx.v1",
+        "psu.sfx.v1"
+      ],
+      "mountInterface": "case.chassis.v1",
+      "supportedCategories": [
+        "mobo",
+        "ram",
+        "gpu",
+        "psu",
+        "cooler",
+        "fan_top",
+        "fan_rear"
+      ],
+      "defaultSelection": {
+        "mobo": "atx-x870e",
+        "ram": "trident-z5-rgb",
+        "gpu": "rtx-5090-fe",
+        "psu": "seasonic-focus-gx-1000",
+        "cooler": "nh-u12a-chromax-black",
+        "fan_top": "nf-a12x25-brown",
+        "fan_rear": null
+      },
+      "defaultFinish": "obsidian",
+      "fixedParts": [
+        {
+          "role": "chassis",
+          "label": "Internal chassis",
+          "hex": "#393b40",
+          "materialMatch": [
+            "SFF_Case_Fixed_Chassis"
+          ]
+        },
+        {
+          "role": "rubber",
+          "label": "Feet and seals",
+          "hex": "#131417",
+          "materialMatch": [
+            "SFF_Case_Fixed_Rubber"
+          ]
+        },
+        {
+          "role": "trim",
+          "label": "Metal trim",
+          "hex": "#a2a5aa",
+          "materialMatch": [
+            "SFF_Case_Fixed_Trim"
+          ]
+        }
+      ],
+      "isGeneric": false,
+      "finishes": [
+        {
+          "id": "obsidian",
+          "label": "Black",
+          "swatchHex": "#303136",
+          "albedoHex": "#303136",
+          "secondaryHex": "#212225",
+          "railHex": "#212225",
+          "metalness": 0.66,
+          "roughness": 0.38,
+          "isTwoTone": false
+        }
+      ]
+    },
+    {
+      "id": "fractal-design-define-7",
+      "name": "Fractal Design Define 7",
+      "brand": "Fractal Design",
+      "wikiTitle": "Fractal Design Define 7",
+      "wikiAliases": [
+        "Fractal Design Define 7 Dark 강화유리 (블랙)"
+      ],
+      "subtitle": "ATX · Brushed aluminium · 62.358L",
+      "glbUrl": "/models/Define-7.glb",
+      "layout": "direct",
+      "volumeL": 62.358,
+      "dimensionsMm": [
+        240,
+        547,
+        475
+      ],
+      "maxGpuLengthMm": 470,
+      "maxAtxPsuLengthMm": 250,
+      "maxCoolerHeightMm": 185,
+      "maxGpuSlots": 7,
+      "maxGpuThicknessMm": 140,
+      "maxRadiatorStackMm": 52,
+      "specs": {
+        "dimensionsMm": [
+          240,
+          547,
+          475
+        ],
+        "maxGpuLengthMm": 470,
+        "maxAtxPsuLengthMm": 250,
+        "maxCoolerHeightMm": 185,
+        "maxGpuSlots": 7,
+        "maxGpuThicknessMm": 140,
+        "maxRadiatorStackMm": 52
+      },
+      "fanSupport": {
+        "top": [
+          120,
+          120
+        ],
+        "rear": [
+          120
+        ]
+      },
+      "radSupportMm": [
+        240
+      ],
+      "conditions": "Open layout. SFX/SFX-L via adapter. Studio models the top 240 mm bay.",
+      "supportedMotherboards": [
+        "Mini-ITX",
+        "Micro-ATX",
+        "ATX"
+      ],
+      "supportedPsuFormFactors": [
+        "ATX",
+        "SFX",
+        "SFX-L"
+      ],
+      "supportedPsuInterfaces": [
+        "psu.atx.v1",
+        "psu.sfx.v1"
+      ],
+      "mountInterface": "case.chassis.v1",
+      "supportedCategories": [
+        "mobo",
+        "ram",
+        "gpu",
+        "psu",
+        "cooler",
+        "fan_top",
+        "fan_rear"
+      ],
+      "defaultSelection": {
+        "mobo": "atx-x870e",
+        "ram": "trident-z5-rgb",
+        "gpu": "rtx-5090-fe",
+        "psu": "seasonic-focus-gx-1000",
+        "cooler": "nh-u12a-chromax-black",
+        "fan_top": "nf-a12x25-brown",
+        "fan_rear": null
+      },
+      "defaultFinish": "obsidian",
+      "fixedParts": [
+        {
+          "role": "chassis",
+          "label": "Internal chassis",
+          "hex": "#393b40",
+          "materialMatch": [
+            "SFF_Case_Fixed_Chassis"
+          ]
+        },
+        {
+          "role": "rubber",
+          "label": "Feet and seals",
+          "hex": "#131417",
+          "materialMatch": [
+            "SFF_Case_Fixed_Rubber"
+          ]
+        },
+        {
+          "role": "door",
+          "label": "Brushed aluminium",
+          "hex": "#48494c",
+          "materialMatch": [
+            "SFF_Case_Fixed_Door"
+          ]
+        },
+        {
+          "role": "trim",
+          "label": "Metal trim",
+          "hex": "#a2a5aa",
+          "materialMatch": [
+            "SFF_Case_Fixed_Trim"
+          ]
+        }
+      ],
+      "isGeneric": false,
+      "finishes": [
+        {
+          "id": "obsidian",
+          "label": "Black",
+          "swatchHex": "#303136",
+          "albedoHex": "#303136",
+          "secondaryHex": "#212225",
+          "railHex": "#212225",
+          "metalness": 0.66,
+          "roughness": 0.38,
+          "isTwoTone": false
+        }
+      ]
+    },
+    {
+      "id": "fractal-design-north",
+      "name": "Fractal Design North",
+      "brand": "Fractal Design",
+      "wikiTitle": "Fractal Design North",
+      "wikiAliases": [
+        "Fractal Design North TG Dark Tint (차콜 블랙)",
+        "Fractal North"
+      ],
+      "subtitle": "ATX · Walnut · 45.073L",
+      "glbUrl": "/models/North.glb",
+      "layout": "direct",
+      "volumeL": 45.073,
+      "dimensionsMm": [
+        215,
+        447,
+        469
+      ],
+      "maxGpuLengthMm": 355,
+      "maxAtxPsuLengthMm": 255,
+      "maxCoolerHeightMm": 170,
+      "maxGpuSlots": 7,
+      "maxGpuThicknessMm": 140,
+      "maxRadiatorStackMm": 52,
+      "specs": {
+        "dimensionsMm": [
+          215,
+          447,
+          469
+        ],
+        "maxGpuLengthMm": 355,
+        "maxAtxPsuLengthMm": 255,
+        "maxCoolerHeightMm": 170,
+        "maxGpuSlots": 7,
+        "maxGpuThicknessMm": 140,
+        "maxRadiatorStackMm": 52
+      },
+      "fanSupport": {
+        "top": [
+          120,
+          120
+        ],
+        "rear": [
+          120
+        ]
+      },
+      "radSupportMm": [
+        240
+      ],
+      "conditions": "Open layout. SFX/SFX-L via adapter. Studio models the top 240 mm bay.",
+      "supportedMotherboards": [
+        "Mini-ITX",
+        "Micro-ATX",
+        "ATX"
+      ],
+      "supportedPsuFormFactors": [
+        "ATX",
+        "SFX",
+        "SFX-L"
+      ],
+      "supportedPsuInterfaces": [
+        "psu.atx.v1",
+        "psu.sfx.v1"
+      ],
+      "mountInterface": "case.chassis.v1",
+      "supportedCategories": [
+        "mobo",
+        "ram",
+        "gpu",
+        "psu",
+        "cooler",
+        "fan_top",
+        "fan_rear"
+      ],
+      "defaultSelection": {
+        "mobo": "atx-x870e",
+        "ram": "trident-z5-rgb",
+        "gpu": "rtx-5090-fe",
+        "psu": "seasonic-focus-gx-1000",
+        "cooler": "nh-u12a-chromax-black",
+        "fan_top": "nf-a12x25-brown",
+        "fan_rear": null
+      },
+      "defaultFinish": "obsidian",
+      "fixedParts": [
+        {
+          "role": "chassis",
+          "label": "Internal chassis",
+          "hex": "#393b40",
+          "materialMatch": [
+            "SFF_Case_Fixed_Chassis"
+          ]
+        },
+        {
+          "role": "rubber",
+          "label": "Feet and seals",
+          "hex": "#131417",
+          "materialMatch": [
+            "SFF_Case_Fixed_Rubber"
+          ]
+        },
+        {
+          "role": "timber",
+          "label": "Walnut",
+          "hex": "#a06341",
+          "materialMatch": [
+            "SFF_Case_Fixed_Timber"
+          ]
+        },
+        {
+          "role": "trim",
+          "label": "Metal trim",
+          "hex": "#bd935a",
+          "materialMatch": [
+            "SFF_Case_Fixed_Trim"
+          ]
+        }
+      ],
+      "isGeneric": false,
+      "finishes": [
+        {
+          "id": "obsidian",
+          "label": "Charcoal Black",
+          "swatchHex": "#303136",
+          "albedoHex": "#303136",
+          "secondaryHex": "#212225",
+          "railHex": "#212225",
+          "metalness": 0.66,
+          "roughness": 0.38,
+          "isTwoTone": false
+        }
+      ]
+    },
+    {
+      "id": "fractal-design-north-xl",
+      "name": "Fractal Design North XL",
+      "brand": "Fractal Design",
+      "wikiTitle": "Fractal Design North XL",
+      "wikiAliases": [
+        "Fractal Design North XL Clear 강화유리 (초크 화이트)"
+      ],
+      "subtitle": "ATX · Oak · 61.446L",
+      "glbUrl": "/models/North-XL.glb",
+      "layout": "direct",
+      "volumeL": 61.446,
+      "dimensionsMm": [
+        240,
+        503,
+        509
+      ],
+      "maxGpuLengthMm": 413,
+      "maxAtxPsuLengthMm": 290,
+      "maxCoolerHeightMm": 185,
+      "maxGpuSlots": 7,
+      "maxGpuThicknessMm": 140,
+      "maxRadiatorStackMm": 52,
+      "specs": {
+        "dimensionsMm": [
+          240,
+          503,
+          509
+        ],
+        "maxGpuLengthMm": 413,
+        "maxAtxPsuLengthMm": 290,
+        "maxCoolerHeightMm": 185,
+        "maxGpuSlots": 7,
+        "maxGpuThicknessMm": 140,
+        "maxRadiatorStackMm": 52
+      },
+      "fanSupport": {
+        "top": [
+          120,
+          120
+        ],
+        "rear": [
+          120
+        ]
+      },
+      "radSupportMm": [
+        240
+      ],
+      "conditions": "Open layout. SFX/SFX-L via adapter. Studio models the top 240 mm bay.",
+      "supportedMotherboards": [
+        "Mini-ITX",
+        "Micro-ATX",
+        "ATX"
+      ],
+      "supportedPsuFormFactors": [
+        "ATX",
+        "SFX",
+        "SFX-L"
+      ],
+      "supportedPsuInterfaces": [
+        "psu.atx.v1",
+        "psu.sfx.v1"
+      ],
+      "mountInterface": "case.chassis.v1",
+      "supportedCategories": [
+        "mobo",
+        "ram",
+        "gpu",
+        "psu",
+        "cooler",
+        "fan_top",
+        "fan_rear"
+      ],
+      "defaultSelection": {
+        "mobo": "atx-x870e",
+        "ram": "trident-z5-rgb",
+        "gpu": "rtx-5090-fe",
+        "psu": "seasonic-focus-gx-1000",
+        "cooler": "nh-u12a-chromax-black",
+        "fan_top": "nf-a12x25-brown",
+        "fan_rear": null
+      },
+      "defaultFinish": "snow",
+      "fixedParts": [
+        {
+          "role": "chassis",
+          "label": "Internal chassis",
+          "hex": "#d5d6d8",
+          "materialMatch": [
+            "SFF_Case_Fixed_Chassis"
+          ]
+        },
+        {
+          "role": "rubber",
+          "label": "Feet and seals",
+          "hex": "#131417",
+          "materialMatch": [
+            "SFF_Case_Fixed_Rubber"
+          ]
+        },
+        {
+          "role": "timber",
+          "label": "Oak",
+          "hex": "#e1c08e",
+          "materialMatch": [
+            "SFF_Case_Fixed_Timber"
+          ]
+        },
+        {
+          "role": "trim",
+          "label": "Metal trim",
+          "hex": "#a2a5aa",
+          "materialMatch": [
+            "SFF_Case_Fixed_Trim"
+          ]
+        }
+      ],
+      "isGeneric": false,
+      "finishes": [
+        {
+          "id": "snow",
+          "label": "Chalk White",
+          "swatchHex": "#e7e6e1",
+          "albedoHex": "#e7e6e1",
+          "secondaryHex": "#babbb9",
+          "railHex": "#babbb9",
+          "metalness": 0.66,
+          "roughness": 0.38,
+          "isTwoTone": false
+        }
       ]
     }
   ],
@@ -434,54 +1617,6 @@
         "hex": "#38bdf8",
         "mode": "argb"
       },
-      "mountInterface": "mobo.atx_family.v1"
-    },
-    {
-      "id": "asrock-b850i",
-      "category": "mobo",
-      "brand": "ASRock",
-      "name": "B850I Lightning WiFi (간이)",
-      "subtitle": "Mini-ITX · AM5 · 파라미터 간이 모델",
-      "modelTier": "parametric",
-      "socketId": "socket_mobo_itx",
-      "specs": {
-        "widthMm": 170,
-        "heightMm": 170,
-        "formFactor": "Mini-ITX"
-      },
-      "accentColor": "#a855f7",
-      "mountInterface": "mobo.atx_family.v1"
-    },
-    {
-      "id": "msi-b650i-edge",
-      "category": "mobo",
-      "brand": "MSI",
-      "name": "MPG B650I Edge WiFi (간이)",
-      "subtitle": "Mini-ITX · AM5 · 파라미터 간이 모델",
-      "modelTier": "parametric",
-      "socketId": "socket_mobo_itx",
-      "specs": {
-        "widthMm": 170,
-        "heightMm": 170,
-        "formFactor": "Mini-ITX"
-      },
-      "accentColor": "#ef4444",
-      "mountInterface": "mobo.atx_family.v1"
-    },
-    {
-      "id": "gigabyte-b850i-aorus",
-      "category": "mobo",
-      "brand": "GIGABYTE",
-      "name": "B850I AORUS Pro (간이)",
-      "subtitle": "Mini-ITX · AM5 · 파라미터 간이 모델",
-      "modelTier": "parametric",
-      "socketId": "socket_mobo_itx",
-      "specs": {
-        "widthMm": 170,
-        "heightMm": 170,
-        "formFactor": "Mini-ITX"
-      },
-      "accentColor": "#f97316",
       "mountInterface": "mobo.atx_family.v1"
     },
     {
@@ -544,7 +1679,8 @@
       "wikiTitle": "TeamGroup T-CREATE EXPERT DDR5",
       "wikiAliases": [
         "T-CREATE EXPERT DDR5 Black",
-        "T-CREATE EXPERT"
+        "T-CREATE EXPERT",
+        "TeamGroup T-CREATE EXPERT DDR5 Black"
       ],
       "mountInterface": "dimm.ddr5.v1"
     },
@@ -562,40 +1698,11 @@
       },
       "accentColor": "#e2e8f0",
       "glbUrl": "/models/TCreate-White.glb",
-      "wikiTitle": "TeamGroup T-CREATE EXPERT DDR5 White",
+      "wikiTitle": "TeamGroup T-CREATE EXPERT DDR5",
       "wikiAliases": [
-        "T-CREATE EXPERT DDR5 White"
+        "T-CREATE EXPERT DDR5 White",
+        "TeamGroup T-CREATE EXPERT DDR5 White"
       ],
-      "mountInterface": "dimm.ddr5.v1"
-    },
-    {
-      "id": "ripjaws-s5-lp",
-      "category": "ram",
-      "brand": "G.SKILL",
-      "name": "Ripjaws S5 DDR5 (32GB×2) 로우프로파일",
-      "subtitle": "높이 33mm · 로우프로파일 · 간이 모델",
-      "modelTier": "parametric",
-      "socketId": "socket_ram_ddr5",
-      "specs": {
-        "lengthMm": 133.4,
-        "heightMm": 33
-      },
-      "accentColor": "#64748b",
-      "mountInterface": "dimm.ddr5.v1"
-    },
-    {
-      "id": "vengeance-ddr5-white",
-      "category": "ram",
-      "brand": "Corsair",
-      "name": "Vengeance DDR5 White (32GB×2)",
-      "subtitle": "높이 35mm · 화이트 · 간이 모델",
-      "modelTier": "parametric",
-      "socketId": "socket_ram_ddr5",
-      "specs": {
-        "lengthMm": 133.4,
-        "heightMm": 35
-      },
-      "accentColor": "#e5e7eb",
       "mountInterface": "dimm.ddr5.v1"
     },
     {
@@ -702,25 +1809,6 @@
       "mountInterface": "pcie.x16.v1"
     },
     {
-      "id": "rtx-5080-fe",
-      "category": "gpu",
-      "brand": "NVIDIA",
-      "name": "GeForce RTX 5080 Founders Edition",
-      "subtitle": "304mm · 2.0슬롯 · 간이 모델",
-      "modelTier": "parametric",
-      "socketId": "socket_gpu_pcie",
-      "specs": {
-        "lengthMm": 304,
-        "widthMm": 137,
-        "heightMm": 40,
-        "slots": 2,
-        "tdpW": 360,
-        "recommendedPsuW": 850
-      },
-      "accentColor": "#cbd5e1",
-      "mountInterface": "pcie.x16.v1"
-    },
-    {
       "id": "proart-4080s",
       "category": "gpu",
       "brand": "ASUS",
@@ -739,45 +1827,10 @@
       "accentColor": "#d4a359",
       "mountInterface": "gpu.pcie.v1",
       "glbUrl": "/models/ProArt-RTX-4080-SUPER.glb",
-      "wikiTitle": "ProArt RTX 4080 SUPER OC"
-    },
-    {
-      "id": "inno3d-5070ti-x3",
-      "category": "gpu",
-      "brand": "INNO3D",
-      "name": "RTX 5070 Ti X3 (간이)",
-      "subtitle": "300mm · 2.0슬롯 · 간이 모델",
-      "modelTier": "parametric",
-      "socketId": "socket_gpu_pcie",
-      "specs": {
-        "lengthMm": 300,
-        "widthMm": 120,
-        "heightMm": 40,
-        "slots": 2,
-        "tdpW": 300,
-        "recommendedPsuW": 750
-      },
-      "accentColor": "#22c55e",
-      "mountInterface": "pcie.x16.v1"
-    },
-    {
-      "id": "custom-5080-320",
-      "category": "gpu",
-      "brand": "Custom AIB",
-      "name": "RTX 5080 Gaming OC (320mm 경고 테스트)",
-      "subtitle": "320mm · 3.0슬롯 · 길이 초과 경고 테스트용",
-      "modelTier": "parametric",
-      "socketId": "socket_gpu_pcie",
-      "specs": {
-        "lengthMm": 320,
-        "widthMm": 136,
-        "heightMm": 60,
-        "slots": 3,
-        "tdpW": 360,
-        "recommendedPsuW": 850
-      },
-      "accentColor": "#f97316",
-      "mountInterface": "pcie.x16.v1"
+      "wikiTitle": "ASUS ProArt GeForce RTX 4080 SUPER OC",
+      "wikiAliases": [
+        "ProArt RTX 4080 SUPER OC"
+      ]
     },
     {
       "id": "rog-astral-5090",
@@ -832,42 +1885,6 @@
         "SF1000 Platinum (2024)",
         "Corsair SF1000"
       ],
-      "mountInterface": "psu.sfx.v1"
-    },
-    {
-      "id": "sf850",
-      "category": "psu",
-      "brand": "Corsair",
-      "name": "SF850 Platinum (간이)",
-      "subtitle": "SFX · 850W · 파라미터 간이 모델",
-      "modelTier": "parametric",
-      "socketId": "socket_psu_sfx",
-      "specs": {
-        "lengthMm": 100,
-        "widthMm": 125,
-        "heightMm": 63.5,
-        "wattage": 850,
-        "formFactor": "SFX"
-      },
-      "accentColor": "#fbbf24",
-      "mountInterface": "psu.sfx.v1"
-    },
-    {
-      "id": "sf750-silver",
-      "category": "psu",
-      "brand": "Corsair",
-      "name": "SF750 Platinum Special (간이)",
-      "subtitle": "SFX · 750W · 파라미터 간이 모델",
-      "modelTier": "parametric",
-      "socketId": "socket_psu_sfx",
-      "specs": {
-        "lengthMm": 100,
-        "widthMm": 125,
-        "heightMm": 63.5,
-        "wattage": 750,
-        "formFactor": "SFX"
-      },
-      "accentColor": "#94a3b8",
       "mountInterface": "psu.sfx.v1"
     },
     {
@@ -1021,7 +2038,10 @@
       "accentColor": "#1f242c",
       "mountInterface": "cooler.am5.v1",
       "glbUrl": "/models/NH-L9a-AM5-chromax-black.glb",
-      "wikiTitle": "NH-L9a-AM5 chromax.black"
+      "wikiTitle": "Noctua NH-L9a-AM5 chromax.black",
+      "wikiAliases": [
+        "NH-L9a-AM5 chromax.black"
+      ]
     },
     {
       "id": "axp90-x47-cu",
@@ -1064,24 +2084,11 @@
       "accentColor": "#111827",
       "mountInterface": "cooler.am5.v1",
       "glbUrl": "/models/AXP90-X53-Black.glb",
-      "wikiTitle": "AXP90-X53 Black"
-    },
-    {
-      "id": "nh-l12s",
-      "category": "cooler",
-      "brand": "Noctua",
-      "name": "NH-L12S",
-      "subtitle": "높이 70mm · 로우프로파일 (T1 스파인 2.0 전용급)",
-      "modelTier": "parametric",
-      "socketId": "socket_cooler_cpu",
-      "specs": {
-        "widthMm": 128,
-        "lengthMm": 128,
-        "heightMm": 70,
-        "coolerStyle": "low-profile"
-      },
-      "accentColor": "#a16207",
-      "mountInterface": "cooler.cpu.v1"
+      "wikiTitle": "Thermalright AXP90-X53 Black",
+      "wikiAliases": [
+        "AXP90-X53 Black",
+        "Thermalright AXP90-X53"
+      ]
     },
     {
       "id": "nh-d12l",
@@ -1125,7 +2132,8 @@
       "wikiTitle": "Cooler Master MasterLiquid 240 Atmos",
       "wikiAliases": [
         "MasterLiquid 240 Atmos",
-        "MasterLiquid 240 Atmos Black"
+        "MasterLiquid 240 Atmos Black",
+        "Cooler Master MasterLiquid 240 Atmos Black"
       ],
       "defaultLed": {
         "zone": "pump",
@@ -1154,9 +2162,10 @@
       "accentColor": "#e2e8f0",
       "glbUrl": "/models/Atmos240-White-Block.glb",
       "radiatorGlbUrl": "/models/Atmos240-White-Rad.glb",
-      "wikiTitle": "Cooler Master MasterLiquid 240 Atmos White",
+      "wikiTitle": "Cooler Master MasterLiquid 240 Atmos",
       "wikiAliases": [
-        "MasterLiquid 240 Atmos White"
+        "MasterLiquid 240 Atmos White",
+        "Cooler Master MasterLiquid 240 Atmos White"
       ],
       "defaultLed": {
         "zone": "pump",
@@ -1164,81 +2173,6 @@
         "mode": "argb"
       },
       "mountInterface": "cooler.cpu.v1"
-    },
-    {
-      "id": "phanteks-glacier-240",
-      "category": "cooler",
-      "brand": "Phanteks",
-      "name": "Glacier One 240M25 (초저상 펌프 AIO)",
-      "subtitle": "240mm 일체형 수랭 · 펌프 41mm · 라디 27mm (T1 3.25슬롯 가능)",
-      "modelTier": "parametric",
-      "socketId": "socket_cooler_cpu",
-      "specs": {
-        "widthMm": 78,
-        "lengthMm": 78,
-        "heightMm": 41,
-        "radiatorSizeMm": 240,
-        "radiatorThicknessMm": 27,
-        "tdpW": 240,
-        "coolerStyle": "aio"
-      },
-      "accentColor": "#94a3b8",
-      "mountInterface": "cooler.cpu.v1"
-    },
-    {
-      "id": "arctic-lf3-240",
-      "category": "cooler",
-      "brand": "ARCTIC",
-      "name": "Liquid Freezer III 240 (38mm 두꺼운 라디 테스트)",
-      "subtitle": "240mm 일체형 수랭 · 펌프 68.5mm · 라디 38mm (스택 초과 테스트)",
-      "modelTier": "parametric",
-      "socketId": "socket_cooler_cpu",
-      "specs": {
-        "widthMm": 91,
-        "lengthMm": 91,
-        "heightMm": 68.5,
-        "radiatorSizeMm": 240,
-        "radiatorThicknessMm": 38,
-        "tdpW": 280,
-        "coolerStyle": "aio"
-      },
-      "accentColor": "#60a5fa",
-      "mountInterface": "cooler.cpu.v1"
-    },
-    {
-      "id": "ek-nucleus-120",
-      "category": "cooler",
-      "brand": "EKWB",
-      "name": "EK-Nucleus AIO CR120 (120mm AIO)",
-      "subtitle": "120mm 일체형 수랭 · 펌프 52mm · 라디 27mm (LP-P8 상단 호환)",
-      "modelTier": "parametric",
-      "socketId": "socket_cooler_cpu",
-      "specs": {
-        "widthMm": 82,
-        "lengthMm": 82,
-        "heightMm": 52,
-        "radiatorSizeMm": 120,
-        "radiatorThicknessMm": 27,
-        "tdpW": 180,
-        "coolerStyle": "aio"
-      },
-      "accentColor": "#f97316",
-      "mountInterface": "cooler.cpu.v1"
-    },
-    {
-      "id": "nf-a12x25-black",
-      "category": "fan_top",
-      "brand": "Noctua",
-      "name": "NF-A12x25 PWM chromax.black",
-      "subtitle": "120×25mm · 상단 배기/흡기",
-      "modelTier": "parametric",
-      "socketId": "socket_fan_top_1",
-      "specs": {
-        "fanSizeMm": 120,
-        "heightMm": 25
-      },
-      "accentColor": "#1f242c",
-      "mountInterface": "fan.120.v1"
     },
     {
       "id": "nf-a12x25-brown",
@@ -1276,7 +2210,10 @@
       "accentColor": "#1f242c",
       "mountInterface": "fan.120.v1",
       "glbUrl": "/models/NF-A12x15-chromax-black.glb",
-      "wikiTitle": "NF-A12x15 PWM chromax.black"
+      "wikiTitle": "Noctua NF-A12x15 PWM chromax.black",
+      "wikiAliases": [
+        "NF-A12x15 PWM chromax.black"
+      ]
     },
     {
       "id": "phanteks-t30",
@@ -1293,7 +2230,10 @@
       "accentColor": "#374151",
       "mountInterface": "fan.120.v1",
       "glbUrl": "/models/Phanteks-T30-120.glb",
-      "wikiTitle": "T30-120"
+      "wikiTitle": "Phanteks T30-120",
+      "wikiAliases": [
+        "T30-120"
+      ]
     },
     {
       "id": "nf-a14x25",
@@ -1310,37 +2250,11 @@
       "accentColor": "#784830",
       "mountInterface": "fan.140.v1",
       "glbUrl": "/models/NF-A14x25-G2.glb",
-      "wikiTitle": "NF-A14x25 G2"
-    },
-    {
-      "id": "nf-a9x14-black",
-      "category": "fan_rear",
-      "brand": "Noctua",
-      "name": "NF-A9x14 HS-PWM chromax.black",
-      "subtitle": "92×14mm 슬림 · 후면 하단 1개 장착",
-      "modelTier": "parametric",
-      "socketId": "socket_fan_rear_1",
-      "specs": {
-        "fanSizeMm": 92,
-        "heightMm": 14
-      },
-      "accentColor": "#1f242c",
-      "mountInterface": "fan.120.v1"
-    },
-    {
-      "id": "dual-nf-a9x25",
-      "category": "fan_rear",
-      "brand": "Noctua",
-      "name": "Dual NF-A9x25 PWM (92×25mm ×2)",
-      "subtitle": "92×25mm 듀얼 · 상단 레일 간섭 경고 테스트",
-      "modelTier": "parametric",
-      "socketId": "socket_fan_rear_1",
-      "specs": {
-        "fanSizeMm": 92,
-        "heightMm": 25
-      },
-      "accentColor": "#784830",
-      "mountInterface": "fan.120.v1"
+      "wikiTitle": "Noctua NF-A14x25 G2",
+      "wikiAliases": [
+        "NF-A14x25 G2",
+        "Noctua NF-A14x25 G2 PWM"
+      ]
     },
     {
       "id": "matx-b850m",
@@ -1358,7 +2272,8 @@
       "accentColor": "#64748b",
       "glbUrl": "/models/MATX-B850M.glb",
       "mountInterface": "mobo.matx.v1",
-      "wikiTitle": "MATX-B850M"
+      "wikiTitle": null,
+      "isGeneric": true
     },
     {
       "id": "atx-x870e",
@@ -1376,7 +2291,8 @@
       "accentColor": "#64748b",
       "glbUrl": "/models/ATX-X870E.glb",
       "mountInterface": "mobo.atx.v1",
-      "wikiTitle": "ATX-X870E"
+      "wikiTitle": null,
+      "isGeneric": true
     },
     {
       "id": "tfx-500w",
@@ -1396,7 +2312,259 @@
       "accentColor": "#64748b",
       "glbUrl": "/models/TFX-500W.glb",
       "mountInterface": "psu.tfx.v1",
-      "wikiTitle": "TFX-500W"
+      "wikiTitle": null,
+      "isGeneric": true
+    },
+    {
+      "id": "nh-l12s",
+      "category": "cooler",
+      "brand": "Noctua",
+      "name": "NH-L12S",
+      "subtitle": "높이 70mm · 하단 장착 120×15mm 팬 · 58핀",
+      "modelTier": "glb",
+      "socketId": "socket_cooler_cpu",
+      "specs": {
+        "widthMm": 128,
+        "lengthMm": 146,
+        "heightMm": 70,
+        "coolerStyle": "low-profile"
+      },
+      "accentColor": "#cfa985",
+      "glbUrl": "/models/NH-L12S.glb",
+      "wikiTitle": "Noctua NH-L12S",
+      "wikiAliases": [
+        "NH-L12S"
+      ],
+      "mountInterface": "cooler.cpu.v1",
+      "isGeneric": false
+    },
+    {
+      "id": "is-55-black",
+      "category": "cooler",
+      "brand": "ID-COOLING",
+      "name": "IS-55 BLACK",
+      "subtitle": "높이 57mm · 슬림 120×15mm 팬 · 블랙",
+      "modelTier": "glb",
+      "socketId": "socket_cooler_cpu",
+      "specs": {
+        "widthMm": 120,
+        "lengthMm": 120,
+        "heightMm": 57,
+        "coolerStyle": "low-profile"
+      },
+      "accentColor": "#24262c",
+      "glbUrl": "/models/IS-55-Black.glb",
+      "wikiTitle": "ID-COOLING IS-55 BLACK",
+      "wikiAliases": [
+        "IS-55 BLACK"
+      ],
+      "mountInterface": "cooler.cpu.v1",
+      "isGeneric": false
+    },
+    {
+      "id": "axp120-x67",
+      "category": "cooler",
+      "brand": "Thermalright",
+      "name": "AXP120-X67",
+      "subtitle": "높이 67mm · 탑플로우 · 히트파이프 6개",
+      "modelTier": "glb",
+      "socketId": "socket_cooler_cpu",
+      "specs": {
+        "widthMm": 120,
+        "lengthMm": 123.5,
+        "heightMm": 67,
+        "coolerStyle": "low-profile"
+      },
+      "accentColor": "#667476",
+      "glbUrl": "/models/AXP120-X67.glb",
+      "wikiTitle": "Thermalright AXP120-X67",
+      "wikiAliases": [
+        "AXP120-X67"
+      ],
+      "mountInterface": "cooler.cpu.v1",
+      "isGeneric": false
+    },
+    {
+      "id": "nh-u12a-chromax-black",
+      "category": "cooler",
+      "brand": "Noctua",
+      "name": "NH-U12A chromax.black",
+      "subtitle": "높이 158mm · 싱글 타워 · 120mm 팬 2개",
+      "modelTier": "glb",
+      "socketId": "socket_cooler_cpu",
+      "specs": {
+        "widthMm": 125,
+        "lengthMm": 112,
+        "heightMm": 158,
+        "coolerStyle": "tower"
+      },
+      "accentColor": "#272932",
+      "glbUrl": "/models/NH-U12A-chromax-black.glb",
+      "wikiTitle": "Noctua NH-U12A chromax.black",
+      "wikiAliases": [
+        "NH-U12A chromax.black"
+      ],
+      "mountInterface": "cooler.cpu.v1",
+      "isGeneric": false
+    },
+    {
+      "id": "krakencore240",
+      "category": "cooler",
+      "brand": "NZXT",
+      "name": "Kraken Core 240 RGB Black",
+      "subtitle": "높이 64.24mm · 240mm 수랭 · F240 RGB Core",
+      "modelTier": "glb",
+      "socketId": "socket_cooler_cpu",
+      "specs": {
+        "widthMm": 70.56,
+        "lengthMm": 70.56,
+        "heightMm": 64.24,
+        "coolerStyle": "aio",
+        "radiatorSizeMm": 240,
+        "radiatorThicknessMm": 27,
+        "fanThicknessMm": 26
+      },
+      "accentColor": "#84d4ff",
+      "glbUrl": "/models/KrakenCore240-Block.glb",
+      "wikiTitle": "NZXT Kraken Core 240 RGB Black",
+      "wikiAliases": [
+        "Kraken Core 240 RGB Black",
+        "NZXT Kraken Core 240 RGB",
+        "Kraken Core 240 RGB"
+      ],
+      "mountInterface": "cooler.cpu.v1",
+      "radiatorGlbUrl": "/models/KrakenCore240-Rad.glb",
+      "defaultLed": {
+        "zone": "pump",
+        "hex": "#84d4ff",
+        "mode": "argb"
+      },
+      "isGeneric": false
+    },
+    {
+      "id": "emtek-rtx-3050-storm-x-nano",
+      "category": "gpu",
+      "brand": "이엠텍",
+      "name": "GeForce RTX 3050 STORM X NANO",
+      "subtitle": "6GB GDDR6 · 162mm · 2슬롯 · 70W · 전원 없음",
+      "modelTier": "glb",
+      "socketId": "socket_gpu_pcie",
+      "specs": {
+        "lengthMm": 162,
+        "widthMm": 117,
+        "heightMm": 40,
+        "slots": 2,
+        "tdpW": 70,
+        "recommendedPsuW": 300
+      },
+      "accentColor": "#48494c",
+      "glbUrl": "/models/emtek-rtx-3050-storm-x-nano.glb",
+      "wikiTitle": "이엠텍 지포스 RTX 3050 STORM X NANO D6 6GB",
+      "wikiAliases": [
+        "이엠텍 GeForce RTX 3050 STORM X NANO"
+      ],
+      "mountInterface": "pcie.x16.v1",
+      "isGeneric": false
+    },
+    {
+      "id": "msi-rtx-5060-ventus-2x-oc",
+      "category": "gpu",
+      "brand": "MSI",
+      "name": "GeForce RTX 5060 8G VENTUS 2X OC",
+      "subtitle": "8GB GDDR7 · 197mm · 2슬롯 · 145W · 8핀 × 1",
+      "modelTier": "glb",
+      "socketId": "socket_gpu_pcie",
+      "specs": {
+        "lengthMm": 197,
+        "widthMm": 120,
+        "heightMm": 41,
+        "slots": 2,
+        "tdpW": 145,
+        "recommendedPsuW": 550
+      },
+      "accentColor": "#c0c2c6",
+      "glbUrl": "/models/msi-rtx-5060-ventus-2x-oc.glb",
+      "wikiTitle": "MSI 지포스 RTX 5060 벤투스 2X OC D7 8GB",
+      "wikiAliases": [
+        "MSI GeForce RTX 5060 8G VENTUS 2X OC"
+      ],
+      "mountInterface": "pcie.x16.v1",
+      "isGeneric": false
+    },
+    {
+      "id": "sapphire-rx-9060-xt-pulse-oc",
+      "category": "gpu",
+      "brand": "SAPPHIRE",
+      "name": "PULSE Radeon RX 9060 XT OC",
+      "subtitle": "16GB GDDR6 · 240mm · 2.3슬롯 · 170W · 8핀 × 1",
+      "modelTier": "glb",
+      "socketId": "socket_gpu_pcie",
+      "specs": {
+        "lengthMm": 240,
+        "widthMm": 124,
+        "heightMm": 46.1,
+        "slots": 2.3,
+        "tdpW": 170,
+        "recommendedPsuW": 450
+      },
+      "accentColor": "#cd3832",
+      "glbUrl": "/models/sapphire-rx-9060-xt-pulse-oc.glb",
+      "wikiTitle": "SAPPHIRE 라데온 RX 9060 XT PULSE OC D6 16GB",
+      "wikiAliases": [
+        "SAPPHIRE PULSE Radeon RX 9060 XT OC"
+      ],
+      "mountInterface": "pcie.x16.v1",
+      "isGeneric": false
+    },
+    {
+      "id": "gainward-rtx-5070-ti-phoenix-s",
+      "category": "gpu",
+      "brand": "GAINWARD",
+      "name": "GeForce RTX 5070 Ti Phoenix-S",
+      "subtitle": "16GB GDDR7 · 331.9mm · 2.5슬롯 · 300W · 16핀(12VHPWR) × 1",
+      "modelTier": "glb",
+      "socketId": "socket_gpu_pcie",
+      "specs": {
+        "lengthMm": 331.9,
+        "widthMm": 127.1,
+        "heightMm": 49.4,
+        "slots": 2.5,
+        "tdpW": 300,
+        "recommendedPsuW": 750
+      },
+      "accentColor": "#a766df",
+      "glbUrl": "/models/gainward-rtx-5070-ti-phoenix-s.glb",
+      "wikiTitle": "GAINWARD 지포스 RTX 5070 Ti 피닉스-S D7 16GB",
+      "wikiAliases": [
+        "GAINWARD GeForce RTX 5070 Ti Phoenix-S"
+      ],
+      "mountInterface": "pcie.x16.v1",
+      "isGeneric": false
+    },
+    {
+      "id": "sapphire-rx-9070-xt-pulse",
+      "category": "gpu",
+      "brand": "SAPPHIRE",
+      "name": "PULSE Radeon RX 9070 XT",
+      "subtitle": "16GB GDDR6 · 320mm · 3슬롯 · 304W · 8핀 × 2",
+      "modelTier": "glb",
+      "socketId": "socket_gpu_pcie",
+      "specs": {
+        "lengthMm": 320,
+        "widthMm": 120.25,
+        "heightMm": 61.6,
+        "slots": 3,
+        "tdpW": 304,
+        "recommendedPsuW": 750
+      },
+      "accentColor": "#db3532",
+      "glbUrl": "/models/sapphire-rx-9070-xt-pulse.glb",
+      "wikiTitle": "SAPPHIRE 라데온 RX 9070 XT PULSE D6 16GB",
+      "wikiAliases": [
+        "SAPPHIRE PULSE Radeon RX 9070 XT"
+      ],
+      "mountInterface": "pcie.x16.v1",
+      "isGeneric": false
     }
   ],
   "adapters": [

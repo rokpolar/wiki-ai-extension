@@ -5,7 +5,12 @@ export type StudioPresetId =
   | 'dark-gaming'
   | 'product-rim';
 
-export type CaseId = 'lp-p8' | 'formd-t1' | 'ncase-m2-round' | 'dan-a4-h2o';
+export const CASE_IDS = [
+  'lp-p8', 'formd-t1', 'ncase-m2-round', 'dan-a4-h2o',
+  'fractal-design-terra', 'fractal-design-ridge', 'jonsplus-z20', 'fractal-design-mood', 'deepcool-ch170',
+  'fractal-design-meshify-2', 'fractal-design-define-7', 'fractal-design-north', 'fractal-design-north-xl',
+] as const;
+export type CaseId = typeof CASE_IDS[number];
 
 /** FormD T1 sliding spine position (GPU chamber thickness in slots). LP-P8 ignores it. */
 export type SpineSlotMode = 2.0 | 2.25 | 2.5 | 2.75 | 3.0 | 3.25;
@@ -159,6 +164,7 @@ export interface SpineModeLimits extends Omit<CaseSpineModeSpec, 'spineSlot'> {
 }
 
 export interface CaseSpecSummary {
+  maxGpuThicknessMm?: number;
   id: CaseId;
   name: string;
   glbUrl: string;
@@ -235,9 +241,11 @@ export interface HardwareCatalogItem {
   formFactor?: string;
   tdpW?: number;
   recommendedPsuW?: number;
-  wikiTitle?: string;
+  wikiTitle?: string | null;
   wikiAliases?: string[];
-  wikiUrl?: string;
+  wikiUrl?: string | null;
+  /** Generic stand-in model with no SFFWiki article (never link to the wiki). */
+  isGeneric?: boolean;
   defaultLed?: LedProfileSpec;
   fanCount?: number;
   specs: {

@@ -10,6 +10,8 @@
 | [03-ideas.md](03-ideas.md) | **3. 향후 계획 · 아이디어** | 장기 로드맵·보류·아이디어 단계 항목 (실행 확정 시 `02-next.md`로 승격) |
 
 ## 관련 기술 규격 문서
+- 공개 전환 · 클린 리셋 계획: [../sffwiki-public-launch-plan.md](../sffwiki-public-launch-plan.md)
+- 핵심 30문서 · 32 SKU 매핑표: [../sffwiki-core-30-mapping.md](../sffwiki-core-30-mapping.md)
 - 3D 에셋 규격: [../sffwiki-3d-asset-spec.md](../sffwiki-3d-asset-spec.md)
 - MCP 도구 계약: [../mcp-tools.md](../mcp-tools.md)
 - 트래픽·R2 CDN 설계: [../build-studio-traffic-optimization.md](../build-studio-traffic-optimization.md)

@@ -1,5 +1,7 @@
+import { getSeedCase } from './caseRegistry';
 import * as THREE from 'three';
 import { analyzeAirflow, type AirflowAnalysis } from './airflowAnalyzer';
+import { getCatalogItem } from './hardwareCatalog';
 import type { AirflowConfig, BuildSelection, CaseId, QualityTier } from './types';
 
 interface StreamlineDef {
@@ -136,9 +138,38 @@ export class AirflowParticleSystem {
     const spineDeltaX = options?.spineDeltaX ?? 0;
     const analysis = analyzeAirflow(selection, airflow, caseId);
 
-    if (caseId === 'formd-t1' || caseId === 'dan-a4-h2o') {
+    const chassis = getSeedCase(caseId);
+    if (chassis.supportedMotherboards.includes('ATX')) {
+      const depth = chassis.dimensionsMm[1] / 2000;
+      const gpu = socketPositions.get('socket_gpu_pcie');
+      const cpu = socketPositions.get('socket_cooler_cpu');
+      for (const x of [-0.045, -0.015, 0.015]) {
+        if (gpu && selection.gpu) {
+          this.addCurve([[x, gpu.y - .065, depth], [x, gpu.y - .06, .1],
+            [x, gpu.y, .08], [x, gpu.y + .07, .055]], 0, .78);
+        }
+        if (analysis.hasPsuLoop) {
+          this.addCurve([[x, 0, .08 - depth], [x, .055, .08 - depth], [x, .063, -depth]], 0, .55);
+        }
+        for (const zone of ['top', 'rear'] as const) {
+          if (zone === 'rear' ? !selection.fan_rear : !selection.fan_top && analysis.coolerRole !== 'aio') continue;
+          for (const [key, fan] of socketPositions) {
+            if (!key.startsWith('socket_fan_' + zone + '_')) continue;
+            const top = zone === 'top';
+            const fx = fan.x + x;
+            const path: [number, number, number][] = [
+              [fx, cpu?.y ?? fan.y - .09, depth],
+              [fx, cpu?.y ?? fan.y - .09, top ? fan.z : 0],
+              [fx, fan.y, fan.z],
+              [fx, fan.y + (top ? .04 : 0), fan.z - (top ? 0 : .04)],
+            ];
+            this.addCurve(airflow[zone] === 'intake' ? path.reverse() : path, 0, .85);
+          }
+        }
+      }
+    } else if (chassis.layout === 'sandwich') {
       this.buildSandwichStreamlines(
-        caseId === 'dan-a4-h2o',
+        caseId !== 'formd-t1',
         airflow,
         selection,
         socketPositions,
@@ -383,7 +414,7 @@ export class AirflowParticleSystem {
     if (selection.fan_rear) {
       const rearPositions: THREE.Vector3[] = [];
       if (rear1Pos) rearPositions.push(rear1Pos);
-      if (selection.fan_rear === 'dual-nf-a9x25' && rear2Pos) rearPositions.push(rear2Pos);
+      if ((getCatalogItem(selection.fan_rear)?.fanCount ?? 1) >= 2 && rear2Pos) rearPositions.push(rear2Pos);
 
       for (const rPos of rearPositions) {
         for (const [xOff, yOff] of [

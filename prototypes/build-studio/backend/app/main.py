@@ -3,7 +3,10 @@ from __future__ import annotations
 
 from pathlib import Path
 import ipaddress
+import mimetypes
 from typing import Optional
+
+mimetypes.add_type("image/webp", ".webp")
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -127,10 +130,28 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
     limiter = limiter or RateLimiter(settings.STUDIO_BUILD_RATE_LIMIT_PER_MIN)
     like_limiter = like_limiter or RateLimiter(settings.STUDIO_LIKE_RATE_LIMIT_PER_MIN)
     list_limiter = list_limiter or RateLimiter(120)
+    wiki_limiter = RateLimiter(settings.STUDIO_WIKI_RATE_LIMIT_PER_MIN)
     view_limiter = RateLimiter(60)
 
-    app = FastAPI(title="SFFWiki Build Studio API")
-    app.include_router(studio_router(settings, adapter, submission_store, wiki_verifier))
+    docs_url = "/docs" if settings.STUDIO_ENABLE_DOCS else None
+    redoc_url = "/redoc" if settings.STUDIO_ENABLE_DOCS else None
+    openapi_url = "/openapi.json" if settings.STUDIO_ENABLE_DOCS else None
+    app = FastAPI(
+        title="SFFWiki Build Studio API",
+        docs_url=docs_url,
+        redoc_url=redoc_url,
+        openapi_url=openapi_url,
+    )
+    app.include_router(
+        studio_router(
+            settings,
+            adapter,
+            submission_store,
+            wiki_verifier,
+            wiki_limiter=wiki_limiter,
+            client_ip=_client_ip,
+        )
+    )
 
     app.add_middleware(UploadGuard, limiter=upload_limiter, max_bytes=settings.STUDIO_MAX_UPLOAD_BYTES)
     app.add_middleware(

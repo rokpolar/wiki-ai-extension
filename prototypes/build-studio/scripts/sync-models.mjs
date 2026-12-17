@@ -125,12 +125,14 @@ function loadSeedInventory() {
   }
   for (const p of seed.parts || []) {
     if (p.modelTier === 'glb' && p.glbUrl) {
+      const isGeneric = Boolean(p.isGeneric);
       items.push({
         kind: 'part',
         id: p.id,
         name: p.name,
         category: p.category,
-        wikiTitle: p.wikiTitle || p.name.replace(/★/g, '').trim(),
+        isGeneric,
+        wikiTitle: isGeneric ? null : (p.wikiTitle || p.name.replace(/★/g, '').trim()),
         glbUrl: p.glbUrl,
         radiatorGlbUrl: p.radiatorGlbUrl || null,
       });
@@ -156,7 +158,7 @@ function auditLocalAssets(items) {
         missingFiles.push(`${item.id} -> ${rel}`);
       }
     }
-    if (!item.wikiTitle) {
+    if (!item.wikiTitle && !item.isGeneric) {
       missingWikiTitles.push(item.id);
     }
     const stem = item.glbUrl.replace(/^\/models\//, '').replace(/\.glb$/i, '');
@@ -366,11 +368,17 @@ async function verifyLive(opts, items) {
       if (rad.status !== 200) failures.push(`R2 CDN HTTP ${rad.status}: ${radUrl}`);
     }
 
-    const lookupUrl = `${opts.siteUrl}/build-studio/api/studio/asset-by-page?title=${encodeURIComponent(item.wikiTitle)}`;
-    const lookupRes = await fetch(lookupUrl);
-    const lookup = lookupRes.ok ? await lookupRes.json() : { found: false };
-    if (!lookup.found) {
-      failures.push(`Wiki turntable lookup failed (found:false) for "${item.wikiTitle}" (${item.id})`);
+    let lookup = { found: false, previewUrl: null };
+    if (item.isGeneric || !item.wikiTitle) {
+      const stem = item.glbUrl.replace(/^\/models\//, '').replace(/\.glb$/i, '');
+      lookup = { found: true, previewUrl: `/previews/${stem}.webp` };
+    } else {
+      const lookupUrl = `${opts.siteUrl}/build-studio/api/studio/asset-by-page?title=${encodeURIComponent(item.wikiTitle)}`;
+      const lookupRes = await fetch(lookupUrl);
+      lookup = lookupRes.ok ? await lookupRes.json() : { found: false };
+      if (!lookup.found) {
+        failures.push(`Wiki turntable lookup failed (found:false) for "${item.wikiTitle}" (${item.id})`);
+      }
     }
 
     let previewStatus = '-';
@@ -387,10 +395,13 @@ async function verifyLive(opts, items) {
       }
     }
 
-    const wikiSlug = encodeURIComponent(item.wikiTitle.replace(/ /g, '_')).replace(/%2F/gi, '/');
+    const wikiLabel = item.isGeneric || !item.wikiTitle
+      ? '(generic — no wiki page)'
+      : `${opts.siteUrl}/index.php/${encodeURIComponent(item.wikiTitle.replace(/ /g, '_')).replace(/%2F/gi, '/')}`;
+    const wikiCol = item.isGeneric || !item.wikiTitle ? 'n/a' : (lookup.found ? 'yes' : 'NO ');
     const okMark = inStudio && r2.status === 200 && lookup.found ? 'OK ' : 'ERR';
     console.log(
-      `  [${okMark}] ${item.id.padEnd(24)} | studio:${inStudio ? 'yes' : 'NO '} | r2:${r2.status} | wiki-embed:${lookup.found ? 'yes' : 'NO '} | preview:${previewStatus.padEnd(3)} | ${opts.siteUrl}/index.php/${wikiSlug}`
+      `  [${okMark}] ${item.id.padEnd(28)} | studio:${inStudio ? 'yes' : 'NO '} | r2:${r2.status} | wiki-embed:${wikiCol} | preview:${previewStatus.padEnd(3)} | ${wikiLabel}`
     );
   }
 

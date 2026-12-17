@@ -415,7 +415,7 @@ export class EmbedEngine {
         ) {
           m.roughnessMap = this.aluGrain.roughnessMap;
           m.bumpMap = this.aluGrain.bumpMap;
-          m.bumpScale = 0.00024;
+          m.bumpScale = 0.00008;
           m.roughness = THREE.MathUtils.clamp(m.roughness, 0.2, 0.42);
         } else if (matName.startsWith('SFF_Plastic_Matte_')) {
           m.metalness = Math.min(m.metalness, 0.08);

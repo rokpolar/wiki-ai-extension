@@ -176,6 +176,18 @@ describe('power, RGB, and wiki links', () => {
     expect(host.querySelector('input[type="color"]')).toBeTruthy();
   });
 
+  it('never renders a wiki link for generic models or parts without a wiki article', () => {
+    const labels = () => [...host.querySelectorAll('a')].map((link) => link.textContent);
+    act(() => root.render(<PartQuickLinks isGeneric wikiUrl="https://sffwiki.org/index.php/Foo" wikiTitle="Foo" filterTemplate="x" />));
+    expect(labels()).toEqual(['필터 비교 ↗']);
+    act(() => root.render(<PartQuickLinks isGeneric wikiTitle={null} />));
+    expect(labels()).toEqual(['필터 비교 ↗']);
+    act(() => root.render(<PartQuickLinks wikiUrl={null} wikiTitle={null} filterTemplate="y" />));
+    expect(labels()).toEqual(['필터 비교 ↗']);
+    act(() => root.render(<PartQuickLinks wikiUrl="javascript:alert(1)" wikiTitle=" " />));
+    expect(labels()).toEqual(['필터 비교 ↗']);
+  });
+
   it('links a selected part to SFFWiki and the filter extension', () => {
     act(() => root.render(<PartQuickLinks wikiTitle="DAN A4-H2O" filterTemplate="sfx-air" />));
     const links = [...host.querySelectorAll('a')];

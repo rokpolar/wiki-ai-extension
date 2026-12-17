@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 from urllib.parse import parse_qs, urlsplit
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -203,16 +204,18 @@ def test_mediawiki(settings):
         missing = c.get(API + "/wiki/verify?title=Lost+Page").json()
         assert missing["createUrl"] == "https://sffwiki.org/index.php/Lost_Page?action=edit"
         assert not missing["exists"]
-        assert c.get(API + "/wiki/audit?live=true").json()["missingWikiCount"] == 1
+        assert c.get(API + "/wiki/audit?live=true").status_code == 403
+        assert c.get(API + "/wiki/audit?live=true", headers=ADMIN).json()["missingWikiCount"] == 1
         items = c.get(API + "/wiki/search?q=NVIDIA").json()["items"]
         titles = [i["wikiTitle"] for i in items]
         assert CARD in titles and "NVIDIA New" in titles
         assert titles.index(CARD) < titles.index("NVIDIA New")
 
 
-def test_filter_fallback(settings):
+@pytest.mark.parametrize("error", [httpx.ConnectError("offline"), httpx.ReadTimeout("timed out")])
+def test_filter_fallback(settings, error):
     def unavailable(url):
-        raise OSError("offline")
+        raise error
 
     settings.SFFWIKI_MEDIAWIKI_API_URL = "https://sffwiki.org/api.php"
     page = WikiPageVerifier(settings, SffwikiAdapter(settings), unavailable).verify_page(CARD)
@@ -224,10 +227,14 @@ def test_filter_fallback(settings):
         if url.endswith("/GPU")
         else [],
     )
-    for api in (settings.SFFWIKI_MEDIAWIKI_API_URL, None):
-        settings.SFFWIKI_MEDIAWIKI_API_URL = api
-        page = WikiPageVerifier(settings, adapter, unavailable).verify_page("Live_GPU", "gpu")
-        assert page.exists and page.source == "sffwiki-filter"
+    for title in (CARD, "Live_GPU"):
+        page = WikiPageVerifier(settings, adapter, unavailable).verify_page(title, "gpu")
+        assert not page.exists and page.source == "mediawiki"
+        assert page.reason == "SFFWiki 문서 존재 여부를 확인할 수 없습니다."
+
+    settings.SFFWIKI_MEDIAWIKI_API_URL = None
+    page = WikiPageVerifier(settings, adapter, unavailable).verify_page("Live_GPU", "gpu")
+    assert page.exists and page.source == "sffwiki-filter"
 
 
 def levels(result):
@@ -379,11 +386,15 @@ def test_queue_and_publication(settings, client):
     url = QUEUE + "/" + sub["id"]
     assert sub["status"] == "pending" and sub["suggestedRotDeg"] == [0, 0, 90]
     assert upload(client, "rtx-5090-fe").status_code == 409
-    assert client.get(url).json() == sub
-    assert client.get(QUEUE + "?q=assembler&category=gpu&status=pending").json()["items"] == [sub]
-    assert client.get(QUEUE + "?offset=1").json()["items"] == []
+    assert client.get(url).status_code == 403
+    assert client.get(QUEUE + "?status=pending").status_code == 403
+    assert client.get(QUEUE).json()["items"] == []
+    assert client.get(url, headers=ADMIN).json() == sub
+    assert client.get(QUEUE + "?q=assembler&category=gpu&status=pending", headers=ADMIN).json()["items"] == [sub]
+    assert client.get(QUEUE + "?offset=1", headers=ADMIN).json()["items"] == []
     raw = pack(scene())
-    file = client.get(url + "/file")
+    assert client.get(url + "/file").status_code == 403
+    file = client.get(url + "/file", headers=ADMIN)
     assert file.content == raw and file.headers["x-content-type-options"] == "nosniff"
     assert client.post(url + "/approve", headers={"X-Studio-Admin-Token": "wrong"}).status_code == 403
     response = client.post(url + "/approve", headers=ADMIN, json={"reviewNote": "ready"})
@@ -415,7 +426,10 @@ def test_review_rejection(client, settings):
     assert client.post(url + "/approve", headers=ADMIN).status_code == 503
     settings.STUDIO_ADMIN_TOKEN = "test-token"
     assert client.post(url + "/reject", headers=ADMIN).json()["status"] == "rejected"
-    assert client.get(url + "/file").status_code == 404
+    assert client.get(url + "/file").status_code == 403
+    assert client.get(url + "/file", headers=ADMIN).status_code == 404
+    assert client.get("/docs").status_code == 404
+    assert client.get("/openapi.json").status_code == 404
     assert not list((settings.submissions_dir / "pending").iterdir())
     assert upload(client).status_code == 201
     assert client.get(QUEUE + "/bad").status_code == 422
@@ -446,7 +460,7 @@ def test_limits(settings):
         assert upload(c).status_code == 429
 
 
-def test_existing_parametric_part(settings):
+def test_existing_parametric_part(settings, seed_with_dev_parts):
     with media_client(settings, set()) as c:
         original = c.get(API + "/catalog").json()["parts"]
         part = next(p for p in original if p["id"] == "rtx-5080-fe")
@@ -749,7 +763,7 @@ def test_approval_pipeline_r2(settings, client, monkeypatch):
     approve_url = f"{QUEUE}/{sub['id']}/approve"
     s3.put_object.side_effect = [None, S3Error("preview upload failed")]
     assert client.post(approve_url, headers=ADMIN).status_code == 503
-    assert client.get(f"{QUEUE}/{sub['id']}").json()["status"] == "pending"
+    assert client.get(f"{QUEUE}/{sub['id']}", headers=ADMIN).json()["status"] == "pending"
     first_attempt = [call.kwargs["Key"] for call in s3.put_object.call_args_list]
     for key in first_attempt:
         assert client.get(f"{API}/assets/{key}", follow_redirects=False).status_code == 404

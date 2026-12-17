@@ -63,8 +63,11 @@ def _keys(item):
 
 def _match(cat, title, category):
     key = _norm(title)
-    return next(
-        (i for i in _records(cat, category) if i.wikiTitle == title or (key and key in _keys(i))), None
+    items = [item for item in _records(cat, category) if not item.isGeneric]
+    if not key:
+        return None
+    return next((item for item in items if item.wikiTitle and _norm(item.wikiTitle) == key), None) or next(
+        (item for item in items if key in _keys(item)), None
     )
 
 
@@ -131,37 +134,59 @@ class WikiPageVerifier:
             )
 
         if self.api:
-            try:
+            def _fetch_mw_page(query_title: str):
                 result = self._query(
                     action="query",
-                    titles=title,
+                    titles=query_title,
                     redirects=1,
                     prop="info",
                     inprop="url",
                     formatversion=2,
                 )
-                page = result["query"]["pages"][0]
+                return result["query"]["pages"][0]
+
+            try:
+                page = _fetch_mw_page(title)
             except Exception:
-                if not (live and item and item.wikiTitle):
-                    return missing("mediawiki", _UNAVAILABLE)
-            else:
-                if (
-                    not isinstance(page, dict)
-                    or page.get("ns") != 0
-                    or page.get("missing")
-                    or not page.get("pageid")
-                ):
-                    return missing("mediawiki")
+                return missing("mediawiki", _UNAVAILABLE)
+
+            if (
+                not isinstance(page, dict)
+                or page.get("ns") != 0
+                or page.get("missing")
+                or not page.get("pageid")
+            ):
+                # Fallback for case-only MediaWiki title mismatches (e.g., DEEPCOOL vs DeepCool)
                 try:
-                    canonical = clean_title(page.get("title"))
-                except ValueError:
-                    return missing("mediawiki", _UNAVAILABLE)
-                return found(
-                    "mediawiki",
-                    canonical,
-                    page.get("fullurl") or page.get("canonicalurl"),
-                    _match(cat, canonical, category) or item,
-                )
+                    hits = self._query(action="opensearch", search=title, namespace=0, limit=5)
+                    candidates = hits[1] if isinstance(hits, list) and len(hits) > 1 and isinstance(hits[1], list) else []
+                    case_match = next(
+                        (c for c in candidates if isinstance(c, str) and _norm(c) == _norm(title) and c != title),
+                        None,
+                    )
+                    if case_match:
+                        page = _fetch_mw_page(case_match)
+                except Exception:
+                    pass
+
+            if (
+                not isinstance(page, dict)
+                or page.get("ns") != 0
+                or page.get("missing")
+                or not page.get("pageid")
+            ):
+                return missing("mediawiki")
+            try:
+                canonical = clean_title(page.get("title"))
+            except ValueError:
+                return missing("mediawiki", _UNAVAILABLE)
+            return found(
+                "mediawiki",
+                canonical,
+                page.get("fullurl") or page.get("canonicalurl"),
+                item if item and item.wikiTitle and _norm(item.wikiTitle) == _norm(canonical)
+                else _match(cat, canonical, category) or item,
+            )
         if item and item.wikiTitle:
             return found(_source(cat, item), clean_title(item.wikiTitle), item.wikiUrl, item)
         return missing("sffwiki-filter" if live else "offline")
@@ -219,7 +244,7 @@ class WikiPageVerifier:
         items = []
         for item in _records(self.adapter.get_catalog(), None):
             case = isinstance(item, CaseSpec)
-            if not (item.glbUrl if case else item.modelTier == "glb"):
+            if item.isGeneric or not (item.glbUrl if case else item.modelTier == "glb"):
                 continue
             valid = bool(
                 (item.wikiTitle or "").strip()

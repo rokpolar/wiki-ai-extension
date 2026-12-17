@@ -14,7 +14,7 @@ import type {
   SpineSlotMode,
 } from './types';
 
-function getSeedCase(id: CaseId) {
+export function getSeedCase(id: CaseId) {
   const seedCase = seedCases.find((entry) => entry.id === id);
   if (!seedCase) throw new Error(`Missing Build Studio seed case: ${id}`);
   return seedCase;
@@ -75,6 +75,10 @@ export interface CaseDefinition {
   fallbackGroupTravelMm?: Record<number, [number, number, number]>;
   sidePanelGroups: CaseGroupTravel[];
   sidePanelTravelM: number;
+  /** Human-readable Korean label for the side panel toggle button (e.g. '강화유리 측판', '양측 메쉬') */
+  sidePanelLabel?: string;
+  /** True only when the chassis actually provides a vertical GPU riser socket */
+  supportsVerticalGpu?: boolean;
   /** Case parts (label prefixes) that ride with the spine when the slot mode changes */
   spine?: {
     defaultMode: SpineSlotMode;
@@ -119,13 +123,72 @@ function toSpineModeLimits(caseId: CaseId, spec: CaseSpineModeSpec): SpineModeLi
   };
 }
 
+const CASE_SIDE_PANEL_LABELS: Partial<Record<CaseId, string>> = {
+  'lp-p8': '창 측판',
+  'jonsplus-z20': '강화유리 측판',
+  'fractal-design-meshify-2': '강화유리 측판',
+  'fractal-design-define-7': '강화유리 측판',
+  'fractal-design-north': '강화유리 측판',
+  'fractal-design-north-xl': '강화유리 측판',
+  'fractal-design-mood': '패브릭 쉘',
+  'deepcool-ch170': '측면 메쉬',
+  'fractal-design-terra': '양측 패널',
+  'fractal-design-ridge': '양측 패널',
+  'formd-t1': '양측 메쉬',
+  'ncase-m2-round': '양측 메쉬',
+  'dan-a4-h2o': '양측 메쉬',
+};
+
+function fixedCase(id: CaseId): CaseDefinition {
+  const c = getSeedCase(id);
+  const [wMm, dMm, hMm] = c.dimensionsMm;
+  const centerY = Number(((hMm * 0.5) / 1000).toFixed(3));
+  const interiorY = Number(((hMm * 0.54) / 1000).toFixed(3));
+  const cameraDistanceScale = Number(Math.max(1, Math.hypot(wMm, dMm, hMm) / 455, hMm / 275).toFixed(2));
+  return {
+    id, name: c.name, glbUrl: c.glbUrl,
+    sidePanelGroups: [{ group: 4, dirX: -1 }, { group: 5, dirX: 1 }],
+    sidePanelTravelM: 0.16,
+    sidePanelLabel: CASE_SIDE_PANEL_LABELS[id] ?? '양측 패널',
+    supportsVerticalGpu: false,
+    cameraTarget: [0, centerY, 0],
+    cameraInteriorTarget: [0, interiorY, 0],
+    cameraDistanceScale,
+    defaultFinish: c.defaultFinish,
+    finishes: c.finishes.map(f => CASE_FINISHES[id + '/' + f.id]),
+    fixedParts: c.fixedParts,
+    supportedCategories: c.supportedCategories as PartCategory[],
+    defaultSelection: c.defaultSelection,
+    summary: {
+      id, name: c.name, glbUrl: c.glbUrl, wikiTitle: c.wikiTitle,
+      dimensionsMm: c.dimensionsMm as [number, number, number],
+      maxGpuLengthMm: c.maxGpuLengthMm, maxGpuSlots: c.maxGpuSlots,
+      maxGpuThicknessMm: c.maxGpuThicknessMm, maxCoolerHeightMm: c.maxCoolerHeightMm,
+      radSupportMm: c.radSupportMm, maxRadiatorStackMm: c.maxRadiatorStackMm ?? undefined,
+      psuFormFactors: c.supportedPsuFormFactors, psuInterfaces: c.supportedPsuInterfaces,
+      supportsSpine: false,
+    },
+  };
+}
+
 export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
+  'fractal-design-terra': fixedCase('fractal-design-terra'),
+  'fractal-design-ridge': fixedCase('fractal-design-ridge'),
+  'jonsplus-z20': fixedCase('jonsplus-z20'),
+  'fractal-design-mood': fixedCase('fractal-design-mood'),
+  'fractal-design-meshify-2': fixedCase('fractal-design-meshify-2'),
+  'fractal-design-define-7': fixedCase('fractal-design-define-7'),
+  'fractal-design-north': fixedCase('fractal-design-north'),
+  'fractal-design-north-xl': fixedCase('fractal-design-north-xl'),
+  'deepcool-ch170': fixedCase('deepcool-ch170'),
   'lp-p8': {
     id: 'lp-p8',
     name: 'LAOPENG LP-P8',
     glbUrl: '/models/LP-P8.glb',
     sidePanelGroups: [{ group: 4, dirX: -1 }],
     sidePanelTravelM: 0.145,
+    sidePanelLabel: '창 측판',
+    supportsVerticalGpu: true,
     cameraDistanceScale: 1,
     defaultFinish: lpP8Seed.defaultFinish,
     finishes: lpP8Seed.finishes,
@@ -158,6 +221,8 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
     },
     sidePanelGroups: [{ group: 4, dirX: -1 }, { group: 5, dirX: 1 }],
     sidePanelTravelM: 0.145,
+    sidePanelLabel: '양측 메쉬',
+    supportsVerticalGpu: true,
     cameraTarget: [0, 0.133, 0],
     cameraDistanceScale: 1.1,
     defaultFinish: m2.defaultFinish,
@@ -349,7 +414,7 @@ export function getCaseSpineLimits(id: CaseId, mode: SpineSlotMode): SpineModeLi
     mode,
     label: 'fixed',
     deltaXMm: 0,
-    maxGpuThicknessMm: summary.maxGpuSlots * FORMD_T1_LIMITS.mmPerSlot,
+    maxGpuThicknessMm: summary.maxGpuThicknessMm ?? summary.maxGpuSlots * FORMD_T1_LIMITS.mmPerSlot,
     maxGpuSlots: summary.maxGpuSlots,
     maxCoolerHeightMm: summary.maxCoolerHeightMm,
     maxRamHeightMm: 60,

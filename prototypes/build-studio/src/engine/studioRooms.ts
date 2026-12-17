@@ -199,74 +199,74 @@ export function buildStudioRoom(
   });
 
   if (presetId === 'white-studio') {
-    // 1. Curved 3D infinity cyclorama studio sweep
-    const sweepGeo = createCycloramaSweepGeometry(3.6, 1.45, -0.36, 0.68, 2.25, 24);
+    // 1. Curved 3D infinity cyclorama studio sweep (wide enough for ATX towers & multi-case compare)
+    const sweepGeo = createCycloramaSweepGeometry(5.6, 2.2, -0.75, 0.85, 3.0, 24);
     const sweepMesh = new THREE.Mesh(sweepGeo, primarySurfaceMat);
     sweepMesh.receiveShadow = true;
     root.add(sweepMesh);
 
     // Lower studio subfloor beyond sweep
     const subFloorMat = makeStandardMat({ color: '#cfd6e0', roughness: 0.9, metalness: 0.02 });
-    const subFloor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), subFloorMat);
+    const subFloor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), subFloorMat);
     subFloor.rotation.x = -Math.PI / 2;
     subFloor.position.y = -0.004;
     subFloor.receiveShadow = true;
     root.add(subFloor);
 
-    // Overhead suspended 3D studio softbox rig & truss (hidden during PT so area lights are unobstructed)
+    // Overhead suspended 3D studio softbox rig & truss (elevated clear of ATX towers & compare framing)
     const rigGroup = new THREE.Group();
     rigGroup.userData.hideInPathtrace = true;
     const trussMat = makeStandardMat({ color: '#262c36', metalness: 0.72, roughness: 0.36 });
     const poleMat = makeStandardMat({ color: '#333b48', metalness: 0.8, roughness: 0.3 });
 
-    addBox(rigGroup, 2.8, 0.026, 0.026, 0, 1.38, -0.45, trussMat, false, false);
-    addBox(rigGroup, 2.8, 0.026, 0.026, 0, 1.38, 0.35, trussMat, false, false);
+    addBox(rigGroup, 3.6, 0.026, 0.026, 0, 2.15, -0.65, trussMat, false, false);
+    addBox(rigGroup, 3.6, 0.026, 0.026, 0, 2.15, 0.45, trussMat, false, false);
 
-    const overheadBox = createStudioSoftboxFixture(0.95, 0.58, '#ffffff', 1.45);
-    overheadBox.position.set(-0.22, 1.3, 0.06);
+    const overheadBox = createStudioSoftboxFixture(1.1, 0.65, '#ffffff', 1.45);
+    overheadBox.position.set(-0.22, 2.06, 0.06);
     overheadBox.rotation.z = -0.18;
     rigGroup.add(overheadBox);
 
-    const rimBox = createStudioSoftboxFixture(1.05, 0.28, '#fff7ea', 1.35);
-    rimBox.position.set(0.18, 1.18, -0.68);
+    const rimBox = createStudioSoftboxFixture(1.15, 0.3, '#fff7ea', 1.35);
+    rimBox.position.set(0.18, 1.92, -0.88);
     rimBox.rotation.x = 0.52;
     rigGroup.add(rimBox);
     root.add(rigGroup);
 
-    // Back-left & back-right slender C-stand lighting poles (distant for scale, outside explode zone)
+    // Back-left & back-right slender C-stand lighting poles (outside wide compare camera frustum)
     const backProps = new THREE.Group();
     backProps.userData.hideInPathtrace = true;
     for (const [sx, sz] of [
-      [-1.18, -0.78],
-      [1.15, -0.76],
+      [-2.1, -1.35],
+      [2.1, -1.35],
     ] as const) {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.014, 1.45, 12), poleMat);
-      pole.position.set(sx, 0.725, sz);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.014, 2.15, 12), poleMat);
+      pole.position.set(sx, 1.075, sz);
       backProps.add(pole);
       const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.018, 18), trussMat);
       base.position.set(sx, 0.009, sz);
       backProps.add(base);
     }
     root.add(backProps);
-    wallGuards.push({ group: backProps, axis: 'z', threshold: -0.92, keepAbove: true });
+    wallGuards.push({ group: backProps, axis: 'z', threshold: -1.45, keepAbove: true });
 
-    // Subtle right & left studio bounce flats (far enough not to crowd hero shot)
+    // Subtle right & left studio bounce flats (far enough not to crowd ATX or compare shots)
     const flatMat = makeStandardMat({ color: '#dde3ec', roughness: 0.88, metalness: 0.02 });
     const rightWall = new THREE.Group();
-    const rightFlat = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 2.4), flatMat);
-    rightFlat.position.set(1.65, 1.2, 0.2);
+    const rightFlat = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 3.0), flatMat);
+    rightFlat.position.set(2.55, 1.5, 0.2);
     rightFlat.rotation.y = -Math.PI / 2;
     rightWall.add(rightFlat);
     root.add(rightWall);
-    wallGuards.push({ group: rightWall, axis: 'x', threshold: 1.48, keepAbove: false });
+    wallGuards.push({ group: rightWall, axis: 'x', threshold: 2.35, keepAbove: false });
 
     const leftWall = new THREE.Group();
-    const leftFlat = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 2.4), flatMat);
-    leftFlat.position.set(-1.65, 1.2, 0.2);
+    const leftFlat = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 3.0), flatMat);
+    leftFlat.position.set(-2.55, 1.5, 0.2);
     leftFlat.rotation.y = Math.PI / 2;
     leftWall.add(leftFlat);
     root.add(leftWall);
-    wallGuards.push({ group: leftWall, axis: 'x', threshold: -1.48, keepAbove: true });
+    wallGuards.push({ group: leftWall, axis: 'x', threshold: -2.35, keepAbove: true });
   } else if (presetId === 'black-studio') {
     // 1. Honed Black-Slate Studio Pedestal Tabletop (y = 0 top face, uniform world-scale UVs)
     const tableW = 1.56;

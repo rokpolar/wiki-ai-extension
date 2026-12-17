@@ -46,7 +46,10 @@ def render(source, output):
         raise ValueError("GLB contains no mesh geometry")
 
     # Frame the extrema in camera space so offset and elongated meshes are centered.
-    rotation = Vector((-1, 1, -0.85)).to_track_quat("-Z", "Y")
+    # Show the removable window on direct ATX towers.
+    window = scene.objects.get("P04_Window_Glass")
+    side = 1 if window and scene.objects.get("C05_ATX_Tray") else -1
+    rotation = Vector((side, 1, -0.85)).to_track_quat("-Z", "Y")
     view = rotation.inverted()
     projected = [view @ point for point in bounds]
     low = Vector(tuple(map(min, zip(*projected))))

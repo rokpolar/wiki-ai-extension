@@ -125,3 +125,22 @@ def test_hdd_extraction_and_shipped_template_use_same_parameters():
     text = (Path(__file__).resolve().parents[1] / "fixtures/Template_HDD.wikitext").read_text()
     arguments = {str(argument.name) for argument in mwparserfromhell.parse(text).filter_arguments()}
     assert set(template_params("hdd")) <= arguments
+
+
+def test_editorial_policy_is_db_sheet_with_review_safeguards():
+    doc = policy_document()
+    rules = {r["id"]: r["text"] for r in doc["rules"]}
+    assert "DB 시트형" in rules["structure"]
+    assert "정규화 사양" in rules["structure"]
+    assert "2~4줄" in rules["structure"]
+    assert "허위 후기" in rules["user_reviews"]
+    assert "보존" in rules["user_reviews"]
+    assert "사용자 후기" in doc["structure"]
+    assert {
+        "separate_inputs",
+        "no_task_text",
+        "no_guessing",
+        "preserve_on_edit",
+        "product_identity",
+        "official_spec_conflicts",
+    } <= set(rules)

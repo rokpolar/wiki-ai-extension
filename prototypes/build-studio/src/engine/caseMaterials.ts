@@ -94,7 +94,17 @@ export function prepareCaseMaterials(
 
         if (role !== 'glass' && material instanceof THREE.MeshStandardMaterial) {
           material.fog = false;
-          material.envMapIntensity = 1.18;
+          material.envMapIntensity = role === 'rail' ? 1.24 : perf ? .97 : 1.14;
+          if (!material.roughnessMap && !material.metalnessMap) {
+            if (/anodized|anodised/i.test(name) && !/mirror/i.test(name)) {
+              material.metalness = .86;
+              material.roughness = .31;
+            } else if (/plastic.*matte/i.test(name)) {
+              material.metalness = .035;
+              material.roughness = .62;
+              material.envMapIntensity = .92;
+            }
+          }
           source.standard = {
             color: material.color.clone(),
             metalness: material.metalness,
@@ -105,6 +115,8 @@ export function prepareCaseMaterials(
           };
           if (perf) {
             const tex = getPerfTextures(name.includes('Side') ? 'fine-hex' : 'coarse-round');
+            // Clear any offline preview baseColorTexture so alphaMap is the single hole source
+            material.map = null;
             material.alphaMap = tex.alphaMap;
             material.normalMap = tex.normalMap;
             material.normalScale.set(1, 1);
@@ -133,6 +145,7 @@ export function prepareCaseMaterials(
         ? entries.map((entry) => entry.material)
         : entries[0].material;
       obj.userData._isGlass = entries.some((entry) => entry.source.role === 'glass');
+      if (obj.userData._isGlass) obj.renderOrder = 2;
       obj.castShadow = !obj.userData._isGlass;
       obj.receiveShadow = true;
     });
@@ -177,7 +190,7 @@ export function reclassifyCaseMaterials(
       if (entry.role === 'alu' || entry.role === 'rail' || entry.role === 'frost') {
         material.roughnessMap = grain.roughnessMap;
         material.bumpMap = grain.bumpMap;
-        material.bumpScale = entry.role === 'rail' ? 0.0002 : 0.00028;
+        material.bumpScale = entry.role === 'rail' ? 0.00006 : 0.00008;
       } else if (source.name.includes('Champagne')) {
         material.metalness = 0.88;
         material.roughness = 0.24;

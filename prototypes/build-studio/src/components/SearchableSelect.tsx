@@ -41,6 +41,7 @@ export function SearchableSelect({
   const valueId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const activeRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -63,6 +64,7 @@ export function SearchableSelect({
   useEffect(() => {
     if (!expanded) return;
     searchRef.current?.focus();
+    popoverRef.current?.scrollIntoView?.({ block: 'nearest' });
 
     const closeOutside = (event: Event) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
@@ -147,7 +149,7 @@ export function SearchableSelect({
         <ChevronDown size={14} aria-hidden="true" />
       </button>
       {expanded && (
-        <div className="searchable-select-popover">
+        <div className="searchable-select-popover" ref={popoverRef}>
           <div className="searchable-select-search">
             <Search size={14} aria-hidden="true" />
             <input

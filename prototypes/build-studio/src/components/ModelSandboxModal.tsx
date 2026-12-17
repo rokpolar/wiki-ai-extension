@@ -329,7 +329,7 @@ export function ModelSandboxModal({
   const mountableCategory = budget.targetPartCategory;
   const selector = <label className="field-group">
     <span>에셋 카테고리</span>
-    <select value={category} disabled={submitting} onChange={e => {
+    <select aria-label="카테고리 선택" value={category} disabled={submitting} onChange={e => {
       setCategory(e.target.value as SandboxAssetCategory);
       resetPage('');
     }}>
@@ -517,8 +517,8 @@ export function ModelSandboxModal({
               <div className="gallery-empty">
                 <Box size={26} />
                 <p>
-                  `.glb` 파일을 올려 주시면 바운딩 박스(mm), 음수 스케일, 필수 `socket_*`/`mate_*`
-                  노드, 폴리곤·용량 예산, 표준 `SFF_*` PBR 재질을 즉시 검증합니다.
+                  <code>.glb</code> 파일을 올려 주시면 바운딩 박스(mm), 음수 스케일, 필수 <code>socket_*</code>/<code>mate_*</code>
+                  {' '}노드, 폴리곤·용량 예산, 표준 <code>SFF_*</code> PBR 재질을 즉시 검증합니다.
                 </p>
               </div>
             ) : (
@@ -819,12 +819,13 @@ const statuses = { pending: '대기 중', approved: '승인됨', rejected: '반�
 function SubmissionQueue({ connected, refresh }: {
   connected: boolean; refresh: ModelSandboxModalProps['onRefreshCatalog'];
 }) {
-  const [filter, setFilter] = useState<SubmissionStatus | ''>('');
+  const [filter, setFilter] = useState<SubmissionStatus | ''>('approved');
   const [offset, setOffset] = useState(0);
   const [revision, setRevision] = useState(0);
   const [items, setItems] = useState<ModelSubmission[]>([]);
   const [total, setTotal] = useState(0);
-  const [admin, setAdmin] = useState(false);
+  const isAdminUrl = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('admin') === '1';
+  const [admin, setAdmin] = useState(isAdminUrl);
   const [token, setToken] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -834,10 +835,20 @@ function SubmissionQueue({ connected, refresh }: {
 
   useEffect(() => {
     if (!connected) return;
+    if ((filter === 'pending' || filter === 'rejected') && !token.trim()) {
+      setItems([]);
+      setTotal(0);
+      setError('대기/반려 목록 조회에는 관리자 토큰이 필요합니다.');
+      return;
+    }
     const controller = new AbortController();
     setError('');
     setItems([]);
-    listModelSubmissions({ status: filter || undefined, offset, limit }, controller.signal)
+    listModelSubmissions(
+      { status: filter || undefined, offset, limit },
+      controller.signal,
+      token.trim() || undefined
+    )
       .then(result => {
         if (controller.signal.aborted) return;
         setItems(result.items);
@@ -846,7 +857,7 @@ function SubmissionQueue({ connected, refresh }: {
       })
       .catch(err => { if (!controller.signal.aborted) setError(String(err)); });
     return () => controller.abort();
-  }, [connected, filter, revision, offset]);
+  }, [connected, filter, revision, offset, token]);
 
   async function review(id: string, action: 'approve' | 'reject') {
     setBusy(true);
@@ -869,13 +880,15 @@ function SubmissionQueue({ connected, refresh }: {
         setFilter(e.target.value as SubmissionStatus | '');
         setOffset(0);
       }}>
-        <option value="">전체</option>
-        {Object.entries(statuses).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        <option value="approved">승인됨</option>
+        {isAdminUrl && <option value="pending">검수 대기</option>}
+        {isAdminUrl && <option value="rejected">반려됨</option>}
+        {isAdminUrl && <option value="">전체</option>}
       </select>
       <button className="top-btn" onClick={reload}>새로고침</button>
       <span>총 {total}건</span>
     </div>
-    <details onToggle={e => setAdmin(e.currentTarget.open)}>
+    {isAdminUrl && <details open={admin} onToggle={e => setAdmin(e.currentTarget.open)}>
       <summary>관리자 검수</summary>
       <div className="sandbox-row">
         <input className="text-input" type="password" autoComplete="off" placeholder="관리자 토큰"
@@ -883,7 +896,7 @@ function SubmissionQueue({ connected, refresh }: {
         <input className="text-input" placeholder="검수 메모 (선택)" maxLength={1000}
           value={note} onChange={e => setNote(e.target.value)} />
       </div>
-    </details>
+    </details>}
     {error && <div className="sandbox-message failure" role="alert">{error}</div>}
     {items.map(item => <article key={item.id}>
       <div className="sandbox-row">

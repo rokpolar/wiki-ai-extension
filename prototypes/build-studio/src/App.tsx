@@ -1,3 +1,6 @@
+import { CaseCompareBar } from './components/CaseCompareBar';
+import { PartQuickLinks } from './components/PartQuickLinks';
+import { addSlot, makeSlot, parseCompare, removeSlot, replaceSlotCase, type CompareSlot } from './engine/multiCaseCompare';
 import { MountControls } from './components/MountControls';
 import { PowerRgbControls } from './components/PowerRgbControls';
 import { cases as seedCases, parts as seedParts } from '../backend/data/sffwiki_seed.json';
@@ -43,15 +46,18 @@ import {
 } from './engine/caseRegistry';
 import {
   CATEGORY_LABELS,
+  evaluateCompatibility,
   HARDWARE_CATALOG,
 } from './engine/hardwareCatalog';
 import { CABLE_STYLES } from './engine/powerCables';
 import { isAioCooler } from './engine/aioBuilder';
 import {
+  formatMissingParts,
   parseInitialStateFromUrl,
+  sanitizeRestoredSelection,
   sanitizeRestoredStudioConfig,
 } from './utils/studioConfig';
-import { filterReturnHref, resolveStudioQuery } from './utils/filterDeepLink';
+import { filterReturnHref, formatCategoryConflicts, resolveStudioQuery } from './utils/filterDeepLink';
 import { StudioEngine } from './engine/StudioEngine';
 import {
   type RemoteCaseSpec,
@@ -131,7 +137,10 @@ function SheetHandle({ label, close }: { label: string; close: () => void }) {
 export default function App() {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<StudioEngine | null>(null);
-  const initialSearch = useRef(window.location.search);
+  const [initialIds] = useState(() => parseCompare(window.location.search));
+  const params = new URLSearchParams(window.location.search);
+  if (initialIds.length) params.set('case', initialIds[0]);
+  const initialSearch = useRef(initialIds.length ? '?' + params.toString() : window.location.search);
   const initialUrlRef = useRef(parseInitialStateFromUrl(initialSearch.current));
   const loadSeqRef = useRef(0);
 
@@ -145,7 +154,7 @@ export default function App() {
   const [filterTemplate, setFilterTemplate] = useState<string | null>(
     () => new URLSearchParams(initialSearch.current).get('filter')?.trim() || null,
   );
-  const [mountWarnings, setMountWarnings] = useState<string[]>([]);
+  const [primaryWarnings, setMountWarnings] = useState<string[]>([]);
   const [showParticles, setShowParticles] = useState(false);
   const airflow = useMemo(() => ({
     top: config.mountOptions.fanTopDirection,
@@ -186,6 +195,12 @@ export default function App() {
   const [contextLost, setContextLost] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  /** Persistent (dismissible) notices: deep-link category conflicts, parts dropped on restore. */
+  const [restoreNotices, setRestoreNotices] = useState<string[]>([]);
+  const addRestoreNotices = (...messages: Array<string | null>) => {
+    const next = messages.filter((message): message is string => Boolean(message));
+    if (next.length) setRestoreNotices((prev) => [...prev, ...next.filter((message) => !prev.includes(message))]);
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -193,6 +208,102 @@ export default function App() {
       setToast((prev) => (prev === msg ? null : prev));
     }, 3600);
   };
+
+  const [compareOpen, setCompareOpen] = useState<boolean>(() => initialIds.length >= 2);
+  const [savedSlots, setSavedSlots] = useState<CompareSlot[]>(() => initialIds.map(makeSlot));
+  const [active, setActive] = useState(0);
+  const [, refreshWarnings] = useState(0);
+  const comparing = compareOpen;
+  const slots = useMemo(() => {
+    const {caseId, caseFinish, partFinishes, mountOptions, spineSlotMode} = config;
+    const current = {caseId, caseFinish, partFinishes, mountOptions, spineSlotMode, selection};
+    return compareOpen && savedSlots.length > 0
+      ? savedSlots.map((s, i) => (i === active ? current : s))
+      : [current];
+  }, [config, selection, savedSlots, active, compareOpen]);
+  const hasMultiSlots = compareOpen && slots.length >= 2;
+  const specWarningsFor = (slot: CompareSlot): string[] =>
+    evaluateCompatibility(slot.selection, slot.caseId, slot.spineSlotMode, slot.mountOptions)
+      .filter((notice) => notice.level === 'warn')
+      .map((notice) => notice.message);
+  const mergeWarnings = (engineList: readonly string[] | undefined, slot: CompareSlot): string[] | undefined => {
+    if (!engineList) return undefined;
+    const merged = [...engineList];
+    for (const msg of specWarningsFor(slot)) {
+      const isDupPsu = msg.includes('파워') && merged.some((m) => m.includes('파워') || m.includes('PSU'));
+      const isDupMobo = msg.includes('메인보드') && merged.some((m) => m.includes('메인보드'));
+      if (!isDupPsu && !isDupMobo && !merged.includes(msg)) merged.push(msg);
+    }
+    return merged;
+  };
+  const warnings = (index: number) => {
+    const slot = slots[index];
+    if (!slot) return [];
+    const base = hasMultiSlots ? engineRef.current?.compareWarnings(index) : primaryWarnings;
+    return mergeWarnings(base, slot);
+  };
+  const mountWarnings = useMemo(
+    () => (hasMultiSlots ? warnings(active) ?? [] : mergeWarnings(primaryWarnings, slots[0]) ?? []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hasMultiSlots, active, primaryWarnings, slots, catalogParts]
+  );
+
+  function editSlot(next: CompareSlot[], index: number) {
+    const safeIndex = Math.max(0, Math.min(index, next.length - 1));
+    const { selection: parts, ...settings } = next[safeIndex];
+    setSavedSlots(next);
+    setActive(safeIndex);
+    setConfig(prev => ({ ...prev, ...settings }));
+    setSelection(parts);
+    setSelectedPart(null);
+    setSavedBuildId(null);
+    setShareUrl(null);
+    setError(null);
+  }
+
+  const wasMultiSlotsRef = useRef(initialIds.length >= 2);
+  useEffect(() => {
+    if (loading) return;
+    if (compareOpen && slots.length >= 2) {
+      wasMultiSlotsRef.current = true;
+      engineRef.current?.syncComparison(slots, index => editSlot(slots, index),
+        () => refreshWarnings(n => n + 1));
+      refreshWarnings(n => n + 1);
+      const url = new URL(window.location.href);
+      const nextCompare = slots.map(s => s.caseId).join(',');
+      if (url.searchParams.get('compare') !== nextCompare) {
+        url.searchParams.set('compare', nextCompare);
+        url.searchParams.delete('case');
+        window.history.replaceState(window.history.state, '', url);
+      }
+    } else if (wasMultiSlotsRef.current) {
+      wasMultiSlotsRef.current = false;
+      engineRef.current?.syncComparison([], () => {}, () => {});
+    }
+  }, [slots, compareOpen, loading]);
+
+  function toggleComparison() {
+    if (compareOpen) {
+      const keep = slots[active] ?? slots[0];
+      engineRef.current?.syncComparison([], () => {}, () => {});
+      setCompareOpen(false);
+      setSavedSlots([]);
+      setActive(0);
+      const { selection: parts, ...settings } = keep;
+      setConfig(prev => ({ ...prev, ...settings }));
+      setSelection(parts);
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('compare')) {
+        url.searchParams.delete('compare');
+        url.searchParams.set('case', keep.caseId);
+        window.history.replaceState(window.history.state, '', url);
+      }
+    } else {
+      setCompareOpen(true);
+      setSavedSlots([slots[0]]);
+      setActive(0);
+    }
+  }
 
   const activeCaseDef = useMemo(() => getCaseDefinition(config.caseId), [config.caseId]);
   const selectedCoolerItem = useMemo(
@@ -223,6 +334,10 @@ export default function App() {
 
     let cancelled = false;
     const init = initialUrlRef.current;
+    // Start fetching the initial case GLB at high priority BEFORE WebGL/PMREM init
+    if (!init.buildId) {
+      StudioEngine.preloadCaseGlb?.(getCaseDefinition(init.config.caseId).glbUrl);
+    }
 
     const engine = new StudioEngine(container, init.config, {
       onLoaded: () => {
@@ -282,10 +397,17 @@ export default function App() {
           return;
         } catch (err) {
           if (!cancelled) {
-            // Reset any partially mutated config before falling back to the default scene
+            // Reset any partially mutated config and clear stale build share chip before falling back
             const reset = { ...init.config, qualityTier: activeTier.current };
             engine.updateConfig(reset);
             setConfig(reset);
+            setSavedBuildId(null);
+            setShareUrl(null);
+            const cleanUrl = new URL(window.location.href);
+            if (cleanUrl.searchParams.has('build')) {
+              cleanUrl.searchParams.delete('build');
+              window.history.replaceState(window.history.state, '', cleanUrl);
+            }
             const msg = err instanceof Error ? err.message : String(err);
             showToast(`빌드 #${init.buildId} 로드 실패 (${msg}) · 기본 구성 사용`);
           }
@@ -293,7 +415,16 @@ export default function App() {
       }
 
       // 3. Default startup path: `?case=`, `?part(s)=`, `?wiki(s)=`, `?filter=`, `?spine=`, `?angle=`
-      const catalog = await catPromise;
+      // Only block initial 3D load on `/api/studio/catalog` when the URL actually needs
+      // live deep-link resolution (`?wiki(s)=` or `?part(s)=`); normal loads start GLBs immediately
+      // from the bundled seed catalog while live SFFWiki parts hydrate in the background.
+      const urlParams = new URLSearchParams(initialSearch.current);
+      const needsLiveCatalogForBoot =
+        urlParams.has('wiki') ||
+        urlParams.has('wikis') ||
+        urlParams.has('part') ||
+        urlParams.has('parts');
+      const catalog = needsLiveCatalogForBoot ? await catPromise : null;
       if (cancelled) return;
       const parts = catalog?.parts ?? HARDWARE_CATALOG;
       const caseMeta = (catalog?.cases ?? seedCases).map((item) => ({
@@ -311,6 +442,11 @@ export default function App() {
       });
       if (cancelled) return;
       const initialSelection = resolved.selection;
+      addRestoreNotices(
+        formatCategoryConflicts(resolved.categoryConflicts),
+        resolved.unresolvedTitles.length ? `찾지 못한 위키 문서: ${resolved.unresolvedTitles.join(', ')}` : null,
+        resolved.unresolvedPartIds.length ? `카탈로그에 없는 부품 ID: ${resolved.unresolvedPartIds.join(', ')}` : null,
+      );
       if (resolved.filterTemplate) setFilterTemplate(resolved.filterTemplate);
       setSelection(initialSelection);
       if (resolved.caseId !== init.config.caseId) {
@@ -354,7 +490,7 @@ export default function App() {
   useEffect(() => {
     if (activeSpineSlot === undefined || activeSpineSlot === config.spineSlotMode) return;
     setConfig((prev) => ({ ...prev, spineSlotMode: activeSpineSlot }));
-    engineRef.current?.setSpineSlotMode(activeSpineSlot);
+    if (!comparing) engineRef.current?.setSpineSlotMode(activeSpineSlot);
   }, [activeSpineSlot, config.spineSlotMode]);
 
   const patchConfig = (patch: Partial<StudioConfig>) => {
@@ -363,7 +499,10 @@ export default function App() {
       setShareUrl(null);
     }
     setConfig((prev) => ({ ...prev, ...patch }));
-    engineRef.current?.updateConfig(patch);
+    if (comparing) {
+      const {caseId, caseFinish, partFinishes, mountOptions, spineSlotMode, ...visual} = patch;
+      engineRef.current?.updateConfig(visual);
+    } else engineRef.current?.updateConfig(patch);
   };
 
   const chooseTier = (tier?: QualityTier) => {
@@ -427,6 +566,12 @@ export default function App() {
       catalogParts,
       retainModeledParts(localDef.defaultSelection, catalogParts)
     );
+    if (comparing) {
+      const next = [...slots];
+      next[active] = { ...makeSlot(nextCaseId), selection: nextSelection, caseFinish: nextFinish };
+      editSlot(next, active);
+      return;
+    }
     const nextSpine = getCaseDefaultSpineMode(nextCaseId) ?? 3.0;
 
     const seq = ++loadSeqRef.current;
@@ -483,7 +628,7 @@ export default function App() {
     setSandboxPreviewActive(false);
     setSavedBuildId(null);
     setShareUrl(null);
-    engineRef.current?.setBuildSelection(next);
+    if (!comparing) engineRef.current?.setBuildSelection(next);
   };
 
   const handleViewMode = (mode: 'assemble' | 'explode') => {
@@ -524,9 +669,10 @@ export default function App() {
       partFinishes: p.partFinishes ?? {},
       qualityTier: activeTier.current,
     };
-    const restoredSelection = retainModeledParts(
-      { ...nextCaseDef.defaultSelection, ...p.selection },
-      opts?.catalog ?? catalogParts
+    const { selection: restoredSelection, missing: missingParts } = sanitizeRestoredSelection(
+      p.selection,
+      nextCaseDef.defaultSelection,
+      opts?.catalog ?? catalogParts,
     );
     setLoading(true);
     setError(null);
@@ -553,6 +699,7 @@ export default function App() {
         engine.setCameraAngle('hero', false);
       }
       showToast(`빌드 "${p.title || `#${rec.id}`}" 불러옴`);
+      addRestoreNotices(formatMissingParts(missingParts));
     } finally {
       if (!opts?.isCancelled?.() && seq === loadSeqRef.current) {
         setLoading(false);
@@ -765,6 +912,8 @@ export default function App() {
         </div>
 
         <div className="topbar-actions">
+          <button className={`top-btn ${comparing ? 'primary' : ''}`} aria-pressed={comparing}
+            disabled={loading || sandboxPreviewActive} onClick={toggleComparison}>케이스 비교</button>
           <button
             type="button"
             className={`top-btn power-toggle ${config.systemPowerOn ? 'on' : 'off'}`}
@@ -793,13 +942,13 @@ export default function App() {
           </a>
           <button
             className={`top-btn ${sandboxPreviewActive ? 'locked' : ''}`}
-            onClick={() => setSandboxOpen(true)}
+            disabled={comparing} onClick={() => setSandboxOpen(true)}
           >
             <Box size={14} /> <span>3D 모델 올리기</span>
           </button>
           <button
             className="top-btn"
-            disabled={!apiConnected}
+            disabled={!apiConnected || comparing}
             onClick={() => setGalleryOpen(true)}
           >
             <LayoutGrid size={14} /> <span>갤러리</span>
@@ -815,7 +964,7 @@ export default function App() {
           )}
           <button
             className="top-btn"
-            disabled={loading || savingBuild || !apiConnected}
+            disabled={loading || savingBuild || !apiConnected || comparing}
             onClick={handleOpenSaveModal}
           >
             <Save size={14} /> <span>{savingBuild ? '저장 중...' : '저장 · 공유'}</span>
@@ -830,6 +979,23 @@ export default function App() {
         </div>
       </header>
 
+      {comparing && !loading && (
+        <CaseCompareBar
+          slots={slots}
+          active={active}
+          catalog={catalogParts}
+          warnings={warnings}
+          focus={(i) => editSlot(slots, i)}
+          addCase={(caseId) => editSlot(addSlot(slots, undefined, caseId), slots.length)}
+          duplicate={() => editSlot(addSlot(slots, active), slots.length)}
+          changeCase={(i, caseId) => editSlot(replaceSlotCase(slots, i, caseId), i)}
+          remove={(i) => {
+            const next = removeSlot(slots, i, 1);
+            editSlot(next, active > i ? active - 1 : Math.min(active, next.length - 1));
+          }}
+          close={toggleComparison}
+        />
+      )}
       <main className="studio-main">
         {mobileDrawer !== 'none' && (
           <div
@@ -918,6 +1084,7 @@ export default function App() {
 
             {visibleCategories.map((category) => {
               const allCatItems = modeledParts.filter((item) => item.category === category);
+              const selectedItem = allCatItems.find((item) => item.id === selection[category]) ?? null;
               const label =
                 category === 'fan_top' && isAioSelected
                   ? '라디에이터 팬'
@@ -929,6 +1096,14 @@ export default function App() {
                 <div key={category} className="field-group">
                   <div className="field-label-row">
                     <span>{label}</span>
+                    {selectedItem && !selectedItem.isGeneric && (selectedItem.wikiUrl || selectedItem.wikiTitle) && (
+                      <PartQuickLinks
+                        wikiUrl={selectedItem.wikiUrl}
+                        wikiTitle={selectedItem.wikiTitle}
+                        isGeneric={selectedItem.isGeneric}
+                        showFilterLink={false}
+                      />
+                    )}
                   </div>
                   <SearchableSelect
                     ariaLabel={label}
@@ -941,14 +1116,21 @@ export default function App() {
                     }))}
                     searchPlaceholder="부품 검색"
                     allowEmpty
-                    disabled={loading}
+                    disabled={loading || (allCatItems.length === 0 && !selection[category])}
                     onChange={(id) => updatePart(category, id)}
-                    emptyStateText="등록된 3D 모델 없음"
+                    emptyStateText={`등록된 ${CATEGORY_LABELS[category]} 3D 모델 없음`}
                   />
                 </div>
               );
             })}
           </div>
+          {restoreNotices.map(message => (
+            <div role="status" key={message} className="mount-warning">
+              {message}{' '}
+              <button type="button" aria-label="안내 닫기"
+                onClick={() => setRestoreNotices((prev) => prev.filter((item) => item !== message))}>닫기</button>
+            </div>
+          ))}
           {mountWarnings.map(message => <div role="status" key={message} className="mount-warning">{message}</div>)}
           <MountControls showParticles={showParticles} onParticlesChange={setShowParticles}
             caseId={config.caseId} selection={selection} aio={isAioSelected}
@@ -1007,7 +1189,7 @@ export default function App() {
                 <button type="button" onClick={resetSandboxTransform}>
                   초기화
                 </button>
-                <button type="button" onClick={() => setSandboxOpen(true)}>
+                <button type="button" disabled={comparing} onClick={() => setSandboxOpen(true)}>
                   리포트
                 </button>
                 <button
@@ -1093,7 +1275,7 @@ export default function App() {
             </button>
             <button
               type="button"
-              disabled={!apiConnected}
+              disabled={!apiConnected || comparing}
               onClick={() => {
                 setMobileDrawer('none');
                 setGalleryOpen(true);
@@ -1268,13 +1450,12 @@ export default function App() {
               onClick={() => patchConfig({ sidePanelOpen: !config.sidePanelOpen })}
             >
               {config.sidePanelOpen ? <Eye size={14} /> : <EyeOff size={14} />}
-              {activeCaseDef.sidePanelGroups.length === 2
-                ? config.sidePanelOpen
-                  ? '양측 메쉬 닫기'
-                  : '양측 메쉬 열기'
-                : config.sidePanelOpen
-                  ? '창 측판 닫기'
-                  : '창 측판 열기'}
+              {(() => {
+                const panelLabel =
+                  activeCaseDef.sidePanelLabel ??
+                  (activeCaseDef.sidePanelGroups.length === 2 ? '양측 메쉬' : '창 측판');
+                return config.sidePanelOpen ? `${panelLabel} 닫기` : `${panelLabel} 열기`;
+              })()}
             </button>
 
             <label className="slider-row">

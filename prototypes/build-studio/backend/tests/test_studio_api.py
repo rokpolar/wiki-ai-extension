@@ -12,7 +12,7 @@ from app.storage import (InvalidBuildId, RateLimiter, RedisBuildStore,
                          SqliteBuildStore)
 
 SEL = {"mobo": "rog-b850i", "ram": "trident-z5-rgb", "gpu": "rtx-5090-fe", "psu": "sf1000",
-       "cooler": "pa120-mini", "fan_top": "nf-a12x25-black", "fan_rear": "nf-a9x14-black"}
+       "cooler": "pa120-mini", "fan_top": "nf-a12x25-brown", "fan_rear": None}
 
 
 def build_payload(**over):
@@ -30,6 +30,11 @@ def mk_client(tmp_path, **kw):
 @pytest.fixture
 def client(tmp_path):
     return mk_client(tmp_path)[0]
+
+
+@pytest.fixture
+def dev_client(seed_with_dev_parts, client):
+    return client
 
 
 def compat(client, case, selection, spine=None):
@@ -55,12 +60,12 @@ def test_relative_db_path_resolves_against_studio_root(monkeypatch, tmp_path):
 
 def test_health(client):
     d = client.get("/api/studio/health").json()
-    assert d["status"] == "ok" and d["storageBackend"] == "sqlite" and d["cases"] == 4 and d["parts"] >= 28
+    assert d["status"] == "ok" and d["storageBackend"] == "sqlite" and d["cases"] == 13 and d["parts"] == 41
 
 
 def test_catalog_full_and_glb_bindings(client):
     d = client.get("/api/studio/catalog").json()
-    assert d["source"] == "seed" and len(d["cases"]) == 4
+    assert d["source"] == "seed" and len(d["cases"]) == 13
     parts = {p["id"]: p for p in d["parts"]}
     gpu = parts["rtx-5090-fe"]
     assert gpu["modelTier"] == "glb" and gpu["glbUrl"] == "/models/RTX5090FE.glb"
@@ -72,9 +77,28 @@ def test_catalog_full_and_glb_bindings(client):
     assert {c["id"]: c["supportedPsuInterfaces"] for c in d["cases"]} == {
         "lp-p8": ["psu.flex_atx.v1", "psu.sfx.v1"], "formd-t1": ["psu.flex_atx.v1", "psu.sfx.v1"],
         "dan-a4-h2o": ["psu.sfx.v1"],
+        "fractal-design-terra": ["psu.sfx.v1"],
+        "fractal-design-ridge": ["psu.sfx.v1"],
+        "jonsplus-z20": ["psu.sfx.v1", "psu.atx.v1"],
+        "fractal-design-mood": ["psu.sfx.v1"],
+        "fractal-design-meshify-2": ["psu.atx.v1", "psu.sfx.v1"],
+        "fractal-design-define-7": ["psu.atx.v1", "psu.sfx.v1"],
+        "fractal-design-north": ["psu.atx.v1", "psu.sfx.v1"],
+        "fractal-design-north-xl": ["psu.atx.v1", "psu.sfx.v1"],
+        "deepcool-ch170": ["psu.sfx.v1", "psu.atx.v1"],
         "ncase-m2-round": ["psu.atx.v1", "psu.sfx.v1"],
     }
     assert {p["id"] for p in d["parts"] if p["modelTier"] == "glb"} == {
+        "nh-l12s",
+        "is-55-black",
+        "axp120-x67",
+        "nh-u12a-chromax-black",
+        "krakencore240",
+        "emtek-rtx-3050-storm-x-nano",
+        "msi-rtx-5060-ventus-2x-oc",
+        "sapphire-rx-9060-xt-pulse-oc",
+        "gainward-rtx-5070-ti-phoenix-s",
+        "sapphire-rx-9070-xt-pulse",
         "rog-b850i", "trident-z5-rgb", "trident-z5-royal-silver", "tcreate-expert-black", "tcreate-expert-white",
         "rtx-5090-fe", "rtx-4000-sff-ada", "radeon-pro-w7500", "msi-rtx-5080-inspire-3x-oc",
         "enhance-enp-7660l", "seasonic-focus-gx-750", "seasonic-focus-gx-850", "seasonic-focus-gx-1000",
@@ -106,12 +130,12 @@ def test_catalog_full_and_glb_bindings(client):
 
 def test_catalog_filters(client):
     g = client.get("/api/studio/catalog", params={"category": "gpu"}).json()
-    assert len(g["parts"]) == 9 and {p["category"] for p in g["parts"]} == {"gpu"}
+    assert len(g["parts"]) == 11 and {p["category"] for p in g["parts"]} == {"gpu"}
     t1 = client.get("/api/studio/catalog", params={"caseId": "formd-t1"}).json()
     assert [c["id"] for c in t1["cases"]] == ["formd-t1"]
     assert "fan_rear" not in {p["category"] for p in t1["parts"]}
     q = client.get("/api/studio/catalog", params={"q": "NOCTUA", "category": "cooler"}).json()
-    assert {p["id"] for p in q["parts"]} == {"nh-l9a-am5", "nh-l12s", "nh-d12l"}
+    assert {p["id"] for p in q["parts"]} == {"nh-l9a-am5", "nh-d12l", "nh-l12s", "nh-u12a-chromax-black"}
     assert client.get("/api/studio/catalog", params={"caseId": "nope"}).status_code == 404
 
 
@@ -196,42 +220,42 @@ def test_lp_p8_defaults_ok(client):
 
 
 def test_atx_psu_interface_mismatch_warns_on_sfx_only_cases(client):
-    for case in ("lp-p8", "formd-t1"):
+    for case in ("lp-p8", "formd-t1", "dan-a4-h2o"):
         w = msgs(compat(client, case, {"psu": "seasonic-focus-gx-1000"}), "warn")
         assert any("psu.atx.v1" in m and "인터페이스" in m for m in w), (case, w)
     assert not any("psu.atx.v1" in m for m in msgs(compat(client, "ncase-m2-round", {"psu": "seasonic-focus-gx-1000"})))
     assert not any("psu.sfx.v1" in m for m in msgs(compat(client, "lp-p8", {"psu": "sf1000"}), "warn"))
 
 
-def test_m2_round_classic(client):
-    cases = client.get("/api/studio/catalog").json()["cases"]
+def test_m2_round_classic(dev_client):
+    cases = dev_client.get("/api/studio/catalog").json()["cases"]
     m2 = next(c for c in cases if c["id"] == "ncase-m2-round")
     assert m2["dimensionsMm"] == [166, 366, 258]
     assert (STUDIO_ROOT / "public" / m2["glbUrl"].lstrip("/")).is_file()
-    result = compat(client, m2["id"], {"gpu": "custom-5080-320", "cooler": "nh-d12l"})
+    result = compat(dev_client, m2["id"], {"gpu": "custom-5080-320", "cooler": "nh-d12l"})
     assert result["effectiveMaxCoolerMm"] == 144.8
     assert result["effectiveMaxGpuSlots"] == 4
     assert not any("GPU 길이" in msg for msg in msgs(result, "warn"))
 
 
-def test_lp_p8_warnings(client):
-    d = compat(client, "lp-p8", {"gpu": "custom-5080-320", "cooler": "nh-d12l", "fan_top": "nf-a14x25",
+def test_lp_p8_warnings(dev_client):
+    d = compat(dev_client, "lp-p8", {"gpu": "custom-5080-320", "cooler": "nh-d12l", "fan_top": "nf-a14x25",
                                  "fan_rear": "dual-nf-a9x25", "psu": "loki-1000-sfxl"})
     w = " | ".join(msgs(d, "warn"))
     for needle in ("GPU 길이 10mm 초과", "GPU 두께", "CPU 쿨러 높이 8mm 초과", "140mm", "S04", "SFX-L", "지원되지 않습니다"):
         assert needle in w, needle
 
 
-def test_psu_wattage_vs_recommended(client):
-    d = compat(client, "lp-p8", {"psu": "sf750-silver"})
+def test_psu_wattage_vs_recommended(dev_client):
+    d = compat(dev_client, "lp-p8", {"psu": "sf750-silver"})
     assert any("750W < GPU 권장 1000W" in m for m in msgs(d, "warn"))
-    assert any("≥ GPU 권장" in m for m in msgs(compat(client, "lp-p8", {"gpu": "rtx-5080-fe", "psu": "sf850"}), "ok"))
+    assert any("≥ GPU 권장" in m for m in msgs(compat(dev_client, "lp-p8", {"gpu": "rtx-5080-fe", "psu": "sf850"}), "ok"))
 
 
 @pytest.mark.parametrize("spine,cooler,slots", [(2.0, 73, 2.0), (2.25, 68, 2.25), (2.5, 63, 2.5),
                                                  (2.75, 58, 2.75), (3.0, 53, 3.0), (3.25, 48, 3.25)])
-def test_t1_spine_matrix(client, spine, cooler, slots):
-    d = compat(client, "formd-t1", {"cooler": "nh-l9a-am5", "gpu": "rtx-5080-fe", "psu": "sf1000"}, spine)
+def test_t1_spine_matrix(dev_client, spine, cooler, slots):
+    d = compat(dev_client, "formd-t1", {"cooler": "nh-l9a-am5", "gpu": "rtx-5080-fe", "psu": "sf1000"}, spine)
     assert (d["spineSlotMode"], d["effectiveMaxCoolerMm"], d["effectiveMaxGpuSlots"]) == (spine, cooler, slots)
     assert not msgs(d, "warn")
 
@@ -242,21 +266,21 @@ def test_t1_default_spine_is_3(client):
     assert compat(client, "formd-t1", {})["spineSlotMode"] == 3.0
 
 
-def test_t1_suggests_spine_shift_for_tall_cooler(client):
-    d = compat(client, "formd-t1", {"cooler": "nh-l12s", "gpu": "rtx-5080-fe", "psu": "sf850"}, 3.0)
+def test_t1_suggests_spine_shift_for_tall_cooler(dev_client):
+    d = compat(dev_client, "formd-t1", {"cooler": "nh-l12s", "gpu": "rtx-5080-fe", "psu": "sf850"}, 3.0)
     warn = next(m for m in msgs(d, "warn") if "CPU 쿨러" in m)
     assert "17mm 초과" in warn and "2.0슬롯으로 변경" in warn
 
 
-def test_t1_thick_gpu_suggestion_and_impossible_combo(client):
-    d = compat(client, "formd-t1", {"gpu": "custom-5080-320", "cooler": "nh-l9a-am5"}, 2.0)
+def test_t1_thick_gpu_suggestion_and_impossible_combo(dev_client):
+    d = compat(dev_client, "formd-t1", {"gpu": "custom-5080-320", "cooler": "nh-l9a-am5"}, 2.0)
     assert any("GPU 두께" in m and "3.0슬롯으로 변경" in m for m in msgs(d, "warn"))
-    both = compat(client, "formd-t1", {"cooler": "nh-l12s", "gpu": "custom-5080-320"}, 3.0)
+    both = compat(dev_client, "formd-t1", {"cooler": "nh-l12s", "gpu": "custom-5080-320"}, 3.0)
     assert any("장착 불가" in m for m in msgs(both, "warn"))
 
 
-def test_t1_gpu_length_sfxl_and_t30(client):
-    d = compat(client, "formd-t1", {"gpu": "rog-astral-5090", "psu": "loki-1000-sfxl", "fan_top": "phanteks-t30",
+def test_t1_gpu_length_sfxl_and_t30(dev_client):
+    d = compat(dev_client, "formd-t1", {"gpu": "rog-astral-5090", "psu": "loki-1000-sfxl", "fan_top": "phanteks-t30",
                                     "fan_rear": "nf-a9x14-black"})
     w = " | ".join(msgs(d, "warn"))
     assert "GPU 길이 32.6mm 초과" in w and "SFX-L" in w and "T30" in w and "지원되지 않습니다" not in w
@@ -499,12 +523,12 @@ def test_live_adapter_partial_resilience_and_sff_filtering(tmp_path):
             return [{"title": "Live Test GPU", "display": {"제조사": "TestBrand", "크기": "길이 260 mm, 2슬롯"}, "num": {"크기.length": 260, "@slot_width": 2}}]
         if url.endswith("/Motherboard"):
             return [
-                {"title": "ATX Big Board", "display": {"사이즈": "Micro-ATX"}},
+                {"title": "ATX Big Board", "display": {"사이즈": "ATX"}},
                 {"title": "ITX Tiny Board", "display": {"사이즈": "Mini-ITX (170 × 170 mm)", "소켓": "AM5"}},
             ]
         if url.endswith("/PSU"):
             return [
-                {"title": "Huge ATX PSU", "display": {"폼팩터": "ATX", "정격 출력": "1000 W"}},
+                {"title": "New Flex ATX PSU", "display": {"폼팩터": "Flex ATX", "정격 출력": "500 W"}},
                 {"title": "SFF SFX PSU", "display": {"폼팩터": "SFX", "정격 출력": "850 W"}, "num": {"정격 출력": 850, "크기.D": 100}},
             ]
         if "CPU" in url:
@@ -516,7 +540,7 @@ def test_live_adapter_partial_resilience_and_sff_filtering(tmp_path):
     ids = {p.id for p in cat.parts}
     assert "live-test-gpu" in ids
     assert "itx-tiny-board" in ids and "atx-big-board" not in ids
-    assert "sff-sfx-psu" in ids and "huge-atx-psu" not in ids
+    assert "sff-sfx-psu" in ids and "new-flex-atx-psu" not in ids
     live_gpu = next(p for p in cat.parts if p.id == "live-test-gpu")
     assert live_gpu.source == "sffwiki" and live_gpu.brand == "TestBrand"
 
@@ -635,36 +659,36 @@ def test_redis_gallery_and_like():
 
 
 # ---------- Phase 3-B: AIO dual compatibility & live AIO sync
-def test_aio_t1_dual_compatibility(client):
+def test_aio_t1_dual_compatibility(dev_client):
     # A 53.15 mm pump clears the 58 mm spine but not the 53 mm spine.
-    marginal = compat(client, "formd-t1", {"cooler": "cm-atmos-240", "fan_top": "nf-a12x15-slim"}, 3.0)
+    marginal = compat(dev_client, "formd-t1", {"cooler": "cm-atmos-240", "fan_top": "nf-a12x15-slim"}, 3.0)
     assert any("AIO 펌프 높이 0.15mm 초과" in m for m in msgs(marginal, "warn"))
-    ok_res = compat(client, "formd-t1", {"cooler": "cm-atmos-240", "fan_top": "nf-a12x15-slim"}, 2.75)
+    ok_res = compat(dev_client, "formd-t1", {"cooler": "cm-atmos-240", "fan_top": "nf-a12x15-slim"}, 2.75)
     assert not msgs(ok_res, "warn"), msgs(ok_res, "warn")
     assert any("240mm 라디에이터" in m for m in msgs(ok_res, "ok"))
     assert any("스택 여유 3.8mm" in m for m in msgs(ok_res, "ok"))
 
     # Atmos 240 + 25mm fan = 52.2mm > 46mm -> warns slim fan!
-    thick_fan = compat(client, "formd-t1", {"cooler": "cm-atmos-240", "fan_top": "nf-a12x25-black"}, 3.0)
+    thick_fan = compat(dev_client, "formd-t1", {"cooler": "cm-atmos-240", "fan_top": "nf-a12x25-black"}, 3.0)
     assert any("총 두께 6.2mm 초과" in m and "15mm 슬림 팬" in m for m in msgs(thick_fan, "warn"))
 
     # Atmos 240 at 3.25 spine (48mm limit) -> pump 53.15mm exceeds by 5.15mm!
-    tight_spine = compat(client, "formd-t1", {"cooler": "cm-atmos-240", "fan_top": "nf-a12x15-slim"}, 3.25)
+    tight_spine = compat(dev_client, "formd-t1", {"cooler": "cm-atmos-240", "fan_top": "nf-a12x15-slim"}, 3.25)
     assert any("AIO 펌프 높이 5.15mm 초과" in m and "2.0슬롯" in m for m in msgs(tight_spine, "warn"))
 
     # Arctic LF3 240 (rad 38mm + slim 15mm = 53mm > 46mm, pump 68.5mm > 53mm) -> both warnings!
-    lf3 = compat(client, "formd-t1", {"cooler": "arctic-lf3-240", "fan_top": "nf-a12x15-slim"}, 3.0)
+    lf3 = compat(dev_client, "formd-t1", {"cooler": "arctic-lf3-240", "fan_top": "nf-a12x15-slim"}, 3.0)
     warns = " | ".join(msgs(lf3, "warn"))
     assert "AIO 펌프 높이 15.5mm 초과" in warns and "총 두께 7mm 초과" in warns
 
 
-def test_aio_lp_p8_radiator_support(client):
+def test_aio_lp_p8_radiator_support(dev_client):
     # 120mm AIO fits LP-P8 top 120mm bay (27 + 25 = 52mm <= 52mm)
-    ok_120 = compat(client, "lp-p8", {"cooler": "ek-nucleus-120", "fan_top": "nf-a12x25-black"})
+    ok_120 = compat(dev_client, "lp-p8", {"cooler": "ek-nucleus-120", "fan_top": "nf-a12x25-black"})
     assert not msgs(ok_120, "warn"), msgs(ok_120, "warn")
 
     # 240mm AIO on LP-P8 -> warns unsupported radiator size
-    bad_240 = compat(client, "lp-p8", {"cooler": "cm-atmos-240", "fan_top": "nf-a12x25-black"})
+    bad_240 = compat(dev_client, "lp-p8", {"cooler": "cm-atmos-240", "fan_top": "nf-a12x25-black"})
     assert any("240mm 라디에이터는 LAOPENG LP-P8에서 미지원" in m for m in msgs(bad_240, "warn"))
 
 
@@ -932,7 +956,7 @@ def test_p0_catalog_build_exception_falls_back_and_caches(tmp_path):
     c1 = adapter.get_catalog()
     c2 = adapter.get_catalog()
     assert c1.source == "seed"
-    assert len(c1.cases) == 4
+    assert len(c1.cases) == 13
     assert calls["n"] == 1  # failure cached for FAILURE_TTL_SEC
     assert c2.source == "seed"
 
@@ -1133,16 +1157,17 @@ def test_public_studio_response_field_names(client):
     assert data["cases"] and data["parts"]
 
     case_fields = {
+        "specs", "supportedMotherboards", "maxGpuThicknessMm", "conditions", "fanSupport",
         "id", "name", "brand", "subtitle", "layout", "volumeL", "dimensionsMm",
         "maxGpuLengthMm", "maxGpuSlots", "maxCoolerHeightMm", "supportedPsuFormFactors",
         "supportedCategories", "mountInterface", "supportedPsuInterfaces", "defaultFinish", "finishes", "fixedParts", "defaultLed",
         "appearanceSource", "defaultSelection", "spineModes", "defaultSpineSlot",
-        "radSupportMm", "maxRadiatorStackMm", "glbUrl", "wikiTitle", "wikiAliases", "wikiUrl", "previewUrl",
+        "radSupportMm", "maxRadiatorStackMm", "glbUrl", "wikiTitle", "wikiAliases", "wikiUrl", "previewUrl", "isGeneric",
     }
     part_fields = {
         "id", "category", "brand", "name", "subtitle", "modelTier", "source", "socketId",
         "specs", "accentColor", "wikiTitle", "wikiAliases", "wikiUrl", "glbUrl", "mountInterface",
-        "radiatorGlbUrl", "defaultLed", "previewUrl",
+        "radiatorGlbUrl", "defaultLed", "previewUrl", "isGeneric",
     }
     spine_fields = {"spineSlot", "maxCoolerHeightMm", "maxGpuThicknessMm", "maxGpuSlots"}
     for case in data["cases"]:
@@ -1197,7 +1222,14 @@ def test_available_models_lists_seed_glbs_and_wiki_aliases(client):
         assert model["glbUrl"] == item["glbUrl"]
         assert model["wikiTitle"] == item["wikiTitle"]
         assert model["mountInterface"] == item["mountInterface"]
-        assert data["byWikiTitle"][model["normalizedTitle"]] == model
+        assert model["isGeneric"] == item.get("isGeneric", False)
+        if model["isGeneric"]:
+            assert model["wikiTitle"] is model["normalizedTitle"] is None
+            assert model["variants"] == []
+            assert model not in data["byWikiTitle"].values()
+        else:
+            primary = data["byWikiTitle"][model["normalizedTitle"]]
+            assert primary == model or model["id"] in primary["variants"]
     assert data["byWikiTitle"]["formdt1"]["id"] == "formd-t1"
     assert data["byWikiTitle"]["corsairsf10002024"]["dimensionsMm"] == [125, 100, 63.5]
 
@@ -1240,3 +1272,32 @@ def test_multi_form_factor_compatibility(client, case):
     assert any("Micro-ATX" in w for w in warnings) == (case != "ncase-m2-round")
     assert any("TFX" in w for w in warnings)
     assert any("ATX 메인보드" in w for w in msgs(compat(client, case, {"mobo": "atx-x870e"}), "warn"))
+
+
+@pytest.mark.parametrize("case_id,matx,atx,tower,aio", [
+    ("fractal-design-terra", False, False, False, False),
+    ("fractal-design-ridge", False, False, False, False),
+    ("fractal-design-mood", False, False, False, False),
+    ("jonsplus-z20", True, True, True, True),
+    ("deepcool-ch170", False, True, True, True),
+])
+def test_expanded_case_limits(client, case_id, matx, atx, tower, aio):
+    def fits(**selection):
+        return not msgs(compat(client, case_id, {**dict.fromkeys(SEL), **selection}), "warn")
+
+    assert fits(mobo="matx-b850m") == matx
+    assert fits(psu="seasonic-focus-gx-750") == atx
+    assert fits(cooler="nh-u12a-chromax-black") == tower
+    assert fits(cooler="krakencore240") == aio
+    assert fits(gpu="emtek-rtx-3050-storm-x-nano", psu="sf1000")
+    assert fits(gpu="gainward-rtx-5070-ti-phoenix-s") == (case_id in {"jonsplus-z20", "fractal-design-ridge"})
+
+
+def test_shared_gpu_clearance(client):
+    gpu = "sapphire-rx-9060-xt-pulse-oc"
+    for case, parts, expected in [
+        ("deepcool-ch170", {"psu": "seasonic-focus-gx-750", "gpu": gpu}, "GPU 길이"),
+        ("fractal-design-terra", {"cooler": "nh-l12s", "gpu": "sapphire-rx-9070-xt-pulse"}, "GPU 두께"),
+    ]:
+        result = compat(client, case, {**dict.fromkeys(SEL), **parts})
+        assert any(expected in message for message in msgs(result, "warn"))

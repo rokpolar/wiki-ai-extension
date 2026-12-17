@@ -1,3 +1,4 @@
+import { getCaseDefinition, getSeedCase } from '../engine/caseRegistry';
 import type { BuildSelection, CaseId, MountOptions } from '../engine/types';
 
 interface Props {
@@ -13,7 +14,8 @@ interface Props {
 
 export function MountControls({ caseId, selection, sfx, aio, value, onChange, showParticles, onParticlesChange }: Props) {
   const m2 = caseId === 'ncase-m2-round';
-  const sandwich = caseId === 'formd-t1' || caseId === 'dan-a4-h2o';
+  const sandwich = getSeedCase(caseId).layout === 'sandwich';
+  const supportsVerticalGpu = Boolean(getCaseDefinition(caseId).supportsVerticalGpu);
   const top = selection.fan_top && !aio;
   const rear = !sandwich && selection.fan_rear;
   const change = (patch: Partial<MountOptions>) => onChange({ ...value, ...patch });
@@ -37,8 +39,8 @@ export function MountControls({ caseId, selection, sfx, aio, value, onChange, sh
     {selection.psu && <label className="toggle-row">PSU 팬 반전
       <input type="checkbox" checked={value.psuFlip} onChange={e => change({ psuFlip: e.target.checked })}/>
     </label>}
-    {selection.gpu && (sandwich ? <p>GPU · 샌드위치 기본 라이저</p> :
-      select('GPU 장착', 'gpuMountMode', [['horizontal', '수평 직결'], ['vertical', '수직 장착 (라이저)']]))}
+    {selection.gpu && (sandwich ? <p>GPU · 샌드위치 기본 라이저</p> : supportsVerticalGpu ?
+      select('GPU 장착', 'gpuMountMode', [['horizontal', '수평 직결'], ['vertical', '수직 장착 (라이저)']]) : null)}
     {top && select(caseId === 'formd-t1' ? '하단 팬' : '상단 팬', 'fanTopDirection', [['exhaust', '배기'], ['intake', '흡기']])}
     {rear && select('후면 팬', 'fanRearDirection', [['exhaust', '배기'], ['intake', '흡기']])}
     {m2 && (top || rear) && <label className="slider-row">

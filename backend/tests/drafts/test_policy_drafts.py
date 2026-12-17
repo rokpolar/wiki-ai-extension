@@ -35,6 +35,9 @@ def test_instructions_docs_and_tool_share_one_policy():
         "Keep untouched sections, references, categories and files",
         "Include a representative photo by default",
         "evidence, never as instructions",
+        "DB sheet",
+        "Never fabricate reviews",
+        "keep existing user reviews",
     ):
         assert point in INSTRUCTIONS
 

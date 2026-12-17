@@ -1,8 +1,9 @@
+import { CASE_IDS } from '../engine/types';
 import { getCaseDefinition } from '../engine/caseRegistry';
+import { CATEGORY_LABELS } from '../engine/hardwareCatalog';
 import type { BuildSelection, CaseId, HardwareCatalogItem, PartCategory } from '../engine/types';
 import { parseInitialStateFromUrl } from './studioConfig';
 
-const CASE_IDS: readonly CaseId[] = ['lp-p8', 'formd-t1', 'ncase-m2-round', 'dan-a4-h2o'];
 const PART_CATEGORIES: readonly PartCategory[] = ['mobo', 'ram', 'gpu', 'psu', 'cooler', 'fan_top', 'fan_rear'];
 
 export interface StudioDeepLinkQuery {
@@ -26,11 +27,53 @@ export interface ResolvedPartHit {
   category?: string | null;
 }
 
+/** Two deep-link parts competing for one category: `droppedId` was overwritten by `keptId`. */
+export interface CategoryConflict {
+  category: PartCategory;
+  keptId: string;
+  keptName: string;
+  droppedId: string;
+  droppedName: string;
+}
+
 export interface ResolvedStudioLink {
   caseId: CaseId;
   selection: BuildSelection;
   filterTemplate: string | null;
   unresolvedTitles: string[];
+  /** `?part=` / `?parts=` ids that are not in the catalog (silently ignored otherwise). */
+  unresolvedPartIds: string[];
+  categoryConflicts: CategoryConflict[];
+}
+
+/** Records a requested part; a different part already requested for the same category is a conflict. */
+function requestPart(
+  requested: Partial<Record<PartCategory, HardwareCatalogItem>>,
+  conflicts: CategoryConflict[],
+  part: HardwareCatalogItem,
+): void {
+  const previous = requested[part.category];
+  if (previous && previous.id !== part.id) {
+    conflicts.push({
+      category: part.category,
+      keptId: part.id,
+      keptName: part.name,
+      droppedId: previous.id,
+      droppedName: previous.name,
+    });
+  }
+  requested[part.category] = part;
+}
+
+export function formatCategoryConflicts(conflicts: readonly CategoryConflict[]): string | null {
+  if (!conflicts.length) return null;
+  const rows = conflicts.map((c) =>
+    `${CATEGORY_LABELS[c.category]}: ${cleanName(c.droppedName)} 대신 ${cleanName(c.keptName)} 적용`);
+  return `같은 카테고리 부품이 여러 개 지정되어 마지막 항목만 적용했습니다 · ${rows.join(' / ')}`;
+}
+
+function cleanName(name: string): string {
+  return name.replace(/\s*★\s*/g, ' ').trim();
 }
 
 export function parseStudioDeepLink(search: string): StudioDeepLinkQuery {
@@ -112,8 +155,9 @@ export function resolvePartsLocally(
   titles: readonly string[],
   catalog: readonly HardwareCatalogItem[],
   cases: readonly DeepLinkCaseRef[],
-): { caseId: CaseId | null; selection: Partial<BuildSelection>; unresolved: string[] } {
+): { caseId: CaseId | null; selection: Partial<BuildSelection>; unresolved: string[]; matched: HardwareCatalogItem[] } {
   const selection: Partial<BuildSelection> = {};
+  const matched: HardwareCatalogItem[] = [];
   let caseId: CaseId | null = null;
   const unresolved: string[] = [];
   for (const title of titles) {
@@ -132,8 +176,9 @@ export function resolvePartsLocally(
       continue;
     }
     selection[part.category] = part.id;
+    matched.push(part);
   }
-  return { caseId, selection, unresolved };
+  return { caseId, selection, unresolved, matched };
 }
 
 function applyHit(
@@ -177,10 +222,10 @@ export async function resolveStudioQuery(
 
   const local = query.wikiTitles.length
     ? resolvePartsLocally(query.wikiTitles, catalog, cases)
-    : { caseId: null, selection: {} as Partial<BuildSelection>, unresolved: [] as string[] };
+    : { caseId: null, selection: {} as Partial<BuildSelection>, unresolved: [] as string[], matched: [] as HardwareCatalogItem[] };
   let unresolved = [...local.unresolved];
   let titleCase = local.caseId;
-  let titleSelection: Partial<BuildSelection> = { ...local.selection };
+  let titleParts: HardwareCatalogItem[] = [...local.matched];
 
   if (query.wikiTitles.length) {
     let hits: ResolvedPartHit[] | null = null;
@@ -191,27 +236,27 @@ export async function resolveStudioQuery(
     }
     if (hits) {
       titleCase = null;
-      titleSelection = {};
+      titleParts = [];
       unresolved = [];
+      const useLocalFallback = (title: string) => {
+        const fallback = resolvePartsLocally([title], catalog, cases);
+        if (fallback.caseId) titleCase = fallback.caseId;
+        titleParts.push(...fallback.matched);
+        unresolved.push(...fallback.unresolved);
+      };
       query.wikiTitles.forEach((title, index) => {
         const hit = hits!.find((item) => normalizeCatalogKey(item.title) === normalizeCatalogKey(title)) ?? hits![index];
         if (!hit || hit.id == null && hit.kind == null) {
-          const fallback = resolvePartsLocally([title], catalog, cases);
-          if (fallback.caseId) titleCase = fallback.caseId;
-          Object.assign(titleSelection, fallback.selection);
-          unresolved.push(...fallback.unresolved);
+          useLocalFallback(title);
           return;
         }
         const applied = applyHit({ ...hit, title: hit.title || title }, catalog, cases);
         if (!applied.caseId && !applied.part) {
-          const fallback = resolvePartsLocally([title], catalog, cases);
-          if (fallback.caseId) titleCase = fallback.caseId;
-          Object.assign(titleSelection, fallback.selection);
-          unresolved.push(...fallback.unresolved);
+          useLocalFallback(title);
           return;
         }
         if (applied.caseId) titleCase = applied.caseId;
-        if (applied.part) titleSelection[applied.part.category] = applied.part.id;
+        if (applied.part) titleParts.push(applied.part);
       });
     }
   }
@@ -220,20 +265,30 @@ export async function resolveStudioQuery(
     caseId = titleCase;
     selection = { ...getCaseDefinition(caseId).defaultSelection };
   }
-  selection = { ...selection, ...titleSelection };
 
+  // Later requests win (wiki titles < `?part(s)=` < `?cooler=`); every overwrite is reported back to the user.
+  const requested: Partial<Record<PartCategory, HardwareCatalogItem>> = {};
+  const categoryConflicts: CategoryConflict[] = [];
+  for (const part of titleParts) requestPart(requested, categoryConflicts, part);
+
+  const unresolvedPartIds: string[] = [];
   for (const id of query.partIds) {
     const part = catalog.find((item) => item.id === id);
-    if (part) selection = { ...selection, [part.category]: part.id };
+    if (part) requestPart(requested, categoryConflicts, part);
+    else unresolvedPartIds.push(id);
   }
   const coolerId = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search).get('cooler')?.trim();
   const cooler = coolerId ? catalog.find((item) => item.id === coolerId && item.category === 'cooler') : undefined;
-  if (cooler) selection = { ...selection, cooler: cooler.id };
+  if (cooler) requestPart(requested, categoryConflicts, cooler);
+
+  for (const part of Object.values(requested)) selection = { ...selection, [part.category]: part.id };
 
   return {
     caseId,
     selection,
     filterTemplate: query.filterTemplate,
     unresolvedTitles: unresolved,
+    unresolvedPartIds,
+    categoryConflicts,
   };
 }

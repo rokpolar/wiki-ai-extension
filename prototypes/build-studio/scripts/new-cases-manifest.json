@@ -1,0 +1,628 @@
+[
+  {
+    "id": "fractal-design-terra",
+    "name": "Fractal Design Terra",
+    "brand": "Fractal Design",
+    "subtitle": "Walnut sandwich · 10.4L",
+    "wikiTitle": "Fractal Design Terra",
+    "wikiAliases": [
+      "Terra",
+      "Fractal Design Terra (실버)"
+    ],
+    "glbUrl": "/models/Terra.glb",
+    "layout": "sandwich",
+    "dimensionsMm": [
+      153,
+      343,
+      218
+    ],
+    "volumeL": 10.4,
+    "volumeBasis": "Danawa product sheet",
+    "maxGpuLengthMm": 322,
+    "maxGpuSlots": 3,
+    "maxGpuThicknessMm": 72,
+    "maxCoolerHeightMm": 77,
+    "fanSupport": {
+      "bottom": [
+        120
+      ]
+    },
+    "radSupportMm": [
+      120
+    ],
+    "maxRadiatorStackMm": null,
+    "conditions": "GPU <131 mm high: 72/43 mm thick at 48/77 mm CPU clearance. 131–145 mm: 62/33 mm. Side 120 radiator requires 200 mm GPU and no SSD. PSU ≤130 mm.",
+    "supportedMotherboards": [
+      "Mini-ITX"
+    ],
+    "supportedPsuFormFactors": [
+      "SFX",
+      "SFX-L"
+    ],
+    "supportedPsuInterfaces": [
+      "psu.sfx.v1"
+    ],
+    "mountInterface": "case.chassis.v1",
+    "supportedCategories": [
+      "mobo",
+      "ram",
+      "gpu",
+      "psu",
+      "cooler"
+    ],
+    "defaultFinish": "silver",
+    "finishes": [
+      {
+        "id": "silver",
+        "label": "Silver",
+        "swatchHex": "#c9caca",
+        "albedoHex": "#c9caca",
+        "secondaryHex": "#bcbec0",
+        "railHex": "#37393c",
+        "metalness": 0.78,
+        "roughness": 0.33,
+        "isTwoTone": false
+      }
+    ],
+    "fixedParts": [
+      {
+        "role": "chassis",
+        "label": "Internal chassis",
+        "hex": "#393b40",
+        "materialMatch": [
+          "SFF_Case_Fixed_Chassis"
+        ]
+      },
+      {
+        "role": "rubber",
+        "label": "Feet and seals",
+        "hex": "#131417",
+        "materialMatch": [
+          "SFF_Case_Fixed_Rubber"
+        ]
+      },
+      {
+        "role": "walnut",
+        "label": "Solid walnut",
+        "hex": "#bb8457",
+        "materialMatch": [
+          "SFF_Case_Fixed_Walnut"
+        ]
+      }
+    ],
+    "defaultLed": null,
+    "defaultSelection": {
+      "mobo": "rog-b850i",
+      "ram": "trident-z5-rgb",
+      "gpu": "rtx-5090-fe",
+      "psu": "sf1000",
+      "cooler": "axp90-x47-cu",
+      "fan_top": null,
+      "fan_rear": null
+    },
+    "danawa": {
+      "pcode": 20344577,
+      "url": "https://prod.danawa.com/info/?pcode=20344577",
+      "detailImage": "https://img.danuri.io/catalog-content/images/a2a/1412384_1f8b665060744530bdeac8cb9b0609c1.jpg",
+      "sections": [
+        "SPECIFICATION",
+        "assembly illustrations",
+        "exterior photos"
+      ],
+      "checked": "2026-12-16"
+    }
+  },
+  {
+    "id": "fractal-design-ridge",
+    "name": "Fractal Design Ridge",
+    "brand": "Fractal Design",
+    "subtitle": "Upright console · 16.267L",
+    "wikiTitle": "Fractal Design Ridge",
+    "wikiAliases": [
+      "Ridge",
+      "Fractal Design Ridge (블랙)"
+    ],
+    "glbUrl": "/models/Ridge.glb",
+    "layout": "sandwich",
+    "dimensionsMm": [
+      110,
+      374,
+      395.4
+    ],
+    "volumeL": 16.267,
+    "volumeBasis": "W × D × H / 1000000 (external envelope, rounded to 0.001 L)",
+    "maxGpuLengthMm": 335,
+    "maxGpuSlots": 3,
+    "maxGpuThicknessMm": 82,
+    "maxCoolerHeightMm": 70,
+    "fanSupport": {
+      "top": [
+        80,
+        80,
+        80
+      ],
+      "side": [
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ]
+      ]
+    },
+    "radSupportMm": [
+      120,
+      280
+    ],
+    "maxRadiatorStackMm": null,
+    "conditions": "Vertical with stand. GPU 325 mm with SSD, thickness 57 mm with side fans, height 125/137 mm with/without top fan. Side 120 radiator with ≤175 mm GPU, 280 without GPU. PSU ≤130 mm.",
+    "supportedMotherboards": [
+      "Mini-ITX"
+    ],
+    "supportedPsuFormFactors": [
+      "SFX",
+      "SFX-L"
+    ],
+    "supportedPsuInterfaces": [
+      "psu.sfx.v1"
+    ],
+    "mountInterface": "case.chassis.v1",
+    "supportedCategories": [
+      "mobo",
+      "ram",
+      "gpu",
+      "psu",
+      "cooler",
+      "fan_top"
+    ],
+    "defaultFinish": "obsidian",
+    "finishes": [
+      {
+        "id": "obsidian",
+        "label": "Black",
+        "swatchHex": "#303136",
+        "albedoHex": "#303136",
+        "secondaryHex": "#252629",
+        "railHex": "#37393c",
+        "metalness": 0.78,
+        "roughness": 0.33,
+        "isTwoTone": false
+      }
+    ],
+    "fixedParts": [
+      {
+        "role": "chassis",
+        "label": "Internal chassis",
+        "hex": "#393b40",
+        "materialMatch": [
+          "SFF_Case_Fixed_Chassis"
+        ]
+      },
+      {
+        "role": "rubber",
+        "label": "Feet and seals",
+        "hex": "#131417",
+        "materialMatch": [
+          "SFF_Case_Fixed_Rubber"
+        ]
+      },
+      {
+        "role": "fabric",
+        "label": "Woven fabric",
+        "hex": "#48494d",
+        "materialMatch": [
+          "SFF_Case_Fixed_Fabric"
+        ]
+      }
+    ],
+    "defaultLed": null,
+    "defaultSelection": {
+      "mobo": "rog-b850i",
+      "ram": "trident-z5-rgb",
+      "gpu": null,
+      "psu": "sf1000",
+      "cooler": "axp90-x47-cu",
+      "fan_top": null,
+      "fan_rear": null
+    },
+    "danawa": {
+      "pcode": 18294488,
+      "url": "https://prod.danawa.com/info/?pcode=18294488",
+      "detailImage": "https://img.danuri.io/catalog-content/images/c5b/4365046_d218b9781fea4638b405627e72cdc370.jpg",
+      "sections": [
+        "SPECIFICATION",
+        "assembly illustrations",
+        "exterior photos"
+      ],
+      "checked": "2026-12-16"
+    }
+  },
+  {
+    "id": "jonsplus-z20",
+    "name": "JONSPLUS Z20",
+    "brand": "JONSPLUS",
+    "subtitle": "Handle · tempered glass · mATX · 25.338L",
+    "wikiTitle": "JONSPLUS Z20",
+    "wikiAliases": [
+      "Z20",
+      "JONSPLUS Z20 (블랙)"
+    ],
+    "glbUrl": "/models/Z20.glb",
+    "layout": "direct",
+    "dimensionsMm": [
+      198,
+      382,
+      335
+    ],
+    "volumeL": 25.338,
+    "volumeBasis": "W × D × H / 1000000 (external envelope, rounded to 0.001 L)",
+    "maxGpuLengthMm": 363,
+    "maxGpuSlots": 4,
+    "maxGpuThicknessMm": 89,
+    "maxCoolerHeightMm": 164,
+    "fanSupport": {
+      "top": [
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ]
+      ],
+      "bottom": [
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ]
+      ],
+      "rear": [
+        [
+          91,
+          120
+        ]
+      ]
+    },
+    "radSupportMm": [
+      120,
+      240
+    ],
+    "maxRadiatorStackMm": 60,
+    "conditions": "Height includes handle. CPU Intel 164 / AMD 163 mm. 89 mm includes optional bottom fans. ATX ≤180 mm, GPU length depends on PSU position and top stack. Top 240 stack ≤60 mm.",
+    "supportedMotherboards": [
+      "Mini-ITX",
+      "Micro-ATX"
+    ],
+    "supportedPsuFormFactors": [
+      "SFX",
+      "SFX-L",
+      "ATX"
+    ],
+    "supportedPsuInterfaces": [
+      "psu.sfx.v1",
+      "psu.atx.v1"
+    ],
+    "mountInterface": "case.chassis.v1",
+    "supportedCategories": [
+      "mobo",
+      "ram",
+      "gpu",
+      "psu",
+      "cooler",
+      "fan_top",
+      "fan_rear"
+    ],
+    "defaultFinish": "obsidian",
+    "finishes": [
+      {
+        "id": "obsidian",
+        "label": "Black",
+        "swatchHex": "#303136",
+        "albedoHex": "#303136",
+        "secondaryHex": "#252629",
+        "railHex": "#37393c",
+        "metalness": 0.78,
+        "roughness": 0.33,
+        "isTwoTone": false
+      }
+    ],
+    "fixedParts": [
+      {
+        "role": "chassis",
+        "label": "Internal chassis",
+        "hex": "#393b40",
+        "materialMatch": [
+          "SFF_Case_Fixed_Chassis"
+        ]
+      },
+      {
+        "role": "rubber",
+        "label": "Feet and seals",
+        "hex": "#131417",
+        "materialMatch": [
+          "SFF_Case_Fixed_Rubber"
+        ]
+      },
+      {
+        "role": "front_mesh",
+        "label": "Front steel mesh",
+        "hex": "#38393d",
+        "materialMatch": [
+          "SFF_Case_Fixed_FrontPattern"
+        ]
+      }
+    ],
+    "defaultLed": null,
+    "defaultSelection": {
+      "mobo": "rog-b850i",
+      "ram": "trident-z5-rgb",
+      "gpu": "rtx-5090-fe",
+      "psu": "sf1000",
+      "cooler": "pa120-mini",
+      "fan_top": null,
+      "fan_rear": null
+    },
+    "danawa": {
+      "pcode": 47841830,
+      "url": "https://prod.danawa.com/info/?pcode=47841830",
+      "detailImage": "https://img.danuri.io/catalog-content/images/dd3/2215317_cd239e0667a04fd19d9649702320c31a.jpg",
+      "sections": [
+        "SPECIFICATION",
+        "assembly illustrations",
+        "exterior photos"
+      ],
+      "checked": "2026-12-16"
+    }
+  },
+  {
+    "id": "fractal-design-mood",
+    "name": "Fractal Design Mood",
+    "brand": "Fractal Design",
+    "subtitle": "Fabric vertical sandwich · 20.36L",
+    "wikiTitle": "Fractal Design Mood",
+    "wikiAliases": [
+      "Mood",
+      "Fractal Design Mood (블랙)"
+    ],
+    "glbUrl": "/models/Mood.glb",
+    "layout": "sandwich",
+    "dimensionsMm": [
+      212,
+      212,
+      453
+    ],
+    "volumeL": 20.36,
+    "volumeBasis": "W × D × H / 1000000 (external envelope, rounded to 0.001 L)",
+    "maxGpuLengthMm": 325,
+    "maxGpuSlots": 2.75,
+    "maxGpuThicknessMm": 56,
+    "maxCoolerHeightMm": 114,
+    "fanSupport": {
+      "top": [
+        180
+      ],
+      "front": [
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ]
+      ]
+    },
+    "radSupportMm": [
+      280
+    ],
+    "maxRadiatorStackMm": null,
+    "conditions": "Front radiator up to 280 mm. Two bracket openings. GPU height 145 mm, 158 with cables. PSU ≤130 mm.",
+    "supportedMotherboards": [
+      "Mini-ITX"
+    ],
+    "supportedPsuFormFactors": [
+      "SFX",
+      "SFX-L"
+    ],
+    "supportedPsuInterfaces": [
+      "psu.sfx.v1"
+    ],
+    "mountInterface": "case.chassis.v1",
+    "supportedCategories": [
+      "mobo",
+      "ram",
+      "gpu",
+      "psu",
+      "cooler",
+      "fan_top"
+    ],
+    "defaultFinish": "obsidian",
+    "finishes": [
+      {
+        "id": "obsidian",
+        "label": "Black",
+        "swatchHex": "#303136",
+        "albedoHex": "#303136",
+        "secondaryHex": "#252629",
+        "railHex": "#37393c",
+        "metalness": 0.78,
+        "roughness": 0.33,
+        "isTwoTone": false
+      }
+    ],
+    "fixedParts": [
+      {
+        "role": "chassis",
+        "label": "Internal chassis",
+        "hex": "#393b40",
+        "materialMatch": [
+          "SFF_Case_Fixed_Chassis"
+        ]
+      },
+      {
+        "role": "rubber",
+        "label": "Feet and seals",
+        "hex": "#131417",
+        "materialMatch": [
+          "SFF_Case_Fixed_Rubber"
+        ]
+      },
+      {
+        "role": "fabric",
+        "label": "Woven fabric",
+        "hex": "#48494d",
+        "materialMatch": [
+          "SFF_Case_Fixed_Fabric"
+        ]
+      }
+    ],
+    "defaultLed": null,
+    "defaultSelection": {
+      "mobo": "rog-b850i",
+      "ram": "trident-z5-rgb",
+      "gpu": "rtx-5090-fe",
+      "psu": "sf1000",
+      "cooler": "axp90-x47-cu",
+      "fan_top": null,
+      "fan_rear": null
+    },
+    "danawa": {
+      "pcode": 60009269,
+      "url": "https://prod.danawa.com/info/?pcode=60009269",
+      "detailImage": "https://img.danuri.io/catalog-content/images/7f7/2904121_3b203a52fe9541d68396591a1071544d.jpg",
+      "sections": [
+        "SPECIFICATION",
+        "assembly illustrations",
+        "exterior photos"
+      ],
+      "checked": "2026-12-16"
+    }
+  },
+  {
+    "id": "deepcool-ch170",
+    "name": "DEEPCOOL CH170 DIGITAL",
+    "brand": "DEEPCOOL",
+    "subtitle": "Vertical direct · digital base · 19L",
+    "wikiTitle": "DEEPCOOL CH170 DIGITAL",
+    "wikiAliases": [
+      "CH170 DIGITAL",
+      "DEEPCOOL CH170 DIGITAL (블랙)"
+    ],
+    "glbUrl": "/models/CH170-DIGITAL.glb",
+    "layout": "direct",
+    "dimensionsMm": [
+      200,
+      250,
+      380
+    ],
+    "volumeL": 19,
+    "volumeBasis": "W × D × H / 1000000 (external envelope, rounded to 0.001 L)",
+    "maxGpuLengthMm": 305,
+    "maxGpuSlots": 3,
+    "maxGpuThicknessMm": 65,
+    "maxCoolerHeightMm": 172,
+    "fanSupport": {
+      "top": [
+        120
+      ],
+      "rear": [
+        120,
+        120
+      ],
+      "bottom": [
+        120
+      ],
+      "side": [
+        120,
+        120
+      ]
+    },
+    "radSupportMm": [
+      240
+    ],
+    "maxRadiatorStackMm": null,
+    "conditions": "Side 240 radiator. GPU height 138 mm. ATX ≤140 mm reduces GPU length to 230 mm.",
+    "supportedMotherboards": [
+      "Mini-ITX"
+    ],
+    "supportedPsuFormFactors": [
+      "SFX",
+      "SFX-L",
+      "ATX"
+    ],
+    "supportedPsuInterfaces": [
+      "psu.sfx.v1",
+      "psu.atx.v1"
+    ],
+    "mountInterface": "case.chassis.v1",
+    "supportedCategories": [
+      "mobo",
+      "ram",
+      "gpu",
+      "psu",
+      "cooler",
+      "fan_top",
+      "fan_rear"
+    ],
+    "defaultFinish": "obsidian",
+    "finishes": [
+      {
+        "id": "obsidian",
+        "label": "Black",
+        "swatchHex": "#303136",
+        "albedoHex": "#303136",
+        "secondaryHex": "#252629",
+        "railHex": "#37393c",
+        "metalness": 0.78,
+        "roughness": 0.33,
+        "isTwoTone": false
+      }
+    ],
+    "fixedParts": [
+      {
+        "role": "chassis",
+        "label": "Internal chassis",
+        "hex": "#393b40",
+        "materialMatch": [
+          "SFF_Case_Fixed_Chassis"
+        ]
+      },
+      {
+        "role": "rubber",
+        "label": "Feet and seals",
+        "hex": "#131417",
+        "materialMatch": [
+          "SFF_Case_Fixed_Rubber"
+        ]
+      }
+    ],
+    "defaultLed": null,
+    "defaultSelection": {
+      "mobo": "rog-b850i",
+      "ram": "trident-z5-rgb",
+      "gpu": null,
+      "psu": "sf1000",
+      "cooler": "pa120-mini",
+      "fan_top": null,
+      "fan_rear": null
+    },
+    "danawa": {
+      "pcode": 67623128,
+      "url": "https://prod.danawa.com/info/?pcode=67623128",
+      "detailImage": "https://img.danuri.io/catalog-content/images/536/2349614_9f5278accb3f4502a886a1c7ce9f39ca.jpg",
+      "sections": [
+        "SPECIFICATION",
+        "assembly illustrations",
+        "exterior photos"
+      ],
+      "checked": "2026-12-16"
+    }
+  }
+]

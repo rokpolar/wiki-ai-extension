@@ -1,3 +1,4 @@
+import { cases as seedCases } from '../../backend/data/sffwiki_seed.json';
 import type { FloorMaterialStyle } from './pbrTextures';
 import type {
   BuildSelection,
@@ -64,14 +65,14 @@ export const STUDIO_PRESETS: Record<StudioPresetId, StudioPresetDef> = {
     floorColorHex: '#edf0f5',
     floorRoughness: 0.92,
     floorMetalness: 0.02,
-    envIntensity: 1.08,
+    envIntensity: 1.01,
     keySoftboxRadiusM: 0.14,
     keyLight: { color: '#ffffff', intensity: 2.65, position: [-0.65, 0.88, 0.62] },
-    fillLight: { color: '#eef4ff', intensity: 1.15, position: [0.72, 0.55, 0.68] },
+    fillLight: { color: '#eef4ff', intensity: 0.94, position: [0.72, 0.55, 0.68] },
     rimLight: { color: '#fff7ea', intensity: 1.95, position: [0.25, 0.65, -0.72] },
     hemiSky: '#f4f7fc',
     hemiGround: '#adb5c2',
-    hemiIntensity: 0.28,
+    hemiIntensity: 0.23,
     softboxPanels: [
       { color: '#ffffff', intensity: 5.2, position: [-1.4, 2.0, 1.2], rotation: [0.7, -0.6, 0], scale: [2.2, 1.2, 1] },
       { color: '#eef4ff', intensity: 3.8, position: [1.6, 1.4, 1.2], rotation: [0.4, 0.8, 0], scale: [1.6, 2.2, 1] },
@@ -201,6 +202,7 @@ export interface CaseFinishDef {
 }
 
 export const CASE_FINISHES: Record<string, CaseFinishDef> = {
+  ...Object.fromEntries(seedCases.flatMap(c => c.finishes.map(f => [c.id + '/' + f.id, f]))),
   obsidian: {
     id: 'obsidian',
     label: '6061 Obsidian',
@@ -330,8 +332,9 @@ export const DEFAULT_BUILD_SELECTION: BuildSelection = {
   gpu: 'rtx-5090-fe',
   psu: 'sf1000',
   cooler: 'pa120-mini',
-  fan_top: 'nf-a12x25-black',
-  fan_rear: 'nf-a9x14-black',
+  fan_top: 'nf-a12x25-brown',
+  // No real rear-fan GLB is published yet → keep the slot empty ("미장착").
+  fan_rear: null,
 };
 
 /** Full-frame 35mm sensor height = 24mm */
@@ -395,13 +398,13 @@ export const DEFAULT_STUDIO_CONFIG: StudioConfig = {
   },
   preset: 'white-studio',
   caseFinish: 'obsidian',
-  exposure: 1.05,
+  exposure: 1.02,
   colorTempK: 5500,
   focalLengthMm: 50,
   shadowsEnabled: true,
   rgbEnabled: true,
   rtLightingEnabled: true,
-  systemPowerOn: true,
+  systemPowerOn: false,
   rgbConfig: DEFAULT_RGB_CONFIG,
   sidePanelOpen: false,
   caseOpacity: 1.0,

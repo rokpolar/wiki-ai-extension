@@ -63,8 +63,22 @@ export function collectCableObstacles(context: PowerCableSceneContext): CableObs
         for (const box of cells.values()) result.push({ key, box });
         return;
       }
+      const toCase = new THREE.Matrix4().multiplyMatrices(inverse, node.matrixWorld);
+      const sourceBoxes = node.userData.sourceLocalBoxes as
+        | Array<[number, number, number, number, number, number]>
+        | undefined;
+      if (sourceBoxes && sourceBoxes.length > 0) {
+        for (const b of sourceBoxes) {
+          const box = new THREE.Box3(
+            new THREE.Vector3(b[0], b[1], b[2]),
+            new THREE.Vector3(b[3], b[4], b[5])
+          ).applyMatrix4(toCase);
+          if (!box.isEmpty()) result.push({ key, box });
+        }
+        return;
+      }
       if (!geometry.boundingBox) geometry.computeBoundingBox();
-      const box = geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverse, node.matrixWorld));
+      const box = geometry.boundingBox.clone().applyMatrix4(toCase);
       if (!box.isEmpty()) result.push({ key, box });
     });
   }
@@ -189,7 +203,13 @@ function gridPath(
 }
 
 const SOCKET_RADIUS = 0.012;
+const ANGLED_SOCKET_RADIUS = 0.0145;
 const SAMPLE_STEP = 0.0004;
+
+function portSocketRadius(port: CablePort): number {
+  const maxAxis = Math.max(Math.abs(port.normal.x), Math.abs(port.normal.y), Math.abs(port.normal.z));
+  return maxAxis < 0.98 ? ANGLED_SOCKET_RADIUS : SOCKET_RADIUS;
+}
 
 export function routeCableAvoidingObstacles(
   ports: readonly [CablePort, CablePort],
@@ -264,13 +284,14 @@ export function routeCableAvoidingObstacles(
           if (!box.containsPoint(probe)) continue;
           if (surface.distanceToPoint(probe) > localRadius + margin) continue;
           const fitsSocket = sockets.some(socket => {
-            if (probe.distanceToSquared(socket.position) > (SOCKET_RADIUS - SAMPLE_STEP / 2) ** 2) return false;
+            const sr = portSocketRadius(socket);
+            if (probe.distanceToSquared(socket.position) > (sr - SAMPLE_STEP / 2) ** 2) return false;
             // A wide plug can occupy most of the socket opening. Its actual
             // cross-section is checked again after parallel transport.
-            if (verifyPlugMesh && radius > SOCKET_RADIUS - .002) return true;
+            if (verifyPlugMesh && radius > sr - .002) return true;
             const contact = surface.clampPoint(probe, nearest);
             const extent = Math.sqrt(Math.max(0, localRadius ** 2 - contact.distanceToSquared(probe)));
-            return Math.min(probe.distanceTo(socket.position) + localRadius, contact.distanceTo(socket.position) + extent) < SOCKET_RADIUS;
+            return Math.min(probe.distanceTo(socket.position) + localRadius, contact.distanceTo(socket.position) + extent) < sr;
           });
           if (!fitsSocket) return false;
         }
@@ -371,7 +392,7 @@ export function renderedRouteFits(
     for (let i = 0; i < positions.count; i++) {
       point.fromBufferAttribute(positions, i).applyMatrix4(node.matrixWorld);
       if (!bounds.containsPoint(point) || nearby.some(o => o.box.containsPoint(point)
-        && !route.ports.some(port => port.host === o.key && point.distanceTo(port.position) < SOCKET_RADIUS))
+        && !route.ports.some(port => port.host === o.key && point.distanceTo(port.position) < portSocketRadius(port)))
         || leads.some(o => o.box.containsPoint(point) && o.samples.some(p => point.distanceToSquared(p) <= (o.radiusAt ? o.radiusAt(p) + SAMPLE_STEP / 2 : o.radius) ** 2))) {
         fits = false;
         return;

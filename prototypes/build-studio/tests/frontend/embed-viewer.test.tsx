@@ -3,6 +3,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import EmbedViewer from '../../src/components/EmbedViewer';
+import { lookupAssetByPage } from '../../src/api/studioApi';
 
 const engine = vi.hoisted(() => ({
   constructed: vi.fn(),
@@ -70,5 +71,32 @@ it('applies an allowed parent theme on the current engine and ignores messages f
     vi.unstubAllGlobals();
     host.remove();
     parentFrame.remove();
+  }
+});
+
+it('looks up the exact colour SKU for backend embed URLs (?embed=part&part=<SKU ID>)', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const previousUrl = window.location.href;
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const docHidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  const lookup = vi.mocked(lookupAssetByPage);
+  lookup.mockClear();
+  lookup.mockResolvedValueOnce({
+    found: true, kind: 'part', id: 'cm-atmos-240-white', name: 'Atmos White', glbUrl: '/models/Atmos240-White-Block.glb',
+  } as never);
+  engine.loadAsset.mockClear();
+  window.history.replaceState(null, '', '/?embed=part&part=cm-atmos-240-white&title=Cooler%20Master%20MasterLiquid%20240%20Atmos&autoload=1');
+  try {
+    await act(async () => root.render(<EmbedViewer />));
+    expect(lookup).toHaveBeenCalledWith('cm-atmos-240-white', expect.anything());
+    expect(engine.loadAsset).toHaveBeenCalledWith(expect.objectContaining({ kind: 'part', id: 'cm-atmos-240-white' }));
+  } finally {
+    await act(async () => root.unmount());
+    window.history.replaceState(null, '', previousUrl);
+    docHidden.mockRestore();
+    vi.unstubAllGlobals();
+    host.remove();
   }
 });

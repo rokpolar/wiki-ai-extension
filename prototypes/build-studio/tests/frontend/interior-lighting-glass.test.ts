@@ -22,23 +22,24 @@ describe('tempered glass', () => {
     prepareCaseMaterials(nodes, 'lp-p8', () => { throw Error(); }, new Set(), tier);
     for (const { object } of nodes) {
       const mat = object.material as THREE.MeshPhysicalMaterial;
-      const isSmoke = /smoke/i.test(mat.name);
-      const expectedTransmission = tier === 'mobile' ? 0 : (isSmoke ? 0.92 : 0.96);
       expect(mat).toBeInstanceOf(THREE.MeshPhysicalMaterial);
-      expect(mat.ior).toBeCloseTo(1.56);
-      expect(mat.clearcoat).toBe(1);
-      expect(mat.clearcoatRoughness).toBeLessThanOrEqual(0.01);
+      expect(mat.ior).toBeCloseTo(1.5);
+      expect(mat.clearcoat).toBe(0);
+      expect(mat.thickness).toBe(0);
       expect(mat.side).toBe(THREE.FrontSide);
-      expect(mat.roughness).toBeLessThanOrEqual(0.01);
-      expect(mat.envMapIntensity).toBeGreaterThanOrEqual(2);
-      expect(mat.transmission).toBeCloseTo(expectedTransmission);
+      expect(mat.roughness).toBe(0);
+      expect(mat.envMapIntensity).toBeGreaterThanOrEqual(0.5);
+      expect(mat).toMatchObject({
+        transmission: 0, transparent: true, depthWrite: false, blending: THREE.CustomBlending,
+        blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
+      });
       configureGlass(mat, 'mobile', 0.5);
-      expect(mat.opacity).toBeCloseTo(isSmoke ? 0.19 : 0.11);
+      expect(mat.opacity).toBeCloseTo(0.5);
       expect(mat.transparent).toBe(true);
       configureGlass(mat, 'high');
-      expect(mat.transmission).toBeCloseTo(isSmoke ? 0.92 : 0.96);
+      expect(mat.transmission).toBe(0);
       expect(mat.opacity).toBe(1);
-      expect(mat.transparent).toBe(false);
+      expect(mat.transparent).toBe(true);
     }
   });
 
@@ -53,9 +54,10 @@ describe('tempered glass', () => {
     const rgb = { ...DEFAULT_STUDIO_CONFIG.rgbConfig, mode: 'sync', effect: 'static', syncColor: '#36afff' } as const;
     controller.update(0, { ...drive, rgb });
     const before = led.emissiveIntensity;
-    const capture = preparePathtraceLighting(scene, { ...DEFAULT_STUDIO_CONFIG, rgbConfig: rgb });
+    expect(DEFAULT_STUDIO_CONFIG.systemPowerOn).toBe(false);
+    const capture = preparePathtraceLighting(scene, { ...DEFAULT_STUDIO_CONFIG, systemPowerOn: true, rgbConfig: rgb });
     expect(capture.glassMeshes).toHaveLength(1);
-    expect(glass).toMatchObject({ transmission: 0.92, clearcoat: 1, roughness: 0.005, ior: 1.56 });
+    expect(glass).toMatchObject({ transmission: 1, thickness: 0, clearcoat: 0, roughness: 0, ior: 1.5 });
     expect(led.emissive.getHexString()).toBe('36afff');
     expect(led.emissiveIntensity).toBe(before * 1.25);
     capture.restore();

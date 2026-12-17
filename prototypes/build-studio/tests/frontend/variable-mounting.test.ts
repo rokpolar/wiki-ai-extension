@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { loadModel, mountBuild, worldBoxMm } from './datum-scene';
 import { getCaseDefinition } from '../../src/engine/caseRegistry';
@@ -9,6 +9,11 @@ import { applyRailOffset, chooseMount, seatPart } from '../../src/engine/variabl
 import { buildAioCoolantTubes } from '../../src/engine/aioBuilder';
 import { analyzeAirflow } from '../../src/engine/airflowAnalyzer';
 import { parseInitialStateFromUrl, sanitizeRestoredStudioConfig } from '../../src/utils/studioConfig';
+
+import { installDevParts, restoreCatalog } from './fixtures_dev_parts';
+
+beforeAll(installDevParts);
+afterAll(restoreCatalog);
 
 const defaults = DEFAULT_STUDIO_CONFIG.mountOptions;
 const m2 = getCaseDefinition('ncase-m2-round');
@@ -168,3 +173,44 @@ it('remounts cached hardware, detaches plates and invalidates cable routes on op
   expect(pool.get(gpu)!.parent).toBe(socketRoot.getObjectByName('socket_gpu_pcie'));
   expect(rebuildPowerCables).toHaveBeenCalledTimes(4);
 });
+
+it.each([
+  ['fractal-design-terra', 'nh-l12s', 'emtek-rtx-3050-storm-x-nano'],
+  ['fractal-design-ridge', 'is-55-black', 'gainward-rtx-5070-ti-phoenix-s'],
+  ['fractal-design-mood', 'axp120-x67', 'sapphire-rx-9060-xt-pulse-oc'],
+  ['jonsplus-z20', 'nh-u12a-chromax-black', 'sapphire-rx-9070-xt-pulse'],
+  ['deepcool-ch170', 'krakencore240', 'msi-rtx-5060-ventus-2x-oc'],
+] as const)('mounts real GLBs and restores the %s deep link', async (id, cooler, gpu) => {
+  const { config } = parseInitialStateFromUrl('case=' + id, () => false);
+  expect(config.caseId).toBe(id);
+  const selection = { ...getCaseDefinition(id).defaultSelection, cooler, gpu };
+  expect(evaluateCompatibility(selection, id).filter(n => n.level === 'warn')).toEqual([]);
+  const scene = await mountBuild(id, selection);
+  expect(scene.unmounted).toEqual([]);
+  for (const category of ['gpu', 'cooler', 'psu', 'mobo', 'ram']) {
+    expect(worldBoxMm(scene.byCategory.get(category)!).isEmpty()).toBe(false);
+  }
+  expect(scene.mounted.has('socket_rad_top')).toBe(cooler === 'krakencore240');
+});
+
+it.each(['fractal-design-meshify-2', 'fractal-design-define-7', 'fractal-design-north', 'fractal-design-north-xl'] as const)(
+  'fits the default ATX assembly above the PSU chamber in %s', async id => {
+    const def = getCaseDefinition(id);
+    expect(parseInitialStateFromUrl('case=' + id, () => false).config.caseId).toBe(id);
+    expect(evaluateCompatibility(def.defaultSelection, id).filter(n => n.level === 'warn')).toEqual([]);
+    const build = await mountBuild(id, def.defaultSelection);
+    expect(build.unmounted).toEqual([]);
+    const chamber = worldBoxMm(build.caseRoot.getObjectByName('S01_PSU')!);
+    const [w, d, h] = def.summary.dimensionsMm!;
+    const envelope = new THREE.Box3(new THREE.Vector3(-w/2, 0, -d/2), new THREE.Vector3(w/2, h, d/2));
+    for (const [key, part] of build.mounted) {
+      const box = worldBoxMm(part);
+      expect(envelope.containsBox(box), key).toBe(true);
+      if (key.startsWith('socket_psu')) expect(box.max.y).toBeLessThan(chamber.max.y);
+      else expect(box.min.y, key).toBeGreaterThan(chamber.max.y);
+    }
+    const board = build.byCategory.get('mobo')!;
+    const gpu = board.getObjectByName('socket_gpu_pcie')!;
+    const seat = build.caseRoot.getObjectByName('socket_gpu_pcie')!;
+    expect(gpu.getWorldPosition(new THREE.Vector3()).distanceTo(seat.getWorldPosition(new THREE.Vector3()))).toBeLessThan(1e-6);
+  });

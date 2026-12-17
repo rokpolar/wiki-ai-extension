@@ -1,6 +1,6 @@
 # 1. 이미 진행한 내용
 
-> 최종 정리: 2026-12-16  
+> 최종 정리: 2026-12-17  
 > 구현·검증 및 운영 반영이 완료된 현재 프로젝트 기준선입니다.
 
 ---
@@ -50,6 +50,30 @@
   - Studio API `GET /api/studio/available-models` 및 `GET /api/studio/resolve-parts` 추가(승인 모델 실시간 오버레이 반영)
   - `filter-extension` 목록·비교 화면에 `3D` 배지, `3D 모델 보유만` 필터, 단품/비교 묶음 `Build Studio에서 조립 ↗` 딥링크 반영 및 운영 배포 완료
   - Build Studio 프론트엔드 `?wiki=`, `?wikis=`, `?part=`, `?parts=`, `?case=`, `?filter=` 파싱 및 상단 필터/제품 비교 빠른 이동 (`filterDeepLink.ts`)
+- **멀티 케이스 나란히 비교 모드 (운영 반영 완료 · `releases/v7`)**:
+  - 2~4종 케이스(현재 총 9종 지원)를 1:1 실물 스케일(전면 정렬·바닥 일치·90mm 간격)로 한 3D 씬에 나란히 배치해 크기·부피 델타(`±ΔL`, `%`)와 슬롯별 독립 빌드를 동시에 비교 (`multiCaseCompare.ts`, `CaseCompareBar.tsx`, `StudioEngine.ts`, `?compare=` URL 지원, Vitest `multi-case-compare.test.ts` 통과)
+- **다나와 상세 사진·스펙 기반 신규 실물 3D 모델 19종(GLB 20개) 확충 및 운영 배포 완료 (`releases/v9`)**:
+  - **신규 SFF 케이스 5종**: `Fractal Design Terra`, `Fractal Design Ridge`, `JONSPLUS Z20`, `Fractal Design Mood`, `DEEPCOOL CH170 DIGITAL` (2.0mm 고밀도 메쉬 UV 및 Ridge 전면 Z-fighting 해소 반영)
+  - **신규 대형 ATX 케이스 4종 (총 13종)**: `Fractal Design Meshify 2` (입체 각면 메쉬, 61.7L), `Fractal Design Define 7` (브러시드 알루미늄 도어, 62.4L), `Fractal Design North` (블랙+월넛 슬랫, 45.1L), `Fractal Design North XL` (화이트+오크 슬랫, 61.4L) — 하단 PSU 슈라우드 · 풀 ATX 보드/파워 지원 · 스튜디오 시클로라마 확장
+  - **신규 CPU 쿨러 5종 (GLB 6개)**: `Noctua NH-L12S`, `ID-COOLING IS-55 BLACK`, `Thermalright AXP120-X67`, `Noctua NH-U12A chromax.black`, `NZXT Kraken Core 240 RGB Black` (워터블록 + 라디에이터 분리)
+  - **신규 그래픽카드 5종**: `이엠텍 RTX 3050 STORM X NANO`, `MSI RTX 5060 VENTUS 2X OC`, `SAPPHIRE RX 9060 XT PULSE OC`, `GAINWARD RTX 5070 Ti Phoenix-S`, `SAPPHIRE RX 9070 XT PULSE`
+  - 전 모델 `1024×768` 정적 WebP 턴테이블 프리뷰(54/54) 및 Cloudflare R2 `releases/v9` 업로드·운영 배포·라이브 E2E 검증 완료 (검증 기준선: Datum 59종 GLB 0 errors · 백엔드 pytest 151 passed · 프론트 Vitest 327 passed · 출시 인벤토리 pytest 7 passed · `vite build` 성공)
+- **무손실 렌더링 최적화 · 공개 전 전체 QA(P0/P1/P2) 수정 및 운영 반영 (`releases/v12`)**:
+  - **렌더링·외형 무손실 개선**: 단일 패스 Schlick Fresnel 강화유리(`interiorLighting.ts`), 정적 메시 배칭(`meshBatcher.ts`, 배선/로터/RGB/포트 보호 및 분해 바운딩 박스 유지), 스튜디오 소프트박스 반사 환경·듀얼 컨택트 섀도우(`StudioEngine.ts`), `LP-P8.glb` 평면 Earcut 재삼각화로 수직 Z-fighting 제거, 초기 전원 OFF 기본값
+  - **공개 전 QA P0·P1 수정**: 설정 변경 시 카메라 `hero` 스냅백 및 `?angle=` 무시 해소(`StudioEngine.ts`, `App.tsx`), DB 스펙 기반 물리 클리어런스 경고(`evaluateCompatibility`) 단일/비교 모드 전면 연동, 편집 정책 DB 시트형 전환 및 `EDITORIAL_POLICY_VERSION` 갱신(`2026-12-17.1`), 13종 케이스별 측판 재질 라벨(`강화유리 측판`/`패브릭 쉘` 등), 대형 ATX 케이스 카메라 프레이밍(`cameraTarget`/`cameraDistanceScale`), 수직 GPU 라이저 옵션 지원 케이스 한정 및 70mm+ 공랭 간섭 경고, 존재하지 않는 `?build=` 칩·URL 자동 정리, `Meshify 2` 등 ATX 케이스 `RTX 5090 FE` 24° 사선 12V-2×6 전원 케이블 라우팅 복구(`cableRouter3D.ts`), 부품 패널 인라인 `위키 ↗`(`PartQuickLinks.tsx`) 연결, 기존 위키 별칭 5종 보강 및 대소문자 불일치 `opensearch` 폴백(`wiki_verifier.py`), `/wiki/*` 레이트리밋·`/wiki/audit?live=true` 및 대기/반려 제출물 관리자 인증·`/docs` 비활성화·`image/webp` MIME 등록
+  - **P2 UI·모바일·SEO 폴리시**: 케이스 비교 검색형 피커 UI·`?compare=` URL 동기화·`★` 제거·모바일 390px 래핑, `Ridge`/`CH170` 기본 GPU 배치, 관리자 검수 `?admin=1` 게이팅, `favicon.svg` 및 OpenGraph/canonical 메타 태그, `SaveBuildModal`/`ModelSandboxModal` 마크다운 정리 및 접근성 레이블 보강 (검증: 백엔드 151 + 프론트 336 + 편집 정책/MCP 198 + 인벤토리 7 = 692 tests 통과 · 54/54 라이브 검증 완료)
+- **실사화 렌더링 품질 업그레이드 + 무손실 GPU 프레임 최적화 (운영 반영 완료 · `releases/v11`)**:
+  - **원본 무손실 GLB 품질 100% 유지**: 손실 폴리곤 단순화(QEM)는 하드서피스 베벨 노멀 왜곡을 유발해 전면 폐기·원복하고, 모든 59종 GLB의 원본 CAD 지오메트리·베벨·노멀을 100% 무손실로 유지
+  - **단일 패스 물리 프레넬 강화유리 (`interiorLighting.ts`)**: `transmission: 1`의 2배 씬 중복 렌더·오프스크린 밉맵 FBO 패스(4→0)를 제거하고 Schlick Fresnel(`F0=0.04`) 기반 `CustomBlending` 단일 패스로 전환해 유리 뒤 부품 흐림(blur) 제거 및 네이티브 MSAA 선명도 확보(패스트레이싱 촬영 시 `transmission: 1` 자동 전환·복원 보존)
+  - **정적 메시 배칭·로드타임 캐비티 AO·스튜디오 조명·동적 그림자 프러스텀 (`meshBatcher.ts`, `studioEnvironment.ts`, `StudioEngine.ts`, `caseMaterials.ts`)**: 정점/노멀 손실 없이 머티리얼별 정적 메시 병합(로터·RGB·전원 버튼·유리·소켓 보호), 로드타임 캐비티/접지 AO 베이킹, 소프트박스·엣지 스트립·네거티브 필 PMREM 반사 카드 강화, 실물 풋프린트 맞춤 2단 접지 그림자, 바닥 그림자 투영까지 포함하는 동적 타이트 섀도우 프러스텀 적용
+  - **검증 기준선**: Datum 59종 0 errors · 백엔드 pytest 151 passed · 프론트 Vitest 33파일 333 passed · R2 `releases/v11` 54/54 라이브 E2E 통과
+- **강화유리 PBR(`RoomEnvironment` + Thin-Walled Glass) 및 CNC 알루미늄 무얼룩 미세 비드블라스트 개선 (운영 반영 완료 · `releases/v7`)**:
+  - `interiorLighting.ts`·`studioEnvironment.ts`를 Khronos Thin-Walled Glass(`transmission: 1.0`, `thickness: 0`, `roughness: 0`, `clearcoat: 0`) + Three.js `RoomEnvironment`(`sigma = 0`)로 전환하고 투과도 50% 상향
+  - `pbrTextures.ts`의 저주파 `blotch` 얼룩 제거 및 `512×512`(`repeat: 14`) 균일 초미세 비드블라스트 입자로 교체
+- **SFFWiki 공개 전환 · 클린 리셋 사전 준비 1~4단계 (로컬 구현·격리 리허설 완료)**:
+  - **1단계(편집 정책·MCP 지침 DB 시트형 전환)**: `backend/app/policy/editorial.py`·`backend/app/mcp_server/instructions.py`·`docs/editorial-policy.md`를 간결한 DB 시트형(인포박스 `정규화 사양` + 2~4줄 개요 + SFF 호환성 팁 + 실사용 후기·날조 금지/보존)으로 갱신(백엔드 정책/MCP 테스트 198 passed)
+  - **2단계(전수 조사 인벤토리 CLI & 핵심 30문서/32 SKU 매핑표)**: [../sffwiki-core-30-mapping.md](../sffwiki-core-30-mapping.md), `scripts/audit_launch_inventory.py`, `tests/test_launch_inventory.py`(7 passed) 작성 및 로컬 실측 완료(시드-폴백 불일치 0건, 로컬 저장 빌드 0건, 제출물 0건)
+  - **3·4단계(Build Studio 백엔드/프론트엔드 정리 & 격리 리허설)**: 간이 부품 17종을 공개 카탈로그에서 분리해 pytest/Vitest 픽스처로 이관, `hardwareCatalog.ts`를 `sffwiki_seed.json` 단일 원본으로 통합, 색상 파생형(`canonicalTitle → 대표 모델 + variants[]`)·범용 3종(`isGeneric`, `wikiTitle: null`) 계약·`WikiPageVerifier` 운영 MediaWiki API 직접 검증·`Micro-ATX`/`ATX` PSU 라이브 편입·`?embed=part&part=` 색상 유지·다중 딥링크 충돌 및 저장 빌드 누락 부품 안내 반영 (백엔드 pytest 145 passed · 프론트 Vitest 32파일 288 passed · `tsc --noEmit` + `vite build` 성공 · 30문서/32 SKU 격리 리허설 `test_launch_rehearsal.py` 통과)
 
 ### 3) 무트래픽 CDN · 위키 3D 턴테이블 임베드 · 커뮤니티 자동 승인 파이프라인
 - **Cloudflare R2 Zero-Egress CDN (`releases/v6` + 실시간 `community/` 쓰기 활성화)**:

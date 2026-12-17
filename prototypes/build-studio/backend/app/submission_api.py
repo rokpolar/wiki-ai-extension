@@ -6,7 +6,7 @@ import base64
 import hmac
 import json
 
-from fastapi import APIRouter, Form, Header, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, ValidationError
 
@@ -95,41 +95,16 @@ class RegisterRenderRequest(BaseModel):
     publish: bool = True
 
 
-def studio_router(settings, adapter, store, verifier):
+def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_ip=None):
     router = APIRouter(prefix="/api/studio")
 
-    @router.get("/spec-rules")
-    def spec_rules() -> dict:
-        return RULES
-
-    @router.get("/wiki/search")
-    def search(
-        q: str = Query("", max_length=160),
-        category: AssetCategory | None = None,
-        limit: int = Query(15, ge=1, le=50),
-    ) -> WikiSearchResponse:
-        return verifier.search_pages(q, category, limit)
-
-    @router.get("/wiki/verify")
-    def verify(
-        title: str = Query(..., min_length=1, max_length=160), category: AssetCategory | None = None
-    ) -> WikiPageVerification:
-        try:
-            return verifier.verify_page(title, category)
-        except ValueError as exc:
-            raise HTTPException(422, str(exc)) from exc
-
-    @router.get("/wiki/audit")
-    def audit(live: bool = False) -> WikiModelAuditResponse:
-        return verifier.audit_models(live)
-
-    def require_page(title, category):
-        page = verify(title, category)
-        if not page.exists:
-            raise HTTPException(
-                422, dict(code="wiki_page_required", message=page.reason, createUrl=page.createUrl)
-            )
-        return page
+    def enforce_wiki_limit(request: Request):
+        if wiki_limiter is None:
+            return
+        ip = client_ip(request) if client_ip else (request.client.host if request.client else "unknown")
+        retry = wiki_limiter.check(ip)
+        if retry is not None:
+            raise HTTPException(429, "too many requests", headers={"Retry-After": str(retry)})
 
     def check_admin(token: str):
         secret = settings.STUDIO_ADMIN_TOKEN
@@ -137,6 +112,57 @@ def studio_router(settings, adapter, store, verifier):
             raise HTTPException(503, "admin token not configured")
         if not hmac.compare_digest(secret.encode(), token.encode()):
             raise HTTPException(403, "invalid admin token")
+
+    def has_valid_admin(token: str) -> bool:
+        secret = settings.STUDIO_ADMIN_TOKEN
+        return bool(secret and token and hmac.compare_digest(secret.encode(), token.encode()))
+
+    @router.get("/spec-rules")
+    def spec_rules() -> dict:
+        return RULES
+
+    @router.get("/wiki/search")
+    def search(
+        request: Request,
+        q: str = Query("", max_length=160),
+        category: AssetCategory | None = None,
+        limit: int = Query(15, ge=1, le=50),
+    ) -> WikiSearchResponse:
+        enforce_wiki_limit(request)
+        return verifier.search_pages(q, category, limit)
+
+    @router.get("/wiki/verify")
+    def verify(
+        request: Request,
+        title: str = Query(..., min_length=1, max_length=160), category: AssetCategory | None = None
+    ) -> WikiPageVerification:
+        enforce_wiki_limit(request)
+        try:
+            return verifier.verify_page(title, category)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @router.get("/wiki/audit")
+    def audit(
+        request: Request,
+        live: bool = False,
+        x_studio_admin_token: str = Header(""),
+    ) -> WikiModelAuditResponse:
+        enforce_wiki_limit(request)
+        if live:
+            check_admin(x_studio_admin_token)
+        return verifier.audit_models(live)
+
+    def require_page(title, category):
+        try:
+            page = verifier.verify_page(title, category)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        if not page.exists:
+            raise HTTPException(
+                422, dict(code="wiki_page_required", message=page.reason, createUrl=page.createUrl)
+            )
+        return page
 
     def resolve_page_metadata(title: str, category: AssetCategory):
         try:
@@ -294,21 +320,29 @@ def studio_router(settings, adapter, store, verifier):
         q: str = Query("", max_length=160),
         limit: int = Query(20, ge=1, le=50),
         offset: int = Query(0, ge=0),
+        x_studio_admin_token: str = Header(""),
     ) -> SubmissionListResponse:
-        return store.list_submissions(status, category, q, limit, offset)
+        effective_status = status
+        if effective_status in ("pending", "rejected"):
+            check_admin(x_studio_admin_token)
+        elif effective_status is None and not has_valid_admin(x_studio_admin_token):
+            effective_status = "approved"
+        return store.list_submissions(effective_status, category, q, limit, offset)
 
     @router.get("/submissions/{submission_id}")
-    def submission(submission_id: str) -> ModelSubmission:
+    def submission(submission_id: str, x_studio_admin_token: str = Header("")) -> ModelSubmission:
         if not ID_RE.fullmatch(submission_id):
             raise HTTPException(422, "invalid submission id")
         record = store.get_submission(submission_id)
         if not record:
             raise HTTPException(404, "submission not found")
+        if record.status != "approved":
+            check_admin(x_studio_admin_token)
         return record
 
     @router.get("/submissions/{submission_id}/file")
-    def download(submission_id: str):
-        submission(submission_id)
+    def download(submission_id: str, x_studio_admin_token: str = Header("")):
+        submission(submission_id, x_studio_admin_token)
         return _file(store.get_submission_file_path(submission_id))
 
     @router.post("/render")
@@ -354,7 +388,7 @@ def studio_router(settings, adapter, store, verifier):
 
     def review(submission_id, token, body, approve):
         check_admin(token)
-        record = submission(submission_id)
+        record = submission(submission_id, token)
         if record.status != "pending":
             raise HTTPException(409, "submission already reviewed")
         note = body.reviewNote if body else ""

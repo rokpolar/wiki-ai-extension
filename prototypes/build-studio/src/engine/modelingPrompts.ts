@@ -78,7 +78,7 @@ function dimensionLine(dims: ModelingPromptDimensions): string {
   const w = dims.width ? String(dims.width) : 'W';
   const d = dims.depth ? String(dims.depth) : 'D';
   const h = dims.height ? String(dims.height) : 'H';
-  if (!dims.width && !dims.depth && !dims.height) return 'W × D × H mm (실측을 기입)';
+  if (!dims.width && !dims.depth && !dims.height) return '실측 기입 (예: 170 × 330 × 262 mm)';
   return `${w} × ${d} × ${h} mm`;
 }
 

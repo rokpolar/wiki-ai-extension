@@ -14,11 +14,11 @@ def _should_include_live_part(rec: dict[str, Any]) -> bool:
     specs = rec.get("specs") or {}
     if cat == "mobo":
         ff = str(specs.get("formFactor") or "")
-        if ff not in ("Mini-ITX", "Mini-DTX"):
+        if ff not in ("Mini-ITX", "Mini-DTX", "Micro-ATX"):
             return False
     elif cat == "psu":
         ff = str(specs.get("formFactor") or "").upper()
-        if ff not in ("SFX", "SFX-L"):
+        if ff not in ("SFX", "SFX-L", "ATX"):
             return False
     elif cat in ("fan_top", "fan_rear"):
         sz = specs.get("fanSizeMm")
@@ -113,37 +113,46 @@ def merge_live_parts(seed: dict, live: list[dict]) -> tuple[list[dict], bool]:
     parts = [json.loads(json.dumps(p)) for p in seed["parts"]]
     for p in parts:
         p.setdefault("source", "seed")
-    by_key: dict[str, dict] = {}
+    by_title: dict[tuple[str, str], list[dict]] = {}
+    by_alias: dict[tuple[str, str], list[dict]] = {}
+    ids = {p["id"] for p in parts}
     for p in parts:
-        by_key[p["id"]] = p
-        by_key[_norm(p["id"])] = p
-        by_key[_norm(p["name"].replace("★", ""))] = p
-        if p.get("wikiTitle"):
-            by_key[_norm(p["wikiTitle"])] = p
-        for alias in p.get("wikiAliases") or []:
-            by_key[_norm(alias)] = p
-    changed = False
-    for rec in live:
-        if "category" not in rec:
+        if p.get("isGeneric"):
             continue
+        category = p["category"]
+        if p.get("wikiTitle"):
+            by_title.setdefault((category, _norm(p["wikiTitle"])), []).append(p)
+        names = [p["id"], p["name"], *(p.get("wikiAliases") or [])]
+        for key in {_norm(name) for name in names}:
+            by_alias.setdefault((category, key), []).append(p)
+    changed = False
+    records = [rec for rec in live if "category" in rec]
+    # Canonical rows take precedence over legacy alias rows for shared specs and URLs.
+    records.sort(key=lambda rec: (rec["category"], _norm(rec["title"])) not in by_title)
+    for rec in records:
         title = rec["title"]
-        match = by_key.get(slugify(title)) or by_key.get(_norm(title))
+        key = (rec["category"], _norm(title))
+        matches = by_title.get(key) or by_alias.get(key, [])
         specs = {k: v for k, v in rec["specs"].items() if v is not None}
-        if match is not None and match["category"] == rec["category"]:
+        if rec.get("memoryStandard"):
+            specs["memoryStandard"] = rec["memoryStandard"]
+        for match in matches:
             for k, v in specs.items():
                 if match["specs"].get(k) is None:
                     match["specs"][k] = v
                     changed = True
-            if rec.get("wikiUrl") and not match.get("wikiUrl"):
-                match["wikiUrl"] = rec["wikiUrl"]
+            live_url, current_url = rec.get("wikiUrl"), match.get("wikiUrl")
+            if live_url and live_url != current_url and (key in by_title or not current_url):
+                match["wikiUrl"] = live_url
                 changed = True
             if _link_title(match, title):
                 changed = True
+        if matches:
             continue
         if not _should_include_live_part(rec):
             continue
         pid = slugify(title)
-        if not pid or pid in by_key:
+        if not pid or pid in ids:
             continue
         new = {
             "id": pid,
@@ -160,7 +169,7 @@ def merge_live_parts(seed: dict, live: list[dict]) -> tuple[list[dict], bool]:
         if rec.get("wikiUrl"):
             new["wikiUrl"] = rec["wikiUrl"]
         parts.append(new)
-        by_key[pid] = new
-        by_key[_norm(title)] = new
+        ids.add(pid)
+        by_title[key] = [new]
         changed = True
     return parts, changed

@@ -183,21 +183,32 @@ it('copies a v2 modeling prompt and builds the datum guide', async () => {
   expect(host.textContent).toContain('복사됨');
 });
 
-it('reviews pending submissions with a token and refreshes the catalog on approval', async () => {
+it('hides admin review controls by default', async () => {
   await render();
-  reply({ items: [submission], total: 1 });
-  await click('제출 현황');
-  await act(async () => {
-    const bar = host.querySelector('details')!;
-    bar.open = true;
-    bar.dispatchEvent(new Event('toggle'));
-  });
-  await input('temporary', 'input[type=password]');
-  reply({ ...submission, status: 'approved' });
   reply({ items: [], total: 0 });
-  await click('승인');
-  const [path, init] = request.mock.calls[1];
-  expect(path).toContain('/api/studio/submissions/sub123/approve');
-  expect(init.headers['X-Studio-Admin-Token']).toBe('temporary');
-  expect(refresh).toHaveBeenCalledOnce();
+  await click('제출 현황');
+  expect(host.querySelector('details')).toBeNull();
+});
+
+it('reviews pending submissions with a token when ?admin=1 and refreshes the catalog on approval', async () => {
+  window.history.replaceState(null, '', '/?admin=1');
+  try {
+    await render();
+    reply({ items: [submission], total: 1 });
+    await click('제출 현황');
+    expect(host.querySelector('details')).not.toBeNull();
+    reply({ items: [submission], total: 1 });
+    await input('temporary', 'input[type=password]');
+    reply({ ...submission, status: 'approved' });
+    reply({ items: [], total: 0 });
+    await click('승인');
+    const approveCall = request.mock.calls.find(([path]) => String(path).includes('/approve'));
+    expect(approveCall).toBeTruthy();
+    const [path, init] = approveCall!;
+    expect(path).toContain('/api/studio/submissions/sub123/approve');
+    expect(init.headers['X-Studio-Admin-Token']).toBe('temporary');
+    expect(refresh).toHaveBeenCalledOnce();
+  } finally {
+    window.history.replaceState(null, '', '/');
+  }
 });

@@ -115,6 +115,7 @@ class SffwikiAdapter:
             records = catalog.cases if category == "case" else catalog.parts
             key = _norm(sub.wikiTitle)
             match = next((item for item in records if item.id == sub.partId
+                          and not item.isGeneric
                           and getattr(item, "category", "case") == category), None)
             if match is None:
                 match = self._title_index(
@@ -324,9 +325,12 @@ class SffwikiAdapter:
 
     @staticmethod
     def _title_index(items):
-        items = list(items)
-        by_title = {_norm(item.wikiTitle): item for item in reversed(items)
-                    if item.wikiTitle and _norm(item.wikiTitle)}
+        items = [item for item in items if item.wikiTitle and not item.isGeneric]
+        by_title = {}
+        # The first curated SKU for a canonical title supplies its default asset.
+        for item in items:
+            if key := _norm(item.wikiTitle):
+                by_title.setdefault(key, item)
         for item in items:
             for alias in item.wikiAliases:
                 if key := _norm(alias):
@@ -343,21 +347,30 @@ class SffwikiAdapter:
         catalog = self.get_catalog(include_unregistered_cases=True)
         items = [item for item in [*catalog.cases, *catalog.parts] if item.glbUrl]
         models = {}
+        by_title = self._title_index(items)
         for item in items:
             preview_url = item.previewUrl or self._resolve_asset_meta(item.glbUrl)[1]
             model = AvailableModel(
-                **self._product_fields(item), name=item.name, normalizedTitle=_norm(item.wikiTitle),
+                **self._product_fields(item), name=item.name,
+                normalizedTitle=_norm(item.wikiTitle) if item.wikiTitle else None,
+                isGeneric=item.isGeneric,
                 mountInterface=item.mountInterface, glbUrl=item.glbUrl, previewUrl=preview_url,
                 dimensionsMm=(item.dimensionsMm if isinstance(item, CaseSpec) else item.specs.dimensions_wdh()),
                 source="community" if item._community_asset else "seed",
             )
             models[(model.kind, model.id)] = model
+        for model in models.values():
+            if model.normalizedTitle:
+                primary = by_title[model.normalizedTitle]
+                if primary.id != model.id:
+                    kind = "case" if isinstance(primary, CaseSpec) else "part"
+                    models[(kind, primary.id)].variants.append(model.id)
         return AvailableModelsResponse(
             updatedAt=datetime.now(timezone.utc).isoformat(),
             count=len(models), models=list(models.values()),
             byWikiTitle={
                 title: models[(("case" if isinstance(item, CaseSpec) else "part"), item.id)]
-                for title, item in self._title_index(items).items()
+                for title, item in by_title.items()
             },
         )
 
@@ -383,7 +396,9 @@ class SffwikiAdapter:
         match = self._title_index(items).get(needle)
         for c in cat.cases:
             candidates = [c.id, c.name, c.wikiTitle or "", *c.wikiAliases]
-            if c.glbUrl and (match is c or (match is None and needle in map(_norm, candidates))):
+            if c.glbUrl and not c.isGeneric and (
+                match is c or (match is None and needle in map(_norm, candidates))
+            ):
                 page_title = c.wikiTitle or c.name
                 file_size, preview_url = self._resolve_asset_meta(c.glbUrl)
                 return AssetLookupResponse(
@@ -408,7 +423,7 @@ class SffwikiAdapter:
                     studioUrl=f"/build-studio/?case={quote(c.id)}",
                 )
         for p in cat.parts:
-            if p.modelTier != "glb" or not p.glbUrl:
+            if p.modelTier != "glb" or not p.glbUrl or p.isGeneric:
                 continue
             candidates = [p.id, p.name.replace("★", ""), p.wikiTitle or "", *p.wikiAliases]
             if match is p or (match is None and needle in map(_norm, candidates)):
@@ -435,7 +450,7 @@ class SffwikiAdapter:
                     fileSizeBytes=file_size,
                     previewUrl=p.previewUrl or preview_url,
                     dimensionsMm=dims,
-                    embedUrl=f"/build-studio/?embed=part&title={quote(page_title)}",
+                    embedUrl=f"/build-studio/?embed=part&part={quote(p.id)}",
                     studioUrl=f"/build-studio/?part={quote(p.id)}",
                 )
         return AssetLookupResponse(found=False)

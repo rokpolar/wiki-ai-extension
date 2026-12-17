@@ -1,41 +1,12 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { kelvinToTintRgb, type StudioPresetDef } from './presets';
 
 /**
- * Generates a realistic softbox diffuser falloff alpha texture so studio softbox
- * reflections on brushed/anodized aluminum & glass roll off organically at the edges.
- */
-function createSoftboxDiffuserTexture(): THREE.CanvasTexture {
-  const size = 128;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    const grad = ctx.createRadialGradient(
-      size / 2,
-      size / 2,
-      size * 0.08,
-      size / 2,
-      size / 2,
-      size * 0.5
-    );
-    grad.addColorStop(0.0, '#ffffff');
-    grad.addColorStop(0.62, '#e8e8e8');
-    grad.addColorStop(0.88, '#666666');
-    grad.addColorStop(1.0, '#000000');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.NoColorSpace;
-  return tex;
-}
-
-/**
- * Builds a procedural HDR studio softbox environment using a reusable PMREMGenerator.
- * Uses softbox diffuser falloff + Kelvin tint so anodized aluminum and glass catch
- * realistic photographic light gradients.
+ * Builds a physically-based HDR studio environment based on Three.js RoomEnvironment
+ * (Google <model-viewer> EnvironmentScene: architectural room walls + studio blockers +
+ * true HDR 17-100x area lights) with preset Kelvin tint and sigma=0 PMREM so clear
+ * tempered glass stays crystal-clear while catching sharp, realistic light reflections.
  */
 export function buildStudioEnvMap(
   pmrem: THREE.PMREMGenerator,
@@ -44,57 +15,51 @@ export function buildStudioEnvMap(
 ): THREE.WebGLRenderTarget {
   const [tr, tg, tb] = kelvinToTintRgb(colorTempK);
   const tint = new THREE.Color(tr, tg, tb);
+  const isDark = preset.id === 'black-studio' || preset.id === 'dark-gaming';
 
-  const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(preset.backdropTopHex).multiplyScalar(0.35);
+  const envScene = new RoomEnvironment();
+  const accentColors = preset.softboxPanels.map((p) => new THREE.Color(p.color).multiply(tint));
+  let areaLightIdx = 0;
 
-  const domeGeo = new THREE.SphereGeometry(8, 24, 16);
-  const domeMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(preset.hemiSky).multiplyScalar(0.42).multiply(tint),
-    side: THREE.BackSide,
+  envScene.traverse((obj) => {
+    if (obj instanceof THREE.PointLight) {
+      obj.color.copy(tint);
+      if (isDark) obj.intensity *= 0.25;
+      return;
+    }
+    if (!(obj instanceof THREE.Mesh)) return;
+    const mat = obj.material;
+    if (mat instanceof THREE.MeshBasicMaterial) {
+      // RoomEnvironment HDR area lights have scalar color 17..100; preserve HDR range while tinting
+      const scalar = mat.color.r;
+      const accent = accentColors.length > 0 ? accentColors[areaLightIdx % accentColors.length] : tint;
+      areaLightIdx++;
+      const scale = isDark ? 0.65 : 0.9;
+      mat.color.copy(accent).multiplyScalar(scalar * scale);
+    } else if (mat instanceof THREE.MeshStandardMaterial) {
+      // Negative-fill studio walls keep flat glass crystal-clear while HDR area lights produce crisp highlights
+      mat.color.copy(isDark ? new THREE.Color(preset.hemiSky).multiplyScalar(0.35) : new THREE.Color('#6a727e')).multiply(tint);
+    }
   });
-  envScene.add(new THREE.Mesh(domeGeo, domeMat));
 
-  const floorBounceGeo = new THREE.PlaneGeometry(12, 12);
-  const floorBounceMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(preset.floorColorHex).multiplyScalar(0.42),
-  });
-  const floorBounce = new THREE.Mesh(floorBounceGeo, floorBounceMat);
-  floorBounce.rotation.x = -Math.PI / 2;
-  floorBounce.position.y = -1.2;
-  envScene.add(floorBounce);
-
-  const softboxTex = createSoftboxDiffuserTexture();
-  const panelGeo = new THREE.PlaneGeometry(1, 1);
-  const panelMats: THREE.MeshBasicMaterial[] = [];
-
-  for (const panel of preset.softboxPanels) {
-    const col = new THREE.Color(panel.color).multiply(tint).multiplyScalar(panel.intensity);
-    const mat = new THREE.MeshBasicMaterial({
-      color: col,
-      map: softboxTex,
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    panelMats.push(mat);
-    const mesh = new THREE.Mesh(panelGeo, mat);
-    mesh.position.set(...panel.position);
-    mesh.rotation.set(...panel.rotation);
-    mesh.scale.set(...panel.scale);
-    envScene.add(mesh);
+  // Reflection cards are baked once into PMREM, never drawn in the live scene.
+  function card(x: number, y: number, z: number, w: number, h: number, color: string, power: number) {
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({
+      color: new THREE.Color(color).multiply(tint).multiplyScalar(power * (isDark ? .55 : 1)),
+    }));
+    panel.position.set(x, y, z);
+    panel.lookAt(0, 0, 0);
+    envScene.add(panel);
   }
+  card(-3, 2.6, 2, 2.6, 1.8, '#fff1dc', 5.4);
+  card(3, .6, -1.6, .36, 3.8, '#c7deff', 8);
+  card(0, 4, .2, 3.8, 2.2, '#f7faff', 2.8);
+  card(2.6, 0, 1.6, 1.25, 3.5, '#101218', 1);
 
-  const renderTarget = pmrem.fromScene(envScene, 0.03);
-
-  domeGeo.dispose();
-  domeMat.dispose();
-  floorBounceGeo.dispose();
-  floorBounceMat.dispose();
-  panelGeo.dispose();
-  softboxTex.dispose();
-  for (const m of panelMats) m.dispose();
+  // sigma = 0 preserves sharp MIP 0 studio reflections on smooth glass while rough
+  // anodized aluminum automatically samples prefiltered higher PMREM mip levels.
+  const renderTarget = pmrem.fromScene(envScene, 0);
+  envScene.dispose();
 
   return renderTarget;
 }
@@ -165,27 +130,22 @@ export function createBackdropGradientTexture(
  * Creates a soft radial shadow blob texture that anchors the case to the floor
  * even when real-time shadows are toggled off.
  */
-export function createContactShadowTexture(): THREE.CanvasTexture {
+export function createContactShadowTexture(core = false): THREE.CanvasTexture {
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const grad = ctx.createRadialGradient(
-      size / 2,
-      size / 2,
-      size * 0.08,
-      size / 2,
-      size / 2,
-      size * 0.5
-    );
-    grad.addColorStop(0, 'rgba(0, 0, 0, 0.44)');
-    grad.addColorStop(0.52, 'rgba(0, 0, 0, 0.22)');
-    grad.addColorStop(0.82, 'rgba(0, 0, 0, 0.05)');
-    grad.addColorStop(1, 'rgba(0, 0, 0, 0.0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
+    const pixels = ctx.createImageData(size, size);
+    const exponent = core ? 8 : 4;
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const u = (2 * x + 1) / size - 1, v = (2 * y + 1) / size - 1;
+      const radius = (u ** exponent + v ** exponent) ** (1 / exponent);
+      const fade = THREE.MathUtils.smoothstep(radius, core ? .68 : .18, 1);
+      pixels.data[(y * size + x) * 4 + 3] = (core ? 208 : 127) * (1 - fade);
+    }
+    ctx.putImageData(pixels, 0, 0);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;

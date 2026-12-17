@@ -421,8 +421,9 @@ export function submitCommunityModel(params: SubmitCommunityModelParams) {
 
 export function listModelSubmissions(params: {
   status?: SubmissionStatus; category?: SandboxAssetCategory; q?: string; limit?: number; offset?: number;
-} = {}, signal?: AbortSignal) {
-  return fetchJson<SubmissionListResponse>('/api/studio/submissions' + query(params), { signal });
+} = {}, signal?: AbortSignal, adminToken?: string) {
+  const headers = adminToken ? { 'X-Studio-Admin-Token': adminToken } : undefined;
+  return fetchJson<SubmissionListResponse>('/api/studio/submissions' + query(params), { signal, headers });
 }
 
 export function reviewModelSubmission(id: string, action: 'approve' | 'reject', adminToken: string, reviewNote = '') {

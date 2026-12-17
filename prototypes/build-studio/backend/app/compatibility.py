@@ -73,7 +73,7 @@ def evaluate(req: CompatibilityRequest, case: CaseSpec,
     board = chosen.get("mobo")
     if board:
         ff = board.specs.formFactor
-        if ff == "ATX" or (ff == "Micro-ATX" and case.id != "ncase-m2-round"):
+        if ff and ff not in case.supportedMotherboards:
             add("warn", f"{ff} 메인보드 미지원 · {case.name}")
 
     cooler, gpu, psu = chosen.get("cooler"), chosen.get("gpu"), chosen.get("psu")
@@ -127,7 +127,7 @@ def evaluate(req: CompatibilityRequest, case: CaseSpec,
         else:
             fan_thk = 15.0 if case.id == "formd-t1" else 25.0
 
-        total_stack = rad_thk + fan_thk
+        total_stack = rad_thk + (cooler.specs.fanThicknessMm or fan_thk)
         if case.maxRadiatorStackMm is not None:
             rad_note = "가정 27" if cooler.specs.radiatorThicknessMm is None else _fmt(rad_thk)
             if total_stack > case.maxRadiatorStackMm:
@@ -146,14 +146,29 @@ def evaluate(req: CompatibilityRequest, case: CaseSpec,
 
     # --- GPU length / thickness
     if gpu:
+        limits = case.specs
+        max_length = case.maxGpuLengthMm
+        if psu and psu.specs.formFactor == "ATX":
+            max_length = limits.get("maxGpuLengthWithAtxMm", max_length)
+        max_height = limits.get("maxGpuHeightMm")
+        if fan_top:
+            max_height = limits.get("maxGpuHeightWithTopFanMm", max_height)
+        card_height = gpu.specs.widthMm or 0
+        if max_height and card_height > max_height:
+            add("warn", f"GPU 높이 {_fmt(card_height)}mm 초과 (지원 {max_height}mm)")
         gl = gpu.specs.lengthMm
         if gl is not None:
-            if gl > case.maxGpuLengthMm:
-                add("warn", f"GPU 길이 {_fmt(gl - case.maxGpuLengthMm)}mm 초과 (지원 {_fmt(case.maxGpuLengthMm)}mm / 선택 {_fmt(gl)}mm)")
+            if gl > max_length:
+                add("warn", f"GPU 길이 {_fmt(gl - max_length)}mm 초과 (지원 {_fmt(max_length)}mm / 선택 {_fmt(gl)}mm)")
             else:
-                add("ok", f"GPU 길이 여유 {_fmt(case.maxGpuLengthMm - gl)}mm ({_fmt(gl)} / {_fmt(case.maxGpuLengthMm)}mm)")
+                add("ok", f"GPU 길이 여유 {_fmt(max_length - gl)}mm ({_fmt(gl)} / {_fmt(max_length)}mm)")
+        thickness_limit = spine.maxGpuThicknessMm if spine else case.maxGpuThicknessMm
+        if thickness_limit and "combinedCoolerGpuMm" in limits:
+            thickness_limit = min(thickness_limit, limits["combinedCoolerGpuMm"] - (cooler_h or 0))
+            if card_height >= limits["tallGpuThresholdMm"]:
+                thickness_limit -= limits["tallGpuPenaltyMm"]
         slots_bad = (gpu_slots is not None and gpu_slots > max_slots) or \
-                    (spine is not None and gpu_thick is not None and gpu_thick > spine.maxGpuThicknessMm)
+                    (thickness_limit is not None and gpu_thick is not None and gpu_thick > thickness_limit)
         if slots_bad:
             eff_slots = (
                 gpu_slots
@@ -161,6 +176,8 @@ def evaluate(req: CompatibilityRequest, case: CaseSpec,
                 else round((gpu_thick or 0.0) / 20.0, 1)
             )
             msg = f"GPU 두께 {_slot(eff_slots)}슬롯 (최대 {_slot(max_slots)}슬롯, {spine_label})"
+            if thickness_limit and gpu_thick and gpu_thick > thickness_limit:
+                msg += f" · {_fmt(gpu_thick)}mm > {_fmt(thickness_limit)}mm"
             if spine:
                 alt = _suggest_spine(case, cooler_h, gpu_slots, gpu_thick)
                 if alt:
@@ -179,6 +196,8 @@ def evaluate(req: CompatibilityRequest, case: CaseSpec,
             # Mechanical Datum Contract v2: the PSU's mountInterface must match one of the case's socket_psu_* interfaces.
             add("warn", f"{ff or 'SFX'} 파워({iface})는 {case.name}의 PSU 소켓과 인터페이스가 맞지 않아 장착되지 않습니다 "
                         f"(지원: {', '.join(case.supportedPsuInterfaces)})")
+        elif ff == "ATX" and (psu.specs.lengthMm or 0) > case.specs.get("maxAtxPsuLengthMm", float("inf")):
+            add("warn", f"ATX 파워 길이 초과 (지원 {case.specs['maxAtxPsuLengthMm']}mm)")
         elif ff and ff not in case.supportedPsuFormFactors:
             add("warn", f"{ff} 파워는 {case.name}에서 지원되지 않습니다 (지원: {', '.join(case.supportedPsuFormFactors)})")
         else:

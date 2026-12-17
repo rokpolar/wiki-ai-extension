@@ -8,7 +8,7 @@ from typing import Any, Literal, Optional
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, FiniteFloat, PrivateAttr, field_validator, model_validator
 
-CaseId = Literal["lp-p8", "formd-t1", "ncase-m2-round", "dan-a4-h2o"]
+CaseId = Literal["lp-p8", "formd-t1", "ncase-m2-round", "dan-a4-h2o", "fractal-design-terra", "fractal-design-ridge", "jonsplus-z20", "fractal-design-mood", "deepcool-ch170", "fractal-design-meshify-2", "fractal-design-define-7", "fractal-design-north", "fractal-design-north-xl"]
 SpineSlotMode = Literal[2.0, 2.25, 2.5, 2.75, 3.0, 3.25]
 PartCategory = Literal["mobo", "ram", "gpu", "psu", "cooler", "fan_top", "fan_rear"]
 GallerySort = Literal["latest", "popular"]
@@ -66,11 +66,16 @@ class WikiLinkedModel(BaseModel):
     wikiTitle: Optional[str] = None
     wikiUrl: Optional[str] = None
     glbUrl: Optional[str] = None
+    isGeneric: bool = False
 
     @model_validator(mode="after")
     def _require_document(self):
         from .wiki_verifier import build_wiki_page_url
 
+        if self.isGeneric:
+            if self.wikiTitle is not None or self.wikiUrl is not None or self.wikiAliases:
+                raise ValueError("Generic models cannot link to a SFFWiki document")
+            return self
         if self.glbUrl or getattr(self, "modelTier", None) == "glb":
             if not (self.wikiTitle or "").strip():
                 raise ValueError("3D model requires a linked SFFWiki wikiTitle")
@@ -90,6 +95,11 @@ class CaseSpec(WikiLinkedModel):
     maxGpuLengthMm: float
     maxGpuSlots: float
     maxCoolerHeightMm: float
+    specs: dict[str, Any] = Field(default_factory=dict)
+    supportedMotherboards: list[str] = Field(default_factory=lambda: ["Mini-ITX"])
+    maxGpuThicknessMm: Optional[float] = None
+    conditions: Optional[str] = None
+    fanSupport: dict[str, list[int | list[int]]] = Field(default_factory=dict)
     supportedPsuFormFactors: list[str]
     # Mechanical Datum Contract v2 — case-level interface and the PSU interfaces its sockets accept.
     mountInterface: str = CASE_MOUNT_INTERFACE
@@ -109,6 +119,7 @@ class CaseSpec(WikiLinkedModel):
 
 
 class PartSpecs(BaseModel):
+    memoryStandard: Optional[str] = None
     lengthMm: Optional[float] = None
     widthMm: Optional[float] = None
     heightMm: Optional[float] = None
@@ -201,16 +212,22 @@ class CatalogResponse(BaseModel):
     parts: list[HardwarePartSpec]
 
 
-class ResolvedProduct(BaseModel):
+class ProductReference(BaseModel):
     id: str
     kind: Literal["case", "part"]
     category: Literal["case"] | PartCategory
+
+
+class ResolvedProduct(ProductReference):
     wikiTitle: str
 
 
-class AvailableModel(ResolvedProduct):
+class AvailableModel(ProductReference):
     name: str
-    normalizedTitle: str
+    wikiTitle: str | None
+    normalizedTitle: str | None
+    isGeneric: bool = False
+    variants: list[str] = Field(default_factory=list)
     mountInterface: str
     glbUrl: str
     previewUrl: str | None

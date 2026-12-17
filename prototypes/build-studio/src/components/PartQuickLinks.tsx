@@ -4,13 +4,20 @@ export function PartQuickLinks({
   wikiUrl,
   wikiTitle,
   filterTemplate,
+  isGeneric = false,
+  showFilterLink = true,
 }: {
   wikiUrl?: string | null;
   wikiTitle?: string | null;
   filterTemplate?: string | null;
+  /** Generic stand-in models have no SFFWiki article, so the wiki link is never rendered. */
+  isGeneric?: boolean;
+  /** Compact mode omits the extra filter link when rendered inline inside part rows. */
+  showFilterLink?: boolean;
 }) {
-  const wiki = wikiArticleHref(wikiUrl, wikiTitle);
+  const wiki = isGeneric ? null : wikiArticleHref(wikiUrl, wikiTitle);
   const filter = filterCompareHref(filterTemplate);
+  if (!wiki && !showFilterLink) return null;
   if (!wiki && !filterTemplate) {
     return (
       <a className="part-wiki-link" href={filter} target="_blank" rel="noopener noreferrer">
@@ -31,9 +38,11 @@ export function PartQuickLinks({
           위키 ↗
         </a>
       )}
-      <a className="part-wiki-link" href={filter} target="_blank" rel="noopener noreferrer">
-        필터 비교 ↗
-      </a>
+      {showFilterLink && (
+        <a className="part-wiki-link" href={filter} target="_blank" rel="noopener noreferrer">
+          필터 비교 ↗
+        </a>
+      )}
     </span>
   );
 }

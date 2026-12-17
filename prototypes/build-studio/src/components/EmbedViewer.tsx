@@ -78,10 +78,14 @@ function getPreviewUrl(path?: string | null): string | null {
 export default function EmbedViewer() {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const embedKind = params.get('embed'); // 'part' | 'case'
+  // `?embed=part&part=<SKU ID>` (backend embedUrl) must resolve that exact colour SKU, so an explicit
+  // part id wins over a title; other embeds keep title → case → part precedence.
+  const partParam = params.get('part')?.trim() || '';
   const queryKey =
+    (embedKind === 'part' && partParam) ||
     params.get('title')?.trim() ||
     params.get('case')?.trim() ||
-    params.get('part')?.trim() ||
+    partParam ||
     '';
   const finishParam = params.get('finish')?.trim() || null;
   const initialAutoRotate = params.get('autorotate') !== '0';

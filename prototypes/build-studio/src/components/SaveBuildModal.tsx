@@ -149,7 +149,7 @@ export function SaveBuildModal({
           </label>
 
           <p className="save-hint">
-            저장된 빌드는 고유 공유 URL(`?build=...`)이 생성되며, 사용자 빌드 갤러리에도 표시됩니다.
+            저장된 빌드는 고유 공유 URL(<code>?build=...</code>)이 생성되며, 사용자 빌드 갤러리에도 표시됩니다.
           </p>
 
           <div className="modal-footer">

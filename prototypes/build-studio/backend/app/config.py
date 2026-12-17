@@ -21,6 +21,7 @@ class StudioSettings(BaseSettings):
     STUDIO_DB_PATH: str = "backend/data/studio_builds.db"
     REDIS_URL: str = "redis://localhost:6379/0"
     SFFWIKI_FILTER_API_URL: Optional[str] = None
+    # When configured, page verification requires a successful MediaWiki lookup.
     SFFWIKI_MEDIAWIKI_API_URL: Optional[str] = None
     STUDIO_JOBS_DIR: Path = BACKEND_DIR / "data" / "jobs"
     STUDIO_APPROVAL_PREVIEW_TIMEOUT_SEC: float = Field(default=20, ge=0, allow_inf_nan=False)
@@ -38,6 +39,8 @@ class StudioSettings(BaseSettings):
     GEMINI_API_KEY: Optional[str] = None
     STUDIO_BUILD_RATE_LIMIT_PER_MIN: int = 30
     STUDIO_LIKE_RATE_LIMIT_PER_MIN: int = 40
+    STUDIO_WIKI_RATE_LIMIT_PER_MIN: int = 60
+    STUDIO_ENABLE_DOCS: bool = False
     STUDIO_MAX_PAYLOAD_BYTES: int = 65536
     # Directory of the built frontend (vite dist). Unset = API only.
     STUDIO_STATIC_DIR: Optional[str] = None

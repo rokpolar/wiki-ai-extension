@@ -1,6 +1,7 @@
+import { CASE_IDS } from '../engine/types';
 import { SPINE_MODES, getCaseDefinition, getCaseFinishes } from '../engine/caseRegistry';
 import { detectOsAndMobile } from '../engine/gpuProfile';
-import { HARDWARE_CATALOG } from '../engine/hardwareCatalog';
+import { CATEGORY_LABELS, HARDWARE_CATALOG } from '../engine/hardwareCatalog';
 import { CAMERA_PRESETS, cloneRgbConfig, DEFAULT_RGB_CONFIG, DEFAULT_STUDIO_CONFIG, STUDIO_PRESETS } from '../engine/presets';
 import type {
   BuildSelection,
@@ -14,6 +15,7 @@ import type {
   StudioConfig,
   StudioPresetId,
   HardwareCatalogItem,
+  PartCategory,
 } from '../engine/types';
 import { RGB_ZONE_IDS } from '../engine/types';
 
@@ -51,7 +53,7 @@ export function parseInitialStateFromUrl(
 } {
   const params = new URLSearchParams(search);
   const caseParam = params.get('case');
-  const caseId: CaseId = caseParam === 'dan-a4-h2o' || caseParam === 'ncase-m2-round' || caseParam === 'formd-t1' || caseParam === 'lp-p8' ? caseParam : 'lp-p8';
+  const caseId = CASE_IDS.find(id => id === caseParam) ?? 'lp-p8';
   const caseDef = getCaseDefinition(caseId);
 
   const spineRaw = Number(params.get('spine'));
@@ -229,4 +231,44 @@ function sanitizeRgbConfig(raw: unknown): RgbConfig | undefined {
 function normalizeHex(hex: string): string {
   const body = hex.trim().replace(/^#/, '');
   return `#${body.toLowerCase()}`;
+}
+
+export interface MissingRestoredPart {
+  category: PartCategory;
+  id: string;
+}
+
+/** Whether `id` is a currently selectable (3D-modelled) part of `category` in `catalog`. */
+export function isRestorablePart(
+  catalog: readonly HardwareCatalogItem[],
+  category: PartCategory,
+  id: string,
+): boolean {
+  return catalog.some((item) => item.id === id && item.category === category && (Boolean(item.glbUrl) || category === 'fan_rear'));
+}
+
+/**
+ * Merges a saved selection over the case defaults and nulls every slot whose part is no longer in the
+ * catalog (e.g. removed dev stand-ins). `missing` lists only parts the saved build itself referenced.
+ */
+export function sanitizeRestoredSelection(
+  saved: Partial<BuildSelection> | null | undefined,
+  defaults: BuildSelection,
+  catalog: readonly HardwareCatalogItem[],
+): { selection: BuildSelection; missing: MissingRestoredPart[] } {
+  const selection = { ...defaults, ...(saved ?? {}) } as BuildSelection;
+  const missing: MissingRestoredPart[] = [];
+  for (const category of Object.keys(defaults) as PartCategory[]) {
+    const id = selection[category];
+    if (!id || isRestorablePart(catalog, category, id)) continue;
+    selection[category] = null;
+    if (saved && typeof saved[category] === 'string' && saved[category] === id) missing.push({ category, id });
+  }
+  return { selection, missing };
+}
+
+export function formatMissingParts(missing: readonly MissingRestoredPart[]): string | null {
+  if (!missing.length) return null;
+  const rows = missing.map(({ category, id }) => `${CATEGORY_LABELS[category]} (${id})`);
+  return `카탈로그에 없는 부품 ${missing.length}개를 제외하고 '미장착'으로 복원했습니다 · ${rows.join(', ')}`;
 }

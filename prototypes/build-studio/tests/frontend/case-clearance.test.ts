@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { buildAioCoolantTubes } from '../../src/engine/aioBuilder';
 import { getCatalogItem } from '../../src/engine/hardwareCatalog';
 import { buildProceduralPart } from '../../src/engine/proceduralHardware';
@@ -8,6 +8,10 @@ import { mountToSocket } from '../../src/engine/matingSystem';
 import { discoverOrAttachPowerButton } from '../../src/engine/systemPowerAndRgb';
 import { RgbController } from '../../src/engine/rgbController';
 import { loadModel, mountBuild, overlapMm, worldBoxMm } from './datum-scene';
+import { installDevParts, restoreCatalog } from './fixtures_dev_parts';
+
+beforeAll(installDevParts);
+afterAll(restoreCatalog);
 
 const cases = ['lp-p8','ncase-m2-round','formd-t1','dan-a4-h2o'] as const;
 const selection = { mobo:'rog-b850i', gpu:'rtx-5090-fe', psu:'sf1000', ram:'trident-z5-rgb' };

@@ -1,6 +1,6 @@
 """Version identifiers shared by domain policy and transport diagnostics."""
 
-EDITORIAL_POLICY_VERSION = "2026-12-11.1"
+EDITORIAL_POLICY_VERSION = "2026-12-17.1"
 PRODUCT_SCHEMA_VERSION = "2026-11-27.1"
 SERVER_VERSION = "2.2.0"
 WEB_DOCUMENT_CONTRACT_VERSION = "2026-11-16.1"

@@ -288,6 +288,16 @@ it.each([5, 7, 9, 11])('recovers an offset shaft from %i asymmetric tips', count
 });
 
 const fanModels = [
+  ['NH-L12S', 1],
+  ['IS-55-Black', 1],
+  ['AXP120-X67', 1],
+  ['NH-U12A-chromax-black', 2],
+  ['KrakenCore240-Rad', 2],
+  ['emtek-rtx-3050-storm-x-nano', 1],
+  ['msi-rtx-5060-ventus-2x-oc', 2],
+  ['sapphire-rx-9060-xt-pulse-oc', 2],
+  ['gainward-rtx-5070-ti-phoenix-s', 3],
+  ['sapphire-rx-9070-xt-pulse', 3],
   ['NF-A12x25', 1], ['NF-A12x15-chromax-black', 1], ['Phanteks-T30-120', 1], ['NF-A14x25-G2', 1],
   ['SF1000', 1], ['ROG-Loki-1000W', 1], ['Seasonic-Focus-GX-750', 1], ['Seasonic-Focus-GX-850', 1],
   ['Seasonic-Focus-GX-1000', 1], ['Enhance-ENP-7660L', 1], ['TFX-500W', 1],
@@ -398,7 +408,7 @@ it.each(fanModels)('checks real rotor sweep and hub alignment on %s', async (ste
   expect(outside).toBeLessThanOrEqual(.0005);
   animator.rescan(hosts);
   expect(animator.handles.map(h => h.node.uuid)).toEqual(rotors.map(n => n.uuid));
-});
+}, 15_000);
 
 it.each(['lp-p8','ncase-m2-round','formd-t1','dan-a4-h2o'] as const)('rescans mounted fans in %s', async id => {
   const { StudioEngine } = await import('../../src/engine/StudioEngine');

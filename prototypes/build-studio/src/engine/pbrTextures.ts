@@ -78,13 +78,13 @@ function makeCanvasTexture(
 }
 
 /**
- * Tileable micro bead-blasted 6061 CNC anodized aluminum roughness + bump maps.
- * Gives metallic surfaces realistic soft velvety sheen instead of flat plastic.
+ * Tileable fine bead-blasted 6061 CNC anodized aluminum roughness + bump maps.
+ * Pure high-frequency isotropic micro-bead grain (no low-frequency blotch/clouding)
+ * so anodized surfaces look factory-uniform even under extreme close-up zoom.
  */
 export function createAnodizedAluminumGrain(anisotropy = 8): AluminumGrainSet {
-  const size = 256;
+  const size = 512;
   const rand = mulberry32(6061);
-  const coarse = createTileableNoiseGrid(16, 6062);
 
   const roughCanvas = document.createElement('canvas');
   roughCanvas.width = size;
@@ -99,15 +99,13 @@ export function createAnodizedAluminumGrain(anisotropy = 8): AluminumGrainSet {
   const bImg = bCtx.createImageData(size, size);
 
   for (let y = 0; y < size; y++) {
-    const v = y / size;
     for (let x = 0; x < size; x++) {
-      const u = x / size;
       const idx = (y * size + x) * 4;
-      const fine = rand();
-      const blotch = sampleTileableNoise(coarse, 16, u, v);
-      // Center around ~220 so base material roughness stays true while adding organic variation
-      const roughVal = Math.max(175, Math.min(255, Math.round(212 + (fine - 0.5) * 34 + (blotch - 0.5) * 24)));
-      const bumpVal = Math.max(0, Math.min(255, Math.round(128 + (fine - 0.5) * 90 + (blotch - 0.5) * 30)));
+      // Sum two uniform samples (triangular distribution) for clean, spike-free micro-bead grain
+      const microR = (rand() + rand() - 1) * 0.5;
+      const microB = (rand() + rand() - 1) * 0.5;
+      const roughVal = Math.max(236, Math.min(255, Math.round(246 + microR * 12)));
+      const bumpVal = Math.max(96, Math.min(160, Math.round(128 + microB * 48)));
 
       rImg.data[idx] = roughVal;
       rImg.data[idx + 1] = roughVal;
@@ -124,8 +122,8 @@ export function createAnodizedAluminumGrain(anisotropy = 8): AluminumGrainSet {
   rCtx.putImageData(rImg, 0, 0);
   bCtx.putImageData(bImg, 0, 0);
 
-  const roughnessMap = makeCanvasTexture(roughCanvas, 6, false, anisotropy);
-  const bumpMap = makeCanvasTexture(bumpCanvas, 6, false, anisotropy);
+  const roughnessMap = makeCanvasTexture(roughCanvas, 14, false, anisotropy);
+  const bumpMap = makeCanvasTexture(bumpCanvas, 14, false, anisotropy);
 
   return {
     roughnessMap,

@@ -1,3 +1,4 @@
+import { CASE_IDS } from '../engine/types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Copy,
@@ -249,7 +250,7 @@ export function BuildGalleryModal({
 
         <div className="gallery-toolbar">
           <div className="gallery-filter-pills">
-            {(['all', 'lp-p8', 'formd-t1', 'ncase-m2-round'] as const).map((cid) => (
+            {(['all', ...CASE_IDS] as const).map((cid) => (
               <button
                 key={cid}
                 type="button"

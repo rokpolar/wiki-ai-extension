@@ -1,3 +1,4 @@
+import { getSeedCase } from './caseRegistry';
 import { getCatalogItem } from './hardwareCatalog';
 import type { AirflowConfig, BuildSelection, CaseId, HardwareCatalogItem } from './types';
 
@@ -26,9 +27,9 @@ export interface AirflowAnalysis {
   gpuRole: GpuThermalRole;
   coolerRole: CoolerThermalRole;
   hasPsuLoop: boolean;
-  /** True when LP-P8 tower cooler (exhausting toward -Z) directly collides with rear intake (+Z) */
+  /** True when tower cooler (exhausting toward -Z) directly collides with rear intake (+Z) */
   hasTowerRearCollision: boolean;
-  /** True when LP-P8 top intake is immediately pulled out by rear exhaust before reaching CPU/GPU */
+  /** True when top intake is immediately pulled out by rear exhaust before reaching CPU/GPU */
   hasShortCircuit: boolean;
   roles: FanRoleSummary[];
   diagnostics: AirflowDiagnostic[];
@@ -48,11 +49,11 @@ function estimateFanCfm(
   if (!item) return 0;
   const sizeMm = item.specs.fanSizeMm ?? item.specs.widthMm ?? 120;
   const thicknessMm = item.specs.fanThicknessMm ?? item.specs.heightMm ?? 25;
-  const count =
-    overrideCount ??
-    (item.category === 'fan_top' && (caseId === 'formd-t1' || caseId === 'dan-a4-h2o')
-      ? 2
-      : item.fanCount ?? (item.id.includes('dual') ? 2 : 1));
+  const chassis = getSeedCase(caseId);
+  const mounts = item.category === 'fan_top'
+    ? chassis.fanSupport?.top?.length ?? (chassis.layout === 'sandwich' ? 2 : undefined)
+    : undefined;
+  const count = overrideCount ?? mounts ?? item.fanCount ?? (item.id.includes('dual') ? 2 : 1);
 
   let baseAt1200 = 38;
   if (sizeMm >= 135) baseAt1200 = 52;
@@ -92,8 +93,11 @@ export function analyzeAirflow(
   const gpu = getCatalogItem(selection.gpu);
   const cooler = getCatalogItem(selection.cooler);
   const psu = getCatalogItem(selection.psu);
-  const topFan = getCatalogItem(selection.fan_top);
-  const rearFan = caseId === 'formd-t1' || caseId === 'dan-a4-h2o' ? null : getCatalogItem(selection.fan_rear);
+  const chassis = getSeedCase(caseId);
+  const categories = chassis.supportedCategories;
+  const rearFacingTower = caseId === 'lp-p8' || chassis.supportedMotherboards.includes('ATX');
+  const topFan = categories.includes('fan_top') ? getCatalogItem(selection.fan_top) : null;
+  const rearFan = categories.includes('fan_rear') ? getCatalogItem(selection.fan_rear) : null;
 
   const gpuRole = classifyGpuRole(gpu);
   const coolerRole = classifyCoolerRole(cooler);
@@ -147,13 +151,13 @@ export function analyzeAirflow(
   }
 
   const hasTowerRearCollision =
-    caseId === 'lp-p8' &&
+    rearFacingTower &&
     coolerRole === 'tower' &&
     Boolean(rearFan) &&
     airflow.rear === 'intake';
 
   const hasShortCircuit =
-    caseId === 'lp-p8' &&
+    rearFacingTower &&
     Boolean(topFan || isAio) &&
     Boolean(rearFan) &&
     airflow.top === 'intake' &&
@@ -224,7 +228,7 @@ export function analyzeAirflow(
       });
     }
   } else {
-    // LP-P8 (Direct layout)
+    // Direct layout
     if (hasTowerRearCollision) {
       diagnostics.push({
         level: 'warn',

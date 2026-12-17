@@ -36,8 +36,8 @@ const SEED = path.join(ROOT, 'backend', 'data', 'sffwiki_seed.json');
 const MANIFEST_PATH = path.join(ROOT, 'scripts', 'datum-manifest.json');
 const KNOWN_INTERFACES = new Set([...Object.values(MOUNT_INTERFACES),
   'mobo.itx.v1', 'mobo.matx.v1', 'mobo.atx.v1', 'psu.tfx.v1', 'gpu.vertical.v1',
-  'cooler.am5.v1', 'gpu.pcie.v1', 'ram.ddr5.v1', 'fan.140.v1']);
-const KNOWN_SOCKETS = /^socket_(mobo_itx|cpu|psu_(sfx|sfx_side|atx)|gpu_(pcie|vertical)|fan_(top|rear|front)_\d+|rad_top|cooler_cpu|dimm_\d+)$/;
+  'cooler.am5.v1', 'gpu.pcie.v1', 'ram.ddr5.v1', 'fan.140.v1', 'fan.80.v1', 'fan.91.v1', 'fan.180.v1', 'rad.120.v1', 'rad.280.v1']);
+const KNOWN_SOCKETS = /^socket_(mobo_itx|cpu|psu_(sfx|sfx_side|atx)|gpu_(pcie|vertical)|fan_(top|rear|front|bottom|side)_\d+|rad_top|cooler_cpu|dimm_\d+)$/;
 
 // ---------------------------------------------------------------------------------------------
 // Audit
@@ -57,11 +57,12 @@ const RULES = {
     (Math.abs((b.min[0] + b.max[0]) / 2) > 6 || Math.abs((b.min[1] + b.max[1]) / 2) > 6) && 'psu must be centered on the AC face (X,Y)',
     b.max[2] < 40 && 'psu body must extend along +Z',
   ],
-  gpu: (b) => [
+  gpu: (b, lengthMm) => [
     b.max[0] > 6 && `gpu card edge must not pass the PCIe origin (maxX ${b.max[0]})`,
     b.max[1] > 12 && `gpu backplate must sit at +Y~0..12 (maxY ${b.max[1]})`,
     b.min[2] > -60 && `gpu bracket must be toward -Z (minZ ${b.min[2]})`,
-    b.max[2] < 80 && `gpu length must extend +Z (maxZ ${b.max[2]})`,
+    // The bracket sits 87.5 mm behind the PCIe origin. Allow 0.5 mm of mesh tolerance.
+    b.max[2] < Math.min(80, (lengthMm ?? 168) - 87.5 - 0.5) && `gpu length must extend +Z (maxZ ${b.max[2]})`,
   ],
   cooler: (b) => [Math.abs(b.min[1]) > 2 && `cooler IHS plane must be Y=0 (minY ${b.min[1]})`, b.max[1] < 15 && 'cooler grows +Y'],
   aio: (b) => [Math.abs(b.min[1]) > 2 && `AIO cold plate underside must be Y=0 (minY ${b.min[1]})`],
@@ -98,7 +99,7 @@ function nodeChecks(json, errors) {
  * Audit one GLB buffer against the v2 contract.
  * @returns {{errors:string[], warnings:string[], info:object}}
  */
-export async function auditGlbBuffer(buf, { category, expectedInterface, baselineBytes, file = 'asset.glb', expectSockets } = {}) {
+export async function auditGlbBuffer(buf, { category, expectedInterface, baselineBytes, lengthMm, file = 'asset.glb', expectSockets } = {}) {
   const errors = []; const warnings = [];
   let parsed;
   try { parsed = parseGlb(buf); } catch (e) { return { errors: [`container: ${e.message}`], warnings, info: {} }; }
@@ -145,7 +146,7 @@ export async function auditGlbBuffer(buf, { category, expectedInterface, baselin
     const box = new THREE.Box3().setFromObject(scene, true);
     const b = { min: box.min.toArray().map((v) => v * 1000), max: box.max.toArray().map((v) => v * 1000) };
     info.bounds = { min: mmv(b.min), max: mmv(b.max) };
-    for (const e of RULES[category](b).filter(Boolean)) errors.push(e);
+    for (const e of RULES[category](b, lengthMm).filter(Boolean)) errors.push(e);
   }
   if (baselineBytes && buf.length > baselineBytes * 1.15 + 16384) errors.push(`file size ${buf.length} grew >15% over baseline ${baselineBytes} (Meshopt lost?)`);
   else if (buf.length > 5 * 1024 * 1024 && !(baselineBytes && buf.length <= baselineBytes + 16384)) errors.push(`file size ${buf.length} exceeds the 5MB part budget`);
@@ -272,7 +273,8 @@ async function audit(opts) {
       referenced.add(f);
       const m = manifest.assets[f];
       categoryByFile.set(f, m?.category ?? (p.category === 'fan_top' || p.category === 'fan_rear' ? 'fan' : p.category));
-      if (m) ifaceByFile.set(f, m.mountInterface);
+      if (url === p.radiatorGlbUrl) categoryByFile.set(f, 'rad');
+      ifaceByFile.set(f, m?.mountInterface ?? (url === p.radiatorGlbUrl ? MOUNT_INTERFACES.rad : p.mountInterface));
     }
   }
   for (const c of seed.cases) { const f = path.basename(c.glbUrl); referenced.add(f); categoryByFile.set(f, 'case'); ifaceByFile.set(f, MOUNT_INTERFACES.case); }
@@ -284,6 +286,16 @@ async function audit(opts) {
     'T1.glb': ['socket_mobo_itx', 'socket_gpu_pcie', 'socket_psu_sfx', 'socket_fan_top_1', 'socket_fan_top_2', 'socket_rad_top'],
     'M2-Round.glb': ['socket_psu_sfx_side', 'socket_gpu_vertical', 'socket_mobo_itx', 'socket_psu_sfx', 'socket_psu_atx', 'socket_fan_top_1', 'socket_fan_rear_1', 'socket_rad_top'],
   };
+  for (const chassis of seed.cases) {
+    const file = path.basename(chassis.glbUrl);
+    caseSockets[file] ??= [
+      'socket_mobo_itx', 'socket_gpu_pcie', 'socket_psu_sfx',
+      ...(chassis.supportedPsuFormFactors.includes('ATX') ? ['socket_psu_atx'] : []),
+      ...(chassis.radSupportMm.length ? ['socket_rad_top'] : []),
+      ...Object.entries(chassis.fanSupport ?? {}).flatMap(([zone, mounts]) =>
+        mounts.map((_, i) => `socket_fan_${zone}_${i + 1}`)),
+    ];
+  }
   for (const adapter of seed.adapters) {
     const f = path.basename(adapter.glbUrl);
     referenced.add(f);
@@ -298,7 +310,7 @@ async function audit(opts) {
     const category = categoryByFile.get(file);
     const baseline = manifest.assets[file]?.baselineBytes ?? manifest.cases[file]?.baselineBytes;
     const r = await auditGlbBuffer(fs.readFileSync(p), {
-      category, expectedInterface: ifaceByFile.get(file), baselineBytes: baseline, file,
+      category, lengthMm: seed.parts.find(part => part.glbUrl === "/models/" + file)?.specs.lengthMm, expectedInterface: ifaceByFile.get(file), baselineBytes: baseline, file,
       expectSockets: caseSockets[file] ?? (category === 'mobo' ? boardSockets : []),
     });
     // category-specific required ports

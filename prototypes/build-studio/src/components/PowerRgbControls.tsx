@@ -38,6 +38,8 @@ export function PowerRgbControls({
   rgb,
   onPower,
   onRgbEnabled,
+  interiorLighting,
+  onInteriorLighting,
   onRgb,
 }: {
   powerOn: boolean;
@@ -45,6 +47,8 @@ export function PowerRgbControls({
   rgb: RgbConfig;
   onPower: (powerOn: boolean) => void;
   onRgbEnabled: (enabled: boolean) => void;
+  interiorLighting: boolean;
+  onInteriorLighting: (enabled: boolean) => void;
   onRgb: (rgb: RgbConfig) => void;
 }) {
   const setSyncColor = (hex: string) => onRgb(withRgb(rgb, { syncColor: hex }));
@@ -74,6 +78,15 @@ export function PowerRgbControls({
             type="checkbox"
             checked={rgbEnabled}
             onChange={(event) => onRgbEnabled(event.target.checked)}
+          />
+        </label>
+
+        <label className="toggle-row">
+          <span>내부 조명</span>
+          <input
+            type="checkbox"
+            checked={interiorLighting}
+            onChange={(event) => onInteriorLighting(event.target.checked)}
           />
         </label>
 

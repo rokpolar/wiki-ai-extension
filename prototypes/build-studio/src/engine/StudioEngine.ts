@@ -80,7 +80,6 @@ import {
   MATE_NODE,
   MOUNT_INTERFACES,
   RAD_SOCKET_PREFIX,
-  buildMatePointMarkers,
   categoryOfSocket,
   composeChildFrame,
   deriveMountInterface,
@@ -315,7 +314,6 @@ export class StudioEngine {
     hiddenGroup: THREE.Object3D | null;
   } | null = null;
   private airflowRoot: THREE.Group;
-  private mateMarkerRoot: THREE.Group;
 
   private caseNodes: TrackedNode[] = [];
   private caseDef: CaseDefinition = getCaseDefinition(DEFAULT_STUDIO_CONFIG.caseId);
@@ -439,7 +437,7 @@ export class StudioEngine {
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.toneMapping = THREE.AgXToneMapping;
       this.renderer.toneMappingExposure = this.config.exposure;
-      this.renderer.shadowMap.enabled = this.config.shadowsEnabled;
+      this.renderer.shadowMap.enabled = this.config.qualityTier !== 'mobile';
       this.renderer.shadowMap.type = THREE.PCFShadowMap;
       this.renderer.shadowMap.autoUpdate = false;
       this.renderer.shadowMap.needsUpdate = true;
@@ -505,7 +503,6 @@ export class StudioEngine {
         this.controls.zoomSpeed = 0.85;
       }
       this.controls.maxPolarAngle = Math.PI * 0.495;
-      this.controls.enabled = !this.config.cameraLocked;
       this.updateOrbitDistanceLimits(this.config.focalLengthMm);
       this.controls.addEventListener('change', () => {
         this.viewChanged = true;
@@ -593,10 +590,6 @@ export class StudioEngine {
     this.airflowRoot.name = 'airflow_root';
     this.airflowRoot.layers.set(1);
     this.caseRoot.add(this.airflowRoot);
-
-    this.mateMarkerRoot = new THREE.Group();
-    this.mateMarkerRoot.name = 'mate_marker_root';
-    this.caseRoot.add(this.mateMarkerRoot);
 
     if (this.owner) {
       this.resizeObserver = this.owner.resizeObserver;
@@ -953,7 +946,6 @@ export class StudioEngine {
     this.caseSocketFrames = new Map(caseFrames);
     this.boardSocketFrames = this.defaultBoardFrames();
     this.syncSocketAnchors();
-    this.rebuildMateMarkers();
   }
 
   /** Frames a board brings when no board GLB is mounted: the datum defaults every B850-I.glb also embeds. */
@@ -987,7 +979,6 @@ export class StudioEngine {
     this.boardSocketFrames = inherited.size > 0 ? inherited : this.defaultBoardFrames();
     this.syncSocketAnchors();
     this.layoutDirty = true;
-    this.rebuildMateMarkers();
   }
 
   /** (Re)creates one anchor per case socket plus the board sockets the case does not override. */
@@ -1051,25 +1042,6 @@ export class StudioEngine {
         sock.anchor.position.add(boardLocalExplodeDelta(parent.anchor.quaternion, sock.frame.extraTravel, explode));
       }
     }
-  }
-
-  private rebuildMateMarkers(): void {
-    while (this.mateMarkerRoot.children.length > 0) {
-      const ch = this.mateMarkerRoot.children[0];
-      this.mateMarkerRoot.remove(ch);
-      disposeObject3D(ch, this.sharedEngineTextures);
-    }
-    if (!this.config.showMatePoints) return;
-
-    this.mateMarkerRoot.add(
-      buildMatePointMarkers(
-        [...this.sockets.values()].map((sock) => ({
-          name: sock.id,
-          position: sock.anchor.position.clone(),
-          fromBoard: Boolean(sock.parentSocket),
-        }))
-      )
-    );
   }
 
   private async loadPooledHardwareGlb(
@@ -1386,7 +1358,6 @@ export class StudioEngine {
     }
     mountToSocket(sock.anchor, built.mesh);
     this.mountedHardware.set('socket_cpu', { group: built.mesh, pooled: false });
-    this.rebuildMateMarkers();
     this.layoutDirty = true;
   }
 
@@ -1923,17 +1894,11 @@ export class StudioEngine {
 
     if (this.peers?.length) {
       const { caseId, caseFinish, partFinishes, mountOptions, spineSlotMode, preset, colorTempK,
-        focalLengthMm, cameraLocked, qualityTier, shadowsEnabled, exposure, ...visual } = patch;
+        focalLengthMm, qualityTier, exposure, ...visual } = patch;
       if (Object.keys(visual).length) for (const peer of this.peers) peer.updateConfig(visual);
       if (patch.explodeAmount !== undefined || patch.sidePanelOpen !== undefined) {
         this.positionComparison();
         this.frameComparison();
-      }
-    }
-    if (safePatch.cameraLocked !== undefined) {
-      this.controls.enabled = !this.config.cameraLocked && !this.isCapturing;
-      if (this.config.cameraLocked) {
-        this.activeCameraLerp = null;
       }
     }
     if (safePatch.qualityTier && safePatch.qualityTier !== prev.qualityTier) {
@@ -1967,11 +1932,6 @@ export class StudioEngine {
     if (patch.focalLengthMm && patch.focalLengthMm !== prev.focalLengthMm) {
       this.applyFocalLength(patch.focalLengthMm, prev.focalLengthMm);
     }
-    if (patch.shadowsEnabled !== undefined) {
-      this.renderer.shadowMap.enabled = this.config.shadowsEnabled;
-      this.keyLight.castShadow = this.config.shadowsEnabled;
-      this.renderer.shadowMap.needsUpdate = true;
-    }
     if (patch.systemPowerOn !== undefined && this.powerClick) {
       this.powerClick.setPower(this.config.systemPowerOn);
     }
@@ -1986,9 +1946,6 @@ export class StudioEngine {
     }
     if (patch.caseOpacity !== undefined || patch.rtLightingEnabled !== undefined) {
       this.applyCaseOpacity(this.config.caseOpacity, false);
-    }
-    if (patch.showMatePoints !== undefined && patch.showMatePoints !== prev.showMatePoints) {
-      this.rebuildMateMarkers();
     }
     if (
       (patch.showPowerCables !== undefined && patch.showPowerCables !== prev.showPowerCables) ||
@@ -2041,7 +1998,7 @@ export class StudioEngine {
   }
 
   public setCameraAngle(angleId: CameraAngleId, animate = true): void {
-    if (this.config.cameraLocked || this.isCapturing) return;
+    if (this.isCapturing) return;
 
     const preset = CAMERA_PRESETS[angleId];
     if (this.peers.length) return this.frameComparison(new THREE.Vector3(...preset.direction));
@@ -2079,7 +2036,6 @@ export class StudioEngine {
   public resetAllPartVisibility(): void {
     this.isolatedUuid = null;
     this.socketRoot.visible = true;
-    this.mateMarkerRoot.visible = true;
     this.syncCableVisibility();
     for (const node of this.caseNodes) {
       node.userHidden = false;
@@ -2094,7 +2050,6 @@ export class StudioEngine {
     this.isolatedUuid = uuid;
     if (!uuid) {
       this.socketRoot.visible = true;
-      this.mateMarkerRoot.visible = true;
       this.syncCableVisibility();
       for (const node of this.caseNodes) {
         node.object.visible = !node.userHidden;
@@ -2106,7 +2061,6 @@ export class StudioEngine {
     }
 
     this.socketRoot.visible = false;
-    this.mateMarkerRoot.visible = false;
     this.cableRoot.visible = false;
     this.aioTubeRoot.visible = false;
     let selected: TrackedNode | null = null;
@@ -2254,7 +2208,6 @@ export class StudioEngine {
               hideObjects: [
                 this.backdropDome,
                 this.contactShadowMesh,
-                this.mateMarkerRoot,
                 this.airflowRoot,
               ],
               rasterLights: [this.hemiLight, this.keyLight, this.fillLight, this.rimLight],
@@ -2289,8 +2242,8 @@ export class StudioEngine {
     } finally {
       this.isCapturing = false;
       if (!this.disposed) {
-        this.controls.enabled = previousControlsEnabled && !this.config.cameraLocked;
-        if (previousLerp && !this.activeCameraLerp && !this.config.cameraLocked) {
+        this.controls.enabled = previousControlsEnabled;
+        if (previousLerp && !this.activeCameraLerp) {
           previousLerp.startTime += performance.now() - captureStarted;
           this.activeCameraLerp = previousLerp;
         }
@@ -2336,7 +2289,6 @@ export class StudioEngine {
     const prevDomeVis = this.backdropDome.visible;
     const prevRoomVis = this.roomRoot.visible;
     const prevContactVis = this.contactShadowMesh.visible;
-    const prevMateVis = this.mateMarkerRoot.visible;
 
     const preset = STUDIO_PRESETS[this.config.preset];
     const isMobile = this.config.qualityTier === 'mobile';
@@ -2439,7 +2391,6 @@ export class StudioEngine {
         ? 0.0075 * (this.config.focalLengthMm / 85)
         : 0;
 
-      this.mateMarkerRoot.visible = false;
       if (effectiveTransparent) {
         this.backdropDome.visible = false;
         this.roomRoot.visible = false;
@@ -2653,7 +2604,6 @@ export class StudioEngine {
       this.backdropDome.visible = prevDomeVis;
       this.roomRoot.visible = prevRoomVis;
       this.contactShadowMesh.visible = prevContactVis;
-      this.mateMarkerRoot.visible = prevMateVis;
       this.renderer.setClearColor(prevClearColor, prevClearAlpha);
       this.renderer.setPixelRatio(prevPixelRatio);
       this.renderer.setScissorTest(prevScissorTest);
@@ -2672,6 +2622,10 @@ export class StudioEngine {
   private applyQualityTier(tier: QualityTier): void {
     const { shadowMapSize } = QUALITY_SETTINGS[tier];
     this.keyLight.shadow.mapSize.setScalar(shadowMapSize);
+    // Real-time shadows: always on for high/standard, always off on the mobile tier.
+    const shadowsOn = tier !== 'mobile';
+    this.renderer.shadowMap.enabled = shadowsOn;
+    this.keyLight.castShadow = shadowsOn;
     this.renderer.transmissionResolutionScale = tier === 'mobile' ? 0.75 : 1;
     this.applyCaseOpacity(this.config.caseOpacity, true);
     this.syncEffectivePixelRatio();
@@ -3035,9 +2989,6 @@ export class StudioEngine {
     if (this.airflow.showArrows || this.airflow.showParticles) {
       this.rebuildAirflow();
     }
-    if (this.config.showMatePoints) {
-      this.rebuildMateMarkers();
-    }
 
     const bottomTravelMm = this.caseDef.fallbackGroupTravelMm?.[3]?.[1] ?? -125;
     const floorDrop = bottomTravelMm * 0.001 * this.currentExplode;
@@ -3055,7 +3006,7 @@ export class StudioEngine {
   }
 
   private onDoubleClick = (e: MouseEvent): void => {
-    if (this.isCapturing || this.config.cameraLocked) return;
+    if (this.isCapturing) return;
     if (this.isolatedUuid) {
       this.isolatePart(null);
       return;
@@ -3243,7 +3194,7 @@ export class StudioEngine {
             } else {
               this.airflowCache ??= new AirflowFrameCache(this.renderer);
               this.airflowCache.render(
-                this.renderer, this.scene, this.camera, this.airflowParticleSystem, this.mateMarkerRoot
+                this.renderer, this.scene, this.camera, this.airflowParticleSystem
               );
             }
           } finally {
@@ -3317,7 +3268,6 @@ export class StudioEngine {
       this.epdmSleeveTex = null;
     }
     disposeObject3D(this.airflowRoot, this.sharedEngineTextures);
-    disposeObject3D(this.mateMarkerRoot, this.sharedEngineTextures);
 
   }
 

@@ -5,7 +5,6 @@ import {
   formatCategoryConflicts,
   parseStudioDeepLink,
   resolveStudioQuery,
-  wikiArticleHref,
 } from '../../src/utils/filterDeepLink';
 
 const cases = seedCases.map((item) => ({
@@ -24,7 +23,6 @@ describe('Build Studio deep links', () => {
     expect(parsed.wikiTitles).toEqual(['Noctua NH-D12L', 'Corsair SF1000', 'FormD T1']);
     expect(parsed.partIds).toEqual(['sf1000', 'rtx-5090-fe']);
     expect(parsed.filterTemplate).toBe('sfx-air');
-    expect(wikiArticleHref(null, 'DAN A4-H2O')).toBe('https://sffwiki.org/index.php/DAN_A4-H2O');
   });
 
   it('applies /api/studio/resolve-parts hits and falls back to the local catalog offline', async () => {

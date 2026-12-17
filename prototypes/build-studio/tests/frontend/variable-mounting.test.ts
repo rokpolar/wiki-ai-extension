@@ -156,7 +156,7 @@ it('remounts cached hardware, detaches plates and invalidates cable routes on op
     caseDef: m2, caseSocketFrames: await loadFrames(), caseNodes: [], socketRoot,
     sockets: new Map(), mountedHardware: new Map(), glbHardwarePool: pool, glbFailedIds: new Set(),
     mountWarnings: [], callbacks: {}, airflow: {}, selectionVersion: 0, currentSpineDeltaX: 0,
-    config: { ...DEFAULT_STUDIO_CONFIG, caseId: m2.id }, mateMarkerRoot: new THREE.Group(),
+    config: { ...DEFAULT_STUDIO_CONFIG, caseId: m2.id },
     invalidate: vi.fn(), applyRgbToggle: vi.fn(), recomputeHardwareMetrics: vi.fn(),
     rebuildPowerCables, rebuildAirflow: vi.fn(),
   });

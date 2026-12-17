@@ -184,15 +184,12 @@ export function sanitizeRestoredStudioConfig(
   if (raw.cableStyle === 'carbon-black' || raw.cableStyle === 'titanium-grey' || raw.cableStyle === 'black-vermilion') {
     out.cableStyle = raw.cableStyle;
   }
-  if (typeof raw.shadowsEnabled === 'boolean') out.shadowsEnabled = raw.shadowsEnabled;
   if (typeof raw.rtLightingEnabled === 'boolean') out.rtLightingEnabled = raw.rtLightingEnabled;
   if (typeof raw.rgbEnabled === 'boolean') out.rgbEnabled = raw.rgbEnabled;
   if (typeof raw.systemPowerOn === 'boolean') out.systemPowerOn = raw.systemPowerOn;
   const rgb = sanitizeRgbConfig(raw.rgbConfig);
   if (rgb) out.rgbConfig = rgb;
   if (typeof raw.sidePanelOpen === 'boolean') out.sidePanelOpen = raw.sidePanelOpen;
-  if (typeof raw.cameraLocked === 'boolean') out.cameraLocked = raw.cameraLocked;
-  if (typeof raw.showMatePoints === 'boolean') out.showMatePoints = raw.showMatePoints;
   if (typeof raw.showPowerCables === 'boolean') out.showPowerCables = raw.showPowerCables;
   return out;
 }

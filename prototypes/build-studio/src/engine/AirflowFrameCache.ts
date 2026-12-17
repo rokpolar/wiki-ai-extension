@@ -47,14 +47,10 @@ export class AirflowFrameCache {
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
     camera: THREE.Camera,
-    system: AirflowParticleSystem,
-    markers: THREE.Group
+    system: AirflowParticleSystem
   ): void {
     const particles = system.group;
-    const showMarkers = markers.visible && markers.children.length > 0;
     if (!this.valid) {
-      const markerVisibility = markers.visible;
-      markers.visible = false;
       particles.visible = false;
       try {
         renderer.setRenderTarget(this.target);
@@ -63,7 +59,6 @@ export class AirflowFrameCache {
       } finally {
         renderer.setRenderTarget(null);
         particles.visible = true;
-        markers.visible = markerVisibility;
       }
     }
     // Render only the particle subtree. The bake already updated its ancestor matrices.
@@ -73,7 +68,6 @@ export class AirflowFrameCache {
       this.copy.render(renderer);
       system.setSceneDepth(this.target.depthTexture);
       renderer.render(particles, camera);
-      if (showMarkers) renderer.render(markers, camera);
     } finally {
       system.setSceneDepth(null);
       renderer.autoClear = autoClear;

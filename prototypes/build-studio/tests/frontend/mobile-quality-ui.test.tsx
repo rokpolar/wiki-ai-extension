@@ -7,7 +7,10 @@ import { detectRecommendedQualityTier as recommend } from '../../src/engine/gpuP
 
 vi.mock('../../src/engine/StudioEngine', () => ({
   StudioEngine: class {
-    getGpuProfile() { return { recommendedQualityTier: 'mobile', pathtraceSupported: false }; }
+    getGpuProfile() {
+      const isMobile = window.innerWidth <= 768;
+      return { recommendedQualityTier: isMobile ? 'mobile' : 'high', pathtraceSupported: !isMobile };
+    }
     updateConfig() {}
     setAirflowConfig() {}
     clearSandboxPreview() {}
@@ -17,20 +20,24 @@ vi.mock('../../src/engine/StudioEngine', () => ({
 
 describe('device quality', () => {
   it.each([
-    { hardwareConcurrency: 4 }, { deviceMemoryGb: 4 }, { maxTextureSize: 4096 },
-    { isMobileViewport: true }, { rendererString: 'ANGLE SwiftShader' },
-  ])('prioritizes constrained devices %o', hints => {
+    { isMobileViewport: true },
+    { rendererString: 'Adreno (TM) 740' },
+    { rendererString: 'Mali-G715' },
+    { rendererString: 'PowerVR Rogue' },
+  ])('uses mobile tier for mobile devices %o', hints => {
     expect(recommend({ rendererString: 'RTX 4080', ...hints })).toMatchObject({
       tier: 'mobile', shadowMapSize: 512, dprCap: 1.25, maxInteriorLights: 1, glassTransmission: false,
     });
   });
-  it('uses standard settings for integrated graphics', () => {
-    expect(recommend({ rendererString: 'Intel Iris Xe', hardwareConcurrency: 8 })).toMatchObject({
-      tier: 'standard', dprCap: 1.5, shadowMapSize: 1024, maxInteriorLights: 2, glassTransmission: true,
-    });
-  });
-  it.each(['NVIDIA GeForce RTX 4090', 'AMD Radeon RX 7900 XT'])('recognizes %s', rendererString => {
-    expect(recommend({ rendererString, maxTextureSize: 16384 })).toMatchObject({
+  it.each([
+    { rendererString: 'NVIDIA GeForce RTX 4090', maxTextureSize: 16384 },
+    { rendererString: 'AMD Radeon RX 7900 XT', maxTextureSize: 16384 },
+    { rendererString: 'Intel Iris Xe', hardwareConcurrency: 8 },
+    { rendererString: 'Apple M3' },
+    { rendererString: '' },
+    { rendererString: 'ANGLE SwiftShader', hardwareConcurrency: 4, deviceMemoryGb: 4, maxTextureSize: 4096 },
+  ])('defaults all desktop devices to high tier %o', hints => {
+    expect(recommend(hints)).toMatchObject({
       tier: 'high', dprCap: 2, shadowMapSize: 2048, maxInteriorLights: 3, glassTransmission: true,
     });
   });
@@ -56,15 +63,12 @@ it('opens and dismisses the mobile sheets and allows manual quality and RT overr
     expect(host.querySelector('.mobile-open')).toBeNull();
     click('[aria-label="스튜디오 열기"]');
     expect(host.querySelector('#studio-sheet.mobile-open')).toBeTruthy();
-    const badge = host.querySelector('.quality-badge')!;
-    expect(badge.textContent).toBe('자동: 모바일 최적화');
-    click('.quality-badge + .segmented button');
-    expect(badge.textContent).toContain('고품질');
+    const tierButtons = host.querySelectorAll<HTMLElement>('#studio-sheet .segmented')[0].querySelectorAll('button');
+    expect(tierButtons[2].getAttribute('aria-pressed')).toBe('true');
+    act(() => tierButtons[0].click());
+    expect(tierButtons[0].getAttribute('aria-pressed')).toBe('true');
     expect(window.location.search).toContain('tier=high');
-    click('.quality-badge');
-    expect(window.location.search).not.toContain('tier=');
-    expect(badge.textContent).toBe('자동: 모바일 최적화');
-    const rt = Array.from(host.querySelectorAll('label')).find(l => l.textContent?.includes('실사 RT 조명'))!;
+    const rt = Array.from(host.querySelectorAll('label')).find(l => l.textContent?.includes('내부 조명'))!;
     act(() => rt.click());
     expect(rt.querySelector('input')?.checked).toBe(false);
     click('#studio-sheet .icon-close-btn');
@@ -72,6 +76,7 @@ it('opens and dismisses the mobile sheets and allows manual quality and RT overr
   } finally {
     act(() => root.unmount());
     host.remove();
+    window.history.replaceState(null, '', '/');
     vi.unstubAllGlobals();
   }
 });
@@ -86,6 +91,8 @@ it('collapses and expands both desktop sidebars independently', () => {
   const click = (selector: string) => act(() => host.querySelector<HTMLElement>(selector)!.click());
   try {
     act(() => root.render(<App />));
+    const tierButtons = host.querySelectorAll<HTMLElement>('#studio-sheet .segmented')[0].querySelectorAll('button');
+    expect(tierButtons[0].getAttribute('aria-pressed')).toBe('true');
     const leftEdge = host.querySelector('.sidebar-edge-toggle.left')!;
     const rightEdge = host.querySelector('.sidebar-edge-toggle.right')!;
     expect(leftEdge.getAttribute('aria-expanded')).toBe('true');
@@ -113,6 +120,7 @@ it('collapses and expands both desktop sidebars independently', () => {
   } finally {
     act(() => root.unmount());
     host.remove();
+    window.history.replaceState(null, '', '/');
     vi.unstubAllGlobals();
   }
 });

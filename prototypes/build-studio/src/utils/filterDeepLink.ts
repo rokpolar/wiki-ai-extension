@@ -86,13 +86,6 @@ export function parseStudioDeepLink(search: string): StudioDeepLinkQuery {
   };
 }
 
-export function wikiArticleHref(wikiUrl?: string | null, wikiTitle?: string | null): string | null {
-  if (wikiUrl && /^https?:\/\//i.test(wikiUrl.trim())) return wikiUrl.trim();
-  const title = wikiTitle?.trim();
-  if (!title) return null;
-  return `https://sffwiki.org/index.php/${encodeURIComponent(title.replace(/ /g, '_'))}`;
-}
-
 export function filterCompareHref(template?: string | null): string {
   const group = template?.trim();
   if (!group) return '/filter-extension/';

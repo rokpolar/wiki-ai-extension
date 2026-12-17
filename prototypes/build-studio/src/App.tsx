@@ -1,5 +1,4 @@
 import { CaseCompareBar } from './components/CaseCompareBar';
-import { PartQuickLinks } from './components/PartQuickLinks';
 import { addSlot, makeSlot, parseCompare, removeSlot, replaceSlotCase, type CompareSlot } from './engine/multiCaseCompare';
 import { MountControls } from './components/MountControls';
 import { PowerRgbControls } from './components/PowerRgbControls';
@@ -7,26 +6,18 @@ import { cases as seedCases, parts as seedParts } from '../backend/data/sffwiki_
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
-  Camera,
   ChevronLeft,
   ChevronRight,
   Copy,
-  Cpu,
   ExternalLink,
   Eye,
   EyeOff,
-  Layers,
   LayoutGrid,
-  Lock,
   PanelLeftClose,
   PanelRightClose,
   RotateCcw,
   Save,
-  Sliders,
   Sparkles,
-  Sun,
-  Unlock,
-  Wrench,
   X,
 } from 'lucide-react';
 import {
@@ -145,12 +136,7 @@ export default function App() {
   const loadSeqRef = useRef(0);
 
   const [config, setConfig] = useState<StudioConfig>(initialUrlRef.current.config);
-  const [automatic, setAutomatic] = useState(!initialUrlRef.current.hasExplicitTier);
-  const activeTier = useRef(config.qualityTier);
-  const preview = useRef<HTMLDialogElement>(null);
-  const previewAbort = useRef<AbortController | null>(null);
-  const [previewStatus, setPreviewStatus] = useState('');
-  const [previewImage, setPreviewImage] = useState('');
+    const activeTier = useRef(config.qualityTier);
   const [filterTemplate, setFilterTemplate] = useState<string | null>(
     () => new URLSearchParams(initialSearch.current).get('filter')?.trim() || null,
   );
@@ -191,7 +177,6 @@ export default function App() {
 
   const [selectedPart, setSelectedPart] = useState<CasePartInfo | null>(null);
   const [loading, setLoading] = useState(true);
-  const [hwLoadingCount, setHwLoadingCount] = useState(0);
   const [contextLost, setContextLost] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -348,9 +333,6 @@ export default function App() {
       onMountWarnings: warnings => {
         if (!cancelled) setMountWarnings(warnings);
       },
-      onHardwareLoadingChange: (count) => {
-        if (!cancelled) setHwLoadingCount(count);
-      },
       onPartSelected: (part) => {
         if (!cancelled) setSelectedPart(part);
       },
@@ -474,7 +456,6 @@ export default function App() {
     return () => {
       cancelled = true;
       unmountedRef.current = true;
-      previewAbort.current?.abort();
       engine.clearSandboxPreview(false);
       sandboxReportRef.current?.dispose(engine.getSandboxProtectedTextures());
       sandboxReportRef.current = null;
@@ -505,53 +486,12 @@ export default function App() {
     } else engineRef.current?.updateConfig(patch);
   };
 
-  const chooseTier = (tier?: QualityTier) => {
+  const chooseTier = (tier: QualityTier) => {
     const url = new URL(window.location.href);
-    if (tier) url.searchParams.set('tier', tier);
-    else url.searchParams.delete('tier');
+    url.searchParams.set('tier', tier);
     window.history.replaceState(window.history.state, '', url);
-    setAutomatic(!tier);
-    activeTier.current = tier ?? engineRef.current!.getGpuProfile().recommendedQualityTier;
-    patchConfig({ qualityTier: activeTier.current });
-  };
-
-  const closePreview = () => {
-    if (previewAbort.current) {
-      previewAbort.current.abort();
-      setPreviewStatus('렌더링 취소 중…');
-    } else {
-      preview.current?.close();
-    }
-  };
-
-  const renderPreview = async () => {
-    const engine = engineRef.current;
-    if (!engine || previewAbort.current) return;
-    const controller = new AbortController();
-    previewAbort.current = controller;
-    setPreviewImage('');
-    setPreviewStatus('렌더링 준비 중…');
-    preview.current?.showModal();
-    let fallback = false;
-    try {
-      const canvas = await engine.captureStudioSnapshotAsync(960, 540, {
-        qualityMode: 'pathtrace', pathtraceSamples: 24, resolution: 'fhd', aspect: '16:9',
-        transparentBg: false, includeBuildCard: false, enableDof: false, enableOpticalBloom: true,
-      }, ({ detail, percent }) => {
-        if (controller.signal.aborted) return;
-        fallback ||= detail.includes('SSAA');
-        setPreviewStatus(Math.round(percent) + '% · ' + detail);
-      }, controller.signal);
-      if (!controller.signal.aborted) {
-        setPreviewImage(canvas.toDataURL());
-        setPreviewStatus(fallback ? '패스트레이싱 불가 · 스튜디오 SSAA' : 'RT 패스트레이싱 · 24 샘플');
-      }
-    } catch (err) {
-      if (!controller.signal.aborted) setPreviewStatus(String(err));
-    } finally {
-      previewAbort.current = null;
-      if (controller.signal.aborted) preview.current?.close();
-    }
+    activeTier.current = tier;
+    patchConfig({ qualityTier: tier });
   };
 
   const handleCaseSwitch = async (nextCaseId: CaseId) => {
@@ -629,26 +569,6 @@ export default function App() {
     setSavedBuildId(null);
     setShareUrl(null);
     if (!comparing) engineRef.current?.setBuildSelection(next);
-  };
-
-  const handleViewMode = (mode: 'assemble' | 'explode') => {
-    if (mode === 'assemble') {
-      patchConfig({
-        viewMode: mode,
-        sidePanelOpen: true,
-        caseOpacity: 1.0,
-        explodeAmount: 0,
-      });
-      engineRef.current?.setCameraAngle('interior', true);
-    } else if (mode === 'explode') {
-      patchConfig({
-        viewMode: mode,
-        sidePanelOpen: false,
-        caseOpacity: 1.0,
-        explodeAmount: 0.85,
-      });
-      engineRef.current?.setCameraAngle('hero', true);
-    }
   };
 
   const applySavedBuildRecord = async (
@@ -890,13 +810,6 @@ export default function App() {
 
   return (
     <div className="studio-shell">
-      <dialog ref={preview} className="rt-preview" aria-label="RT 패스트레이싱 프리뷰"
-        onCancel={event => { event.preventDefault(); closePreview(); }}
-        onClose={() => setPreviewImage('')}>
-        {previewImage && <img src={previewImage} alt="렌더링한 조립 PC" />}
-        <p role="status">{previewStatus}</p>
-        <button className="top-btn" onClick={closePreview}>{previewImage ? '닫기' : '취소 · 닫기'}</button>
-      </dialog>
       <header className="studio-topbar">
         <div className="brand">
           <a
@@ -914,14 +827,6 @@ export default function App() {
         <div className="topbar-actions">
           <button className={`top-btn ${comparing ? 'primary' : ''}`} aria-pressed={comparing}
             disabled={loading || sandboxPreviewActive} onClick={toggleComparison}>케이스 비교</button>
-          <button
-            type="button"
-            className={`top-btn power-toggle ${config.systemPowerOn ? 'on' : 'off'}`}
-            onClick={() => patchConfig({ systemPowerOn: !config.systemPowerOn })}
-          >
-            <span className={`power-led-dot ${config.systemPowerOn ? 'on' : ''}`} />
-            <span>전원 {config.systemPowerOn ? 'ON' : 'OFF'}</span>
-          </button>
           {filterTemplate && (
             <a
               href={filterReturnHref(filterTemplate) ?? '/filter-extension/'}
@@ -969,13 +874,6 @@ export default function App() {
           >
             <Save size={14} /> <span>{savingBuild ? '저장 중...' : '저장 · 공유'}</span>
           </button>
-          <button
-            className={`top-btn hide-mobile ${config.cameraLocked ? 'locked' : ''}`}
-            onClick={() => patchConfig({ cameraLocked: !config.cameraLocked })}
-          >
-            {config.cameraLocked ? <Lock size={14} /> : <Unlock size={14} />}
-            <span>{config.cameraLocked ? '고정됨' : '시점 고정'}</span>
-          </button>
         </div>
       </header>
 
@@ -1013,7 +911,7 @@ export default function App() {
           <SheetHandle label="조립 · 설정" close={() => setMobileDrawer('none')} />
           <div className="panel-section">
             <h3 className="case-picker-heading sidebar-heading">
-              <Cpu size={14} /> 케이스 & 마감
+              케이스 & 마감
               <button
                 type="button"
                 className="sidebar-collapse-btn"
@@ -1079,12 +977,11 @@ export default function App() {
 
           <div className="panel-section">
             <h3>
-              <Wrench size={14} /> 부품
+              부품
             </h3>
 
             {visibleCategories.map((category) => {
               const allCatItems = modeledParts.filter((item) => item.category === category);
-              const selectedItem = allCatItems.find((item) => item.id === selection[category]) ?? null;
               const label =
                 category === 'fan_top' && isAioSelected
                   ? '라디에이터 팬'
@@ -1096,14 +993,6 @@ export default function App() {
                 <div key={category} className="field-group">
                   <div className="field-label-row">
                     <span>{label}</span>
-                    {selectedItem && !selectedItem.isGeneric && (selectedItem.wikiUrl || selectedItem.wikiTitle) && (
-                      <PartQuickLinks
-                        wikiUrl={selectedItem.wikiUrl}
-                        wikiTitle={selectedItem.wikiTitle}
-                        isGeneric={selectedItem.isGeneric}
-                        showFilterLink={false}
-                      />
-                    )}
                   </div>
                   <SearchableSelect
                     ariaLabel={label}
@@ -1203,13 +1092,6 @@ export default function App() {
             </div>
           )}
 
-          {config.cameraLocked && (
-            <div className="lock-pill">
-              <Lock size={12} /> 시점 고정됨
-              <button onClick={() => patchConfig({ cameraLocked: false })}>해제</button>
-            </div>
-          )}
-
           {selectedPart && (
             <div className="part-pill">
               <strong>{selectedPart.label}</strong>
@@ -1225,7 +1107,6 @@ export default function App() {
             {(Object.keys(CAMERA_PRESETS) as CameraAngleId[]).map((id) => (
               <button
                 key={id}
-                disabled={config.cameraLocked}
                 className="chip-btn"
                 onClick={() => engineRef.current?.setCameraAngle(id, true)}
               >
@@ -1234,20 +1115,6 @@ export default function App() {
             ))}
           </div>
 
-          <div className="mode-dock">
-            <button
-              className={config.viewMode === 'assemble' ? 'active' : ''}
-              onClick={() => handleViewMode('assemble')}
-            >
-              <Wrench size={14} /> 조립 모드
-            </button>
-            <button
-              className={config.viewMode === 'explode' ? 'active' : ''}
-              onClick={() => handleViewMode('explode')}
-            >
-              <Layers size={14} /> 분해도
-            </button>
-          </div>
           <div className="mobile-drawer-bar">
             <button
               type="button"
@@ -1257,7 +1124,7 @@ export default function App() {
               className={mobileDrawer === 'parts' ? 'active' : ''}
               onClick={() => setMobileDrawer((prev) => (prev === 'parts' ? 'none' : 'parts'))}
             >
-              <Wrench size={14} /> 조립 · 설정
+              조립 · 설정
               <span className="case-chip">{activeCaseDef.name}</span>
               {mountWarnings.length > 0 && (
                 <span className="warning-count" aria-label={`경고 ${mountWarnings.length}개`}>⚠ {mountWarnings.length}</span>
@@ -1271,7 +1138,7 @@ export default function App() {
               className={mobileDrawer === 'studio' ? 'active' : ''}
               onClick={() => setMobileDrawer((prev) => (prev === 'studio' ? 'none' : 'studio'))}
             >
-              <Sliders size={14} /> 스튜디오
+              스튜디오
             </button>
             <button
               type="button"
@@ -1330,7 +1197,7 @@ export default function App() {
           <SheetHandle label="스튜디오" close={() => setMobileDrawer('none')} />
           <div className="panel-section">
             <h3 className="sidebar-heading">
-              <Sun size={14} /> 스튜디오 환경 & 광원
+              스튜디오 환경 & 광원
               <button
                 type="button"
                 className="sidebar-collapse-btn"
@@ -1352,50 +1219,40 @@ export default function App() {
               ))}
             </select>
 
-            <label className="slider-row">
-              <span>노출 ({config.exposure.toFixed(2)})</span>
-              <input
-                type="range"
-                min={0.6}
-                max={1.8}
-                step={0.05}
-                value={config.exposure}
-                onChange={(e) => patchConfig({ exposure: Number(e.target.value) })}
-              />
-            </label>
+            <details className="power-rgb-panel">
+              <summary>노출 · 색온도</summary>
+              <div className="power-rgb-body">
+                <label className="slider-row">
+                  <span>노출 ({config.exposure.toFixed(2)})</span>
+                  <input
+                    type="range"
+                    min={0.6}
+                    max={1.8}
+                    step={0.05}
+                    value={config.exposure}
+                    onChange={(e) => patchConfig({ exposure: Number(e.target.value) })}
+                  />
+                </label>
 
-            <label className="slider-row">
-              <span>색온도 ({config.colorTempK}K)</span>
-              <input
-                type="range"
-                min={3200}
-                max={7500}
-                step={100}
-                value={config.colorTempK}
-                onChange={(e) => patchConfig({ colorTempK: Number(e.target.value) })}
-              />
-            </label>
+                <label className="slider-row">
+                  <span>색온도 ({config.colorTempK}K)</span>
+                  <input
+                    type="range"
+                    min={3200}
+                    max={7500}
+                    step={100}
+                    value={config.colorTempK}
+                    onChange={(e) => patchConfig({ colorTempK: Number(e.target.value) })}
+                  />
+                </label>
+              </div>
+            </details>
           </div>
 
           <div className="panel-section">
             <h3>
-              <Camera size={14} /> 렌즈 & 품질
+              렌즈 & 품질
             </h3>
-            <div className="segmented">
-              {FOCAL_LENGTHS.map((mm) => (
-                <button
-                  key={mm}
-                  className={config.focalLengthMm === mm ? 'active' : ''}
-                  onClick={() => patchConfig({ focalLengthMm: mm })}
-                >
-                  {mm}mm
-                </button>
-              ))}
-            </div>
-
-            <button className="quality-badge" aria-pressed={automatic} onClick={() => chooseTier()}>
-              {automatic ? '자동: ' : '자동으로 전환 · 현재 '}{tierLabels[config.qualityTier]}
-            </button>
             <div className="segmented">
               {(['high', 'standard', 'mobile'] as QualityTier[]).map((tier) => (
                 <button
@@ -1409,41 +1266,36 @@ export default function App() {
               ))}
             </div>
 
-            <label className="toggle-row">
-              <span>실시간 그림자</span>
-              <input
-                type="checkbox"
-                checked={config.shadowsEnabled}
-                onChange={(e) => patchConfig({ shadowsEnabled: e.target.checked })}
-              />
-            </label>
+            <div className="segmented">
+              {FOCAL_LENGTHS.map((mm) => (
+                <button
+                  key={mm}
+                  className={config.focalLengthMm === mm ? 'active' : ''}
+                  onClick={() => patchConfig({ focalLengthMm: mm })}
+                >
+                  {mm}mm
+                </button>
+              ))}
+            </div>
 
           </div>
 
           <div className="panel-section">
-            <label className="toggle-row">
-              <span>실사 RT 조명</span>
-              <input type="checkbox" checked={config.rtLightingEnabled}
-                onChange={e => patchConfig({ rtLightingEnabled: e.target.checked })} />
-            </label>
-            <button className="top-btn" onClick={renderPreview}
-              disabled={loading || hwLoadingCount > 0 || contextLost || config.qualityTier === 'mobile'
-                || !engineRef.current?.getGpuProfile().pathtraceSupported}>
-              RT 프리뷰
-            </button>
             <PowerRgbControls
               powerOn={config.systemPowerOn}
               rgbEnabled={config.rgbEnabled}
               rgb={config.rgbConfig}
               onPower={(systemPowerOn) => patchConfig({ systemPowerOn })}
               onRgbEnabled={(rgbEnabled) => patchConfig({ rgbEnabled })}
+              interiorLighting={config.rtLightingEnabled}
+              onInteriorLighting={(rtLightingEnabled) => patchConfig({ rtLightingEnabled })}
               onRgb={(rgbConfig) => patchConfig({ rgbConfig })}
             />
           </div>
 
           <div className="panel-section">
             <h3>
-              <Sliders size={14} /> 케이스 제어
+              케이스 제어
             </h3>
             <button
               className={`action-btn ${config.sidePanelOpen ? 'active' : ''}`}
@@ -1504,15 +1356,6 @@ export default function App() {
                 ))}
               </div>
             )}
-
-            <label className="toggle-row">
-              <span>결착점 표시</span>
-              <input
-                type="checkbox"
-                checked={config.showMatePoints}
-                onChange={(e) => patchConfig({ showMatePoints: e.target.checked })}
-              />
-            </label>
 
           </div>
         </aside>

@@ -17,15 +17,9 @@ interface QualityHints {
 export function detectRecommendedQualityTier(hints: QualityHints) {
   const result = (tier: QualityTier, reason: string) => ({ tier, reason, ...QUALITY_SETTINGS[tier] });
   const renderer = hints.rendererString ?? '';
-  if (SOFTWARE_RENDERER_RE.test(renderer) || /software renderer/i.test(renderer))
-    return result('mobile', 'software');
   if (hints.isMobileViewport || /adreno|mali|powervr/i.test(renderer))
     return result('mobile', 'mobile');
-  if ((hints.hardwareConcurrency ?? Infinity) <= 4 || (hints.deviceMemoryGb ?? Infinity) <= 4 ||
-      (hints.maxTextureSize ?? Infinity) <= 4096) return result('mobile', 'limited hardware');
-  if (/nvidia|geforce|rtx|gtx|quadro|titan|rx\s*[456789]\d{2,3}|radeon pro|radeon vii|arc\s+[ab]\d{3}/i.test(renderer))
-    return result('high', 'discrete GPU');
-  return result('standard', 'integrated or unknown GPU');
+  return result('high', 'desktop');
 }
 
 export type DetectedOs =
@@ -256,7 +250,7 @@ export function detectGpuOsProfile(
     hardwareConcurrency: device?.hardwareConcurrency,
     deviceMemoryGb: device?.deviceMemory,
     maxTextureSize: gl?.getParameter(gl.MAX_TEXTURE_SIZE),
-    rendererString: isSoftwareRenderer ? 'software renderer' : rendererString,
+    rendererString: os === 'windows' || os === 'macos' ? '' : rendererString,
   }).tier;
 
   const recommendedPtMaxLongEdge =

@@ -61,7 +61,6 @@ export type CameraAngleId =
   | 'hero'
   | 'front'
   | 'side-window'
-  | 'side-mobo'
   | 'rear'
   | 'top-iso'
   | 'interior';
@@ -119,7 +118,6 @@ export interface StudioConfig {
   exposure: number; // 0.6 .. 1.8
   colorTempK: number; // 3200 .. 7500
   focalLengthMm: FocalLengthMm;
-  shadowsEnabled: boolean;
   rgbEnabled: boolean;
   rtLightingEnabled: boolean;
   /** Chassis power. Fans spin up and RGB / the power LED fade with this flag. */
@@ -130,8 +128,6 @@ export interface StudioConfig {
   explodeAmount: number; // 0 .. 1
   qualityTier: QualityTier;
   viewMode: ViewMode;
-  cameraLocked: boolean;
-  showMatePoints: boolean;
   showPowerCables: boolean;
   cableStyle: CableStyleId;
   caseId: CaseId;

@@ -1,5 +1,7 @@
 # SFFWiki 3D Build Studio — 커뮤니티 에셋 제작 표준 & 프롬프트 가이드
 
+MCP(ChatGPT 플러그인)는 승인된 SFFWiki 회원 전용이며 pending 계정은 Build Studio 웹 업로드(`/build-studio/?mode=submit`)로 검수 대기열에 제출합니다.
+
 > **목적**: SFFWiki 기여자가 AI(GPT/Claude 등) 또는 Blender/CAD로 제작한 3D 부품·케이스(`.glb`)를 업로드했을 때, **수동 좌표 보정 없이 자동 결착**되고 **누가 만든 부품이든 동일한 실사 스튜디오 톤**을 유지하도록 하기 위한 공식 표준입니다.
 
 ---
@@ -215,12 +217,27 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 
 ## 6. 커뮤니티 모델 업로드 및 위키 연동
 
-### 6.1 문서 확인부터 승인까지
+### 6.1 업로드 권한 · 2가지 업로드 경로 · 자동 변환 · 위키 문서 자동 생성
 
-1. **문서 연동** — `/build-studio/?mode=submit` 또는 **3D 모델 올리기**에서 카테고리와 제품을 선택합니다. `GET /api/studio/wiki/search?q=…&category=…`로 검색하고 `GET /api/studio/wiki/verify?title=…&category=…`로 확인합니다. 모델링이 존재하는 제품은 반드시 SFFWiki 문서가 먼저 존재해야 합니다. 문서가 없으면 `createUrl`에서 작성한 뒤 다시 확인하세요. 오프라인에서는 로컬 대조와 검수만 가능합니다.
-2. **자동 검수** — 문서 치수와 모델의 오차가 5mm 이하면 PASS, 15mm 이하면 WARN, 그보다 크면 FAIL입니다. `originCheck`는 바닥 높이·최소 높이·Mini-ITX 폭·깊이 또는 GPU Z축 범위·PSU 원점 위치를 카테고리별로 검사합니다. 원점 규약 위반, 경계 상자에서 축별 80mm 초과 이탈한 결착점, 2mm 미만의 AIO 포트 간격, 잘못된 팬 extras는 WARN입니다. 필수 Empty 누락이나 음수 스케일은 FAIL입니다.
-3. **제출** — PASS 또는 WARN 파일만 `POST /api/studio/submissions`에 `multipart/form-data`로 전송합니다. `file`, `category`, 확인된 `wikiTitle`이 필수이며 작성자·라이선스·메모와 장착 회전 및 오프셋을 함께 보낼 수 있습니다. 서버는 문서와 원본 치수를 다시 검증합니다. HTTP 422의 `detail.code`가 `wiki_page_required`이면 문서를 먼저 만들고, `glb_validation_failed`이면 `detail.validation.checks`의 오류를 수정하세요. 성공하면 HTTP 201과 `pending` 제출 ID를 받습니다.
-4. **검수 및 공개** — **제출 현황**은 `GET /api/studio/submissions`에서 상태별 목록을 불러옵니다. 관리자는 `X-Studio-Admin-Token` 헤더와 선택적인 `reviewNote`를 사용해 `POST /api/studio/submissions/{id}/approve` 또는 `POST /api/studio/submissions/{id}/reject`를 호출합니다. 승인 시 문서를 다시 확인하고 `/api/studio/assets/community/{filename}`에 공개한 뒤 카탈로그를 갱신합니다. 관리자 토큰은 브라우저 저장소에 기록하지 않습니다.
+> **업로드 권한 체계 (웹 Build Studio + GPT 플러그인 공통)**:
+> - **비로그인**: 3D 모델 업로드·파일 변환 불가 (`HTTP 401 login_required`, `loginUrl`/`signupUrl` 반환).
+> - **`pending` 계정** (가입 완료 · DCinside `upza` 갤러리 승인 대기): **검수 대기열(`pending`) 제출만 허용** (관리자 승인 후 공개). 아직 SFFWiki 문서가 없는 제품도 `wikiPageMissing=true`로 접수 가능.
+> - **승인된 일반 회원** (`pending` 해제 · 미차단): **즉시 게시 허용** (데이텀 v2 검증 통과 시 자동 Meshopt 압축·프리뷰 생성·R2 승격·카탈로그 즉시 반영). 대상 SFFWiki 일반 문서가 없으면 **본인 MediaWiki 세션으로 `createonly=1` 최소 초안 문서를 자동 생성**한 뒤 게시합니다.
+> - **차단(`blocked`) 계정**: `HTTP 403 account_blocked`. 위키 세션 확인 장애 시 fail-closed `HTTP 503 auth_unavailable`.
+> - 인증된 업로드는 클라이언트가 보낸 `author`를 무시하고 위키 계정명(`author`), `verifiedAuthor=true`, `wikiUserId`를 서버가 기록합니다. 빌드 저장·공유(`POST /api/studio/builds`)는 계속 익명으로 사용할 수 있습니다.
+>
+> - **로그인 상태 확인** — `GET /api/studio/me`는 브라우저의 SFFWiki 세션 쿠키로 `{ authenticated, username, userId, groups, canUpload, canPublishImmediately, pending, blocked, reason, authRequired, authUnavailable, loginUrl, signupUrl }`을 돌려줍니다(`Cache-Control: no-store`, 미로그인도 HTTP 200).
+> - **CSRF 방어** — 쿠키 인증 POST(`/api/studio/submissions`, `/api/studio/convert`)는 `Origin`(없으면 `Referer`)이 허용 출처와 일치하고 `X-Studio-Client: web`(또는 `X-Requested-With`) 헤더가 있어야 합니다. 아니면 403 `csrf_failed`입니다.
+> - **2가지 업로드 경로 × 신규/기존 모델 수정**:
+>   1. **SFFWiki GPT 플러그인(MCP)**: 승인된 일반 회원도 `generate_3d_model` → `register_3d_model`로 신규 생성 및 기존 모델 수정(`submission_type="new"|"update"`)과 즉시 게시(`publish=true`)가 가능합니다(렌더 레이트 리밋 `STUDIO_RENDER_RATE_LIMIT_PER_MIN`, `job_id` 소유자 검증, `X-Studio-Service-Token` + `X-Studio-On-Behalf-Of` 사용).
+>   2. **Codex / AI 코딩 에이전트 프롬프트 + 웹 직접 업로드**: **3D 모델 올리기**에서 `[신규 모델 제출]` / `[기존 모델 수정]`을 고르면 선택한 제품·치수가 외부 Codex 독립 실행용 표준 프롬프트(`buildModelingPrompt`)에 자동 반영됩니다. 수정 모드에서는 현재 모델 프리뷰·치수·현재 `.glb` 다운로드 링크를 제공합니다.
+> - **비-`.glb` 모델링 파일 자동 변환 (`POST /api/studio/convert`)**: `.blend`, `.fbx`, `.obj`, `.stl`, `.ply`, `.gltf` 파일을 올리면 격리된 오프라인 Blender 워커(`studio_renderer`, `network_mode: none`, `read_only: true`, `--factory-startup --disable-autoexec`)가 `.glb`로 자동 변환한 뒤 브라우저 데이텀 v2 검수·장착 프리뷰로 연결합니다. 메시 전용 포맷(`.obj`/`.stl`/`.ply`)에는 원점 `mate_primary`를 자동 보완하며, 소켓이 필요한 `case`/`mobo`/`aio`는 `.glb`/`.blend`/`.fbx` 사용을 권장합니다.
+> - **설정** — `STUDIO_REQUIRE_AUTH`(기본 `true`), `SFFWIKI_AUTH_API_URL`(공개 HTTPS 기본), `SFFWIKI_SITE_URL`(기본 `https://sffwiki.org`), `STUDIO_SERVICE_TOKEN`, `STUDIO_RENDER_RATE_LIMIT_PER_MIN`(기본 `6`), `STUDIO_MAX_CONVERT_BYTES`(기본 `30 MiB`).
+
+1. **작업 유형 & 대상 선택** — `/build-studio/?mode=submit` 또는 **3D 모델 올리기**에서 `[신규 모델 제출]` 또는 `[기존 모델 수정]`을 선택하고 카테고리와 제품 문서를 지정합니다. 신규 모드에서 아직 위키 문서가 없어도 승인 회원은 업로드 시 최소 초안 문서가 자동 생성됩니다.
+2. **모델 제작 · 자동 변환 · 검수** — 방법 1(GPT 플러그인 요청 복사)로 ChatGPT에서 바로 생성·게시하거나, 방법 2(Codex용 표준 프롬프트 복사)로 제작한 `.glb` 또는 `.blend`/`.fbx`/`.obj`/`.stl`/`.ply`/`.gltf` 파일을 올립니다. 비-`.glb` 파일은 `POST /api/studio/convert`로 자동 변환되며, 브라우저 검증기가 문서 치수 오차(≤5mm PASS, ≤15mm WARN, >15mm FAIL)·원점/소켓·음수 스케일을 검사합니다.
+3. **제출 / 즉시 게시** — PASS 또는 WARN 파일만 `POST /api/studio/submissions`로 전송합니다(`file`, `category`, `wikiTitle`, `submissionType`, `license` 등). 승인된 회원은 검증 통과 + 문서 존재/자동 생성 후 즉시 게시(`status="approved"`)되어 카탈로그 캐시가 즉시 갱신되며, `pending` 회원은 검수 대기열(`status="pending"`)에 등록됩니다.
+4. **검수 및 현황** — **제출 현황**(`GET /api/studio/submissions`)에는 `[신규]`/`[기존 모델 수정]`, `[GPT 플러그인]`/`[직접 업로드]`, `[문서 미생성]` 배지가 표시됩니다. 관리자는 `X-Studio-Admin-Token`으로 `pending` 제출물을 승인/반려하며, 승인 시 카탈로그와 위키 턴테이블 캐시가 즉시 무효화됩니다.
 
 ### 6.2 위키 문서 양방향 연동 (`wikiTitle`) & 케이스 외관 자동 추출
 - **양방향 매핑 키 (`wikiTitle`)**: 모든 실물 3D 에셋(케이스/부품)은 SFFWiki 문서 제목(`wikiTitle`)을 1:1 매핑 키로 보유합니다.

@@ -197,6 +197,17 @@ class SubmissionStore:
             )
             return [ModelSubmission.model_validate_json(row[0]) for row in rows]
 
+    def latest_approved_for_titles(self, title_keys, glb_url=None):
+        """Latest approved submission whose page matches; prefer the one that published glb_url."""
+        keys = {k for k in title_keys if k}
+        approved = self.list_approved_submissions()
+        if glb_url:
+            exact = [sub for sub in approved if sub.publishedGlbUrl == glb_url]
+            if exact:
+                return exact[-1]
+        matches = [sub for sub in approved if _norm(sub.wikiTitle) in keys]
+        return matches[-1] if matches else None
+
     def get_submission_file_path(self, submission_id):
         record = self.get_submission(submission_id)
         if not record or record.status == "rejected":

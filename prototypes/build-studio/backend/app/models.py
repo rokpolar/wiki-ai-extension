@@ -424,6 +424,9 @@ class BuildLikeResponse(BaseModel):
 
 AssetCategory = Literal["case", "aio", PartCategory]
 SubmissionStatus = Literal["pending", "approved", "rejected"]
+SubmissionType = Literal["new", "update"]
+SubmissionSource = Literal["web_upload", "gpt_plugin"]
+RENDER_JOB_ID_PATTERN = r"^[A-Za-z0-9_-]{8,24}$"
 Vector = tuple[FiniteFloat, FiniteFloat, FiniteFloat]
 
 
@@ -482,6 +485,9 @@ class WikiPageVerification(BaseModel):
     matchedId: Optional[str] = None
     hasExistingModel: bool = False
     specs: dict[str, Any] = Field(default_factory=dict)
+    existingGlbUrl: Optional[str] = None
+    existingPreviewUrl: Optional[str] = None
+    existingRenderJobId: Optional[str] = None
 
 
 class WikiSearchItem(BaseModel):
@@ -493,6 +499,8 @@ class WikiSearchItem(BaseModel):
     brand: str = ""
     hasExistingModel: bool = False
     specs: dict[str, Any] = Field(default_factory=dict)
+    existingGlbUrl: Optional[str] = None
+    existingPreviewUrl: Optional[str] = None
     source: str
 
 
@@ -544,6 +552,13 @@ class ModelSubmission(BaseModel):
     wikiUrl: str
     partId: Optional[str] = None
     author: str = Field(default="", max_length=80)
+    verifiedAuthor: bool = False
+    wikiUserId: Optional[int] = None
+    submissionType: SubmissionType = "new"
+    sourceChannel: SubmissionSource = "web_upload"
+    renderJobId: Optional[str] = Field(default=None, pattern=RENDER_JOB_ID_PATTERN)
+    replacedGlbUrl: Optional[str] = Field(default=None, max_length=2048)
+    wikiPageMissing: bool = False
     note: str = Field(default="", max_length=2000)
     license: str = Field(default="CC-BY-4.0", max_length=80)
     previewThumbnail: Optional[str] = Field(default=None, max_length=350100)

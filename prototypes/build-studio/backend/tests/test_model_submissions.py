@@ -20,11 +20,20 @@ from app.main import create_app
 from app.models import CaseSpec, HardwarePartSpec
 from app.sffwiki_adapter import SffwikiAdapter, load_seed
 from app.submissions import SubmissionStore
+from app.wiki_auth import ANONYMOUS, WikiAuthUnavailable, WikiUser
 from app.wiki_verifier import WikiPageVerifier, build_wiki_page_url
 
 API = "/api/studio"
 QUEUE = API + "/submissions"
 ADMIN = {"X-Studio-Admin-Token": "test-token"}
+MEMBER = WikiUser(True, "Assembler", 42, ("*", "user", "autoconfirmed"))
+# Pending (DC approval waiting) accounts submit to the review queue; legacy queue tests use them.
+QUEUE_USER = WikiUser(True, "Assembler", 42, ("*", "user", "pending"))
+BROWSER = {
+    "Origin": "http://localhost:5178",
+    "X-Studio-Client": "web",
+    "Cookie": "sffwiki_session=queue-session",
+}
 CARD = "NVIDIA GeForce RTX 5090 Founders Edition"
 REQUIRED = {
     "case": ["mate_primary", "socket_mobo_itx"],
@@ -104,6 +113,50 @@ def pack(doc):
     )
 
 
+class FakeWikiAuth:
+    """Maps the sffwiki_session cookie value to a WikiUser (or an exception)."""
+
+    def __init__(self, settings=None, users=None):
+        self.users = {"member-session": MEMBER, "queue-session": QUEUE_USER} if users is None else users
+        self.calls = 0
+
+    def service_user(self, username):
+        if username == "Member":
+            return self.users.get("service-member", MEMBER)
+        return next((user for user in self.users.values() if getattr(user, "username", None) == username), ANONYMOUS)
+
+    def resolve(self, cookie_header):
+        self.calls += 1
+        session = next(
+            (c.split("=", 1)[1] for c in cookie_header.split("; ") if c.startswith("sffwiki_session=")),
+            None,
+        )
+        user = self.users.get(session, ANONYMOUS) if session else ANONYMOUS
+        if isinstance(user, Exception):
+            raise user
+        return user
+
+
+class FakeWikiEditor:
+    """Records createonly page creations instead of calling MediaWiki."""
+
+    def __init__(self, settings=None, fail=None):
+        self.created = []
+        self.fail = fail
+
+    def create_if_missing(self, title, cookies):
+        if self.fail:
+            raise self.fail
+        self.created.append((title, dict(cookies)))
+        return "created"
+
+
+@pytest.fixture(autouse=True)
+def fake_wiki_auth(monkeypatch):
+    monkeypatch.setattr("app.main.WikiSessionAuth", FakeWikiAuth)
+    monkeypatch.setattr("app.main.WikiPageCreator", FakeWikiEditor)
+
+
 @pytest.fixture
 def settings(tmp_path):
     return StudioSettings(
@@ -164,12 +217,12 @@ def test_offline(client):
     assert build_wiki_page_url(" A:B / C ") == "https://sffwiki.org/index.php/A:B_%2F_C"
 
 
-@pytest.mark.parametrize("title", ["", " ", "User:Bob", "파일:예시", "TEMPLATE:abc", "A\nB", "A|B"])
+@pytest.mark.parametrize("title", ["", " ", "User:Bob", "파일:예시", " :Product", " File__talk:X", "사용자_토론:X", "TEMPLATE:abc", "A\nB", "A|B"])
 def test_invalid_title(client, title):
     assert client.get(API + "/wiki/verify", params={"title": title}).status_code == 422
 
 
-def media_client(settings, missing):
+def media_client(settings, missing, **kw):
     settings.SFFWIKI_MEDIAWIKI_API_URL = "https://sffwiki.org/api.php"
     adapter = SffwikiAdapter(settings)
 
@@ -191,7 +244,7 @@ def media_client(settings, missing):
         return {"query": {"pages": [page]}}
 
     return TestClient(
-        create_app(settings, adapter=adapter, wiki_verifier=WikiPageVerifier(settings, adapter, get))
+        create_app(settings, adapter=adapter, wiki_verifier=WikiPageVerifier(settings, adapter, get), **kw)
     )
 
 
@@ -200,7 +253,7 @@ def test_mediawiki(settings):
         page = c.get(API + "/wiki/verify?title=redirect").json()
         assert page["source"] == "mediawiki" and page["matchedId"] == "rtx-5090-fe"
         assert page["wikiUrl"] == build_wiki_page_url(CARD)
-        assert not c.get(API + "/wiki/verify?title=nonmain").json()["exists"]
+        assert c.get(API + "/wiki/verify?title=nonmain").status_code == 422
         missing = c.get(API + "/wiki/verify?title=Lost+Page").json()
         assert missing["createUrl"] == "https://sffwiki.org/index.php/Lost_Page?action=edit"
         assert not missing["exists"]
@@ -356,9 +409,10 @@ def test_malformed():
             validate_glb_bytes(data, "gpu")
 
 
-def upload(c, title=CARD, category="gpu", data=None, filename="card.glb", **fields):
+def upload(c, title=CARD, category="gpu", data=None, filename="card.glb", headers=BROWSER, **fields):
     return c.post(
         QUEUE,
+        headers=headers,
         data=dict(wikiTitle=title, category=category, **fields),
         files={
             "file": (filename, pack(scene(category)) if data is None else data, "model/gltf-binary")
@@ -368,7 +422,6 @@ def upload(c, title=CARD, category="gpu", data=None, filename="card.glb", **fiel
 
 def test_upload_errors(client):
     for response, code in [
-        (upload(client, "missing"), "wiki_page_required"),
         (upload(client, data=b"not glb"), "glb_validation_failed"),
         (upload(client, data=pack(scene("cooler"))), "glb_validation_failed"),
     ]:
@@ -553,6 +606,7 @@ def test_approved_submission_publishes_preview_for_wiki_turntable(settings):
     with media_client(settings, set()) as c:
         res = c.post(
             API + "/submissions",
+            headers=BROWSER,
             files={"file": ("custom.glb", pack(scene()), "model/gltf-binary")},
             data={
                 "category": "gpu",
@@ -890,3 +944,797 @@ def test_glb_optimizer_tries_node_after_cli_failure(monkeypatch):
     result, metadata = glb_optimizer.optimize_glb(original, "gpu")
     assert process.call_count == 2
     assert result == output and metadata.optimized and metadata.method == "node-meshopt"
+
+
+def test_design_rich_shapes_and_render_qa_response(settings, client, monkeypatch):
+    from pydantic import ValidationError
+
+    from app import model_jobs, submission_api
+
+    design = model_jobs.Design(
+        title=CARD,
+        category="gpu",
+        shapes=[
+            {
+                "kind": "extrude",
+                "name": "shroud",
+                "center": [-58, -20, 150],
+                "size": [1, 38, 1],
+                "profile": [[-50, -140], [50, -140], [55, 130], [-55, 130]],
+                "material": "SFF_Alu_Anodized_Black",
+                "metallic": 0.9,
+                "roughness": 0.25,
+            },
+            {
+                "kind": "cylinder",
+                "name": "fan_well",
+                "center": [-58, -32, 100],
+                "size": [90, 20, 90],
+                "operation": "subtract",
+                "target": "shroud",
+            },
+            {
+                "kind": "cone",
+                "name": "fan_hub",
+                "center": [-58, -30, 100],
+                "size": [30, 10, 30],
+                "top_ratio": 0.75,
+                "material": "SFF_LED_ARGB",
+                "emissive_strength": 3.0,
+            },
+            {
+                "kind": "marker",
+                "name": "port_12v2x6",
+                "center": [-115, -10, 160],
+                "extras": {"role": "port", "mountInterface": "power.12v2x6.v1", "extraTravel": [0.0, 0.05, 0.0], "spineFactor": 0.5},
+            },
+        ],
+    )
+    assert len(design.shapes) == 4
+
+    # Closing duplicate vertex on extrude profile is normalized cleanly
+    closed = model_jobs.Design(
+        title=CARD,
+        category="gpu",
+        shapes=[{
+            "kind": "extrude",
+            "name": "closed_poly",
+            "center": [0, 0, 0],
+            "size": [1, 10, 1],
+            "profile": [[0, 0], [20, 0], [20, 20], [0, 20], [0, 0]],
+        }],
+    )
+    assert len(closed.shapes[0].profile) == 4
+
+    for bad_shapes in (
+        # Missing extrude profile
+        [{"kind": "extrude", "name": "bad_extrude", "center": [0, 0, 0], "size": [1, 10, 1]}],
+        # Self-intersecting bow-tie profile
+        [{"kind": "extrude", "name": "bowtie", "center": [0, 0, 0], "size": [1, 10, 1],
+          "profile": [[0, 0], [20, 20], [20, 0], [0, 20]]}],
+        # Missing subtract target
+        [
+            {"kind": "box", "name": "body", "center": [0, 0, 0], "size": [10, 10, 10]},
+            {"kind": "box", "name": "cut", "center": [0, 0, 0], "size": [5, 5, 5], "operation": "subtract", "target": "missing"},
+        ],
+        # Boolean ops cap (> 64 target instances * subtract shapes)
+        [
+            {"kind": "box", "name": "fin", "center": [0, 0, 0], "size": [10, 10, 1], "repeat": 70, "step": [0, 0, 2]},
+            {"kind": "box", "name": "cut", "center": [0, 0, 0], "size": [5, 5, 5], "operation": "subtract", "target": "fin"},
+        ],
+        # Duplicate marker names
+        [
+            {"kind": "box", "name": "body", "center": [0, 0, 0], "size": [10, 10, 10]},
+            {"kind": "marker", "name": "port_1", "center": [0, 0, 0]},
+            {"kind": "marker", "name": "port_1", "center": [1, 0, 0]},
+        ],
+        # Marker repeat > 1
+        [
+            {"kind": "box", "name": "body", "center": [0, 0, 0], "size": [10, 10, 10]},
+            {"kind": "marker", "name": "port_1", "center": [0, 0, 0], "repeat": 2},
+        ],
+        # Reserved mate_primary mesh name
+        [{"kind": "box", "name": "mate_primary", "center": [0, 0, 0], "size": [10, 10, 10]}],
+        # Torus self-intersecting tube_mm
+        [{"kind": "torus", "name": "ring", "center": [0, 0, 0], "size": [20, 10, 20], "tube_mm": 12}],
+        # Coordinate out of bounds
+        [{"kind": "box", "name": "far", "center": [9000, 0, 0], "size": [10, 10, 10]}],
+    ):
+        with pytest.raises(ValidationError):
+            model_jobs.Design(title=CARD, category="gpu", shapes=bad_shapes)
+
+    def fake_wait(job, timeout=35.0):
+        (job / "model.glb").write_bytes(pack(scene()))
+        (job / "preview.webp").write_bytes(b"RIFF\x04\x00\x00\x00WEBP")
+        (job / "sheet.webp").write_bytes(b"RIFF\x08\x00\x00\x00WEBPsheet")
+        (job / "metrics.json").write_text(json.dumps({"dimensions_mm": [137.0, 40.0, 304.0], "triangle_count": 2048}))
+        (job / "result.json").write_text(json.dumps({"status": "ready"}))
+        return {"status": "ready"}
+
+    monkeypatch.setattr(submission_api, "wait_for_job", fake_wait)
+    res = client.post(
+        API + "/render",
+        headers=ADMIN,
+        json={
+            "title": CARD,
+            "category": "gpu",
+            "shapes": [{"kind": "box", "name": "card", "center": [0, 0, 0], "size": [137, 40, 304]}],
+            "wait": True,
+        },
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["status"] == "ready"
+    assert body["preview"] and body["inspection_sheet"]
+    assert body["metrics"]["dimensions_mm"] == [137.0, 40.0, 304.0]
+    assert "verdict" in body["validation"]
+
+    # GET /render/{job_id} returns job artifacts and status
+    polled = client.get(f"{API}/render/{body['job_id']}", headers=ADMIN)
+    assert polled.status_code == 200 and polled.json()["inspection_sheet"]
+
+    # Registering with mismatched category is rejected
+    bad_cat = client.post(
+        f"{API}/render/{body['job_id']}/register",
+        headers=ADMIN,
+        json={"category": "psu", "publish": True},
+    )
+    assert bad_cat.status_code == 422
+
+    # Ineligible GLB (missing required nodes for case) blocks publish=True on /render and /register
+    def fake_wait_bad(job, timeout=35.0):
+        (job / "model.glb").write_bytes(pack(scene("gpu")))
+        (job / "result.json").write_text(json.dumps({"status": "ready"}))
+        return {"status": "ready"}
+
+    monkeypatch.setattr(submission_api, "wait_for_job", fake_wait_bad)
+    blocked = client.post(
+        API + "/render",
+        headers=ADMIN,
+        json={
+            "title": "Test Case",
+            "category": "case",
+            "shapes": [{"kind": "box", "name": "shell", "center": [0, 100, 0], "size": [150, 200, 300]}],
+            "publish": True,
+            "wait": True,
+        },
+    )
+    assert blocked.status_code == 200
+    assert blocked.json().get("publish_blocked") is True
+    assert "submission" not in blocked.json()
+    reg_blocked = client.post(
+        f"{API}/render/{blocked.json()['job_id']}/register",
+        headers=ADMIN,
+        json={"publish": True},
+    )
+    assert reg_blocked.status_code == 422
+
+
+# --- SFFWiki account policy for community uploads -------------------------------------------
+#  anonymous → 401 · blocked → 403 · pending → review queue · approved → validated immediate publish
+
+PENDING = WikiUser(True, "Newbie", 7, ("*", "user", "pending"))
+BLOCKED = WikiUser(True, "Vandal", 9, ("*", "user"), blocked=True)
+SERVICE = {"X-Studio-Service-Token": "svc-token", "X-Studio-On-Behalf-Of": "Member"}
+
+
+def auth_client(settings, editor=None, **users):
+    auth = FakeWikiAuth(users={"member-session": MEMBER, "queue-session": QUEUE_USER, **users})
+    editor = editor or FakeWikiEditor()
+    adapter = SffwikiAdapter(settings)
+    offline = WikiPageVerifier(settings, adapter)
+    settings.SFFWIKI_MEDIAWIKI_API_URL = "https://sffwiki.org/api.php"
+
+    def get(url):
+        params = parse_qs(urlsplit(url).query)
+        if params["action"] == ["opensearch"]:
+            return ["", [], [], []]
+        title = params["titles"][0]
+        record = offline.verify_page(title)
+        exists = record.exists or any(name == title for name, _ in editor.created)
+        return {"query": {"pages": [{"ns": 0, "title": record.wikiTitle, "pageid": 1} if exists else
+                                    {"ns": 0, "title": title, "missing": True}]}}
+
+    verifier = WikiPageVerifier(settings, adapter, get)
+    return TestClient(create_app(settings, adapter=adapter, wiki_verifier=verifier,
+                                 wiki_auth=auth, wiki_editor=editor)), auth
+
+
+def browser(session="member-session", **extra):
+    return {**BROWSER, "Cookie": f"sffwiki_session={session}", **extra}
+
+
+@pytest.fixture
+def invalidations(monkeypatch):
+    calls = []
+    original = SffwikiAdapter.invalidate_cache
+
+    def spy(self):
+        calls.append(self)
+        return original(self)
+
+    monkeypatch.setattr(SffwikiAdapter, "invalidate_cache", spy)
+    return calls
+
+
+def test_upload_requires_login(settings):
+    c, _ = auth_client(settings)
+    with c:
+        anonymous = {k: v for k, v in BROWSER.items() if k != "Cookie"}
+        res = upload(c, headers=anonymous, author="Spoofed")
+        assert res.status_code == 401
+        detail = res.json()["detail"]
+        assert detail["code"] == "login_required"
+        assert detail["message"] == "3D 모델을 업로드하려면 SFFWiki에 로그인해야 합니다."
+        assert detail["loginUrl"] == "https://sffwiki.org/index.php?title=Special:UserLogin"
+        assert detail["signupUrl"] == "https://sffwiki.org/index.php?title=Special:CreateAccount"
+        assert upload(c, headers=browser("expired")).status_code == 401
+        assert c.get(QUEUE, headers=ADMIN).json()["total"] == 0
+
+
+@pytest.mark.parametrize(
+    "user,status,code",
+    [(BLOCKED, 403, "account_blocked"), (WikiAuthUnavailable("timeout"), 503, "auth_unavailable")],
+)
+def test_upload_rejects_blocked_or_unverifiable(settings, user, status, code):
+    c, _ = auth_client(settings, other=user)
+    with c:
+        res = upload(c, headers=browser("other"))
+        assert res.status_code == status
+        assert res.json()["detail"]["code"] == code
+        assert c.get(QUEUE, headers=ADMIN).json()["total"] == 0
+
+
+def test_pending_account_submits_to_review_queue(settings, invalidations):
+    editor = FakeWikiEditor()
+    c, _ = auth_client(settings, editor=editor, pending=PENDING)
+    with c:
+        invalidations.clear()
+        res = upload(c, headers=browser("pending"), author="ignored")
+        assert res.status_code == 201, res.text
+        sub = res.json()
+        assert sub["status"] == "pending" and sub["author"] == "Newbie" and sub["verifiedAuthor"]
+        assert sub["sourceChannel"] == "web_upload" and sub["wikiPageMissing"] is False
+        # Pending accounts cannot edit MediaWiki, so a missing page does not block the queue.
+        res = upload(c, "Brand New Cooler", "cooler", data=pack(scene("cooler")), headers=browser("pending"))
+        assert res.status_code == 201, res.text
+        missing = res.json()
+        assert missing["status"] == "pending" and missing["wikiPageMissing"] is True
+        assert missing["wikiUrl"] == build_wiki_page_url("Brand New Cooler")
+        assert missing["submissionType"] == "new"
+        assert editor.created == [] and invalidations == []
+
+
+def test_approved_member_publishes_immediately(settings, invalidations):
+    c, _ = auth_client(settings)
+    with c:
+        invalidations.clear()
+        res = upload(c, headers=browser(), author="Someone Else", sourceChannel="gpt_plugin")
+        assert res.status_code == 201, res.text
+        sub = res.json()
+        assert sub["status"] == "approved" and sub["publishedGlbUrl"]
+        assert sub["author"] == "Assembler" and sub["verifiedAuthor"] and sub["wikiUserId"] == 42
+        # Browser uploads are always recorded as direct web uploads.
+        assert sub["sourceChannel"] == "web_upload"
+        assert invalidations, "catalog cache must be invalidated right after publishing"
+        part = next(i for i in c.get(API + "/catalog").json()["parts"] if i["id"] == "rtx-5090-fe")
+        assert part["glbUrl"] == sub["publishedGlbUrl"]
+        # Members never bypass Datum v2 validation.
+        bad = upload(c, headers=browser(), data=pack(scene("cooler")), filename="bad.glb")
+        assert bad.status_code == 422 and bad.json()["detail"]["code"] == "glb_validation_failed"
+
+
+def test_approved_member_creates_missing_wiki_page(settings, invalidations):
+    editor = FakeWikiEditor()
+    c, _ = auth_client(settings, editor=editor)
+    with c:
+        for fields in ({"data": b"bad"}, {"submissionType": "update"}):
+            assert upload(c, "Brand New Cooler", "cooler", headers=browser(), **fields).status_code == 422
+        assert not editor.created
+        res = upload(c, "Brand New Cooler", "cooler", data=pack(scene("cooler")), headers=browser())
+        assert res.status_code == 201, res.text
+        sub = res.json()
+        assert sub["status"] == "approved" and sub["wikiPageMissing"] is False
+        assert sub["wikiUrl"] == build_wiki_page_url("Brand New Cooler")
+        assert editor.created == [("Brand New Cooler", {"sffwiki_session": "member-session"})]
+
+
+def test_wiki_page_creation_failure_blocks_publish(settings):
+    from app.wiki_auth import WikiEditFailed
+
+    c, _ = auth_client(settings, editor=FakeWikiEditor(fail=WikiEditFailed("wiki_unavailable")))
+    with c:
+        res = upload(c, "Brand New Cooler", "cooler", data=pack(scene("cooler")), headers=browser())
+        assert res.status_code == 503
+        assert res.json()["detail"]["code"] == "wiki_page_create_failed"
+        assert c.get(QUEUE, headers=ADMIN).json()["total"] == 0
+
+
+def test_submission_type_consistency(settings):
+    c, _ = auth_client(settings)
+    with c:
+        # CARD already has a seed model → "new" is refused, auto/explicit "update" works.
+        res = upload(c, headers=browser(), submissionType="new")
+        assert res.status_code == 422
+        detail = res.json()["detail"]
+        assert detail["code"] == "model_already_exists" and detail["existingGlbUrl"] == "/models/RTX5090FE.glb"
+        first = upload(c, headers=browser()).json()
+        assert first["submissionType"] == "update" and first["replacedGlbUrl"] == "/models/RTX5090FE.glb"
+        page = c.get(API + "/wiki/verify", params={"title": CARD, "category": "gpu"}).json()
+        assert page["hasExistingModel"] and page["existingGlbUrl"] == first["publishedGlbUrl"]
+        second = upload(c, headers=browser(), submissionType="update", data=pack(scene()) + b"\0" * 4)
+        assert second.status_code == 201, second.text
+        assert second.json()["replacedGlbUrl"] == first["publishedGlbUrl"]
+        # A product without a model cannot be "updated".
+        res = upload(c, "Brand New Cooler", "cooler", data=pack(scene("cooler")), headers=browser(),
+                     submissionType="update")
+        assert res.status_code == 422 and res.json()["detail"]["code"] == "existing_model_required"
+
+
+def test_verify_reports_existing_render_job(settings):
+    settings.STUDIO_SERVICE_TOKEN = "svc-token"
+    c, _ = auth_client(settings)
+    with c:
+        job = render_ready(c, settings, headers=SERVICE)
+        reg = c.post(f"{API}/render/{job}/register", headers=SERVICE, json={"publish": True})
+        assert reg.status_code == 200, reg.text
+        page = c.get(API + "/wiki/verify", params={"title": CARD, "category": "gpu"}).json()
+        assert page["existingGlbUrl"] == reg.json()["publishedGlbUrl"]
+        assert page["existingRenderJobId"] == job
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"Origin": "https://evil.example"},
+        {"Origin": "null"},
+        {"Origin": None, "Referer": "https://evil.example/page"},
+        {"Origin": None},
+        {"X-Studio-Client": None},
+        {"X-Studio-Client": "bot"},
+    ],
+)
+def test_upload_csrf(settings, headers):
+    c, auth = auth_client(settings)
+    with c:
+        merged = {k: v for k, v in {**BROWSER, **headers}.items() if v is not None}
+        res = upload(c, headers=merged)
+        assert res.status_code == 403 and res.json()["detail"]["code"] == "csrf_failed"
+        assert auth.calls == 0
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"Origin": "https://sffwiki.org"},
+        {"Origin": None, "Referer": "https://sffwiki.org/build-studio/?model=1"},
+        {"X-Studio-Client": None, "X-Requested-With": "XMLHttpRequest"},
+    ],
+)
+def test_upload_csrf_allowed_sources(settings, headers):
+    c, _ = auth_client(settings)
+    with c:
+        merged = {k: v for k, v in {**BROWSER, **headers}.items() if v is not None}
+        assert upload(c, headers=merged).status_code == 201
+
+
+def test_admin_and_service_tokens(settings, invalidations):
+    settings.STUDIO_SERVICE_TOKEN = "svc-token"
+    settings.STUDIO_UPLOAD_RATE_LIMIT_PER_MIN = 100
+    c, auth = auth_client(settings)
+    with c:
+        res = upload(c, headers=ADMIN, author="admin")
+        assert res.status_code == 201
+        assert res.json()["author"] == "admin" and res.json()["verifiedAuthor"] is False
+        assert res.json()["status"] == "pending" and res.json()["sourceChannel"] == "web_upload"
+        res = upload(
+            c, "lp-p8", "case", headers={**ADMIN, "X-Studio-On-Behalf-Of": "%ED%99%8D%EA%B8%B8%EB%8F%99"},
+            author="ignored",
+        )
+        assert res.status_code == 201
+        assert res.json()["author"] == "홍길동" and res.json()["verifiedAuthor"] is True
+        assert res.json()["sourceChannel"] == "gpt_plugin"
+        assert upload(c, headers={"X-Studio-Admin-Token": "wrong"}).status_code == 403
+        assert upload(c, headers={**ADMIN, "X-Studio-On-Behalf-Of": "Bad|Name"}).status_code == 422
+
+        # Service token: review queue by default …
+        queued = upload(c, "New Cooler", "cooler", data=pack(scene("cooler")), headers=SERVICE)
+        assert queued.status_code == 201, queued.text
+        body = queued.json()
+        assert body["status"] == "pending" and body["author"] == "Member" and body["verifiedAuthor"]
+        assert body["sourceChannel"] == "gpt_plugin" and body["wikiPageMissing"] is True
+        # … immediate publish for approved members (validated, page must already exist).
+        invalidations.clear()
+        published = upload(c, headers=SERVICE, autoApprove="true", data=pack(scene()) + b"\0" * 8)
+        assert published.status_code == 201, published.text
+        assert published.json()["status"] == "approved" and invalidations
+        bad = upload(c, headers=SERVICE, autoApprove="true", data=pack(scene("cooler")), filename="x.glb")
+        assert bad.status_code == 422 and bad.json()["detail"]["code"] == "glb_validation_failed"
+        missing = upload(c, "Another Cooler", "cooler", data=pack(scene("cooler")), headers=SERVICE,
+                         autoApprove="true")
+        assert missing.status_code == 422 and missing.json()["detail"]["code"] == "wiki_page_required"
+
+        assert upload(c, headers={"X-Studio-Service-Token": "svc-token"}).status_code == 422
+        assert upload(c, headers={**SERVICE, "X-Studio-Service-Token": "wrong"}).status_code == 403
+        settings.STUDIO_SERVICE_TOKEN = None
+        assert upload(c, headers=SERVICE).status_code == 403
+        assert auth.calls == 0
+
+
+def test_admin_auto_approve_invalidates_cache(settings, invalidations):
+    c, _ = auth_client(settings)
+    with c:
+        invalidations.clear()
+        res = c.post(
+            QUEUE,
+            headers=ADMIN,
+            data={"wikiTitle": CARD, "category": "gpu", "autoApprove": "true"},
+            files={"file": ("card.glb", pack(scene()), "model/gltf-binary")},
+        )
+        assert res.status_code == 201 and res.json()["status"] == "approved"
+        assert invalidations
+
+
+def test_admin_approval_invalidates_cache(settings, invalidations):
+    c, _ = auth_client(settings)
+    with c:
+        sub = upload(c).json()
+        invalidations.clear()
+        assert c.post(QUEUE + "/" + sub["id"] + "/approve", headers=ADMIN).status_code == 200
+        assert invalidations
+
+
+def test_auth_can_be_disabled(settings):
+    settings.STUDIO_REQUIRE_AUTH = False
+    c, _ = auth_client(settings)
+    with c:
+        res = upload(c, headers={}, author="Anon")
+        assert res.status_code == 201
+        assert res.json()["author"] == "Anon" and res.json()["verifiedAuthor"] is False
+        assert res.json()["status"] == "pending"
+        assert upload(c, "missing", headers={}).json()["detail"]["code"] == "wiki_page_required"
+        me = c.get(API + "/me").json()
+        assert me["canUpload"] is True and me["canPublishImmediately"] is True and me["authRequired"] is False
+
+
+def test_me_endpoint(settings):
+    c, _ = auth_client(settings, pending=PENDING, blocked=BLOCKED, down=WikiAuthUnavailable("x"))
+    with c:
+        anon = c.get(API + "/me")
+        assert anon.status_code == 200 and anon.headers["cache-control"] == "no-store"
+        body = anon.json()
+        assert body["authenticated"] is False and body["canUpload"] is False
+        assert body["canPublishImmediately"] is False
+        assert body["reason"] == "login_required" and body["authUnavailable"] is False
+        assert body["loginUrl"].endswith("Special:UserLogin")
+        assert body["signupUrl"].endswith("Special:CreateAccount")
+
+        member = c.get(API + "/me", headers={"Cookie": "sffwiki_session=member-session"}).json()
+        assert member["authenticated"] and member["canUpload"] and member["canPublishImmediately"]
+        assert member["username"] == "Assembler" and member["userId"] == 42 and member["reason"] is None
+
+        pending = c.get(API + "/me", headers={"Cookie": "sffwiki_session=pending"}).json()
+        assert pending["pending"] and pending["canUpload"] and not pending["canPublishImmediately"]
+        assert pending["reason"] == "approval_pending"
+        blocked = c.get(API + "/me", headers={"Cookie": "sffwiki_session=blocked"}).json()
+        assert blocked["blocked"] and not blocked["canUpload"] and blocked["reason"] == "account_blocked"
+        down = c.get(API + "/me", headers={"Cookie": "sffwiki_session=down"})
+        assert down.status_code == 200
+        assert down.json()["authUnavailable"] and not down.json()["canUpload"]
+
+
+def test_site_url_setting(settings):
+    settings.SFFWIKI_SITE_URL = "https://wiki.example/"
+    c, _ = auth_client(settings)
+    with c:
+        body = c.get(API + "/me").json()
+        assert body["loginUrl"] == "https://wiki.example/index.php?title=Special:UserLogin"
+        merged = {**BROWSER, "Origin": "https://wiki.example"}
+        assert upload(c, headers=merged).status_code == 201
+
+
+def test_build_save_stays_anonymous(settings):
+    from test_studio_api import build_payload
+
+    c, auth = auth_client(settings)
+    with c:
+        res = c.post(API + "/builds", json=build_payload(title="anon build"))
+        assert res.status_code == 201, res.text
+        assert auth.calls == 0
+
+
+def test_legacy_submission_payload_deserializes(settings):
+    from app.models import ModelSubmission
+
+    with TestClient(create_app(settings)) as c:
+        sub = upload(c).json()
+    new_fields = ("verifiedAuthor", "wikiUserId", "submissionType", "sourceChannel", "renderJobId",
+                  "replacedGlbUrl", "wikiPageMissing")
+    legacy = {k: v for k, v in sub.items() if k not in new_fields}
+    record = ModelSubmission.model_validate(legacy)
+    assert record.verifiedAuthor is False and record.wikiUserId is None
+    assert record.submissionType == "new" and record.sourceChannel == "web_upload"
+    assert record.renderJobId is None and record.replacedGlbUrl is None and record.wikiPageMissing is False
+
+
+# --- GPT plugin render jobs for members -----------------------------------------------------
+
+RENDER_PAYLOAD = {
+    "title": CARD,
+    "category": "gpu",
+    "shapes": [{"kind": "box", "name": "card", "center": [0, 0, 0], "size": [137, 40, 304]}],
+    "wait": False,
+}
+
+
+def render_ready(c, settings, headers, glb=None, **over):
+    res = c.post(API + "/render", headers=headers, json={**RENDER_PAYLOAD, **over})
+    assert res.status_code == 200, res.text
+    body = res.json()
+    job_dir = settings.STUDIO_JOBS_DIR / body["job_id"]
+    (job_dir / "model.glb").write_bytes(glb or pack(scene()))
+    (job_dir / "result.json").write_text(json.dumps({"status": "ready"}))
+    return body["job_id"]
+
+
+def test_member_render_owner_isolation_and_register(settings, invalidations):
+    settings.STUDIO_SERVICE_TOKEN = "svc-token"
+    other = {**SERVICE, "X-Studio-On-Behalf-Of": "Someone"}
+    c, _ = auth_client(settings)
+    with c:
+        res = c.post(API + "/render", headers=SERVICE, json=RENDER_PAYLOAD)
+        assert res.status_code == 200
+        body = res.json()
+        assert body["existing_model"]["exists"] is True
+        assert body["existing_model"]["suggestedSubmissionType"] == "update"
+        meta = json.loads((settings.STUDIO_JOBS_DIR / body["job_id"] / "meta.json").read_text())
+        assert meta["owner"] == "Member"
+
+        job = render_ready(c, settings, SERVICE)
+        polled = c.get(f"{API}/render/{job}", headers=SERVICE)
+        assert polled.status_code == 200 and polled.json()["design"]["shapes"][0]["name"] == "card"
+        assert c.get(f"{API}/render/{job}", headers=other).status_code == 403
+        assert c.post(f"{API}/render/{job}/register", headers=other, json={"publish": False}).status_code == 403
+        assert c.get(f"{API}/render/{job}").status_code == 403
+
+        bad = c.post(f"{API}/render/{job}/register", headers=SERVICE,
+                     json={"publish": False, "submission_type": "new"})
+        assert bad.status_code == 422 and bad.json()["detail"]["code"] == "model_already_exists"
+
+        queued = c.post(f"{API}/render/{job}/register", headers=SERVICE,
+                        json={"publish": False, "submission_type": "update", "note": "fan blades"})
+        assert queued.status_code == 200, queued.text
+        sub = queued.json()
+        assert sub["status"] == "pending" and sub["author"] == "Member" and sub["verifiedAuthor"]
+        assert sub["sourceChannel"] == "gpt_plugin" and sub["renderJobId"] == job
+        assert sub["submissionType"] == "update" and sub["replacedGlbUrl"] == "/models/RTX5090FE.glb"
+
+        job2 = render_ready(c, settings, SERVICE, glb=pack(scene()) + b"\0" * 4)
+        invalidations.clear()
+        published = c.post(f"{API}/render/{job2}/register", headers=SERVICE, json={"publish": True})
+        assert published.status_code == 200, published.text
+        assert published.json()["status"] == "approved" and invalidations
+        # Published jobs become a read-only reference for anyone improving the model …
+        reference = c.get(f"{API}/render/{job2}", headers=other)
+        assert reference.status_code == 200 and reference.json()["design"]["title"] == CARD
+        # … but only the owner may register them.
+        assert c.post(f"{API}/render/{job2}/register", headers=other, json={"publish": False}).status_code == 403
+
+
+def test_member_render_requires_existing_page_to_publish(settings):
+    settings.STUDIO_SERVICE_TOKEN = "svc-token"
+    c, _ = auth_client(settings)
+    with c:
+        job = render_ready(c, settings, SERVICE, title="Unknown GPU")
+        res = c.post(f"{API}/render/{job}/register", headers=SERVICE, json={"publish": True})
+        assert res.status_code == 422 and res.json()["detail"]["code"] == "wiki_page_required"
+        queued = c.post(f"{API}/render/{job}/register", headers=SERVICE, json={"publish": False})
+        assert queued.status_code == 200 and queued.json()["wikiPageMissing"] is True
+
+
+def test_member_render_rate_limit(settings):
+    settings.STUDIO_SERVICE_TOKEN = "svc-token"
+    settings.STUDIO_RENDER_RATE_LIMIT_PER_MIN = 2
+    c, _ = auth_client(settings)
+    with c:
+        for _ in range(2):
+            assert c.post(API + "/render", headers=SERVICE, json=RENDER_PAYLOAD).status_code == 200
+        limited = c.post(API + "/render", headers=SERVICE, json=RENDER_PAYLOAD)
+        assert limited.status_code == 429 and limited.json()["detail"]["code"] == "render_rate_limited"
+        # Admin renders are not throttled.
+        assert c.post(API + "/render", headers=ADMIN, json=RENDER_PAYLOAD).status_code == 200
+
+
+def test_render_requires_a_token(settings):
+    c, _ = auth_client(settings)
+    with c:
+        assert c.post(API + "/render", json=RENDER_PAYLOAD).status_code == 403
+        assert c.post(API + "/render", headers=SERVICE, json=RENDER_PAYLOAD).status_code == 403
+
+
+# --- Non-GLB conversion ---------------------------------------------------------------------
+
+def convert_client(settings, converter, **users):
+    auth = FakeWikiAuth(users={"member-session": MEMBER, "queue-session": QUEUE_USER, **users})
+    return TestClient(create_app(settings, wiki_auth=auth, wiki_editor=FakeWikiEditor(), converter=converter))
+
+
+def convert(c, name="part.stl", data=b"solid x", headers=None, **fields):
+    return c.post(API + "/convert", headers=browser() if headers is None else headers,
+                  data={"category": "cooler", **fields}, files={"file": (name, data, "application/octet-stream")})
+
+
+def test_convert_endpoint(settings):
+    from app.converter import ConversionResult
+
+    calls = []
+
+    def fake(settings_, data, ext, category, interface):
+        calls.append((data, ext, category, interface))
+        return ConversionResult(b"glTF-converted", {"autoMatePrimary": True})
+
+    with convert_client(settings, fake, blocked=BLOCKED) as c:
+        res = convert(c)
+        assert res.status_code == 200
+        assert res.content == b"glTF-converted" and res.headers["content-type"] == "model/gltf-binary"
+        assert res.headers["x-converted-from"] == ".stl" and res.headers["x-auto-mate-primary"] == "true"
+        assert calls == [(b"solid x", ".stl", "cooler", "cooler.cpu.v1")]
+        # Pending accounts may convert as well (they can submit to the review queue).
+        assert convert(c, "a.blend", headers=browser("queue-session")).status_code == 200
+        assert convert(c, "a.fbx", category="psu", mountInterface="psu.atx.v1").status_code == 200
+        assert calls[-1][2:] == ("psu", "psu.atx.v1")
+        assert convert(c, "a.glb").json()["detail"]["code"] == "unsupported_format"
+        assert convert(c, "a.exe").status_code == 422
+        assert convert(c, headers={k: v for k, v in BROWSER.items() if k != "Cookie"}).status_code == 401
+        assert convert(c, headers=browser("blocked")).status_code == 403
+        assert convert(c, headers={"Cookie": "sffwiki_session=member-session"}).status_code == 403
+
+
+@pytest.mark.parametrize("code,status", [("converter_unavailable", 503), ("conversion_failed", 422)])
+def test_convert_errors(settings, code, status):
+    from app.converter import ConversionFailed, ConverterUnavailable
+
+    def fake(*args):
+        raise ConverterUnavailable("down") if code == "converter_unavailable" else ConversionFailed("bad mesh")
+
+    with convert_client(settings, fake) as c:
+        res = convert(c)
+        assert res.status_code == status and res.json()["detail"]["code"] == code
+
+
+def test_convert_limits(settings):
+    from app.converter import ConversionResult
+
+    settings.STUDIO_MAX_CONVERT_BYTES = 64
+    settings.STUDIO_RENDER_RATE_LIMIT_PER_MIN = 2
+    with convert_client(settings, lambda *a: ConversionResult(b"glTF")) as c:
+        assert convert(c, data=b"x" * 65).status_code == 413
+        assert convert(c).status_code == 200
+        assert convert(c).status_code == 429
+
+
+def test_converter_queue_roundtrip(settings, tmp_path):
+    """convert_to_glb ↔ process_convert through the shared jobs directory with a stub Blender."""
+    import os
+    import threading
+    import time as _time
+
+    from app import model_jobs
+    from app.converter import ConversionFailed, ConverterUnavailable, convert_to_glb
+
+    root = settings.STUDIO_JOBS_DIR
+    root.mkdir(parents=True, exist_ok=True)
+    with pytest.raises(ConverterUnavailable):
+        convert_to_glb(settings, b"solid", ".stl", "cooler", "cooler.cpu.v1")
+
+    stub = tmp_path / "blender"
+    args_log = tmp_path / "args.txt"
+    stub.write_text(
+        "#!/bin/sh\n"
+        f"echo \"$@\" > {args_log}\n"
+        "while [ \"$1\" != \"--\" ]; do shift; done; shift\n"
+        "printf 'glTFstub' > \"$2\"\n"
+        "printf '{\"autoMatePrimary\": true}' > \"$(dirname \"$2\")/convert-report.json\"\n"
+    )
+    os.chmod(stub, 0o755)
+    (root / model_jobs.WORKER_HEARTBEAT).touch()
+    stop = threading.Event()
+
+    def worker():
+        while not stop.is_set():
+            for request in (root / model_jobs.CONVERT_QUEUE).glob("*/convert.json"):
+                if not (request.parent / "result.json").is_file():
+                    model_jobs.process_convert(request.parent, executable=str(stub))
+            _time.sleep(0.05)
+
+    thread = threading.Thread(target=worker, daemon=True)
+    thread.start()
+    try:
+        result = convert_to_glb(settings, b"solid", ".stl", "cooler", "cooler.cpu.v1")
+        assert result.glb == b"glTFstub" and result.auto_mate_primary
+        argv = args_log.read_text()
+        assert "--factory-startup" in argv and "--disable-autoexec" in argv and "convert_model.py" in argv
+        assert argv.rstrip().endswith("cooler cooler.cpu.v1")
+        assert not list((root / model_jobs.CONVERT_QUEUE).iterdir())
+        with pytest.raises(ConversionFailed):
+            convert_to_glb(settings, b'{"buffers": [{"uri": "/etc/passwd"}]}', ".gltf", "cooler")
+    finally:
+        stop.set()
+        thread.join(2)
+
+
+def test_wiki_page_creator():
+    from app.wiki_auth import DRAFT_SUMMARY, WikiEditFailed, WikiPageCreator, draft_page_text
+
+    conf = StudioSettings(_env_file=None, SFFWIKI_AUTH_API_URL="http://mediawiki/api.php")
+    calls = []
+
+    def http(method, url, params, cookies):
+        calls.append((method, url, params, cookies))
+        if "titles" in params:
+            return {"query": {"pages": [{"title": "New Part", "pageid": 1, "ns": 0}]}}
+        if params["action"] == "query":
+            return {"query": {"tokens": {"csrftoken": "tok+\\"}}}
+        return responses.pop(0)
+
+    responses = [{"edit": {"result": "Success", "title": "New Part", "new": True}},
+                 {"error": {"code": "articleexists", "info": "exists"}},
+                 {"error": {"code": "permissiondenied", "info": "no"}}]
+    creator = WikiPageCreator(conf, http)
+    cookies = {"sffwiki_session": "abc"}
+    assert creator.create_if_missing("New Part", cookies) == "created"
+    edit = calls[1][2]
+    assert calls[1][0] == "POST" and calls[1][1] == "http://mediawiki/api.php"
+    assert edit["createonly"] == "1" and edit["title"] == "New Part" and edit["summary"] == DRAFT_SUMMARY
+    assert edit["text"] == draft_page_text("New Part") and edit["token"] == "tok+\\"
+    assert "'''New Part'''은(는) SFFWiki 3D Build Studio" in edit["text"] and "== 개요 ==" in edit["text"]
+    assert creator.create_if_missing("New Part", cookies) == "exists"  # never overwritten
+    with pytest.raises(WikiEditFailed):
+        creator.create_if_missing("New Part", cookies)
+    with pytest.raises(WikiEditFailed):
+        creator.create_if_missing("New Part", {})
+
+    anon = WikiPageCreator(conf, lambda *a: {"query": {"tokens": {"csrftoken": "+\\"}}})
+    with pytest.raises(WikiEditFailed) as exc:
+        anon.create_if_missing("X", cookies)
+    assert exc.value.code == "login_required"
+
+    from app.wiki_auth import mediawiki_headers
+    assert mediawiki_headers(conf, "http://mediawiki/api.php") == {
+        "User-Agent": "SFFWiki-BuildStudio/1.0", "Host": "sffwiki.org", "X-Forwarded-Proto": "https"}
+
+
+def test_blocked_service_user_cannot_publish(settings):
+    settings.STUDIO_SERVICE_TOKEN = "svc-token"
+    c, _ = auth_client(settings, **{"service-member": BLOCKED})
+    with c:
+        res = upload(c, headers=SERVICE, autoApprove="true")
+        assert res.status_code == 403
+        assert res.json()["detail"]["code"] == "account_blocked"
+
+
+def test_oversized_conversion_rejected_before_read(settings, monkeypatch):
+    from pathlib import Path
+    from app import converter
+    from app.model_jobs import WORKER_HEARTBEAT
+
+    settings.STUDIO_MAX_UPLOAD_BYTES = 8
+    settings.STUDIO_JOBS_DIR.mkdir(exist_ok=True)
+    (settings.STUDIO_JOBS_DIR / WORKER_HEARTBEAT).touch()
+
+    def complete(job, timeout):
+        (job / "model.glb").write_bytes(b"glTF" + bytes(5))
+        return {"status": "ready"}
+
+    read = Path.read_bytes
+
+    def bounded_read(path):
+        assert path.name != "model.glb"
+        return read(path)
+
+    monkeypatch.setattr(converter, "wait_for_convert", complete)
+    monkeypatch.setattr(Path, "read_bytes", bounded_read)
+    with convert_client(settings, converter.convert_to_glb) as c:
+        response = convert(c)
+        assert response.status_code == 413
+        assert response.json()["detail"]["code"] == "converted_glb_too_large"

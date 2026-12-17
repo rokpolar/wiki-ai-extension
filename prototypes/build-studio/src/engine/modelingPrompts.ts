@@ -2,9 +2,13 @@ import rules from '../../backend/data/asset_compat_rules.json';
 import type { SandboxAssetCategory } from './glbValidator';
 
 /**
- * Copy-ready Mechanical Datum Contract v2 prompts for people modeling outside the Web Plugin
- * (Blender, GPT, Claude, CAD). Wording follows asset_compat_rules.json.
+ * Copy-ready Mechanical Datum Contract v2 prompts. `buildModelingPrompt` is pasted into the
+ * user's own Codex / AI coding agent together with photos, links and specs; the agent writes a
+ * self-contained Blender build.py and exports the .glb. `buildGptPluginPrompt` is the short
+ * request for the SFFWiki ChatGPT plugin. Wording follows asset_compat_rules.json.
  */
+
+export type ModelingMode = 'new' | 'update';
 
 export type ModelingPromptCategory = SandboxAssetCategory | 'fan';
 
@@ -22,6 +26,12 @@ export interface ModelingPromptInput {
   /** v2 interface string (`cooler.cpu.v1`) or a short alias (`cooler`, `psu`, `fan_top`). */
   mountInterface?: string;
   notes?: string;
+  /** SFFWiki page title (defaults to productName). */
+  wikiTitle?: string;
+  /** new = first model for the product, update = improve/replace the registered model. */
+  mode?: ModelingMode;
+  /** Optional context about the current model (e.g. its GLB URL or what to improve). */
+  existingModelNote?: string;
 }
 
 const INTERFACE_ALIASES: Record<string, string> = {
@@ -154,38 +164,56 @@ function categoryNarrative(category: ModelingPromptCategory, iface: string): str
   }
 }
 
+export const REFERENCE_SLOT = '--- [여기에 제품 사진 · 공식 링크 · 참고 자료를 붙여넣으세요] ---';
+
 export function buildModelingPrompt(input: ModelingPromptInput): string {
   const ruleId = ruleCategory(input.category);
   const rule = rules.categories[ruleId];
   const iface = resolveInterface(ruleId, input.mountInterface);
   const dims = readDims(input.dimensionsMm);
-  const product = input.productName?.trim() || '미지정';
+  const product = input.productName?.trim() || input.wikiTitle?.trim() || '미지정';
+  const wikiTitle = input.wikiTitle?.trim() || product;
+  const update = input.mode === 'update';
   const fan = rules.socketFanExtrasSchema;
   const lines = [
-    '너는 SFFWiki 3D Build Studio용 Blender 4.x Python 모델링 엔지니어다.',
-    'Web Plugin 없이 Blender / GPT / Claude / CAD로 만드는 부품도 Mechanical Datum Contract v2를 따르면 수동 좌표 보정 없이 결착된다.',
-    '실제 제품 스펙(mm)에 기반한 포토리얼 로우~미드폴리 모델의 단일 build.py를 작성하고 .glb로 내보내라.',
+    '너는 SFFWiki 3D Build Studio용 하드웨어 3D 모델을 만드는 Blender 4.x Python 모델링 엔지니어다.',
+    '',
+    '[역할 및 워크플로우]',
+    `1. 내가 함께 제공하는 제품 사진 · 공식 링크 · 스펙 · 도면${update ? ' · 기존 .glb 파일' : ''}을 먼저 분석해 외곽 치수, 비례, 디테일, 색상, LED 위치를 파악한다.`,
+    '2. 외부 저장소나 애드온에 의존하지 않는 단일 Blender 4.x Python 스크립트 build.py를 작성한다 (bpy, bmesh, mathutils만 사용).',
+    '3. 로컬에 Blender가 있으면 `blender -b --factory-startup --python build.py`로 직접 실행해 .glb(필요하면 .blend도)까지 생성한다. 실행할 수 없으면 실행 방법과 함께 build.py 전체를 제공한다.',
+    '4. build.py 안의 자체 검증을 통과할 때까지 형상과 치수를 고친 뒤 최종 .glb를 건넨다.',
+    '',
+    '[작업 유형]',
+    update
+      ? '- 기존 3D 모델 수정 (교체 제출) — 첨부된 기존 .glb 또는 스펙을 기준으로 형상·디테일·재질을 개선한다. 기존 mate_primary 원점, 축 방향, socket_* / port_* 위치와 extras는 그대로 유지한다.'
+      : '- 신규 3D 모델 제작 — 아직 3D 모델이 없는 제품을 처음부터 만든다.',
+    ...(update && input.existingModelNote?.trim() ? [`- 기존 모델 참고: ${input.existingModelNote.trim()}`] : []),
     '',
     '[대상]',
     `- 카테고리: ${input.category} (${rule.label})`,
-    `- 제품명: ${product}`,
-    `- 치수 (W × D × H mm): ${dimensionLine(dims)}`,
+    `- SFFWiki 문서명: ${wikiTitle}`,
+    ...(product !== wikiTitle ? [`- 제품명: ${product}`] : []),
+    `- 실측 치수 (W × D × H mm): ${dimensionLine(dims)}`,
     '',
     '[좌표계 · Mechanical Datum Contract v2]',
     `- assetSpecVersion: "${rules.datumNodes.assetSpecVersion}"`,
     `- ${rules.coordinateSystem.unit}. ${rules.coordinateSystem.upAxis} Up, ${rules.coordinateSystem.frontAxis} Front, ${rules.coordinateSystem.windowSideAxis} Window/Left, -Z Rear.`,
     `- ${rules.coordinateSystem.handedness}, 외부 면 노멀 ${rules.coordinateSystem.winding}.`,
     '- Export 전 Apply Scale (1,1,1). 음수 스케일 금지.',
-    "- bpy.ops.export_scene.gltf(filepath=..., export_format='GLB', export_yup=True, export_extras=True, export_apply=True). 조명·카메라는 넣지 않는다.",
+    "- bpy.ops.export_scene.gltf(filepath=..., export_format='GLB', export_yup=True, export_extras=True, export_apply=True).",
     `- ${rules.datumNodes.mate} Empty를 로컬 원점 (0,0,0), 항등 회전, 단위 스케일에 둔다.`,
     `- mate_primary extras: {"role":"mate","mountInterface":"${iface}","assetSpecVersion":"${rules.datumNodes.assetSpecVersion}"}`,
     '- socket_* / port_* 는 6-DoF Empty(translation + quaternion)다. 장착은 mate_primary를 그 프레임에 일치시키는 한 번의 강체 결합이다.',
     '',
-    `[${rule.label} 원점 · 노드]`,
+    `[카테고리별 원점 · 필수/선택 Empty — ${rule.label}]`,
     `mountInterface: "${iface}"`,
     categoryNarrative(input.category, iface),
     `필수 Empty: ${rule.requiredNodes.join(', ') || '없음'}`,
     `선택 Empty: ${rule.optionalNodes.join(', ') || '없음'}`,
+    ...(input.category === 'case' || input.category === 'fan_top' || input.category === 'fan_rear' || input.category === 'fan'
+      ? [`팬 소켓을 둘 경우 zone (${fan.zones.join(' | ')}) 과 sizes_mm, max_thickness_mm, default_dir 를 함께 적는다.`]
+      : []),
     '',
     '[SFF_* PBR]',
     `- 재질명 프리픽스: ${rules.standardMaterialPrefixes.join(', ')}`,
@@ -195,17 +223,61 @@ export function buildModelingPrompt(input: ModelingPromptInput): string {
     '- SFF_Case_Primary / SFF_Case_Secondary 는 케이스 색을 따른다. SFF_Case_Fixed_* 는 고정색이다.',
     '- SFF_LED_Fixed_* 는 출고 단색을 유지한다. SFF_LED_ARGB / SFF_LED_RGB_* 는 0이 아닌 emissive 로 스튜디오 RGB에 연동된다.',
     '',
+    '[금지 사항]',
+    '- 전원·PCIe·24핀·팬 등 내부 케이블을 모델링하지 않는다 (Studio가 동적으로 배선한다).',
+    '- AIO는 워터블록/펌프만: 튜브, 라디에이터, 팬을 넣지 않는다.',
+    '- 케이스 안에 메인보드·GPU·PSU·쿨러·RAM·팬 등 다른 부품을 넣지 않는다.',
+    '- 타공·메시를 실제 구멍 배열로 뚫지 않는다 (SFF_Perf_Mesh 평면 사용).',
+    '- 순수 검정(#000000) 재질, 조명·카메라 오브젝트를 넣지 않는다.',
+    '',
     '[폴리곤 · 용량 예산]',
     `- 삼각형 권장 ${rule.budgets.recTris} / 상한 ${rule.budgets.maxTris}`,
     `- 압축 후 .glb 목표 ${rule.budgets.targetBytes} bytes 이하. 텍스처 최대 ${rule.budgets.maxTexPx}px.`,
     '',
-    '[검수]',
-    '- node scripts/normalize-datum.mjs --audit',
-    '- Build Studio 브라우저 검증기(3D 모델 올리기)에서 필수 Empty 누락과 음수 스케일은 FAIL 이다.',
-    `- 팬 소켓을 둘 경우 zone (${fan.zones.join(' | ')}) 과 sizes_mm, max_thickness_mm, default_dir 를 함께 적는다.`,
+    '[build.py 내 자체 검증 및 시각 검수]',
+    '- export 직전에 build.py 안에서 다음을 직접 계산해 출력하고, 하나라도 실패하면 고친 뒤 다시 실행한다:',
+    `  · 필수 Empty 존재 (${rule.requiredNodes.join(', ') || 'mate_primary'}) 와 extras (role, mountInterface, assetSpecVersion)`,
+    '  · 모든 오브젝트 Apply Scale (1,1,1), 음수 스케일 0개',
+    '  · 바운딩 박스 치수가 [대상] 실측 치수와 ±5mm 이내',
+    `  · 삼각형 수 ≤ ${rule.budgets.maxTris}, .glb 용량 예산`,
+    '- 가능하면 정면·측면·상단·후면 4면 프리뷰 이미지를 렌더해 외형을 확인하고 실제 사진과 다른 부분을 보완한다.',
+    '- 완성된 .glb는 Build Studio의 "3D 모델 올리기"에서 브라우저 검수(데이텀 v2) 후 업로드한다.',
   ];
   if (input.notes?.trim()) {
     lines.push('', '[추가 메모]', input.notes.trim());
   }
+  lines.push('', '[참고 자료 입력란]', REFERENCE_SLOT, '');
   return `${lines.join('\n').trim()}\n`;
+}
+
+export interface GptPluginPromptInput {
+  category: ModelingPromptCategory;
+  wikiTitle?: string;
+  mode?: ModelingMode;
+  dimensionsMm?: ModelingPromptInput['dimensionsMm'];
+  mountInterface?: string;
+  /** Approved members publish immediately; pending accounts submit to the review queue. */
+  canPublish?: boolean;
+}
+
+/** Short instruction for the SFFWiki ChatGPT plugin (generate_3d_model → register_3d_model). */
+export function buildGptPluginPrompt(input: GptPluginPromptInput): string {
+  const ruleId = ruleCategory(input.category);
+  const rule = rules.categories[ruleId];
+  const iface = resolveInterface(ruleId, input.mountInterface);
+  const title = input.wikiTitle?.trim() || '(제품명)';
+  const update = input.mode === 'update';
+  const publish = input.canPublish !== false;
+  return [
+    `SFFWiki 플러그인으로 "${title}" ${rule.label} 3D 모델을 ${update ? '수정(기존 모델 교체)' : '새로 제작'}해줘.`,
+    `- 카테고리: ${input.category} · mountInterface: ${iface} · 실측 치수(W × D × H): ${dimensionLine(readDims(input.dimensionsMm))}`,
+    '- 공식 스펙·사진을 먼저 조사해 실제 외형과 mm 치수를 반영해줘.',
+    update
+      ? '- 기존 모델의 원점·소켓 규약은 유지하고, existing_model의 renderJobId 설계가 있으면 참고해 개선해줘.'
+      : '- 아직 3D 모델이 없는 제품이야.',
+    '- generate_3d_model(publish=false)로 먼저 렌더해 4면 검수 시트와 validation을 확인하고, 어색한 형상은 다시 렌더해 보완해줘.',
+    publish
+      ? `- 검증이 통과하면 register_3d_model(job_id=..., submission_type="${update ? 'update' : 'new'}", publish=true)로 즉시 게시해줘. 위키 문서가 없으면 최소 초안 문서가 자동 생성돼.`
+      : `- 검증이 통과하면 register_3d_model(job_id=..., submission_type="${update ? 'update' : 'new'}", publish=false)로 검수 대기열에 제출해줘 (가입 승인 대기 계정).`,
+  ].join('\n') + '\n';
 }

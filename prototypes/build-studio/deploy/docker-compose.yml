@@ -15,6 +15,14 @@ services:
       - STUDIO_SUBMISSIONS_DIR=/data/submissions
       - SFFWIKI_MEDIAWIKI_API_URL=${SFFWIKI_MEDIAWIKI_API_URL:-https://sffwiki.org/api.php}
       - STUDIO_ADMIN_TOKEN
+      # Community GLB uploads require an approved SFFWiki login (non-pending, not blocked).
+      - STUDIO_REQUIRE_AUTH=${STUDIO_REQUIRE_AUTH:-true}
+      # 공개 HTTPS가 기본 안전 경로입니다. 내부 HTTP(http://sffwiki/api.php)는 Studio 대역이
+      # MediaWiki $wgCdnServersNoPurge에 신뢰 프록시로 등록된 경우에만 사용하세요.
+      - SFFWIKI_SITE_URL=${SFFWIKI_SITE_URL:-https://sffwiki.org}
+      - SFFWIKI_AUTH_API_URL=${SFFWIKI_AUTH_API_URL:-https://sffwiki.org/api.php}
+      # Shared with the MCP server so member uploads can be made on behalf of a wiki account.
+      - STUDIO_SERVICE_TOKEN
       - STUDIO_R2_ACCOUNT
       - STUDIO_R2_BUCKET
       - STUDIO_R2_PUBLIC_URL
@@ -41,6 +49,8 @@ services:
     environment:
       STUDIO_JOBS_DIR: /jobs
       HOME: /tmp
+      TMPDIR: /tmp
+      STUDIO_RENDER_THREADS: "2"
     volumes:
       - studio_jobs:/jobs
     network_mode: none

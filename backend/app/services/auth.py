@@ -75,15 +75,7 @@ def resolve_wiki_login(cookies: dict) -> WikiLogin | None:
 
 
 def fetch_user_groups(username: str, wiki_cookies: dict) -> list[str]:
-    """Fetch Wiki groups with USER_GROUPS_CACHE_SEC caching. Fail closed: raise 503 when the
-    Wiki is unavailable, or 401 for an expired/different-account session. On success,
-    replace wiki_cookies with refreshed MediaWiki values.
-    """
-    cache_key = keys.user_groups_cache(username)
-    client = get_redis()
-    if cached := client.get(cache_key):
-        return json.loads(cast(str, cached))
-
+    """Check the live session so a new block takes effect on the next request."""
     expired = ApiError(
         401, "WIKI_SESSION_EXPIRED", "위키 로그인이 만료되었습니다. 다시 로그인하세요."
     )
@@ -91,7 +83,7 @@ def fetch_user_groups(username: str, wiki_cookies: dict) -> list[str]:
         raise expired
     try:
         api = WikiApi(cookies=wiki_cookies, timeout=10)
-        userinfo = api.userinfo("groups")
+        userinfo = api.userinfo("groups", "blockinfo")
     except WikiApiError as exc:
         raise ApiError(
             503,
@@ -101,14 +93,15 @@ def fetch_user_groups(username: str, wiki_cookies: dict) -> list[str]:
     if not is_logged_in(userinfo) or userinfo.get("name") != username:
         raise expired
 
+    if any(key in userinfo for key in ("blockid", "blockedby", "blockreason", "blockexpiry")):
+        raise ApiError(403, "WIKI_BLOCKED", "차단된 위키 계정입니다.")
+
     # MediaWiki can restore a session through rememberMe and return new cookies.
     # OAuth persists this updated dictionary in its shared connection session.
     wiki_cookies.clear()
     wiki_cookies.update(api.cookies())
 
     groups = [g for g in userinfo.get("groups") or [] if isinstance(g, str)]
-    if settings.USER_GROUPS_CACHE_SEC:
-        client.setex(cache_key, settings.USER_GROUPS_CACHE_SEC, json.dumps(groups))
     return groups
 
 

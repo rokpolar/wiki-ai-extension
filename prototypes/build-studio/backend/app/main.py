@@ -17,6 +17,7 @@ from pydantic import ValidationError
 from .r2 import r2_enabled
 from .submission_api import studio_router
 from .submissions import SubmissionStore
+from .wiki_auth import WikiPageCreator, WikiSessionAuth
 from .wiki_verifier import WikiPageVerifier
 from . import compatibility
 from .config import StudioSettings, get_settings
@@ -78,14 +79,18 @@ async def _read_bounded_body(request: Request, max_bytes: int) -> bytes:
 class UploadGuard:
     """Rate limit before multipart parsing and bound the entire stream, including chunked uploads."""
 
-    def __init__(self, app, limiter: RateLimiter, max_bytes: int):
+    def __init__(self, app, limiter: RateLimiter, max_bytes: int, convert_max_bytes: Optional[int] = None):
         self.app = app
         self.limiter = limiter
-        self.limit = max_bytes + min(384 * 1024, max(128 * 1024, max_bytes))  # multipart headers and metadata
+        # multipart headers and metadata on top of the file budget
+        self.limits = {
+            "/api/studio/submissions": max_bytes + min(384 * 1024, max(128 * 1024, max_bytes)),
+            "/api/studio/convert": (convert_max_bytes or max_bytes) + 128 * 1024,
+        }
 
     async def __call__(self, scope, receive, send):
-        if (scope["type"] != "http" or scope["method"] != "POST"
-                or scope["path"].rstrip("/") != "/api/studio/submissions"):
+        path = scope["path"].rstrip("/") if scope["type"] == "http" else ""
+        if scope["type"] != "http" or scope["method"] != "POST" or path not in self.limits:
             return await self.app(scope, receive, send)
         request = Request(scope)
         retry = self.limiter.check(_client_ip(request))
@@ -93,7 +98,7 @@ class UploadGuard:
             response = JSONResponse({"detail": "too many requests"}, status_code=429,
                                     headers={"Retry-After": str(retry)})
             return await response(scope, receive, send)
-        remaining = self.limit
+        remaining = self.limits[path]
         length = request.headers.get("content-length", "")
         if length.isdigit() and (len(length) > 20 or int(length) > remaining):
             response = JSONResponse({"detail": "GLB too large"}, status_code=413)
@@ -117,7 +122,11 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
                list_limiter: Optional[RateLimiter] = None,
                submission_store: Optional[SubmissionStore] = None,
                wiki_verifier: Optional[WikiPageVerifier] = None,
-               upload_limiter: Optional[RateLimiter] = None) -> FastAPI:
+               upload_limiter: Optional[RateLimiter] = None,
+               wiki_auth: Optional[WikiSessionAuth] = None,
+               render_limiter: Optional[RateLimiter] = None,
+               wiki_editor: Optional[WikiPageCreator] = None,
+               converter=None) -> FastAPI:
     settings = settings or get_settings()
     store = store or _make_store(settings)
     adapter = adapter or SffwikiAdapter(settings)
@@ -126,6 +135,9 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
         adapter.submission_store = submission_store
         adapter.invalidate_cache()
     wiki_verifier = wiki_verifier or WikiPageVerifier(settings, adapter)
+    wiki_auth = wiki_auth or WikiSessionAuth(settings)
+    wiki_editor = wiki_editor or WikiPageCreator(settings)
+    render_limiter = render_limiter or RateLimiter(settings.STUDIO_RENDER_RATE_LIMIT_PER_MIN)
     upload_limiter = upload_limiter or RateLimiter(settings.STUDIO_UPLOAD_RATE_LIMIT_PER_MIN)
     limiter = limiter or RateLimiter(settings.STUDIO_BUILD_RATE_LIMIT_PER_MIN)
     like_limiter = like_limiter or RateLimiter(settings.STUDIO_LIKE_RATE_LIMIT_PER_MIN)
@@ -150,10 +162,15 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
             wiki_verifier,
             wiki_limiter=wiki_limiter,
             client_ip=_client_ip,
+            wiki_auth=wiki_auth,
+            render_limiter=render_limiter,
+            wiki_editor=wiki_editor,
+            converter=converter,
         )
     )
 
-    app.add_middleware(UploadGuard, limiter=upload_limiter, max_bytes=settings.STUDIO_MAX_UPLOAD_BYTES)
+    app.add_middleware(UploadGuard, limiter=upload_limiter, max_bytes=settings.STUDIO_MAX_UPLOAD_BYTES,
+                       convert_max_bytes=settings.STUDIO_MAX_CONVERT_BYTES)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

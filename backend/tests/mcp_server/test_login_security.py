@@ -528,3 +528,23 @@ def test_oauth_redis_write_finishes_on_cancellation_and_keeps_context(monkeypatc
     anyio.run(run)
     assert observed == ["request-123"]
     assert fake_redis.exists(keys.plugin_oauth_client(_digest("cancel-safe")))
+
+
+@pytest.mark.parametrize("field", ["blockid", "blockedby", "blockreason", "blockexpiry"])
+def test_live_session_rejects_new_block(monkeypatch, field):
+    from app.integrations.mediawiki import WikiApi
+    from app.mcp_server.auth.sessions import WikiSessionRejected, live_wiki_groups
+
+    info = {"id": 1, "name": "Member", "groups": ["user"]}
+    def userinfo(self, *props):
+        assert props == ("groups", "blockinfo")
+        return info
+
+    monkeypatch.setattr(WikiApi, "userinfo", userinfo)
+    monkeypatch.setattr(WikiApi, "__init__", lambda self, **kwargs: None)
+    monkeypatch.setattr(WikiApi, "cookies", lambda self: {"session": "valid"})
+    cookies = {"session": "valid"}
+    assert live_wiki_groups("Member", cookies) == ["user"]
+    info[field] = ""
+    with pytest.raises(WikiSessionRejected):
+        live_wiki_groups("Member", cookies)

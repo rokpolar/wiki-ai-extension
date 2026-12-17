@@ -17,9 +17,21 @@ from .models import (
 )
 from .sffwiki_parser import _norm, _sanitize_wiki_url
 
-_BLOCKED = set(
-    "user talk file template category special mediawiki help module 사용자 토론 파일 틀 분류 특수 도움말 모듈".split()
-)
+_BLOCKED = {
+    'user', 'user talk', 'talk', 'file', 'file talk',
+    'image', 'image talk', 'template', 'template talk', 'category',
+    'category talk', 'special', 'mediawiki', 'mediawiki talk', 'help',
+    'help talk', 'module', 'module talk', 'project', 'project talk',
+    'media', 'sffwiki', 'sffwiki talk', 'timedtext', 'timedtext talk',
+    'widget', 'widget talk', 'form', 'form talk', '사용자',
+    '사용자토론', '사용자 토론', '토론', '파일', '파일토론',
+    '파일 토론', '그림', '그림토론', '그림 토론', '틀',
+    '틀토론', '틀 토론', '분류', '분류토론', '분류 토론',
+    '특수', '특수기능', '미디어위키', '미디어위키토론', '미디어위키 토론',
+    '도움말', '도움말토론', '도움말 토론', '모듈', '모듈토론',
+    '모듈 토론', '프로젝트', '프로젝트토론', '프로젝트 토론', '미디어',
+    '위키', '양식', '양식토론', '양식 토론',
+}
 _REQUIRED = "모델을 제출하려면 먼저 SFFWiki 문서를 작성해야 합니다."
 _UNAVAILABLE = "SFFWiki 문서 존재 여부를 확인할 수 없습니다."
 
@@ -27,7 +39,10 @@ _UNAVAILABLE = "SFFWiki 문서 존재 여부를 확인할 수 없습니다."
 def clean_title(title: str) -> str:
     if not isinstance(title, str) or not title.strip() or re.search(r"[\x00-\x1f\x7f-\x9f|]", title):
         raise ValueError("올바른 SFFWiki 문서 제목이 필요합니다.")
-    prefix, sep, _ = title.replace("_", " ").strip().lstrip(":").partition(":")
+    normalized = " ".join(title.replace("_", " ").split())
+    if not normalized or normalized.startswith(":"):
+        raise ValueError("SFFWiki 일반 문서만 사용할 수 있습니다.")
+    prefix, sep, _ = normalized.partition(":")
     if sep and prefix.strip().casefold() in _BLOCKED:
         raise ValueError("SFFWiki 일반 문서만 사용할 수 있습니다.")
     return title.strip()
@@ -75,10 +90,13 @@ def _metadata(item):
     if not item:
         return {}
     case = isinstance(item, CaseSpec)
+    has_model = bool(item.glbUrl) if case else item.modelTier == "glb"
     return dict(
         matchedId=item.id,
-        hasExistingModel=bool(item.glbUrl) if case else item.modelTier == "glb",
+        hasExistingModel=has_model,
         specs={"dimensionsMm": item.dimensionsMm} if case else item.specs.model_dump(exclude_none=True),
+        existingGlbUrl=item.glbUrl if has_model else None,
+        existingPreviewUrl=item.previewUrl if has_model else None,
     )
 
 
@@ -130,7 +148,7 @@ class WikiPageVerifier:
                 wikiTitle=canonical,
                 matchedKind=kind,
                 wikiUrl=_safe_url(url) or build_wiki_page_url(canonical),
-                **_metadata(match),
+                **self._existing(_metadata(match), match),
             )
 
         if self.api:
@@ -150,12 +168,11 @@ class WikiPageVerifier:
             except Exception:
                 return missing("mediawiki", _UNAVAILABLE)
 
-            if (
-                not isinstance(page, dict)
-                or page.get("ns") != 0
-                or page.get("missing")
-                or not page.get("pageid")
-            ):
+            if not isinstance(page, dict) or not isinstance(page.get("ns"), int):
+                return missing("mediawiki", _UNAVAILABLE)
+            if page["ns"] != 0 or page.get("invalid"):
+                raise ValueError("SFFWiki 일반 문서만 사용할 수 있습니다.")
+            if page.get("missing"):
                 # Fallback for case-only MediaWiki title mismatches (e.g., DEEPCOOL vs DeepCool)
                 try:
                     hits = self._query(action="opensearch", search=title, namespace=0, limit=5)
@@ -169,13 +186,14 @@ class WikiPageVerifier:
                 except Exception:
                     pass
 
-            if (
-                not isinstance(page, dict)
-                or page.get("ns") != 0
-                or page.get("missing")
-                or not page.get("pageid")
-            ):
+            if not isinstance(page, dict) or not isinstance(page.get("ns"), int):
+                return missing("mediawiki", _UNAVAILABLE)
+            if page["ns"] != 0 or page.get("invalid"):
+                raise ValueError("SFFWiki 일반 문서만 사용할 수 있습니다.")
+            if page.get("missing"):
                 return missing("mediawiki")
+            if not isinstance(page.get("pageid"), int) or page["pageid"] <= 0:
+                return missing("mediawiki", _UNAVAILABLE)
             try:
                 canonical = clean_title(page.get("title"))
             except ValueError:
@@ -190,6 +208,25 @@ class WikiPageVerifier:
         if item and item.wikiTitle:
             return found(_source(cat, item), clean_title(item.wikiTitle), item.wikiUrl, item)
         return missing("sffwiki-filter" if live else "offline")
+
+    def _existing(self, meta: dict, item) -> dict:
+        """Fill the current model preview and the latest approved render job for update flows."""
+        if not meta.get("hasExistingModel"):
+            return meta
+        if not meta.get("existingPreviewUrl"):
+            try:
+                meta["existingPreviewUrl"] = self.adapter._resolve_asset_meta(meta["existingGlbUrl"])[1]
+            except Exception:
+                pass
+        store = getattr(self.adapter, "submission_store", None)
+        if store is not None:
+            try:
+                latest = store.latest_approved_for_titles(_keys(item), meta["existingGlbUrl"])
+            except Exception:
+                latest = None
+            if latest is not None:
+                meta["existingRenderJobId"] = latest.renderJobId
+        return meta
 
     def search_pages(self, q="", category=None, limit=15) -> WikiSearchResponse:
         cat = self.adapter.get_catalog()

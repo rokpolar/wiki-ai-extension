@@ -1,5 +1,7 @@
 # MCP 도구와 통합 계약 (V2)
 
+MCP(ChatGPT 플러그인)는 승인된 SFFWiki 회원 전용이며 pending 계정은 Build Studio 웹 업로드(`/build-studio/?mode=submit`)로 검수 대기열에 제출합니다.
+
 V2는 13개 도구를 제공합니다. 등록 코드는 `backend/app/mcp_server/tools/__init__.py`의 `register_tools`, 정확한 입력·설명·annotation 계약은 `backend/tests/fixtures/mcp_*contracts.json`, 작성 지침은 `backend/app/mcp_server/instructions.py`에 있습니다.
 
 | 도구 | 종류 | 하는 일 |
@@ -18,10 +20,19 @@ V2는 13개 도구를 제공합니다. 등록 코드는 `backend/app/mcp_server/
 
 ## Build Studio
 
-- `generate_3d_model`: 관리자가 mm 단위 형상 목록을 Blender로 렌더링해 GLB와 프리뷰 WebP를 생성합니다. `publish=true`면 바로 Studio 카탈로그에 공개합니다.
-- `register_3d_model`: 기존 GLB(+ 선택 프리뷰) 또는 `generate_3d_model`의 `job_id`를 Studio에 등록합니다. 관리자가 `publish=true`를 넘기면 즉시 공개합니다.
+- `generate_3d_model`: 승인된 SFFWiki 회원과 관리자가 mm 단위 형상 목록을 Blender로 렌더링해 GLB와 4면 검수 시트(WebP)를 생성합니다. 응답의 `existing_model`로 신규/수정 여부를 알 수 있습니다. `publish=true`면 검증 통과 시 바로 Studio 카탈로그에 공개합니다.
+- `register_3d_model`: 업로드한 GLB(+ 선택 프리뷰) 또는 본인이 만든 `job_id`를 Studio에 등록합니다. `submission_type`은 `new`(모델 없는 제품) / `update`(기존 모델 수정·교체) / 생략(자동 판별), `license`는 `CC-BY-4.0`·`CC0-1.0`·`SFFWIKI-COMMUNITY`입니다.
 
-MCP의 `STUDIO_API_URL`과 `STUDIO_ADMIN_TOKEN`을 Studio API와 동일하게 설정합니다. 렌더링 시 Compose의 `render` 프로필(`Dockerfile.renderer`)을 활성화합니다.
+| 계정 | `publish=false` | `publish=true` |
+|---|---|---|
+| 승인 회원 | 검수 대기열 | 즉시 게시 (Datum v2 검증 통과 필수, FAIL 차단) |
+| `pending`(DC 승인 대기) | 웹 업로드만 가능 | 거절 (`approval_pending`) |
+| 관리자 | 검수 대기열 | 즉시 게시 |
+
+- `publish=true`일 때 대상 SFFWiki 문서가 없으면, MCP가 사용자 본인의 위키 세션으로 `createonly=1` 최소 초안 문서(`'''제목'''은(는) … == 개요 ==`)를 만든 뒤 게시합니다. 이미 있는 문서는 절대 덮어쓰지 않습니다.
+- MCP는 관리자(`STUDIO_ADMIN_TOKEN` 설정 시)에게는 `X-Studio-Admin-Token`, 그 밖의 회원에게는 `X-Studio-Service-Token`(`STUDIO_SERVICE_TOKEN`)과 `X-Studio-On-Behalf-Of: <퍼센트 인코딩된 위키 계정명>`을 보냅니다. Studio는 렌더 작업 소유자(`meta.json`)를 검사하고, 회원 렌더에는 `STUDIO_RENDER_RATE_LIMIT_PER_MIN`(기본 6/분, 계정·IP별)을 적용합니다. 이미 게시된 렌더 작업의 설계(`GET /render/{job_id}`의 `design`)는 기존 모델 수정 참고용으로 누구나 읽을 수 있습니다.
+
+MCP의 `STUDIO_API_URL`, `STUDIO_ADMIN_TOKEN`, `STUDIO_SERVICE_TOKEN`을 Studio API와 동일하게 설정합니다. 렌더링·파일 변환 시 Compose의 `render` 프로필(`Dockerfile.renderer`)을 활성화합니다.
 
 ## 문서 작성 흐름
 

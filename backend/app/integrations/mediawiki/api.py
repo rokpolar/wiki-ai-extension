@@ -69,7 +69,7 @@ class WikiApi:
         return requests.utils.dict_from_cookiejar(self.session.cookies)
 
     def userinfo(self, *props: str) -> dict:
-        """Return userinfo for current cookies; anonymous users have anon=True."""
+        """Return userinfo with the requested uiprop fields, including blockinfo when requested."""
         params = {"action": "query", "meta": "userinfo"}
         if props:
             params["uiprop"] = "|".join(props)

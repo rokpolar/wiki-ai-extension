@@ -33,11 +33,24 @@ class StudioSettings(BaseSettings):
     STUDIO_R2_BUCKET: str = ""
     STUDIO_R2_PUBLIC_URL: str = "https://models.sffwiki.org"
     STUDIO_ADMIN_TOKEN: Optional[str] = None
+    # Community GLB uploads require an approved SFFWiki login (fail closed by default).
+    STUDIO_REQUIRE_AUTH: bool = True
+    # MediaWiki API used to verify browser sessions; falls back to SFFWIKI_MEDIAWIKI_API_URL.
+    SFFWIKI_AUTH_API_URL: Optional[str] = None
+    # Public wiki base URL used for login/signup links (default https://sffwiki.org).
+    SFFWIKI_SITE_URL: Optional[str] = None
+    # Internal token for non-admin MCP submissions made on behalf of a wiki account.
+    STUDIO_SERVICE_TOKEN: Optional[str] = None
     SFFWIKI_CACHE_TTL_SEC: int = 300
     STUDIO_APPEARANCE_LLM_ENABLED: bool = False
     STUDIO_APPEARANCE_LLM_MODEL: str = "gemini-2.5-flash-lite"
     GEMINI_API_KEY: Optional[str] = None
     STUDIO_BUILD_RATE_LIMIT_PER_MIN: int = 30
+    # Blender renders requested by non-admin members (per account and per IP).
+    STUDIO_RENDER_RATE_LIMIT_PER_MIN: int = 6
+    # Non-GLB modeling files (.blend/.fbx/.obj/.stl/.ply/.gltf) converted by the renderer worker.
+    STUDIO_MAX_CONVERT_BYTES: int = 30 * 1024 * 1024
+    STUDIO_CONVERT_TIMEOUT_SEC: float = Field(default=45.0, ge=1, le=170, allow_inf_nan=False)
     STUDIO_LIKE_RATE_LIMIT_PER_MIN: int = 40
     STUDIO_WIKI_RATE_LIMIT_PER_MIN: int = 60
     STUDIO_ENABLE_DOCS: bool = False

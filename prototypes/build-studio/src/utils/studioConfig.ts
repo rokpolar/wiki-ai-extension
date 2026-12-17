@@ -8,6 +8,8 @@ import type {
   CameraAngleId,
   CaseFinishId,
   CaseId,
+  CustomCaseFinish,
+  CustomFinishTextureId,
   QualityTier,
   RgbConfig,
   RgbEffectId,
@@ -99,6 +101,8 @@ export function parseInitialStateFromUrl(
     rgbConfig: cloneRgbConfig(DEFAULT_RGB_CONFIG),
     ...(presetParam && Object.hasOwn(STUDIO_PRESETS, presetParam) ? { preset: presetParam } : {}),
   };
+  const paintFinish = parseCustomFinishParam(params.get('paint'));
+  if (paintFinish) config.customFinish = paintFinish;
 
   const coolerParam = params.get('cooler')?.trim() || null;
   const partParam = params.get('part')?.trim() || null;
@@ -191,7 +195,59 @@ export function sanitizeRestoredStudioConfig(
   if (rgb) out.rgbConfig = rgb;
   if (typeof raw.sidePanelOpen === 'boolean') out.sidePanelOpen = raw.sidePanelOpen;
   if (typeof raw.showPowerCables === 'boolean') out.showPowerCables = raw.showPowerCables;
+  const customFinish = sanitizeCustomCaseFinish(raw.customFinish);
+  if (customFinish) out.customFinish = customFinish;
   return out;
+}
+
+const HEX6 = /^#[0-9a-f]{6}$/i;
+const CUSTOM_TEXTURE_IDS: readonly CustomFinishTextureId[] =
+  ['anodized', 'powder-coat', 'cerakote-matte', 'brushed-metal', 'satin-gloss'];
+
+export function sanitizeCustomCaseFinish(raw: unknown): CustomCaseFinish | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const v = raw as Record<string, unknown>;
+  const hex = (x: unknown) => (typeof x === 'string' && HEX6.test(x.trim()) ? normalizeHex(x) : undefined);
+  const primaryHex = hex(v.primaryHex);
+  const secondaryHex = hex(v.secondaryHex);
+  const railHex = hex(v.railHex);
+  if (!primaryHex || !secondaryHex || !railHex) return undefined;
+  if (typeof v.metalness !== 'number' || !Number.isFinite(v.metalness)) return undefined;
+  if (typeof v.roughness !== 'number' || !Number.isFinite(v.roughness)) return undefined;
+  const out: CustomCaseFinish = {
+    enabled: v.enabled === true,
+    primaryHex, secondaryHex, railHex,
+    metalness: Math.max(0, Math.min(1, v.metalness)),
+    roughness: Math.max(0.05, Math.min(0.95, v.roughness)),
+  };
+  if (typeof v.texturePreset === 'string' && CUSTOM_TEXTURE_IDS.includes(v.texturePreset as CustomFinishTextureId)) {
+    out.texturePreset = v.texturePreset as CustomFinishTextureId;
+  }
+  return out;
+}
+
+/** Compact `?paint=` value: `primary,secondary,rail,metalness,roughness[,preset]` (hex without `#`). */
+export function serializeCustomFinishParam(custom?: CustomCaseFinish): string | null {
+  if (!custom?.enabled) return null;
+  const strip = (h: string) => h.replace(/^#/, '').toLowerCase();
+  const num = (n: number) => String(Math.round(n * 100) / 100);
+  const parts = [strip(custom.primaryHex), strip(custom.secondaryHex), strip(custom.railHex),
+    num(custom.metalness), num(custom.roughness)];
+  if (custom.texturePreset) parts.push(custom.texturePreset);
+  return parts.join(',');
+}
+
+function parseCustomFinishParam(value: string | null): CustomCaseFinish | undefined {
+  if (!value) return undefined;
+  const [primary, secondary, rail, metal, rough, preset] = value.split(',').map((x) => x.trim());
+  if (!primary || !secondary || !rail || metal === undefined || rough === undefined) return undefined;
+  if (metal === '' || rough === '') return undefined;
+  return sanitizeCustomCaseFinish({
+    enabled: true,
+    primaryHex: `#${primary}`, secondaryHex: `#${secondary}`, railHex: `#${rail}`,
+    metalness: Number(metal), roughness: Number(rough),
+    texturePreset: preset,
+  });
 }
 
 const RGB_EFFECTS: readonly RgbEffectId[] = ['static', 'breathing', 'rainbow', 'off'];

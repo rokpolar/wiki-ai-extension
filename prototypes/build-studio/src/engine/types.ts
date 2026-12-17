@@ -44,6 +44,19 @@ export interface CaseFinishSpec {
   isTwoTone?: boolean;
 }
 
+export type CustomFinishTextureId = 'anodized' | 'powder-coat' | 'cerakote-matte' | 'brushed-metal' | 'satin-gloss';
+
+/** User-defined paint. Overrides the official finish's colors/PBR only when `enabled`. */
+export interface CustomCaseFinish {
+  enabled: boolean;
+  texturePreset?: CustomFinishTextureId;
+  primaryHex: string;
+  secondaryHex: string;
+  railHex: string;
+  metalness: number; // 0 .. 1
+  roughness: number; // 0.05 .. 0.95
+}
+
 export interface CaseFixedPartSpec {
   role: string;
   label?: string;
@@ -134,6 +147,8 @@ export interface StudioConfig {
   spineSlotMode: SpineSlotMode;
   /** Procedural-hardware finish overrides per category (real GLB parts keep their native materials) */
   partFinishes: Partial<Record<PartCategory, PartFinishId>>;
+  /** Optional user-defined paint layered over `caseFinish` (fixed parts and glass are never repainted). */
+  customFinish?: CustomCaseFinish;
 }
 
 export interface CameraPose {

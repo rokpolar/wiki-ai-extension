@@ -7,6 +7,7 @@ import { blenderMmToThree, countTriangles, ensureBoxUVs } from './geometryUtils'
 import { disposeObject3D, stripSandboxLightsAndCameras } from './disposeThree';
 import {
   applyCaseFinish,
+  resolveEffectiveCaseFinish,
   disposeCaseModel,
   isNearBlack,
   prepareCaseMaterials,
@@ -1920,7 +1921,7 @@ export class StudioEngine {
     this.config = { ...this.config, ...safePatch };
 
     if (this.peers?.length) {
-      const { caseId, caseFinish, partFinishes, mountOptions, spineSlotMode, preset, colorTempK,
+      const { caseId, caseFinish, customFinish, partFinishes, mountOptions, spineSlotMode, preset, colorTempK,
         focalLengthMm, qualityTier, exposure, ...visual } = patch;
       if (Object.keys(visual).length) for (const peer of this.peers) peer.updateConfig(visual);
       if (patch.explodeAmount !== undefined || patch.sidePanelOpen !== undefined) {
@@ -1936,6 +1937,12 @@ export class StudioEngine {
     }
     if (safePatch.caseFinish && safePatch.caseFinish !== prev.caseFinish) {
       this.applyCaseFinish(safePatch.caseFinish);
+    }
+    if ('customFinish' in patch
+      && JSON.stringify(patch.customFinish) !== JSON.stringify(prev.customFinish)) {
+      this.applyCaseFinish(this.config.caseFinish);
+      this.markShadowDirty();
+      this.invalidate();
     }
     if (safePatch.caseId && safePatch.caseId !== this.caseDef.id) {
       void this.loadCaseById(safePatch.caseId).catch(() => {});
@@ -2801,7 +2808,10 @@ export class StudioEngine {
   }
 
   private applyCaseFinish(finishId: StudioConfig['caseFinish']): void {
-    applyCaseFinish(this.caseMaterials?.entries ?? [], resolveCaseFinish(this.caseDef.id, finishId));
+    applyCaseFinish(
+      this.caseMaterials?.entries ?? [],
+      resolveEffectiveCaseFinish(resolveCaseFinish(this.caseDef.id, finishId), this.config.customFinish),
+    );
   }
 
   private applyCaseOpacity(opacity: number, forceShaderUpdate: boolean): void {

@@ -5,6 +5,7 @@ import type { CaseId, BuildSelection, StudioConfig } from './types';
 
 export const compareIds: CaseId[] = [...CASE_IDS];
 export type CompareSlot = Pick<StudioConfig, 'caseId' | 'caseFinish' | 'spineSlotMode' | 'mountOptions' | 'partFinishes'> & {
+  customFinish?: StudioConfig['customFinish'];
   selection: BuildSelection;
 };
 

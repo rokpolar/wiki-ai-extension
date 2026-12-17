@@ -2,6 +2,8 @@ import { CaseCompareBar } from './components/CaseCompareBar';
 import { addSlot, makeSlot, parseCompare, removeSlot, replaceSlotCase, type CompareSlot } from './engine/multiCaseCompare';
 import { MountControls } from './components/MountControls';
 import { PowerRgbControls } from './components/PowerRgbControls';
+import { CustomPaintControls } from './components/CustomPaintControls';
+import { createCustomFinishFromBase } from './engine/caseMaterials';
 import { cases as seedCases, parts as seedParts } from '../backend/data/sffwiki_seed.json';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -30,6 +32,7 @@ import {
   getCaseDefinition,
   getCaseDefaultSpineMode,
   getCaseFinishes,
+  resolveCaseFinish,
   getCaseSpineLimits,
   getCaseSpineModes,
   setRuntimeCaseAppearance,
@@ -200,8 +203,8 @@ export default function App() {
   const [, refreshWarnings] = useState(0);
   const comparing = compareOpen;
   const slots = useMemo(() => {
-    const {caseId, caseFinish, partFinishes, mountOptions, spineSlotMode} = config;
-    const current = {caseId, caseFinish, partFinishes, mountOptions, spineSlotMode, selection};
+    const {caseId, caseFinish, partFinishes, mountOptions, spineSlotMode, customFinish} = config;
+    const current = {caseId, caseFinish, partFinishes, mountOptions, spineSlotMode, customFinish, selection};
     return compareOpen && savedSlots.length > 0
       ? savedSlots.map((s, i) => (i === active ? current : s))
       : [current];
@@ -238,7 +241,7 @@ export default function App() {
     const { selection: parts, ...settings } = next[safeIndex];
     setSavedSlots(next);
     setActive(safeIndex);
-    setConfig(prev => ({ ...prev, ...settings }));
+    setConfig(prev => ({ ...prev, ...settings, customFinish: settings.customFinish }));
     setSelection(parts);
     setSelectedPart(null);
     setSavedBuildId(null);
@@ -481,7 +484,7 @@ export default function App() {
     }
     setConfig((prev) => ({ ...prev, ...patch }));
     if (comparing) {
-      const {caseId, caseFinish, partFinishes, mountOptions, spineSlotMode, ...visual} = patch;
+      const {caseId, caseFinish, customFinish, partFinishes, mountOptions, spineSlotMode, ...visual} = patch;
       engineRef.current?.updateConfig(visual);
     } else engineRef.current?.updateConfig(patch);
   };
@@ -529,6 +532,7 @@ export default function App() {
       caseId: nextCaseId,
       mountOptions: DEFAULT_STUDIO_CONFIG.mountOptions,
       caseFinish: nextFinish,
+      customFinish: config.customFinish?.enabled ? config.customFinish : undefined,
       spineSlotMode: nextSpine,
       partFinishes: {},
       sidePanelOpen: false,
@@ -583,6 +587,7 @@ export default function App() {
     const restoredConfig: StudioConfig = {
       ...DEFAULT_STUDIO_CONFIG,
       viewMode: 'assemble',
+      customFinish: undefined,
       ...sanitizeRestoredStudioConfig(p.studioConfig as unknown as Record<string, unknown>, p.caseId),
       caseId: p.caseId,
       spineSlotMode: getCaseSpineLimits(p.caseId, requestedSpine).mode,
@@ -955,9 +960,12 @@ export default function App() {
               {getCaseFinishes(config.caseId).map((finish) => (
                 <button
                   key={finish.id}
-                  className={`swatch-btn ${config.caseFinish === finish.id ? 'active' : ''}`}
+                  className={`swatch-btn ${!config.customFinish?.enabled && config.caseFinish === finish.id ? 'active' : ''}`}
                   title={finish.label}
-                  onClick={() => patchConfig({ caseFinish: finish.id })}
+                  onClick={() => patchConfig({
+                    caseFinish: finish.id,
+                    ...(config.customFinish?.enabled ? { customFinish: { ...config.customFinish, enabled: false } } : {}),
+                  })}
                 >
                   <span
                     className="swatch-dot"
@@ -973,6 +981,15 @@ export default function App() {
                 </button>
               ))}
             </div>
+
+            <CustomPaintControls
+              custom={config.customFinish ?? createCustomFinishFromBase(resolveCaseFinish(config.caseId, config.caseFinish))}
+              onChange={(next) => patchConfig({ customFinish: next })}
+              onImportFromOfficial={() => patchConfig({
+                customFinish: createCustomFinishFromBase(
+                  resolveCaseFinish(config.caseId, config.caseFinish), config.customFinish?.enabled ?? false),
+              })}
+            />
           </div>
 
           <div className="panel-section">

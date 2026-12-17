@@ -3,7 +3,7 @@ import type { QualityTier } from './types';
 import * as THREE from 'three';
 import { disposeObject3D, TEXTURE_MAP_KEYS } from './disposeThree';
 import type { AluminumGrainSet, PerforatedMeshTextureSet, PerforatedVariant } from './pbrTextures';
-import type { CaseFinishSpec, CaseFixedPartSpec } from './types';
+import type { CaseFinishSpec, CaseFixedPartSpec, CustomCaseFinish, CustomFinishTextureId } from './types';
 
 export function isNearBlack(color: THREE.Color): boolean {
   return color.r <= 0.02 && color.g <= 0.02 && color.b <= 0.02;
@@ -237,6 +237,58 @@ export function applyCaseFinish(
       material.color.set(finish.railHex);
     }
   }
+}
+
+export const CUSTOM_TEXTURE_PRESETS: ReadonlyArray<{
+  id: CustomFinishTextureId; label: string; shortLabel: string; metalness: number; roughness: number;
+}> = [
+  { id: 'anodized', label: '아노다이징', shortLabel: '아노다이징', metalness: 0.86, roughness: 0.31 },
+  { id: 'powder-coat', label: '파우더코트', shortLabel: '파우더코트', metalness: 0.12, roughness: 0.58 },
+  { id: 'cerakote-matte', label: '세라코트 무광', shortLabel: '세라코트', metalness: 0.2, roughness: 0.78 },
+  { id: 'brushed-metal', label: '브러시드 메탈', shortLabel: '브러시드', metalness: 0.94, roughness: 0.42 },
+  { id: 'satin-gloss', label: '새틴 글로스', shortLabel: '새틴', metalness: 0.45, roughness: 0.18 },
+];
+
+export const CUSTOM_COLOR_SWATCHES: ReadonlyArray<{
+  id: string; label: string; primaryHex: string; secondaryHex: string; railHex: string;
+  texturePreset?: CustomFinishTextureId;
+}> = [
+  { id: 'stealth-black', label: '스텔스 블랙', primaryHex: '#16181b', secondaryHex: '#0c0d0f', railHex: '#2a2d32', texturePreset: 'cerakote-matte' },
+  { id: 'arctic-white', label: '아틱 화이트', primaryHex: '#e9ecef', secondaryHex: '#cfd4da', railHex: '#b8bec6', texturePreset: 'powder-coat' },
+  { id: 'sakura-pink', label: '사쿠라 핑크', primaryHex: '#e8a7bd', secondaryHex: '#c9798f', railHex: '#f4d3de', texturePreset: 'powder-coat' },
+  { id: 'ocean-blue', label: '오션 블루', primaryHex: '#1f5fa8', secondaryHex: '#123a68', railHex: '#8fb5e2', texturePreset: 'anodized' },
+  { id: 'forest-green', label: '포레스트 그린', primaryHex: '#2f5d46', secondaryHex: '#1b3a2b', railHex: '#9bb8a6', texturePreset: 'cerakote-matte' },
+  { id: 'sunset-orange', label: '선셋 오렌지', primaryHex: '#e8601c', secondaryHex: '#2b2018', railHex: '#f2a36b', texturePreset: 'anodized' },
+  { id: 'titanium', label: '티타늄 그레이', primaryHex: '#8a8f96', secondaryHex: '#4b5057', railHex: '#c4c8cd', texturePreset: 'brushed-metal' },
+  { id: 'champagne', label: '샴페인 골드', primaryHex: '#c9ad7c', secondaryHex: '#8c7650', railHex: '#e6d3ab', texturePreset: 'satin-gloss' },
+];
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+export function createCustomFinishFromBase(base: CaseFinishSpec, enabled = false): CustomCaseFinish {
+  return {
+    enabled,
+    primaryHex: base.albedoHex,
+    secondaryHex: base.secondaryHex,
+    railHex: base.railHex,
+    metalness: clamp(base.metalness, 0, 1),
+    roughness: clamp(base.roughness, 0.05, 0.95),
+  };
+}
+
+/** Keeps `base.id` so id-driven logic (e.g. Fractal North `-mesh` variants) still works. */
+export function resolveEffectiveCaseFinish(base: CaseFinishSpec, custom?: CustomCaseFinish): CaseFinishSpec {
+  if (!custom?.enabled) return base;
+  return {
+    id: base.id,
+    label: '커스텀 도색',
+    swatchHex: custom.primaryHex,
+    albedoHex: custom.primaryHex,
+    secondaryHex: custom.secondaryHex,
+    railHex: custom.railHex,
+    metalness: clamp(custom.metalness, 0, 1),
+    roughness: clamp(custom.roughness, 0.05, 0.95),
+  };
 }
 
 export function disposeCaseModel(

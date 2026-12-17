@@ -350,3 +350,20 @@ export interface VolumetricInterferenceItem {
   severity: 'warn' | 'critical';
   message: string;
 }
+
+/** A clickable `socket_*` pin in the 3D viewport, as exposed to the UI. */
+export interface SocketMarkerInfo {
+  socketId: SocketId;
+  category: PartCategory;
+  label: string;
+  mountInterface: string;
+  compatibleInterfaces: readonly string[];
+  occupied: boolean;
+  mountedPartId: string | null;
+  mountedPartName: string | null;
+  isRadiatorSocket: boolean;
+  hasRail: boolean;
+  hasInterference: boolean;
+  /** Screen-space pixel coordinates relative to the viewport container */
+  screenPos: { x: number; y: number };
+}

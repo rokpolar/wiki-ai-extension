@@ -1,6 +1,7 @@
 import { CaseCompareBar } from './components/CaseCompareBar';
 import { addSlot, makeSlot, parseCompare, removeSlot, replaceSlotCase, type CompareSlot } from './engine/multiCaseCompare';
 import { MountControls } from './components/MountControls';
+import { SocketPopover } from './components/SocketPopover';
 import { PowerRgbControls } from './components/PowerRgbControls';
 import { CustomPaintControls } from './components/CustomPaintControls';
 import { createCustomFinishFromBase } from './engine/caseMaterials';
@@ -11,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Crosshair,
   ExternalLink,
   Eye,
   EyeOff,
@@ -75,8 +77,10 @@ import type {
   CasePartInfo,
   FocalLengthMm,
   HardwareCatalogItem,
+  MountOptions,
   PartCategory,
   QualityTier,
+  SocketMarkerInfo,
   StudioConfig,
   StudioPresetId,
   VolumetricInterferenceItem,
@@ -205,6 +209,11 @@ export default function App() {
   const [active, setActive] = useState(0);
   const [, refreshWarnings] = useState(0);
   const comparing = compareOpen;
+  const [socketMarkersOpen, setSocketMarkersOpen] = useState(false);
+  const [socketInfo, setSocketInfo] = useState<SocketMarkerInfo | null>(null);
+  const [hoveredSocket, setHoveredSocket] = useState<SocketMarkerInfo | null>(null);
+  const [socketTick, setSocketTick] = useState(0);
+  const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
   const slots = useMemo(() => {
     const {caseId, caseFinish, partFinishes, mountOptions, spineSlotMode, customFinish} = config;
     const current = {caseId, caseFinish, partFinishes, mountOptions, spineSlotMode, customFinish, selection};
@@ -340,7 +349,22 @@ export default function App() {
         if (!cancelled) setMountWarnings(warnings);
       },
       onInterferences: items => {
-        if (!cancelled) setVolumetricInterferences(items);
+        if (!cancelled) {
+          setVolumetricInterferences(items);
+          setSocketTick(tick => tick + 1);
+        }
+      },
+      onHardwareLoadingChange: () => {
+        if (!cancelled) setSocketTick(tick => tick + 1);
+      },
+      onSocketSelect: info => {
+        if (!cancelled) {
+          setSocketInfo(info);
+          if (info) setHoveredSocket(null);
+        }
+      },
+      onSocketHover: info => {
+        if (!cancelled) setHoveredSocket(info);
       },
       onPartSelected: (part) => {
         if (!cancelled) setSelectedPart(part);
@@ -474,6 +498,46 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const host = viewportRef.current;
+    if (!host) return;
+    const measure = () => setViewportSize({ width: host.clientWidth, height: host.clientHeight });
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
+
+  // Pins live only outside comparison; leaving them clears any open popover.
+  useEffect(() => {
+    const on = socketMarkersOpen && !comparing;
+    engineRef.current?.setSocketMarkersVisible?.(on);
+    if (!on) {
+      setSocketInfo(null);
+      setHoveredSocket(null);
+    }
+  }, [socketMarkersOpen, comparing]);
+
+  // Keep the open popover live as the build changes.
+  const openSocketId = socketInfo?.socketId;
+  useEffect(() => {
+    if (!openSocketId) return;
+    const fresh = engineRef.current?.getSocketInfos?.().find(info => info.socketId === openSocketId);
+    if (fresh) setSocketInfo(fresh);
+  }, [selection, config.mountOptions, volumetricInterferences, socketTick, openSocketId]);
+
+  const closeSocketPopover = () => {
+    setSocketInfo(null);
+    setHoveredSocket(null);
+    engineRef.current?.setSelectedSocket?.(null);
+  };
+
+  const selectPartFromSocket = (category: PartCategory, id: string | null, patch?: Partial<MountOptions>) => {
+    if (patch) patchConfig({ mountOptions: { ...config.mountOptions, ...patch } });
+    updatePart(category, id ?? '');
+  };
+
+  useEffect(() => {
     engineRef.current?.setAirflowConfig(airflow);
   }, [airflow]);
 
@@ -522,6 +586,7 @@ export default function App() {
       return;
     }
     const nextSpine = getCaseDefaultSpineMode(nextCaseId) ?? 3.0;
+    closeSocketPopover();
 
     const seq = ++loadSeqRef.current;
     const prevConfig = config;
@@ -607,6 +672,7 @@ export default function App() {
     );
     setLoading(true);
     setError(null);
+    closeSocketPopover();
     try {
       engine.updateConfig({
         ...restoredConfig,
@@ -1162,7 +1228,45 @@ export default function App() {
                 {CAMERA_PRESETS[id].label}
               </button>
             ))}
+            <span className="camera-bar-divider" aria-hidden="true" />
+            <button
+              type="button"
+              className={`chip-btn socket-toggle-btn ${socketMarkersOpen ? 'active' : ''}`}
+              aria-pressed={socketMarkersOpen}
+              title="3D 결착점을 클릭해 부품을 추가 · 교체"
+              disabled={comparing || loading}
+              onClick={() => setSocketMarkersOpen(open => !open)}
+            >
+              <Crosshair size={13} /> 결착점
+            </button>
           </div>
+
+          {hoveredSocket && hoveredSocket.socketId !== socketInfo?.socketId && (
+            <div className="socket-tooltip" role="tooltip"
+              style={{
+                left: Math.max(8, Math.min(hoveredSocket.screenPos.x + 14, Math.max(8, viewportSize.width - 210))),
+                top: Math.max(8, Math.min(hoveredSocket.screenPos.y - 12, Math.max(8, viewportSize.height - 64))),
+              }}>
+              <strong>{hoveredSocket.label}</strong>
+              <span>{hoveredSocket.mountedPartName ?? '비어 있음 · 클릭하여 장착'}</span>
+            </div>
+          )}
+
+          {socketInfo && socketMarkersOpen && !comparing && !loading && (
+            <SocketPopover
+              socket={socketInfo}
+              caseId={config.caseId}
+              parts={modeledParts}
+              selection={selection}
+              mountOptions={config.mountOptions}
+              interferences={volumetricInterferences}
+              viewportWidth={viewportSize.width}
+              viewportHeight={viewportSize.height}
+              onSelectPart={selectPartFromSocket}
+              onChangeMountOptions={patch => patchConfig({ mountOptions: { ...config.mountOptions, ...patch } })}
+              onClose={closeSocketPopover}
+            />
+          )}
 
           <div className="mobile-drawer-bar">
             <button

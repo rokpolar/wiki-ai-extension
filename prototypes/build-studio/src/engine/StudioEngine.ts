@@ -97,6 +97,7 @@ import {
   type SocketFrame,
 } from './matingSystem';
 import { BOARD_SOCKET_DEFAULTS } from './datumDefaults';
+import { SocketOverlayManager, formatSocketLabel, type SocketPinState } from './socketOverlay';
 import type {
   AirflowConfig,
   BuildSelection,
@@ -112,6 +113,7 @@ import type {
   RgbZoneId,
   SnapshotProgress,
   SocketId,
+  SocketMarkerInfo,
   SpineSlotMode,
   StudioConfig,
   VolumetricInterferenceItem,
@@ -178,6 +180,10 @@ export interface StudioEngineCallbacks {
   onError?: (err: Error) => void;
   /** Fired when the 3D power button toggles chassis power. */
   onPowerToggle?: (powerOn: boolean) => void;
+  /** A 3D socket pin was clicked (info) or the selection was cleared by clicking elsewhere (null). */
+  onSocketSelect?: (info: SocketMarkerInfo | null) => void;
+  /** Pointer entered / left a 3D socket pin. */
+  onSocketHover?: (info: SocketMarkerInfo | null) => void;
 }
 
 /** Halton low-discrepancy sequence for jittered sub-pixel AA & softbox area-light sampling */
@@ -340,9 +346,14 @@ export class StudioEngine {
   /** `socket_*` frames of the mounted motherboard (or the datum defaults while none is mounted) */
   private boardSocketFrames = new Map<SocketId, SocketFrame>();
   private mountWarnings: string[] = [];
-  private mountMeta = new Map<SocketId, { category: PartCategory | 'aio_radiator'; label: string }>();
+  private mountMeta = new Map<SocketId, { category: PartCategory | 'aio_radiator'; label: string; partId: string; partName: string }>();
   private interferenceRoot = new THREE.Group();
   private interferenceOverlay: THREE.Group | null = null;
+  private socketOverlay = new SocketOverlayManager();
+  private socketMarkersVisible = false;
+  private hoveredSocketId: SocketId | null = null;
+  private selectedSocketId: SocketId | null = null;
+  private pointerDownPos: THREE.Vector2 | null = null;
   private volumetricInterferences: VolumetricInterferenceItem[] = [];
   private showInterferenceOverlay = true;
   private mountedHardware = new Map<SocketId, { group: THREE.Group; pooled: boolean; plate?: THREE.Group }>();
@@ -590,6 +601,10 @@ export class StudioEngine {
     this.interferenceRoot.name = 'volumetric_interference_root';
     this.interferenceRoot.visible = false;
     this.scene.add(this.interferenceRoot);
+    if (!this.owner) {
+      this.socketOverlay.root.visible = false;
+      this.scene.add(this.socketOverlay.root);
+    }
     this.interiorLighting = new InteriorRgbLighting(this.caseRoot);
 
     this.socketRoot = new THREE.Group();
@@ -682,6 +697,9 @@ export class StudioEngine {
       this.invalidate();
       return;
     }
+    this.hoveredSocketId = null;
+    this.selectedSocketId = null;
+    this.refreshSocketOverlay();
     const key = slots.map(s => s.caseId).join(',');
     const reframe = this.compareKey !== key;
     this.compareKey = key;
@@ -694,6 +712,7 @@ export class StudioEngine {
         }, this);
         this.peers.push(unit);
         this.recomputeVolumetricInterferences();
+        this.refreshSocketOverlay();
       }
       const different = JSON.stringify(selection) !== JSON.stringify(unit.selection);
       if (unit.requestedCaseId !== settings.caseId) {
@@ -1063,6 +1082,7 @@ export class StudioEngine {
         sock.anchor.position.add(boardLocalExplodeDelta(parent.anchor.quaternion, sock.frame.extraTravel, explode));
       }
     }
+    this.refreshSocketOverlay();
   }
 
   private async loadPooledHardwareGlb(
@@ -1307,6 +1327,8 @@ export class StudioEngine {
     this.mountMeta.set(mount.socketId, {
       category: mount.isAioRadiator ? 'aio_radiator' : mount.item.category,
       label: mount.isAioRadiator ? `${mount.item.name} 라디에이터` : mount.item.name,
+      partId: mount.item.id,
+      partName: mount.item.name,
     });
   }
 
@@ -1963,8 +1985,13 @@ export class StudioEngine {
     return !this.owner && this.peers.length === 0 && this.currentExplode <= 0.01;
   }
 
-  /** Evaluated against the assembled shell (`shellBounds`), so open side panels never shrink the envelope. */
   private recomputeVolumetricInterferences(): void {
+    this.analyzeVolumetricInterferences();
+    this.refreshSocketOverlay();
+  }
+
+  /** Evaluated against the assembled shell (`shellBounds`), so open side panels never shrink the envelope. */
+  private analyzeVolumetricInterferences(): void {
     if (this.disposed) return;
     if (!this.canAnalyzeInterference()) {
       this.interferenceRoot.visible = false;
@@ -2002,6 +2029,140 @@ export class StudioEngine {
     this.interferenceRoot.visible = this.showInterferenceOverlay && !this.isCapturing && items.length > 0;
     this.callbacks.onInterferences?.([...items]);
     this.invalidate();
+  }
+
+  // ---- 3D socket pins -------------------------------------------------------------------------------------
+
+  private socketsInteractive(): boolean {
+    return Boolean(this.socketMarkersVisible && !this.isCapturing && !this.owner && !this.peers?.length);
+  }
+
+  /** Sockets that get a pin: user-mountable ones (board sockets only once a board is mounted). */
+  private pinnableSockets(): { id: SocketId; sock: SocketAnchor; category: PartCategory }[] {
+    const hasBoard = [...(this.mountedHardware?.keys() ?? [])].some((id) => id.startsWith('socket_mobo_'));
+    const out: { id: SocketId; sock: SocketAnchor; category: PartCategory }[] = [];
+    for (const [id, sock] of this.sockets ?? []) {
+      if (id === 'socket_cpu') continue;
+      const category = categoryOfSocket(id);
+      if (!category || (sock.parentSocket && !hasBoard)) continue;
+      out.push({ id, sock, category });
+    }
+    return out;
+  }
+
+  private interferingSocketIds(): Set<SocketId> {
+    const ids = new Set<SocketId>();
+    for (const item of this.volumetricInterferences ?? []) {
+      ids.add(item.socketA);
+      if (item.socketB !== 'case_shell') ids.add(item.socketB);
+    }
+    return ids;
+  }
+
+  private socketWorldPosition(sock: SocketAnchor, target = new THREE.Vector3()): THREE.Vector3 {
+    sock.anchor.updateWorldMatrix(true, false);
+    return sock.anchor.getWorldPosition(target);
+  }
+
+  /** Pushes pin visibility, world positions and colour states into the overlay. */
+  private refreshSocketOverlay(): void {
+    const overlay = this.socketOverlay;
+    if (!overlay) return;
+    const visible = this.socketsInteractive();
+    overlay.root.visible = visible;
+    if (!visible) return;
+    this.caseRoot.updateWorldMatrix(true, false);
+    const interfering = this.interferingSocketIds();
+    const entries: SocketPinState[] = this.pinnableSockets().map(({ id, sock }) => ({
+      socketId: id,
+      position: this.socketWorldPosition(sock),
+      occupied: this.mountedHardware.has(id),
+      hasInterference: interfering.has(id),
+      hovered: id === this.hoveredSocketId,
+      selected: id === this.selectedSocketId,
+    }));
+    overlay.sync(entries);
+    overlay.updateBillboards(this.camera.quaternion);
+  }
+
+  public setSocketMarkersVisible(visible: boolean): void {
+    this.socketMarkersVisible = visible;
+    if (!visible) {
+      this.hoveredSocketId = null;
+      this.selectedSocketId = null;
+      if (this.renderer) this.renderer.domElement.style.cursor = '';
+    }
+    this.refreshSocketOverlay();
+    this.invalidate();
+  }
+
+  public getSocketMarkersVisible(): boolean {
+    return Boolean(this.socketMarkersVisible);
+  }
+
+  public setSelectedSocket(socketId: SocketId | null): void {
+    this.selectedSocketId = socketId;
+    this.refreshSocketOverlay();
+    this.invalidate();
+  }
+
+  public projectSocketToScreen(socketId: SocketId): { x: number; y: number } | null {
+    const sock = this.sockets.get(socketId);
+    if (!sock) return null;
+    const ndc = this.socketWorldPosition(sock).project(this.camera);
+    if (ndc.z > 1 || ndc.z < -1) return null;
+    const width = this.container.clientWidth;
+    const height = this.container.clientHeight;
+    return { x: (ndc.x * 0.5 + 0.5) * width, y: (-ndc.y * 0.5 + 0.5) * height };
+  }
+
+  public getSocketInfos(): SocketMarkerInfo[] {
+    const interfering = this.interferingSocketIds();
+    const infos: SocketMarkerInfo[] = [];
+    for (const { id, sock, category } of this.pinnableSockets()) {
+      const meta = this.mountMeta.get(id);
+      infos.push({
+        socketId: id,
+        category,
+        label: formatSocketLabel(id, this.caseDef.id),
+        mountInterface: sock.frame.mountInterface,
+        compatibleInterfaces: sock.frame.compatibleInterfaces,
+        occupied: this.mountedHardware.has(id),
+        mountedPartId: meta?.partId ?? null,
+        mountedPartName: meta?.partName ?? null,
+        isRadiatorSocket: id.startsWith(RAD_SOCKET_PREFIX),
+        hasRail: Boolean(sock.frame.rail),
+        hasInterference: interfering.has(id),
+        screenPos: this.projectSocketToScreen(id) ?? { x: 0, y: 0 },
+      });
+    }
+    return infos;
+  }
+
+  private getSocketInfo(socketId: SocketId): SocketMarkerInfo | null {
+    return this.getSocketInfos().find((info) => info.socketId === socketId) ?? null;
+  }
+
+  private clearHoveredSocket(): void {
+    if (!this.hoveredSocketId) return;
+    this.hoveredSocketId = null;
+    if (this.renderer) this.renderer.domElement.style.cursor = '';
+    this.refreshSocketOverlay();
+    this.callbacks?.onSocketHover?.(null);
+    this.invalidate();
+  }
+
+  private pickSocket(event: PointerEvent): SocketId | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    this.raycaster.setFromCamera(
+      new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1,
+      ),
+      this.camera,
+    );
+    return this.socketOverlay.pick(this.raycaster);
   }
 
   public getCaseParts(): CasePartInfo[] {
@@ -2234,7 +2395,9 @@ export class StudioEngine {
       return null;
     }
     const overlayWasVisible = this.interferenceRoot.visible;
+    const pinsWereVisible = this.socketOverlay?.root.visible ?? false;
     this.interferenceRoot.visible = false;
+    if (this.socketOverlay) this.socketOverlay.root.visible = false;
     try {
       this.activeRoom?.updateForCamera(this.camera.position);
       this.controls.update();
@@ -2289,6 +2452,7 @@ export class StudioEngine {
       return null;
     } finally {
       this.interferenceRoot.visible = overlayWasVisible;
+      if (this.socketOverlay) this.socketOverlay.root.visible = pinsWereVisible;
     }
   }
 
@@ -2325,6 +2489,7 @@ export class StudioEngine {
       // Cancel any interactive loop & freeze viewpoint immediately
       this.isCapturing = true;
       this.interferenceRoot.visible = false;
+      this.refreshSocketOverlay();
       this.releaseAirflowCache();
       this.activeCameraLerp = null;
       this.controls.enabled = false;
@@ -2395,6 +2560,7 @@ export class StudioEngine {
     } finally {
       this.isCapturing = false;
       if (!this.disposed) {
+        this.refreshSocketOverlay();
         this.interferenceRoot.visible = this.showInterferenceOverlay && this.volumetricInterferences.length > 0 && this.canAnalyzeInterference();
         this.controls.enabled = previousControlsEnabled;
         if (previousLerp && !this.activeCameraLerp) {
@@ -3040,12 +3206,31 @@ export class StudioEngine {
       this.powerClick?.cancel();
       return;
     }
+    this.pointerDownPos = new THREE.Vector2(event.clientX, event.clientY);
     if (this.peers.length) this.press = new THREE.Vector2(event.clientX, event.clientY);
     this.powerClick?.pointerDown(event.clientX, event.clientY);
   };
 
   private onPointerMove = (event: PointerEvent): void => {
     if (event.pointerType === 'touch' || this.isCapturing || !this.powerClick) return;
+    if (this.socketsInteractive()) {
+      const socketHit = this.pickSocket(event);
+      if (socketHit) {
+        if (this.powerHover) {
+          this.powerHover = false;
+          this.paintPowerLed();
+        }
+        this.renderer.domElement.style.cursor = 'pointer';
+        if (socketHit !== this.hoveredSocketId) {
+          this.hoveredSocketId = socketHit;
+          this.refreshSocketOverlay();
+          this.callbacks.onSocketHover?.(this.getSocketInfo(socketHit));
+          this.invalidate();
+        }
+        return;
+      }
+      this.clearHoveredSocket();
+    }
     const hit = this.pointerHitsPower(event);
     if (hit === this.powerHover) return;
     this.powerHover = hit;
@@ -3067,12 +3252,30 @@ export class StudioEngine {
       while (obj && obj.parent !== this.scene) obj = obj.parent;
       if (obj?.visible) this.compareFocus?.(roots.indexOf(obj as THREE.Group));
     }
+    const down = this.pointerDownPos;
+    this.pointerDownPos = null;
+    const clicked = Boolean(down && down.distanceTo(new THREE.Vector2(event.clientX, event.clientY)) < 5);
+    if (clicked && this.socketsInteractive()) {
+      const socketHit = this.pickSocket(event);
+      if (socketHit) {
+        this.powerClick.cancel();
+        this.setSelectedSocket(socketHit);
+        this.callbacks.onSocketSelect?.(this.getSocketInfo(socketHit));
+        return;
+      }
+    }
     const toggled = this.powerClick.pointerUp(event.clientX, event.clientY, this.pointerHitsPower(event));
     if (toggled) this.paintPowerLed();
+    else if (clicked && this.socketsInteractive() && this.selectedSocketId) {
+      this.setSelectedSocket(null);
+      this.callbacks.onSocketSelect?.(null);
+    }
   };
 
   private onPointerLeave = (): void => {
     this.powerClick?.cancel();
+    this.pointerDownPos = null;
+    this.clearHoveredSocket();
     if (!this.powerHover) return;
     this.powerHover = false;
     this.renderer.domElement.style.cursor = '';
@@ -3331,6 +3534,7 @@ export class StudioEngine {
         this.airflowCache?.invalidate();
       }
       if (this.renderer.shadowMap.needsUpdate) this.fitShadowCamera();
+      if (this.socketOverlay?.root.visible) this.socketOverlay.updateBillboards(this.camera.quaternion);
       // Substitute only during rasterization. Picking, snapshots and layout see authored nodes.
       const active = [];
       for (const unit of [this, ...this.peers]) {
@@ -3443,6 +3647,7 @@ export class StudioEngine {
     for (const peer of this.peers.splice(0)) peer.dispose();
     this.clearInterferenceOverlay();
     this.interferenceRoot.removeFromParent();
+    this.socketOverlay?.dispose();
     if (this.owner) {
       this.caseRoot.removeFromParent();
       this.contactShadowMesh.removeFromParent();

@@ -477,3 +477,91 @@
   padding-top: 16px;
 }
 
+
+/* ---------- Legal notice (비공식 참고 모델 · 법적 고지) ---------- */
+.legal-modal {
+  width: min(480px, 100%);
+}
+
+.legal-body {
+  padding: 14px 16px 16px;
+  overflow-y: auto;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.legal-body section + section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.legal-body h3 {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.legal-body ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.legal-body p {
+  margin: 0;
+}
+
+.legal-body strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.legal-contact {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 10px 0 0;
+}
+
+.legal-contact dt {
+  color: var(--muted);
+}
+
+.legal-contact dd {
+  margin: 0;
+}
+
+.legal-contact a {
+  color: var(--sff-link);
+}
+
+.legal-notice-trigger {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 5;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  opacity: 0.6;
+  font-size: 10.5px;
+  cursor: pointer;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+
+.legal-notice-trigger:hover,
+.legal-notice-trigger:focus-visible {
+  opacity: 1;
+  background: rgba(16, 20, 24, 0.7);
+}
+
+@media (max-width: 900px) {
+  .legal-notice-trigger {
+    bottom: calc(118px + env(safe-area-inset-bottom, 0px));
+    right: 8px;
+  }
+}

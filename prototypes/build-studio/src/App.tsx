@@ -2,7 +2,7 @@ import { CaseCompareBar } from './components/CaseCompareBar';
 import { addSlot, parseCompare, removeSlot, replaceSlotCase } from './engine/domain/multiCaseCompare';
 import { SocketPopover } from './components/SocketPopover';
 import { cases as seedCases } from '../backend/data/sffwiki_seed.json';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import {
   CASE_REGISTRY,
@@ -32,6 +32,7 @@ import { CameraBar } from './components/studio/CameraBar';
 import { SocketTooltip } from './components/studio/SocketTooltip';
 import { MobileDrawerBar, type MobileDrawer } from './components/studio/MobileDrawerBar';
 import { SidebarEdgeToggles } from './components/studio/SidebarEdgeToggles';
+import { LegalNoticeModal } from './components/studio/LegalNoticeModal';
 import { StudioProvider, createStudioState, useStudioActions, useStudioState } from './state/studioStore';
 import type {
   BuildSelection,
@@ -71,6 +72,8 @@ export default function App() {
 
 function StudioShell({ boot }: { boot: StudioBoot }) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const [legalOpen, setLegalOpen] = useState(false);
+  const closeLegal = useCallback(() => setLegalOpen(false), []);
   const engineRef = useRef<StudioEngine | null>(null);
   const { initialIds } = boot;
   const initialSearch = useRef(boot.initialSearch);
@@ -327,6 +330,9 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
             galleryDisabled={!apiConnected || comparing} onToggle={toggleMobileDrawer}
           />
           <SidebarEdgeToggles />
+          <button type="button" className="legal-notice-trigger" onClick={() => setLegalOpen(true)}>
+            비공식 참고 모델 · 법적 고지
+          </button>
         </section>
 
         {/* RIGHT PANEL: Studio Lighting, Camera and Case Controls */}
@@ -334,6 +340,8 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
           activeCaseDef={activeCaseDef} patchConfig={patchConfig} onChooseTier={chooseTier}
         />
       </main>
+
+      <LegalNoticeModal open={legalOpen} onClose={closeLegal} />
 
       <SaveBuildModal
         open={persistence.saveModalOpen}

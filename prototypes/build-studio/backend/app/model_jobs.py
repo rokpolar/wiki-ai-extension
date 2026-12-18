@@ -7,4 +7,9 @@ import sys
 
 from .adapters import model_jobs as _impl
 
-sys.modules[__name__] = _impl
+if __name__ == "__main__":
+    from .config import get_settings
+
+    _impl.run_worker(get_settings().STUDIO_JOBS_DIR)
+else:
+    sys.modules[__name__] = _impl

@@ -142,7 +142,7 @@ it.each(['lp-p8', 'ncase-m2-round', 'formd-t1', 'dan-a4-h2o'] as const)('checks 
 });
 
 it('remounts cached hardware, detaches plates and invalidates cable routes on option changes', async () => {
-  const { StudioEngine } = await import('../../src/engine/StudioEngine');
+  const { createHeadlessStudioEngine } = await import('./studioEngineFixture');
   const pool = new Map<string, THREE.Group>();
   const psu = getCatalogItem('sf1000')!.glbUrl!;
   const gpu = getCatalogItem('rtx-5090-fe')!.glbUrl!;
@@ -152,11 +152,9 @@ it('remounts cached hardware, detaches plates and invalidates cable routes on op
   const rebuildPowerCables = vi.fn();
   const socketRoot = new THREE.Group();
   // Exercise the actual selection lifecycle without constructing a WebGL renderer.
-  const engine: StudioEngine = Object.assign(Object.create(StudioEngine.prototype), {
-    caseDef: m2, caseSocketFrames: await loadFrames(), caseNodes: [], socketRoot,
-    sockets: new Map(), mountedHardware: new Map(), mountMeta: new Map(),
-    peers: [], currentExplode: 0, glbHardwarePool: pool, glbFailedIds: new Set(),
-    mountWarnings: [], callbacks: {}, airflow: {}, selectionVersion: 0, currentSpineDeltaX: 0,
+  const { engine } = createHeadlessStudioEngine({
+    caseDef: m2, caseSocketFrames: await loadFrames(), socketRoot,
+    currentExplode: 0, glbHardwarePool: pool, glbFailedIds: new Set(),
     config: { ...DEFAULT_STUDIO_CONFIG, caseId: m2.id },
     invalidate: vi.fn(), applyRgbToggle: vi.fn(), recomputeHardwareMetrics: vi.fn(),
     rebuildPowerCables, rebuildAirflow: vi.fn(),

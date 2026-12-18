@@ -1,0 +1,304 @@
+import * as THREE from 'three';
+import type { Disposable } from '../core/pointerController';
+import { disposeObject3D } from '../core/disposeThree';
+import type { GpuOsProfile } from '../core/gpuProfile';
+import type { MountedHardwareEntry, SocketAnchor } from '../core/engineInternals';
+import type { CaseDefinition } from '../domain/caseRegistry';
+import type { AirflowConfig, BuildSelection, CaseId, RgbZoneId, SocketId, StudioConfig } from '../domain/types';
+import { buildAirflowArrows } from '../assembly/proceduralHardware';
+import { disposeChildren } from '../assembly/cableAssembly';
+import type { CaseMaterials } from '../rendering/caseMaterials';
+import { InteriorRgbLighting } from '../rendering/interiorLighting';
+import { analyzeAirflow, type AirflowAnalysis } from './airflowAnalyzer';
+import { AirflowParticleSystem } from './airflowParticles';
+import { FanAnimator, fanHostKindFromSocket, type FanScanHost } from './fanAnimator';
+import { RgbController, type RgbDriveState, type RgbHost } from './rgbController';
+import {
+  PowerButtonController,
+  applyPowerLedMaterials,
+  collectPowerLedMaterials,
+  discoverOrAttachPowerButton,
+} from './systemPowerAndRgb';
+
+/** Engine-side surface the controller reads from / notifies. Implemented by StudioEngine (wired in Unit B4). */
+export interface MotionSystemHost {
+  readonly caseRoot: THREE.Group;
+  readonly hardwareRoot: THREE.Group;
+  readonly sockets: ReadonlyMap<SocketId, SocketAnchor>;
+  readonly mountedHardware: ReadonlyMap<SocketId, MountedHardwareEntry>;
+  readonly sharedEngineTextures: ReadonlySet<THREE.Texture>;
+  getCaseId(): CaseId;
+  getCaseDef(): CaseDefinition;
+  getCaseMaterials(): CaseMaterials | null;
+  getShellBounds(): THREE.Box3;
+  getConfig(): StudioConfig;
+  getSelection(): BuildSelection;
+  getGpuProfile(): GpuOsProfile;
+  isPowerHovered(): boolean;
+  onPowerToggle(nextPowerOn: boolean): void;
+  onAirflowAnalysis(analysis: AirflowAnalysis): void;
+  releaseAirflowCache(): void;
+  invalidate(): void;
+  /** Optional: current animated spine offset (particles bend around the spine). Defaults to 0. */
+  getSpineDeltaX?(): number;
+  /** Optional: airflow visibility changed (camera layer 1 toggle / pixel-ratio resync). */
+  onAirflowVisibilityChange?(showAny: boolean, particlesToggled: boolean): void;
+  /** Optional: toggle studio-room accent lights when RGB toggles. */
+  setRoomAccentLightsEnabled?(enabled: boolean): void;
+}
+
+const DEFAULT_AIRFLOW: AirflowConfig = {
+  top: 'exhaust',
+  rear: 'exhaust',
+  showArrows: false,
+  showParticles: false,
+  fanRpm: 1200,
+};
+
+export function rgbZoneForSocket(socketId: string): RgbZoneId | null {
+  if (socketId.includes('fan_')) return 'fans';
+  if (socketId.includes('rad') || socketId.includes('cooler')) return 'cooler';
+  if (socketId.includes('gpu')) return 'gpu';
+  if (socketId.includes('dimm') || socketId.includes('ram')) return 'ram';
+  if (socketId.includes('mobo')) return 'case_interior';
+  return null;
+}
+
+export class AirflowAndMotionController implements Disposable {
+  private airflow: AirflowConfig = { ...DEFAULT_AIRFLOW };
+  private readonly airflowRoot: THREE.Group;
+  private airflowArrowsGroup: THREE.Group | null = null;
+  private airflowParticleSystem: AirflowParticleSystem | null = null;
+  private airflowElapsedSec = 0;
+  private readonly fanAnimator: FanAnimator;
+  private readonly rgbController: RgbController;
+  private readonly interiorLighting: InteriorRgbLighting;
+  private powerClick: PowerButtonController | null;
+  private powerLedMaterials: THREE.MeshStandardMaterial[] = [];
+  private powerLedFactor: number;
+  private fallbackPowerButton: THREE.Object3D | null = null;
+  private caseAccentLight: THREE.Object3D | null = null;
+  private disposed = false;
+
+  constructor(
+    private readonly host: MotionSystemHost,
+    /** Optional DI seam (tests inject animators to inspect their handles). */
+    deps: { fanAnimator?: FanAnimator; rgbController?: RgbController } = {},
+  ) {
+    const powerOn = host.getConfig().systemPowerOn;
+    this.fanAnimator = deps.fanAnimator ?? new FanAnimator();
+    this.rgbController = deps.rgbController ?? new RgbController(powerOn ? 1 : 0);
+    this.powerLedFactor = powerOn ? 1 : 0;
+    this.interiorLighting = new InteriorRgbLighting(host.caseRoot);
+    this.airflowRoot = new THREE.Group();
+    this.airflowRoot.name = 'airflow_root';
+    this.airflowRoot.layers.set(1);
+    host.caseRoot.add(this.airflowRoot);
+    this.powerClick = new PowerButtonController(powerOn, (next) => {
+      this.host.onPowerToggle(next);
+      this.paintPowerLed();
+      this.host.invalidate();
+    });
+  }
+
+  private get textures(): Set<THREE.Texture> {
+    // disposal helpers take a mutable Set but only read membership
+    return this.host.sharedEngineTextures as Set<THREE.Texture>;
+  }
+
+  getAirflowConfig(): AirflowConfig {
+    return this.airflow;
+  }
+
+  getAirflowRoot(): THREE.Group {
+    return this.airflowRoot;
+  }
+
+  getAirflowArrows(): THREE.Group | null {
+    return this.airflowArrowsGroup;
+  }
+
+  getAirflowParticleSystem(): AirflowParticleSystem | null {
+    return this.airflowParticleSystem;
+  }
+
+  getPowerClick(): PowerButtonController | null {
+    return this.powerClick;
+  }
+
+  /** Update top/rear fan directions only (from mount options), without visibility side-effects. */
+  setFanDirections(top: AirflowConfig['top'], rear: AirflowConfig['rear']): void {
+    this.airflow.top = top;
+    this.airflow.rear = rear;
+  }
+
+  setAirflowConfig(airflow: AirflowConfig): void {
+    const prev = this.airflow;
+    const clampedRpm = Math.max(600, Math.min(2400, Math.round(airflow.fanRpm || 1200)));
+    this.airflow = { ...airflow, fanRpm: clampedRpm };
+
+    const showAny = this.airflow.showArrows || this.airflow.showParticles;
+    const particlesToggled = prev.showParticles !== this.airflow.showParticles;
+    const topologyChanged =
+      prev.top !== this.airflow.top ||
+      prev.rear !== this.airflow.rear ||
+      prev.showArrows !== this.airflow.showArrows ||
+      particlesToggled;
+
+    this.host.onAirflowVisibilityChange?.(showAny, topologyChanged && particlesToggled);
+
+    if (topologyChanged) {
+      this.rebuildAirflow();
+      if (particlesToggled) this.host.releaseAirflowCache();
+    } else if (this.airflow.showParticles && this.airflowParticleSystem) {
+      // RPM-only update: keep existing geometry & phase, just adjust speed smoothly
+      this.airflowParticleSystem.update(0, this.airflow.fanRpm);
+      return;
+    }
+    this.host.invalidate();
+  }
+
+  rebuildAirflow(): void {
+    if (this.airflowParticleSystem) {
+      this.airflowElapsedSec = this.airflowParticleSystem.getElapsedSec();
+      this.airflowParticleSystem = null;
+    }
+    this.airflowArrowsGroup = null;
+    disposeChildren(this.airflowRoot, this.textures);
+    const selection = this.host.getSelection();
+    const caseId = this.host.getCaseDef().id;
+    this.host.onAirflowAnalysis(analyzeAirflow(selection, this.airflow, caseId));
+    if (!this.airflow.showArrows && !this.airflow.showParticles) return;
+
+    const posMap = new Map<SocketId, THREE.Vector3>();
+    for (const [id, sock] of this.host.sockets.entries()) {
+      posMap.set(id, sock.anchor.position.clone());
+    }
+
+    if (this.airflow.showArrows) {
+      const arrows = buildAirflowArrows(this.airflow, selection, posMap, caseId);
+      this.airflowArrowsGroup = arrows;
+      this.airflowRoot.add(arrows);
+    }
+
+    if (this.airflow.showParticles) {
+      const particleSys = new AirflowParticleSystem(this.airflow, selection, posMap, caseId, {
+        spineDeltaX: this.host.getSpineDeltaX?.() ?? 0,
+        qualityTier: this.host.getConfig().qualityTier,
+        initialElapsedSec: this.airflowElapsedSec,
+      });
+      this.airflowParticleSystem = particleSys;
+      this.airflowRoot.add(particleSys.group);
+    }
+  }
+
+  applyRgbToggle(enabled: boolean): void {
+    this.host.setRoomAccentLightsEnabled?.(enabled);
+    this.rgbController.update(0, this.rgbDriveState());
+  }
+
+  /** Re-evaluate RGB targets immediately (e.g. after a config patch). */
+  syncRgbNow(): void {
+    this.rgbController.update(0, this.rgbDriveState());
+  }
+
+  setPower(powerOn: boolean): void {
+    this.powerClick?.setPower(powerOn);
+  }
+
+  rgbDriveState(): RgbDriveState {
+    const config = this.host.getConfig();
+    return {
+      powerOn: config.systemPowerOn,
+      rgbEnabled: config.rgbEnabled,
+      rgb: config.rgbConfig,
+    };
+  }
+
+  refreshMotionAndLights(): void {
+    const fanHosts: FanScanHost[] = [];
+    const rgbHosts: RgbHost[] = [];
+    for (const [socketId, entry] of this.host.mountedHardware) {
+      const kind = fanHostKindFromSocket(socketId);
+      if (kind) fanHosts.push({ object: entry.group, kind, socketId });
+      rgbHosts.push({ object: entry.group, zone: rgbZoneForSocket(socketId) });
+    }
+    this.fanAnimator.rescan(fanHosts);
+    this.rgbController.sync(rgbHosts);
+    this.rgbController.update(0, this.rgbDriveState());
+  }
+
+  installCasePowerAndAccents(caseBox: THREE.Box3): void {
+    const caseRoot = this.host.caseRoot;
+    this.disposeFallbackPowerButton();
+    this.fallbackPowerButton = discoverOrAttachPowerButton(caseRoot, caseBox);
+    this.powerLedMaterials = collectPowerLedMaterials(caseRoot);
+    this.rgbController.attachCaseAccents(caseRoot, caseBox);
+    this.refreshMotionAndLights();
+    this.paintPowerLed();
+  }
+
+  paintPowerLed(): void {
+    this.applyPowerLed(this.host.isPowerHovered());
+  }
+
+  applyPowerLed(hover: boolean): void {
+    applyPowerLedMaterials(this.powerLedMaterials, this.powerLedFactor, hover);
+  }
+
+  clearCasePowerAndAccents(): void {
+    this.disposeFallbackPowerButton();
+    this.powerLedMaterials = [];
+    this.caseAccentLight?.removeFromParent();
+    this.caseAccentLight = null;
+    this.rgbController.detachAccents();
+  }
+
+  /** Per-frame motion step. Returns true while anything is still animating. */
+  animate(dtSec: number): boolean {
+    let animating = false;
+    const config = this.host.getConfig();
+
+    if (this.fanAnimator.update(dtSec, config.systemPowerOn, config.mountOptions)) animating = true;
+
+    const lightsLive = this.rgbController.update(dtSec, this.rgbDriveState());
+    const { systemPowerOn: powerOn, rgbEnabled, rtLightingEnabled, qualityTier } = config;
+    const samples = powerOn && rgbEnabled && rtLightingEnabled
+      ? this.rgbController.getActiveInteriorRgbColors() : [];
+    const fading = this.interiorLighting.sync(samples, { powerOn, rgbEnabled, rtLightingEnabled, qualityTier }, dtSec);
+    if (lightsLive || fading) animating = true;
+
+    if (this.powerClick) {
+      const target = powerOn ? 1 : 0;
+      const duration = target > this.powerLedFactor ? 0.55 : 0.8;
+      const step = dtSec / Math.max(0.05, duration);
+      if (this.powerLedFactor < target) this.powerLedFactor = Math.min(target, this.powerLedFactor + step);
+      else if (this.powerLedFactor > target) this.powerLedFactor = Math.max(target, this.powerLedFactor - step);
+      this.paintPowerLed();
+      if (Math.abs(this.powerLedFactor - target) > 0.001) animating = true;
+    }
+
+    return animating;
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.airflowParticleSystem = null;
+    this.airflowArrowsGroup = null;
+    this.airflowRoot.removeFromParent();
+    disposeObject3D(this.airflowRoot, this.textures);
+    // InteriorRgbLighting has no dispose(); an instant "off" sync releases its lights.
+    const { qualityTier } = this.host.getConfig();
+    this.interiorLighting.sync([], { powerOn: false, rgbEnabled: false, rtLightingEnabled: false, qualityTier });
+    this.clearCasePowerAndAccents();
+    this.powerClick = null;
+  }
+
+  private disposeFallbackPowerButton(): void {
+    if (!this.fallbackPowerButton) return;
+    this.fallbackPowerButton.removeFromParent();
+    disposeObject3D(this.fallbackPowerButton, this.textures);
+    this.fallbackPowerButton = null;
+  }
+}

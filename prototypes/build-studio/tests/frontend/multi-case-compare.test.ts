@@ -2,9 +2,9 @@
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
-import { Box3, Group, Vector3 } from 'three';
+import { Box3, Group, Vector3, type Mesh } from 'three';
 import { CaseCompareBar } from '../../src/components/CaseCompareBar';
-import { StudioEngine } from '../../src/engine/StudioEngine';
+import { createHeadlessStudioEngine } from './studioEngineFixture';
 import { evaluateCompatibility } from '../../src/engine/domain/hardwareCatalog';
 import { getCaseDefinition, getCaseDefaultSpineMode } from '../../src/engine/domain/caseRegistry';
 import {
@@ -122,17 +122,21 @@ describe('case comparison', () => {
 
   it('positions actual Three groups, remounts only edited hardware and disposes peers on exit', () => {
     const slots = compareIds.slice(0,2).map(makeSlot);
-    const units = slots.map(slot => Object.assign(Object.create(StudioEngine.prototype), {
+    const unitState = (slot: typeof slots[number]) => ({
       config: {...slot, explodeAmount: 0}, requestedCaseId: slot.caseId,
-      mountedHardware: new Map(), mountMeta: new Map(), callbacks: {},
-      caseRoot: new Group(), contactShadowMesh: new Group(), roomRoot: new Group(),
+      caseRoot: new Group(), contactShadowMesh: new Group() as unknown as Mesh,
       shellBounds: new Box3(new Vector3(-.08,-.006,-.16), new Vector3(.08,.26,.17)),
-      selection: {...slot.selection}, setBuildSelection: vi.fn(), updateConfig: vi.fn(),
-      invalidate: vi.fn(), dispose: vi.fn(), markShadowDirty: vi.fn(), frameComparison: vi.fn(),
-      updateOrbitDistanceLimits: vi.fn(), setCameraAngle: vi.fn(), feetBottomY: -.006,
-    }));
-    const [host, peer] = units;
-    host.peers = [peer];
+      selection: {...slot.selection}, setBuildSelection: vi.fn(), updateConfig: vi.fn(), dispose: vi.fn(),
+    });
+    const hostState = { ...unitState(slots[0]), roomRoot: new Group(), feetBottomY: -.006,
+      invalidate: vi.fn(), markShadowDirty: vi.fn(), updateOrbitDistanceLimits: vi.fn(), setCameraAngle: vi.fn() };
+    const { engine, comparison } = createHeadlessStudioEngine(hostState);
+    const peerState = unitState(slots[1]);
+    const peer = { ...peerState, getMountWarnings: () => [], loadCaseById: vi.fn(async () => {}),
+      animateBuild: () => false };
+    comparison.setPeersForTest([peer]);
+    const frameComparison = vi.spyOn(comparison, 'frameComparison').mockImplementation(() => {});
+    const host = { ...hostState, syncComparison: engine.syncComparison.bind(engine), frameComparison };
     expect(Object.hasOwn(slots[1], 'customFinish')).toBe(true);
     expect(slots[1].customFinish).toBeUndefined();
     slots[1].selection.gpu = null;

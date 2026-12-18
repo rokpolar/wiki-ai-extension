@@ -1,5 +1,8 @@
-import { layoutCases, type CompareSlot } from './domain/multiCaseCompare';
-import { InteriorRgbLighting } from './rendering/interiorLighting';
+import type { CompareSlot } from './domain/multiCaseCompare';
+import { ComparisonCoordinator, type ComparePeerUnit, type ComparisonHost } from './core/comparisonCoordinator';
+import { EnvironmentController } from './rendering/environmentController';
+import { AirflowAndMotionController } from './simulation/airflowAndMotionController';
+import type { AirflowAnalysis } from './simulation/airflowAnalyzer';
 import { PointerInteractionController, type Disposable } from './core/pointerController';
 import { RenderLoopController } from './core/renderLoopController';
 import { disposeObject3D } from './core/disposeThree';
@@ -23,25 +26,8 @@ import {
   STUDIO_PRESETS,
   focalLengthToVerticalFovDeg,
 } from './domain/presets';
-import {
-  createFloorSurfaceTextures,
-  type AluminumGrainSet,
-  type PerforatedMeshTextureSet,
-  type PerforatedVariant,
-  type FloorMaterialStyle,
-  type SurfaceTextureSet,
-} from './rendering/pbrTextures';
-import {
-  applyColorTemperature,
-  applyPresetLights,
-  fitShadowCamera,
-  createPresetBackdropTexture,
-  getOrBuildEnvMap,
-  type StudioLightRig,
-} from './rendering/studioLighting';
-import { buildStudioRoom, type StudioRoomHandle } from './rendering/studioRooms';
-import { buildAirflowArrows } from './assembly/proceduralHardware';
-import { AirflowParticleSystem } from './simulation/airflowParticles';
+import type { AluminumGrainSet, PerforatedMeshTextureSet, PerforatedVariant } from './rendering/pbrTextures';
+import { fitShadowCamera } from './rendering/studioLighting';
 import type { PowerCableSceneContext } from './assembly/powerCables';
 import {
   buildAioTubeGroup,
@@ -52,15 +38,7 @@ import {
   disposeChildren,
 } from './assembly/cableAssembly';
 import { addGroup, createContactShadow, createRoomRoot, createStudioScene } from './core/sceneSetup';
-import { FanAnimator, fanHostKindFromSocket, type FanScanHost } from './simulation/fanAnimator';
-import { RgbController, type RgbDriveState, type RgbHost } from './simulation/rgbController';
-import {
-  PowerButtonController,
-  applyPowerLedMaterials,
-  collectPowerLedMaterials,
-  discoverOrAttachPowerButton,
-  objectIsPowerButton,
-} from './simulation/systemPowerAndRgb';
+import { objectIsPowerButton } from './simulation/systemPowerAndRgb';
 import {
   createEpdmSleeveTexture,
   isAioCooler,
@@ -140,7 +118,6 @@ import type {
   QualityTier,
   SceneMetrics,
   SnapshotOptions,
-  RgbZoneId,
   SnapshotProgress,
   SocketId,
   SocketMarkerInfo,
@@ -166,6 +143,8 @@ export interface StudioEngineCallbacks {
   onSocketSelect?: (info: SocketMarkerInfo | null) => void;
   /** Pointer entered / left a 3D socket pin. */
   onSocketHover?: (info: SocketMarkerInfo | null) => void;
+  /** Airflow analysis recomputed (fan topology / selection changed). */
+  onAirflowAnalysis?: (analysis: AirflowAnalysis) => void;
   /** Screen-space anchor update for the active / hovered socket pin during camera orbit or layout shifts. */
   onSocketAnchorMove?: (positions: {
     selected?: { x: number; y: number } | null;
@@ -175,6 +154,9 @@ export interface StudioEngineCallbacks {
 
 export { boardLocalExplodeDelta } from './assembly/socketManager';
 export { contactShadowScales } from './assembly/caseLoader';
+
+/** Maps comparison units back to the engine that owns them (peers & primary). */
+const engineOfUnit = new WeakMap<ComparePeerUnit, StudioEngine>();
 
 export class StudioEngine {
   /** Kick off high-priority case GLB fetch before WebGL/PMREM init so network overlaps GPU setup. */
@@ -186,15 +168,6 @@ export class StudioEngine {
   private callbacks: StudioEngineCallbacks;
   private config: StudioConfig;
   private selection: BuildSelection = { ...DEFAULT_BUILD_SELECTION };
-  private airflow: AirflowConfig = {
-    top: 'exhaust',
-    rear: 'exhaust',
-    showArrows: false,
-    showParticles: false,
-    fanRpm: 1200,
-  };
-  private airflowParticleSystem: AirflowParticleSystem | null = null;
-  private airflowElapsedSec = 0;
   private pathtracerModule: typeof import('./rendering/pathtracerSnapshot') | null = null;
   private gpuProfile: GpuOsProfile;
 
@@ -206,23 +179,17 @@ export class StudioEngine {
   private gltfLoader: GLTFLoader;
   private ktx2Loader: KTX2Loader;
   private pmremGenerator: THREE.PMREMGenerator;
-  private envCache = new Map<string, THREE.WebGLRenderTarget>();
-  private envRebuildTimer: number | null = null;
-
-  private floorSurfaceCache = new Map<FloorMaterialStyle, SurfaceTextureSet>();
   private aluGrain: AluminumGrainSet;
   private sharedEngineTextures: Set<THREE.Texture>;
 
   private backdropDome: THREE.Mesh;
   private backdropMat: THREE.MeshBasicMaterial;
-  private backdropTex: THREE.CanvasTexture | null = null;
 
   private contactCore: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private caseBatches: CaseBatch[] = [];
   private contactTex: THREE.CanvasTexture;
 
   private roomRoot: THREE.Group;
-  private activeRoom: StudioRoomHandle | null = null;
   private contactShadowMesh: THREE.Mesh;
   private feetBottomY = -0.006;
 
@@ -238,7 +205,6 @@ export class StudioEngine {
   private aioTubesDirty = false;
   private epdmSleeveTex: THREE.CanvasTexture | null = null;
   private sandboxPreview: SandboxPreview | null = null;
-  private airflowRoot: THREE.Group;
 
   private caseNodes: TrackedNode[] = [];
   private caseDef: CaseDefinition = getCaseDefinition(DEFAULT_STUDIO_CONFIG.caseId);
@@ -261,13 +227,6 @@ export class StudioEngine {
   private hoveredSocketId: SocketId | null = null;
   private selectedSocketId: SocketId | null = null;
   private mountedHardware = new Map<SocketId, MountedHardwareEntry>();
-  private fanAnimator!: FanAnimator;
-  private interiorLighting: InteriorRgbLighting;
-  private rgbController!: RgbController;
-  private powerClick!: PowerButtonController;
-  private powerLedFactor = 1;
-  private powerLedMaterials: THREE.MeshStandardMaterial[] = [];
-  private fallbackPowerButton: THREE.Group | null = null;
   private readonly dimmContacts: THREE.Object3D[] = [];
   private glbHardwarePool = new Map<string, THREE.Group>();
   private glbLoadingPromises = new Map<string, Promise<THREE.Group>>();
@@ -299,6 +258,10 @@ export class StudioEngine {
   private readonly disposables: Disposable[] = [];
   private pointerController?: PointerInteractionController;
   private renderLoop?: RenderLoopController;
+  private comparison?: ComparisonCoordinator;
+  private envController?: EnvironmentController;
+  private motionController?: AirflowAndMotionController;
+  private compareUnit?: ComparePeerUnit;
 
   constructor(
     container: HTMLElement,
@@ -309,15 +272,6 @@ export class StudioEngine {
     this.container = container;
     this.callbacks = callbacks;
     this.config = { ...DEFAULT_STUDIO_CONFIG, ...initialConfig };
-    this.fanAnimator = new FanAnimator();
-    this.rgbController = new RgbController(this.config.systemPowerOn ? 1 : 0);
-    this.powerLedFactor = this.config.systemPowerOn ? 1 : 0;
-    this.powerClick = new PowerButtonController(this.config.systemPowerOn, (powerOn) => {
-      this.config = { ...this.config, systemPowerOn: powerOn };
-      this.paintPowerLed();
-      this.callbacks.onPowerToggle?.(powerOn);
-      this.invalidate();
-    });
     this.caseDef = getCaseDefinition(this.config.caseId);
     this.targetSpineDeltaX = getSpineDeltaX(this.config.caseId, this.config.spineSlotMode);
     this.currentSpineDeltaX = this.targetSpineDeltaX;
@@ -396,12 +350,10 @@ export class StudioEngine {
       this.socketOverlay.root.visible = false;
       this.scene.add(this.socketOverlay.root);
     }
-    this.interiorLighting = new InteriorRgbLighting(this.caseRoot);
     this.socketRoot = addGroup(this.caseRoot, 'socket_root');
     this.cableRoot = addGroup(this.caseRoot, 'cable_root');
     this.aioTubeRoot = addGroup(this.caseRoot, 'aio_tube_root');
-    this.airflowRoot = addGroup(this.caseRoot, 'airflow_root');
-    this.airflowRoot.layers.set(1);
+    this.initSubsystems();
 
     if (this.owner) {
       this.resizeObserver = this.owner.resizeObserver;
@@ -430,10 +382,139 @@ export class StudioEngine {
     this.intersectionObserver.observe(this.container);
 
     // Apply initial preset + camera + default fallback sockets
-    this.applyPreset(this.config.preset);
+    this.envController?.applyPreset(this.config.preset);
     this.setCameraAngle('hero', false);
     this.initSockets(new Map());
     this.setBuildSelection(this.selection);
+  }
+
+  /**
+   * Creates the subsystem controllers. Peers get only motion/airflow; the owning engine also
+   * coordinates comparisons and the studio environment. Requires caseRoot (and for owners the
+   * scene/lights/roomRoot) to exist.
+   */
+  private initSubsystems(motionDeps?: ConstructorParameters<typeof AirflowAndMotionController>[1]): void {
+    this.motionController = new AirflowAndMotionController(this.createMotionHost(), motionDeps);
+    this.disposables.push(this.motionController);
+    if (this.owner) return;
+    this.comparison = new ComparisonCoordinator(this.createComparisonHost());
+    this.disposables.push(this.comparison);
+    this.envController = new EnvironmentController(this.createEnvironmentHost());
+    this.disposables.push(this.envController);
+  }
+
+  private createMotionHost(): ConstructorParameters<typeof AirflowAndMotionController>[0] {
+    const e = this;
+    return {
+      get caseRoot() { return e.caseRoot; },
+      get hardwareRoot() { return e.socketRoot; },
+      get sockets() { return e.sockets; },
+      get mountedHardware() { return e.mountedHardware; },
+      get sharedEngineTextures() { return e.sharedEngineTextures; },
+      getCaseId: () => e.caseDef.id,
+      getCaseDef: () => e.caseDef,
+      getCaseMaterials: () => e.caseMaterials,
+      getShellBounds: () => e.shellBounds,
+      getConfig: () => e.config,
+      getSelection: () => e.selection,
+      getGpuProfile: () => e.gpuProfile,
+      isPowerHovered: () => e.pointerController?.isPowerHovered() ?? false,
+      onPowerToggle: (next) => {
+        e.config = { ...e.config, systemPowerOn: next };
+        e.callbacks.onPowerToggle?.(next);
+        e.invalidate();
+      },
+      onAirflowAnalysis: (analysis) => e.callbacks.onAirflowAnalysis?.(analysis),
+      releaseAirflowCache: () => e.renderLoop?.releaseAirflowCache(),
+      invalidate: () => e.invalidate(),
+      getSpineDeltaX: () => e.currentSpineDeltaX,
+      onAirflowVisibilityChange: (showAny, particlesToggled) => {
+        if (showAny) e.camera.layers.enable(1);
+        else e.camera.layers.disable(1);
+        if (particlesToggled) e.syncEffectivePixelRatio();
+      },
+      setRoomAccentLightsEnabled: (enabled) => e.envController?.getActiveRoom()?.setAccentLightsEnabled(enabled),
+    };
+  }
+
+  private createComparisonHost(): ComparisonHost {
+    const e = this;
+    return {
+      get primary() { return e.asCompareUnit(); },
+      get roomRoot() { return e.roomRoot; },
+      get camera() { return e.camera; },
+      get controls() { return e.controls; },
+      getFeetBottomY: () => e.feetBottomY,
+      createPeer: (config, onChanged) => new StudioEngine(e.container, config, {
+        onMountWarnings: onChanged, onLoaded: onChanged, onError: e.callbacks.onError,
+      }, e).asCompareUnit(),
+      clearSocketInteraction: () => {
+        e.hoveredSocketId = null;
+        e.selectedSocketId = null;
+      },
+      refreshSocketOverlay: () => e.refreshSocketOverlay(),
+      markLayoutDirty: () => { e.layoutDirty = true; },
+      cancelCameraLerp: () => { e.renderLoop?.cancelCameraLerp(); },
+      updateOrbitDistanceLimits: (focal) => e.updateOrbitDistanceLimits(focal),
+      setCameraAngle: (angle, animate) => e.setCameraAngle(angle, animate),
+      markShadowDirty: () => e.markShadowDirty(),
+      invalidate: () => e.invalidate(),
+    };
+  }
+
+  private createEnvironmentHost(): ConstructorParameters<typeof EnvironmentController>[0] {
+    const e = this;
+    return {
+      get renderer() { return e.renderer; },
+      get scene() { return e.scene; },
+      get roomRoot() { return e.roomRoot; },
+      get backdropMat() { return e.backdropMat; },
+      get pmremGenerator() { return e.pmremGenerator; },
+      get hemiLight() { return e.hemiLight; },
+      get keyLight() { return e.keyLight; },
+      get fillLight() { return e.fillLight; },
+      get rimLight() { return e.rimLight; },
+      get contactShadowMesh() { return e.contactShadowMesh; },
+      get contactCore() { return e.contactCore; },
+      get sharedEngineTextures() { return e.sharedEngineTextures; },
+      getConfig: () => e.config,
+      getCameraPosition: () => e.camera.position,
+      isDisposed: () => e.disposed,
+      isCapturing: () => e.isCapturing,
+      markShadowDirty: () => e.markShadowDirty(),
+      invalidate: () => e.invalidate(),
+    };
+  }
+
+  /** Live comparison-unit view of this engine (memoized; reads fields lazily). */
+  private asCompareUnit(): ComparePeerUnit {
+    if (this.compareUnit) return this.compareUnit;
+    const e = this;
+    const unit: ComparePeerUnit = {
+      get caseRoot() { return e.caseRoot; },
+      get contactShadowMesh() { return e.contactShadowMesh; },
+      get shellBounds() { return e.shellBounds; },
+      get config() { return e.config; },
+      set config(config) { e.config = config; },
+      get requestedCaseId() { return e.requestedCaseId; },
+      get selection() { return e.selection; },
+      set selection(selection) { e.selection = selection; },
+      getMountWarnings: () => e.getMountWarnings(),
+      loadCaseById: (caseId) => e.loadCaseById(caseId),
+      updateConfig: (patch) => e.updateConfig(patch),
+      setBuildSelection: (selection) => e.setBuildSelection(selection),
+      animateBuild: (dtSec) => e.animateBuild(dtSec),
+      dispose: () => e.dispose(),
+    };
+    engineOfUnit.set(unit, this);
+    return (this.compareUnit = unit);
+  }
+
+  /** This engine plus any comparison peers (real engines only). */
+  private compareEngines(): StudioEngine[] {
+    const units = this.comparison?.getAllUnits();
+    if (!units) return [this];
+    return units.map((u) => engineOfUnit.get(u)).filter((x): x is StudioEngine => !!x);
   }
 
   private createRenderLoop(): RenderLoopController {
@@ -446,24 +527,26 @@ export class StudioEngine {
       isCapturing: () => this.isCapturing,
       isVisibleInViewport: () => this.isVisibleInViewport,
       getAirflowMaxFps: () => this.gpuProfile.airflowMaxFps,
-      getAirflowParticleSystem: () => this.airflowParticleSystem,
-      isAirflowParticlesEnabled: () => this.airflow.showParticles,
-      getAirflowFanRpm: () => this.airflow.fanRpm,
+      getAirflowParticleSystem: () => this.motionController?.getAirflowParticleSystem() ?? null,
+      isAirflowParticlesEnabled: () => this.motionController?.getAirflowConfig().showParticles ?? false,
+      getAirflowFanRpm: () => this.motionController?.getAirflowConfig().fanRpm ?? 1200,
       getCurrentExplode: () => this.currentExplode,
       getDimmContacts: () => this.dimmContacts,
       getBatchUnits: () =>
-        [this, ...this.peers].map((u) => ({
+        this.compareEngines().map((u) => ({
           caseRoot: u.caseRoot,
           isolatedUuid: u.isolatedUuid,
           isCurrentlyXray: u.isCurrentlyXray,
           caseBatches: u.caseBatches,
         })),
       animateBuilds: (dtSec) => {
-        let animating = this.animateBuild(dtSec);
-        for (const peer of this.peers) if (peer.animateBuild(dtSec)) animating = true;
+        let animating = false;
+        for (const unit of this.comparison?.getAllUnits() ?? [this.asCompareUnit()]) {
+          if (unit.animateBuild(dtSec)) animating = true;
+        }
         return animating;
       },
-      updateActiveRoom: () => this.activeRoom?.updateForCamera(this.camera.position),
+      updateActiveRoom: () => this.envController?.updateForCamera(this.camera.position),
       fitShadowCamera: () => this.fitShadowCamera(),
       updateSocketBillboards: () => {
         if (this.socketOverlay?.root.visible) this.socketOverlay.updateBillboards(this.camera.quaternion);
@@ -483,9 +566,9 @@ export class StudioEngine {
       raycaster: this.raycaster,
       isCapturing: () => this.isCapturing,
       getCaseRoot: () => this.caseRoot,
-      getCompareRoots: () => (this.peers.length ? [this, ...this.peers].map((u) => u.caseRoot) : []),
-      getPowerClick: () => this.powerClick ?? null,
-      paintPowerLed: (hover) => this.applyPowerLed(hover),
+      getCompareRoots: () => this.comparison?.getCompareRoots() ?? [],
+      getPowerClick: () => this.motionController?.getPowerClick() ?? null,
+      paintPowerLed: (hover) => this.motionController?.applyPowerLed(hover),
       socketsInteractive: () => this.socketsInteractive(),
       pickSocket: (event) => this.pickSocket(event),
       getHoveredSocketId: () => this.hoveredSocketId,
@@ -500,7 +583,7 @@ export class StudioEngine {
         this.setSelectedSocket(id);
         this.callbacks.onSocketSelect?.(id ? this.getSocketInfo(id) : null);
       },
-      onCompareFocus: (index) => this.compareFocus?.(index),
+      onCompareFocus: (index) => this.comparison?.focusSlot(index),
       invalidate: () => this.invalidate(),
     });
   }
@@ -514,101 +597,14 @@ export class StudioEngine {
     return { ...this.metrics, drawCalls: this.getRenderStats().calls };
   }
 
-  private peers: StudioEngine[] = [];
   private shellBounds = new THREE.Box3();
-  private compareKey = '';
-  private compareFocus?: (index: number) => void;
 
-  public compareWarnings(index: number) {
-    const unit = index ? this.peers[index - 1] : this;
-    return unit?.caseRoot.visible ? unit.getMountWarnings() : undefined;
+  public compareWarnings(index: number): readonly string[] | undefined {
+    return this.comparison?.compareWarnings(index);
   }
 
-  public syncComparison(slots: CompareSlot[], focus: (index: number) => void, changed: () => void) {
-    this.compareFocus = focus;
-    if (!slots.length) {
-      // No-op when not leaving an active multi-case comparison (prevents resetting camera on normal edits)
-      if (!this.peers.length && !this.compareKey) return;
-      this.compareKey = '';
-      for (const peer of this.peers.splice(0)) peer.dispose();
-      this.caseRoot.position.set(0,0,0);
-      this.shellBounds.getCenter(this.contactShadowMesh.position);
-      this.contactShadowMesh.position.y = this.feetBottomY + .0006;
-      this.roomRoot.position.y = this.feetBottomY;
-      this.layoutDirty = true;
-      this.updateOrbitDistanceLimits(this.config.focalLengthMm);
-      this.setCameraAngle('hero', false);
-      this.markShadowDirty();
-      this.refreshSocketOverlay();
-      this.invalidate();
-      return;
-    }
-    this.hoveredSocketId = null;
-    this.selectedSocketId = null;
-    this.refreshSocketOverlay();
-    const key = slots.map(s => s.caseId).join(',');
-    const reframe = this.compareKey !== key;
-    this.compareKey = key;
-    for (const peer of this.peers.splice(Math.max(0, slots.length - 1))) peer.dispose();
-    slots.forEach(({ selection, ...settings }, i) => {
-      const slotSettings = { ...settings, customFinish: settings.customFinish };
-      let unit = i ? this.peers[i-1] : this;
-      if (!unit) {
-        unit = new StudioEngine(this.container, { ...this.config, ...slotSettings }, {
-          onMountWarnings: changed, onLoaded: changed, onError: this.callbacks.onError,
-        }, this);
-        this.peers.push(unit);
-        this.refreshSocketOverlay();
-      }
-      const different = JSON.stringify(selection) !== JSON.stringify(unit.selection);
-      if (unit.requestedCaseId !== slotSettings.caseId) {
-        unit.config = { ...unit.config, ...slotSettings };
-        unit.selection = { ...selection };
-        unit.caseRoot.visible = false;
-        unit.contactShadowMesh.visible = false;
-        void unit.loadCaseById(slotSettings.caseId).catch(() => {});
-      } else {
-        unit.updateConfig(slotSettings);
-        if (different) unit.setBuildSelection(selection);
-      }
-    });
-    this.positionComparison();
-    if (reframe) this.frameComparison();
-  }
-
-  private positionComparison() {
-    if (!this.peers.length) return;
-    const units = [this, ...this.peers];
-    const gap = 90 + 420 * this.config.explodeAmount + (this.config.sidePanelOpen ? 180 : 0);
-    layoutCases(units.map(u => u.config.caseId), gap).forEach(({x,z,d}, i) => {
-      const unit = units[i];
-      const box = unit.shellBounds;
-      if (box.isEmpty()) return;
-      unit.caseRoot.position.set(x/1000 - (box.min.x + box.max.x)/2, -box.min.y, (z+d/2)/1000 - box.max.z);
-      unit.contactShadowMesh.position.set(x/1000, .0006, z/1000);
-    });
-    this.roomRoot.position.y = 0;
-    this.markShadowDirty();
-    this.invalidate();
-  }
-
-  private frameComparison(direction = new THREE.Vector3(.18,.32,1)) {
-    if (!this.peers.length) return;
-    const bounds = new THREE.Box3();
-    for (const unit of [this, ...this.peers]) {
-      if (unit.caseRoot.visible) bounds.union(unit.shellBounds.clone().translate(unit.caseRoot.position));
-    }
-    if (bounds.isEmpty()) return;
-    bounds.expandByScalar(.21 * this.config.explodeAmount + (this.config.sidePanelOpen ? .09 : 0));
-    this.renderLoop?.cancelCameraLerp();
-    bounds.getCenter(this.controls.target);
-    const half = THREE.MathUtils.degToRad(this.camera.getEffectiveFOV()/2);
-    const angle = Math.min(half, Math.atan(Math.tan(half)*this.camera.aspect));
-    const distance = bounds.getBoundingSphere(new THREE.Sphere()).radius * 1.08 / Math.sin(angle);
-    this.controls.maxDistance = Math.max(this.controls.maxDistance, distance*1.3);
-    this.camera.position.copy(this.controls.target).addScaledVector(direction.normalize(), distance);
-    this.controls.update();
-    this.invalidate();
+  public syncComparison(slots: CompareSlot[], focus: (index: number) => void, changed: () => void): void {
+    this.comparison?.syncComparison(slots, focus, changed);
   }
 
   public invalidate(): void {
@@ -701,13 +697,13 @@ export class StudioEngine {
       this.setBuildSelection(this.selection);
 
       this.applyCurrentCaseAppearance();
-      this.installCasePowerAndAccents(caseBox);
+      this.motionController?.installCasePowerAndAccents(caseBox);
       this.shellBounds.copy(caseBox);
       this.caseBatches.push(...batchCaseNodes(this.caseRoot, this.caseNodes));
       this.caseRoot.visible = this.contactShadowMesh.visible = true;
-      const host = this.owner ?? this;
-      host.positionComparison();
-      host.frameComparison();
+      const coordinator = (this.owner ?? this).comparison;
+      coordinator?.positionComparison();
+      coordinator?.frameComparison();
 
       this.metrics = {
         ...this.metrics,
@@ -839,8 +835,7 @@ export class StudioEngine {
     const { mounts, warnings } = this.planMounts(this.selection);
     this.updateMountWarnings(warnings);
     const options = this.config.mountOptions;
-    this.airflow.top = options.fanTopDirection;
-    this.airflow.rear = options.fanRearDirection;
+    this.motionController?.setFanDirections(options.fanTopDirection, options.fanRearDirection);
     this.renderLoop?.releaseAirflowCache();
     applyCaseHardwareVisibility(this.caseDef, this.caseRoot, this.caseNodes, mounts, selection, options);
     const toFetch = mountAvailable(this.mountHost, mounts, this.glbFailedIds);
@@ -922,16 +917,10 @@ export class StudioEngine {
 
   public getSandboxProtectedTextures(): ReadonlySet<THREE.Texture> {
     const textures = new Set(this.sharedEngineTextures);
-    for (const target of this.envCache.values()) textures.add(target.texture);
-    for (const { map, roughnessMap, bumpMap } of this.floorSurfaceCache.values()) {
-      textures.add(map);
-      textures.add(roughnessMap);
-      textures.add(bumpMap);
-    }
+    this.envController?.collectTextures(textures);
     const { environment, background } = this.scene;
     if (environment) textures.add(environment);
     if (background instanceof THREE.Texture) textures.add(background);
-    if (this.backdropTex) textures.add(this.backdropTex);
     textures.add(this.contactTex);
     textures.add(this.contactCore.material.map!);
     return textures;
@@ -1056,12 +1045,12 @@ export class StudioEngine {
   private fitShadowCamera() {
     fitShadowCamera(
       this.keyLight,
-      [this, ...this.peers].map((unit) => ({
+      this.compareEngines().map((unit) => ({
         root: unit.caseRoot,
         bounds: unit.shellBounds,
         padding: .024 + .24 * unit.currentExplode + unit.currentSideOpen * unit.caseDef.sidePanelTravelM,
       })),
-      this.peers.length ? 0 : this.feetBottomY,
+      this.comparison?.hasPeers() ? 0 : this.feetBottomY,
     );
   }
 
@@ -1077,7 +1066,7 @@ export class StudioEngine {
     const tierMax = QUALITY_SETTINGS[this.config.qualityTier].dprCap;
     const baseDpr = Math.min(dpr, tierMax);
     // Cap pixel ratio during continuous airflow animation to cut fragment fill-rate by ~60% on Retina displays
-    const effective = this.airflow.showParticles ? Math.min(baseDpr, 1.25) : baseDpr;
+    const effective = this.motionController?.getAirflowConfig().showParticles ? Math.min(baseDpr, 1.25) : baseDpr;
     if (Math.abs(this.renderer.getPixelRatio() - effective) > 0.01) {
       this.renderLoop?.releaseAirflowCache();
       this.renderer.setPixelRatio(effective);
@@ -1085,75 +1074,19 @@ export class StudioEngine {
   }
 
   public setAirflowConfig(airflow: AirflowConfig): void {
-    const prev = this.airflow;
-    const clampedRpm = Math.max(600, Math.min(2400, Math.round(airflow.fanRpm || 1200)));
-    this.airflow = { ...airflow, fanRpm: clampedRpm };
-
-    const showAny = this.airflow.showArrows || this.airflow.showParticles;
-    if (showAny) {
-      this.camera.layers.enable(1);
-    } else {
-      this.camera.layers.disable(1);
-    }
-
-    const topologyChanged =
-      prev.top !== this.airflow.top ||
-      prev.rear !== this.airflow.rear ||
-      prev.showArrows !== this.airflow.showArrows ||
-      prev.showParticles !== this.airflow.showParticles;
-
-    if (topologyChanged) {
-      this.rebuildAirflow();
-      if (prev.showParticles !== this.airflow.showParticles) {
-        this.renderLoop?.releaseAirflowCache();
-        this.syncEffectivePixelRatio();
-      }
-    } else if (this.airflow.showParticles && this.airflowParticleSystem) {
-      // RPM-only update: keep existing geometry & phase, just adjust speed smoothly
-      this.airflowParticleSystem.update(0, this.airflow.fanRpm);
-      return;
-    }
-    this.invalidate();
+    this.motionController?.setAirflowConfig(airflow);
   }
 
   private rebuildAirflow(): void {
-    if (this.airflowParticleSystem) {
-      this.airflowElapsedSec = this.airflowParticleSystem.getElapsedSec();
-      this.airflowParticleSystem = null;
-    }
-    disposeChildren(this.airflowRoot, this.sharedEngineTextures);
-    if (!this.airflow.showArrows && !this.airflow.showParticles) return;
+    this.motionController?.rebuildAirflow();
+  }
 
-    const posMap = new Map<SocketId, THREE.Vector3>();
-    for (const [id, sock] of this.sockets.entries()) {
-      posMap.set(id, sock.anchor.position.clone());
-    }
+  private applyRgbToggle(enabled: boolean): void {
+    this.motionController?.applyRgbToggle(enabled);
+  }
 
-    if (this.airflow.showArrows) {
-      const arrows = buildAirflowArrows(
-        this.airflow,
-        this.selection,
-        posMap,
-        this.caseDef.id
-      );
-      this.airflowRoot.add(arrows);
-    }
-
-    if (this.airflow.showParticles) {
-      const particleSys = new AirflowParticleSystem(
-        this.airflow,
-        this.selection,
-        posMap,
-        this.caseDef.id,
-        {
-          spineDeltaX: this.currentSpineDeltaX,
-          qualityTier: this.config.qualityTier,
-          initialElapsedSec: this.airflowElapsedSec,
-        }
-      );
-      this.airflowParticleSystem = particleSys;
-      this.airflowRoot.add(particleSys.group);
-    }
+  private refreshMotionAndLights(): void {
+    this.motionController?.refreshMotionAndLights();
   }
 
   private clearMountedHardware(): void {
@@ -1163,7 +1096,7 @@ export class StudioEngine {
   // ---- 3D socket pins -------------------------------------------------------------------------------------
 
   private socketsInteractive(): boolean {
-    return Boolean(this.socketMarkersVisible && !this.isCapturing && !this.owner && !this.peers?.length);
+    return Boolean(this.socketMarkersVisible && !this.isCapturing && !this.owner && !this.comparison?.hasPeers());
   }
 
 
@@ -1272,20 +1205,20 @@ export class StudioEngine {
     }
     this.config = { ...this.config, ...safePatch };
 
-    if (this.peers?.length) {
+    if (this.comparison?.hasPeers()) {
       const { caseId, caseFinish, customFinish, partFinishes, mountOptions, spineSlotMode, preset, colorTempK,
         focalLengthMm, qualityTier, exposure, ...visual } = patch;
-      if (Object.keys(visual).length) for (const peer of this.peers) peer.updateConfig(visual);
+      if (Object.keys(visual).length) for (const peer of this.comparison.getPeers()) peer.updateConfig(visual);
       if (patch.explodeAmount !== undefined || patch.sidePanelOpen !== undefined) {
-        this.positionComparison();
-        this.frameComparison();
+        this.comparison.positionComparison();
+        this.comparison.frameComparison();
       }
     }
     if (safePatch.qualityTier && safePatch.qualityTier !== prev.qualityTier) {
       this.applyQualityTier(safePatch.qualityTier);
     }
     if (safePatch.preset && safePatch.preset !== prev.preset) {
-      this.applyPreset(safePatch.preset);
+      this.envController?.applyPreset(safePatch.preset);
     }
     if (safePatch.caseFinish && safePatch.caseFinish !== prev.caseFinish) {
       this.applyCaseFinish(safePatch.caseFinish);
@@ -1312,23 +1245,23 @@ export class StudioEngine {
       this.renderer.toneMappingExposure = this.config.exposure;
     }
     if (patch.colorTempK !== undefined && patch.colorTempK !== prev.colorTempK) {
-      this.applyColorTemperature(this.config.colorTempK);
-      this.scheduleEnvRebuild();
+      this.envController?.applyColorTemperature(this.config.colorTempK);
+      this.envController?.scheduleEnvRebuild();
     }
     if (patch.focalLengthMm && patch.focalLengthMm !== prev.focalLengthMm) {
       this.applyFocalLength(patch.focalLengthMm, prev.focalLengthMm);
     }
-    if (patch.systemPowerOn !== undefined && this.powerClick) {
-      this.powerClick.setPower(this.config.systemPowerOn);
+    if (patch.systemPowerOn !== undefined) {
+      this.motionController?.setPower(this.config.systemPowerOn);
     }
     if (patch.rgbEnabled !== undefined && patch.rgbEnabled !== prev.rgbEnabled) {
       this.applyRgbToggle(this.config.rgbEnabled);
     }
     if (patch.rgbConfig || patch.systemPowerOn !== undefined || (patch.rgbEnabled !== undefined && patch.rgbEnabled === prev.rgbEnabled)) {
-      this.rgbController?.update(0, this.rgbDriveState());
+      this.motionController?.syncRgbNow();
     }
     if (patch.systemPowerOn !== undefined || patch.rgbEnabled !== undefined || patch.rgbConfig) {
-      this.paintPowerLed();
+      this.motionController?.paintPowerLed();
     }
     if (patch.caseOpacity !== undefined || patch.rtLightingEnabled !== undefined) {
       this.applyCaseOpacity(this.config.caseOpacity, false);
@@ -1387,7 +1320,7 @@ export class StudioEngine {
     if (this.isCapturing) return;
 
     const preset = CAMERA_PRESETS[angleId];
-    if (this.peers.length) return this.frameComparison(new THREE.Vector3(...preset.direction));
+    if (this.comparison?.hasPeers()) return this.comparison.frameComparison(new THREE.Vector3(...preset.direction));
     const targetArr =
       (angleId === 'interior' ? this.caseDef.cameraInteriorTarget : this.caseDef.cameraTarget) ??
       preset.target;
@@ -1488,8 +1421,8 @@ export class StudioEngine {
       backdropDome: this.backdropDome,
       roomRoot: this.roomRoot,
       contactShadowMesh: this.contactShadowMesh,
-      airflowRoot: this.airflowRoot,
-      activeRoom: this.activeRoom,
+      airflowRoot: this.motionController?.getAirflowRoot() ?? new THREE.Group(),
+      activeRoom: this.envController?.getActiveRoom() ?? null,
       config: this.config,
       gpuProfile: this.gpuProfile,
       loadPathtracer: async () => (this.pathtracerModule ??= await import('./rendering/pathtracerSnapshot')),
@@ -1544,7 +1477,7 @@ export class StudioEngine {
           if (!current) previousLerp.startTime += performance.now() - captureStarted;
           this.renderLoop?.restoreCameraLerp(current ?? previousLerp);
         }
-        this.activeRoom?.updateForCamera(this.camera.position);
+        this.envController?.updateForCamera(this.camera.position);
         if (this.caseAppearanceDirty) this.refreshCaseAppearance();
         this.markShadowDirty();
         if (clientWidth !== this.container.clientWidth || clientHeight !== this.container.clientHeight) {
@@ -1578,72 +1511,6 @@ export class StudioEngine {
       this.keyLight.shadow.map = null;
     }
     this.renderer.shadowMap.needsUpdate = true;
-  }
-
-  private getOrBuildEnvMap(presetId: StudioConfig['preset'], colorTempK: number): THREE.Texture {
-    return getOrBuildEnvMap(this.envCache, this.pmremGenerator, presetId, colorTempK);
-  }
-
-  private getOrBuildFloorSurface(style: FloorMaterialStyle): SurfaceTextureSet {
-    let set = this.floorSurfaceCache.get(style);
-    if (!set) {
-      const maxAniso = Math.min(16, this.renderer.capabilities.getMaxAnisotropy());
-      set = createFloorSurfaceTextures(style, maxAniso);
-      this.floorSurfaceCache.set(style, set);
-    }
-    return set;
-  }
-
-  private scheduleEnvRebuild(): void {
-    if (this.envRebuildTimer !== null) {
-      window.clearTimeout(this.envRebuildTimer);
-    }
-    this.envRebuildTimer = window.setTimeout(() => {
-      this.envRebuildTimer = null;
-      if (this.disposed || this.isCapturing) return;
-      this.scene.environment = this.getOrBuildEnvMap(this.config.preset, this.config.colorTempK);
-      this.invalidate();
-    }, 90);
-  }
-
-  private applyPreset(presetId: StudioConfig['preset']): void {
-    const preset = STUDIO_PRESETS[presetId];
-    if (!preset) return;
-
-    // Photographic cyclorama dome with studio spotlight pools
-    const nextBackdropTex = createPresetBackdropTexture(presetId);
-    this.backdropTex?.dispose();
-    this.backdropTex = nextBackdropTex;
-    this.backdropMat.map = this.backdropTex;
-    this.backdropMat.needsUpdate = true;
-
-    // Cached procedural studio softbox PMREM env map
-    this.scene.environment = this.getOrBuildEnvMap(presetId, this.config.colorTempK);
-    this.scene.environmentIntensity = preset.envIntensity;
-
-    // Rebuild 3D physical studio/room space for this preset
-    const surface = this.getOrBuildFloorSurface(preset.floorStyle);
-    if (this.activeRoom) {
-      this.roomRoot.remove(this.activeRoom.root);
-      this.activeRoom.dispose();
-      this.activeRoom = null;
-    }
-    this.activeRoom = buildStudioRoom(presetId, preset, surface, this.config.rgbEnabled);
-    this.roomRoot.add(this.activeRoom.root);
-    this.activeRoom.updateForCamera(this.camera.position);
-
-    applyPresetLights(this.lightRig, presetId);
-    this.applyColorTemperature(this.config.colorTempK);
-    this.markShadowDirty();
-    this.invalidate();
-  }
-
-  private applyColorTemperature(kelvin: number): void {
-    applyColorTemperature(this.lightRig, this.config.preset, kelvin);
-  }
-
-  private get lightRig(): StudioLightRig {
-    return { hemiLight: this.hemiLight, keyLight: this.keyLight, fillLight: this.fillLight, rimLight: this.rimLight };
   }
 
   private applyFocalLength(
@@ -1697,62 +1564,6 @@ export class StudioEngine {
   }
 
 
-  private applyRgbToggle(enabled: boolean): void {
-    this.activeRoom?.setAccentLightsEnabled(enabled);
-    this.rgbController?.update(0, this.rgbDriveState());
-  }
-
-  private rgbDriveState(): RgbDriveState {
-    return {
-      powerOn: this.config.systemPowerOn,
-      rgbEnabled: this.config.rgbEnabled,
-      rgb: this.config.rgbConfig,
-    };
-  }
-
-  private rgbZoneForSocket(socketId: string): RgbZoneId | null {
-    if (socketId.includes('fan_')) return 'fans';
-    if (socketId.includes('rad') || socketId.includes('cooler')) return 'cooler';
-    if (socketId.includes('gpu')) return 'gpu';
-    if (socketId.includes('dimm') || socketId.includes('ram')) return 'ram';
-    if (socketId.includes('mobo')) return 'case_interior';
-    return null;
-  }
-
-  private refreshMotionAndLights(): void {
-    if (!this.fanAnimator || !this.rgbController) return;
-    const fanHosts: FanScanHost[] = [];
-    const rgbHosts: RgbHost[] = [];
-    for (const [socketId, entry] of this.mountedHardware) {
-      const kind = fanHostKindFromSocket(socketId);
-      if (kind) fanHosts.push({ object: entry.group, kind, socketId });
-      rgbHosts.push({ object: entry.group, zone: this.rgbZoneForSocket(socketId) });
-    }
-    this.fanAnimator.rescan(fanHosts);
-    this.rgbController.sync(rgbHosts);
-    this.rgbController.update(0, this.rgbDriveState());
-  }
-
-  private installCasePowerAndAccents(caseBox: THREE.Box3): void {
-    if (!this.rgbController) return;
-    this.fallbackPowerButton?.removeFromParent();
-    if (this.fallbackPowerButton) disposeObject3D(this.fallbackPowerButton, this.sharedEngineTextures);
-    this.fallbackPowerButton = discoverOrAttachPowerButton(this.caseRoot, caseBox);
-    this.powerLedMaterials = collectPowerLedMaterials(this.caseRoot);
-    this.rgbController.attachCaseAccents(this.caseRoot, caseBox);
-    this.refreshMotionAndLights();
-    this.paintPowerLed();
-  }
-
-  private paintPowerLed(): void {
-    this.applyPowerLed(this.pointerController?.isPowerHovered() ?? false);
-  }
-
-  private applyPowerLed(hover: boolean): void {
-    const factor = this.powerLedFactor ?? (this.config.systemPowerOn ? 1 : 0);
-    applyPowerLedMaterials(this.powerLedMaterials ?? [], factor, hover);
-  }
-
   private updateExplodeAndPanelOffsets(dtSec: number): boolean {
     const target: ExplodeState = {
       explode: this.config.explodeAmount,
@@ -1787,12 +1598,13 @@ export class StudioEngine {
 
     this.syncCableVisibility();
     this.markShadowDirty();
-    if (this.airflow.showArrows || this.airflow.showParticles) {
+    const airflow = this.motionController?.getAirflowConfig();
+    if (airflow && (airflow.showArrows || airflow.showParticles)) {
       this.rebuildAirflow();
     }
 
     const floorDrop = explodeFloorDrop(this.caseDef, this.currentExplode);
-    const ground = this.owner || this.peers?.length ? 0 : this.feetBottomY;
+    const ground = this.owner || this.comparison?.hasPeers() ? 0 : this.feetBottomY;
     if (!this.owner) this.roomRoot.position.y = ground + floorDrop;
     this.contactShadowMesh.position.y = ground + 0.0006 + floorDrop;
     const contactMat = this.contactShadowMesh.material as THREE.MeshBasicMaterial;
@@ -1845,10 +1657,9 @@ export class StudioEngine {
   };
 
   private onContextRestored = (): void => {
-    for (const rt of this.envCache.values()) rt.dispose();
-    this.envCache.clear();
+    this.envController?.clearEnvMapCache();
     this.markShadowDirty();
-    this.applyPreset(this.config.preset);
+    this.envController?.applyPreset(this.config.preset);
     this.callbacks.onContextLost?.(false);
     this.invalidate();
   };
@@ -1861,7 +1672,7 @@ export class StudioEngine {
     this.camera.updateProjectionMatrix();
     this.renderLoop?.releaseAirflowCache();
     this.renderer.setSize(width, height, false);
-    this.frameComparison();
+    this.comparison?.frameComparison();
     this.invalidate();
   }
 
@@ -1871,27 +1682,7 @@ export class StudioEngine {
       animating = true;
     }
 
-    if (this.fanAnimator) {
-      const fansLive = this.fanAnimator.update(dtSec, this.config.systemPowerOn, this.config.mountOptions);
-      if (fansLive) animating = true;
-    }
-    if (this.rgbController) {
-      const lightsLive = this.rgbController.update(dtSec, this.rgbDriveState());
-      const { systemPowerOn: powerOn, rgbEnabled, rtLightingEnabled, qualityTier } = this.config;
-      const samples = powerOn && rgbEnabled && rtLightingEnabled
-        ? this.rgbController.getActiveInteriorRgbColors() : [];
-      const fading = this.interiorLighting.sync(samples, { powerOn, rgbEnabled, rtLightingEnabled, qualityTier }, dtSec);
-      if (lightsLive || fading) animating = true;
-    }
-    if (this.powerClick) {
-      const target = this.config.systemPowerOn ? 1 : 0;
-      const duration = target > this.powerLedFactor ? 0.55 : 0.8;
-      const step = dtSec / Math.max(0.05, duration);
-      if (this.powerLedFactor < target) this.powerLedFactor = Math.min(target, this.powerLedFactor + step);
-      else if (this.powerLedFactor > target) this.powerLedFactor = Math.max(target, this.powerLedFactor - step);
-      this.paintPowerLed();
-      if (Math.abs(this.powerLedFactor - target) > 0.001) animating = true;
-    }
+    if (this.motionController?.animate(dtSec)) animating = true;
 
     return animating;
   }
@@ -1903,11 +1694,7 @@ export class StudioEngine {
   }
 
   private clearCaseNodes(): void {
-    this.fallbackPowerButton?.removeFromParent();
-    if (this.fallbackPowerButton) disposeObject3D(this.fallbackPowerButton, this.sharedEngineTextures);
-    this.fallbackPowerButton = null;
-    this.powerLedMaterials = [];
-    this.rgbController?.detachAccents();
+    this.motionController?.clearCasePowerAndAccents();
     disposeCaseNodes(this.caseBatches, this.caseNodes, this.caseMaterials, this.sharedEngineTextures);
     this.caseBatches = [];
     this.caseNodes = [];
@@ -1930,16 +1717,14 @@ export class StudioEngine {
       this.epdmSleeveTex.dispose();
       this.epdmSleeveTex = null;
     }
-    disposeObject3D(this.airflowRoot, this.sharedEngineTextures);
-
   }
 
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    for (const peer of this.peers.splice(0)) peer.dispose();
     this.socketOverlay?.dispose();
     if (this.owner) {
+      for (const sub of this.disposables.splice(0)) sub.dispose();
       this.caseRoot.removeFromParent();
       this.contactShadowMesh.removeFromParent();
       this.disposeContactTextures();
@@ -1949,10 +1734,6 @@ export class StudioEngine {
       return;
     }
     for (const sub of this.disposables.splice(0)) sub.dispose();
-    if (this.envRebuildTimer !== null) {
-      window.clearTimeout(this.envRebuildTimer);
-      this.envRebuildTimer = null;
-    }
     this.resizeObserver.disconnect();
     this.intersectionObserver.disconnect();
     this.renderer.domElement.removeEventListener('dblclick', this.onDoubleClick);
@@ -1962,24 +1743,13 @@ export class StudioEngine {
     this.pathtracerModule = null;
     this.controls.dispose();
     this.disposeBuild();
-    for (const rt of this.envCache.values()) rt.dispose();
-    this.envCache.clear();
     this.pmremGenerator.dispose();
     this.ktx2Loader.dispose();
 
-    if (this.activeRoom) {
-      this.roomRoot.remove(this.activeRoom.root);
-      this.activeRoom.dispose();
-      this.activeRoom = null;
-    }
-
-    for (const surface of this.floorSurfaceCache.values()) surface.dispose();
-    this.floorSurfaceCache.clear();
     this.aluGrain.dispose();
     for (const set of this.perfTextureCache.values()) set.dispose();
     this.perfTextureCache.clear();
 
-    this.backdropTex?.dispose();
     this.backdropDome.geometry.dispose();
     this.backdropMat.dispose();
 

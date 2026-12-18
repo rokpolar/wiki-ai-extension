@@ -411,19 +411,18 @@ it.each(fanModels)('checks real rotor sweep and hub alignment on %s', async (ste
 }, 15_000);
 
 it.each(['lp-p8','ncase-m2-round','formd-t1','dan-a4-h2o'] as const)('rescans mounted fans in %s', async id => {
-  const { StudioEngine } = await import('../../src/engine/StudioEngine');
+  const { createHeadlessStudioEngine } = await import('./studioEngineFixture');
   const { mounted } = await mountBuild(id, { mobo: 'rog-b850i', gpu: 'rtx-5090-fe', psu: 'sf1000' });
   const animator = new FanAnimator();
-  const engine = Object.assign(Object.create(StudioEngine.prototype), {
+  const { motion } = createHeadlessStudioEngine({
     mountedHardware: new Map([...mounted].map(([key,group]) => [key,{group}])),
-    fanAnimator: animator, rgbController: new RgbController(),
     config: { systemPowerOn: true, rgbEnabled: false, rgbConfig: cloneRgbConfig() },
-  });
-  engine.refreshMotionAndLights();
+  }, { fanAnimator: animator, rgbController: new RgbController() });
+  motion.refreshMotionAndLights();
   expect(animator.handles).toHaveLength(3);
   const initial = animator.handles.map(h => h.node.quaternion.clone());
   animator.update(.02, true, mount);
-  engine.refreshMotionAndLights();
+  motion.refreshMotionAndLights();
   expect(animator.handles).toHaveLength(3);
   animator.handles.forEach(({ node }, i) => expect(node.quaternion.angleTo(initial[i])).toBeGreaterThan(0));
 });

@@ -667,6 +667,7 @@ export class StudioEngine {
       this.spineAnimating = false;
       this.isolatedUuid = null;
       this.clearCaseNodes();
+      this.loadedCaseId = undefined;
 
       const caseFrames = extractCaseSocketFrames(gltf.scene, resolvedId);
       const { nodes, triCount, meshCount } = adoptCaseNodes(gltf.scene, this.caseDef, this.caseRoot);

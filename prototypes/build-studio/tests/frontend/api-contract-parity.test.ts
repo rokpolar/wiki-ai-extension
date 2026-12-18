@@ -92,6 +92,16 @@ describe('domain client call-site guard', () => {
     const { errors } = contracts.checkRoutes(routes, { paths: {} }) as { errors: string[] };
     expect(errors.join('\n')).toMatch(/\/api\/studio\/missing/);
   });
+  it('ignores prefetch() and extracts window.fetch with whitespace before the paren', () => {
+    const routes = contracts.extractRoutes([
+      { file: 'buildsApi.ts', text: "prefetch('/api/studio/example');\nwindow.fetch ('/api/studio/missing');" },
+    ]);
+    const paths = routes.map((r: { path: string }) => r.path);
+    expect(paths).not.toContain('/api/studio/example');
+    expect(paths).toContain('/api/studio/missing');
+    const { errors } = contracts.checkRoutes(routes, { paths: {} }) as { errors: string[] };
+    expect(errors.join('\n')).toMatch(/\/api\/studio\/missing/);
+  });
 });
 
 describe.skipIf(!backendPythonAvailable)('OpenAPI SSOT parity (live backend export)', () => {

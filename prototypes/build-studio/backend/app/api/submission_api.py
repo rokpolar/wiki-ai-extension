@@ -304,7 +304,7 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
             return {"job_id": job.name, "status": "queued", "existing_model": existing}
         response = {"job_id": job.name, **state, "existing_model": existing}
         if state.get("status") == "ready":
-            response.update(_job_artifacts_payload(job, design.category))
+            response.update(_job_artifacts_payload(job, design.category, max_bytes=settings.STUDIO_MAX_UPLOAD_BYTES))
             if body.publish:
                 val = response.get("validation")
                 if not val or not val.get("eligible"):
@@ -339,7 +339,7 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         state = json.loads(result_path.read_text())
         response = {**base, **state}
         if state.get("status") == "ready":
-            response.update(_job_artifacts_payload(job, design.category))
+            response.update(_job_artifacts_payload(job, design.category, max_bytes=settings.STUDIO_MAX_UPLOAD_BYTES))
         return response
 
     @router.post("/render/{job_id}/register")

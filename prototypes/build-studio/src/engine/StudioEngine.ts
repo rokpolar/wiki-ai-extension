@@ -724,6 +724,12 @@ export class StudioEngine {
       if (this.disposed || loadVersion !== this.caseLoadVersion) return;
       // Let the next syncComparison/config patch retry this case instead of treating it as loaded.
       this.requestedCaseId = this.loadedCaseId;
+      if (this.loadedCaseId !== undefined && this.loadedCaseId !== null) {
+        // Previous case is still in caseRoot; never leave it hidden after a failed switch.
+        this.caseRoot.visible = true;
+        this.contactShadowMesh.visible = true;
+        this.invalidate();
+      }
       const error = err instanceof Error ? err : new Error(String(err));
       this.callbacks.onError?.(error);
       throw error;
@@ -913,6 +919,8 @@ export class StudioEngine {
   public setCatalog(items: HardwareCatalogItem[] | null): void {
     setRuntimeCatalog(items);
     this.glbFailedIds.clear();
+    // Catalog specs may change under the same part IDs; force airflow analysis to republish.
+    this.motionController?.invalidateAnalysis();
     this.setBuildSelection(this.selection);
   }
 

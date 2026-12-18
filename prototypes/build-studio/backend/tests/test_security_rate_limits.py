@@ -127,3 +127,10 @@ def test_upload_guard_enforces_limits_under_root_path():
     url = "/build-studio/api/studio/submissions"
     assert client.post(url, content=b"x" * 600_000).status_code == 413
     assert client.post(url, content=b"x").status_code == 429
+
+    # root_path="/" must normalize to "" and never strip the leading slash.
+    guard = UploadGuard(inner, limiter=RateLimiter(1), max_bytes=10)
+    client = TestClient(guard, root_path="/")
+    url = "/api/studio/submissions"
+    assert client.post(url, content=b"x" * 600_000).status_code == 413
+    assert client.post(url, content=b"x").status_code == 429

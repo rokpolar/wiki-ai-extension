@@ -73,8 +73,8 @@ class UploadGuard:
         path = ""
         if scope["type"] == "http":
             path = scope["path"]
-            root_path = scope.get("root_path", "")
-            if root_path and path.startswith(root_path):
+            root_path = (scope.get("root_path") or "").rstrip("/")
+            if root_path and (path == root_path or path.startswith(root_path + "/")):
                 path = path[len(root_path):]
             path = path.rstrip("/")
         if scope["type"] != "http" or scope["method"] != "POST" or path not in self.limits:

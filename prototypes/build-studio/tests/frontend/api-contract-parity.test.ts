@@ -76,6 +76,22 @@ describe('domain client call-site guard', () => {
     expect(problems[0]).toMatch(/buildsApi\.ts:2/);
     expect(problems[1]).toMatch(/fetch\(\) call in buildsApi\.ts:4/);
   });
+
+  it('flags globalThis.fetch / window.fetch with a variable URL', () => {
+    const problems: string[] = contracts.findUnrecognizedCalls([
+      { file: 'buildsApi.ts', text: 'globalThis.fetch(url);\nwindow.fetch(u);' },
+    ]);
+    expect(problems).toHaveLength(2);
+  });
+
+  it('validates fetchJson(assetUrl(...)) routes against OpenAPI', () => {
+    const routes = contracts.extractRoutes([
+      { file: 'buildsApi.ts', text: "fetchJson(assetUrl('/api/studio/missing'));" },
+    ]);
+    expect(routes.map((r: { path: string }) => r.path)).toContain('/api/studio/missing');
+    const { errors } = contracts.checkRoutes(routes, { paths: {} }) as { errors: string[] };
+    expect(errors.join('\n')).toMatch(/\/api\/studio\/missing/);
+  });
 });
 
 describe.skipIf(!backendPythonAvailable)('OpenAPI SSOT parity (live backend export)', () => {

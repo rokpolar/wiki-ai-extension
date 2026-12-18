@@ -173,13 +173,13 @@ export class PointerInteractionController implements Disposable {
     }
   };
 
-  private onPointerCancel = (): void => {
+  private onPointerCancel = (event: PointerEvent): void => {
+    if (this.activePointerId !== null && event.pointerId !== this.activePointerId) return;
     this.cancelClick();
   };
 
   private onPointerLeave = (): void => {
-    this.host.getPowerClick()?.cancel();
-    this.pointerDownPos = null;
+    this.cancelClick();
     this.host.clearHoveredSocket();
     if (!this.powerHover) return;
     this.powerHover = false;

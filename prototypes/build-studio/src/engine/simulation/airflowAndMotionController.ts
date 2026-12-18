@@ -81,6 +81,11 @@ export class AirflowAndMotionController implements Disposable {
   private disposed = false;
   private lastAnalysisKey: string | null = null;
 
+  /** Force the next analysis publish (e.g. catalog specs changed under the same IDs). */
+  public invalidateAnalysis(): void {
+    this.lastAnalysisKey = null;
+  }
+
   constructor(
     private readonly host: MotionSystemHost,
     /** Optional DI seam (tests inject animators to inspect their handles). */

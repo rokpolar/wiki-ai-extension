@@ -226,6 +226,28 @@ describe('PointerInteractionController', () => {
     expect(host.selectSocket).not.toHaveBeenCalled();
   });
 
+  it('pointercancel from a non-active pointerId keeps the active click', () => {
+    const { host, canvas, powerClick, setPicked } = makePointerHost();
+    new PointerInteractionController(host).attach();
+    setPicked(SOCKET);
+    canvas.fire('pointerdown', { pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 });
+    canvas.fire('pointercancel', { pointerType: 'touch', pointerId: 9 });
+    expect(powerClick.cancel).not.toHaveBeenCalled();
+    canvas.fire('pointerup', { pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 });
+    expect(host.selectSocket).toHaveBeenCalledWith(SOCKET);
+  });
+
+  it('pointerleave clears activePointerId so the next click works', () => {
+    const { host, canvas, setPicked } = makePointerHost();
+    new PointerInteractionController(host).attach();
+    setPicked(SOCKET);
+    canvas.fire('pointerdown', { pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 });
+    canvas.fire('pointerleave', {});
+    canvas.fire('pointerdown', { pointerType: 'touch', pointerId: 2, clientX: 10, clientY: 10 });
+    canvas.fire('pointerup', { pointerType: 'touch', pointerId: 2, clientX: 10, clientY: 10 });
+    expect(host.selectSocket).toHaveBeenCalledWith(SOCKET);
+  });
+
   it('pointerleave clears hover, resets cursor and cancels power click', () => {
     const { host, canvas, powerClick } = makePointerHost();
     const c = new PointerInteractionController(host);

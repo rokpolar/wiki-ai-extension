@@ -77,7 +77,7 @@ function normalizeUrl(raw) {
  */
 export function extractRoutes(sources) {
   const routes = [];
-  const callRe = /(?:fetchJson<[^>(]*(?:<[^>]*>[^>(]*)*>|fetchJson|fetch\(\s*assetUrl)\(\s*(['`])(\/api\/[^'`]*)\1/g;
+  const callRe = /(?:fetchJson<[^>(]*(?:<[^>]*>[^>(]*)*>|fetchJson|fetch)\(\s*(?:assetUrl\(\s*)?(['`])(\/api\/[^'`]*)\1/g;
   for (const { file, text } of sources) {
     for (const m of text.matchAll(callRe)) {
       const rawUrl = m[2];
@@ -118,7 +118,7 @@ export function findUnrecognizedCalls(sources, files = DOMAIN_CLIENT_FILES) {
   const problems = [];
   for (const { file, text } of sources) {
     if (!files.includes(file)) continue;
-    for (const m of text.matchAll(/(?<![\w$.])(fetchJson|fetch)\s*(?=[<(])/g)) {
+    for (const m of text.matchAll(/(?<![\w$.])((?:globalThis\.|window\.)?fetch|fetchJson)\s*(?=[<(])/g)) {
       let i = m.index + m[0].length;
       if (text[i] === '<') {
         let depth = 0;

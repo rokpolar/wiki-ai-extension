@@ -107,7 +107,7 @@ def _validation_failed(validation: GlbValidationResult) -> ServiceError:
     ))
 
 
-def _job_artifacts_payload(job: Path, category: AssetCategory) -> dict:
+def _job_artifacts_payload(job: Path, category: AssetCategory, max_bytes: int | None = None) -> dict:
     out: dict = {}
     preview_path = job / "preview.webp"
     if preview_path.is_file():
@@ -121,7 +121,7 @@ def _job_artifacts_payload(job: Path, category: AssetCategory) -> dict:
             out["metrics"] = json.loads(metrics_path.read_text())
         except ValueError:
             pass
-    val = _summarize_validation(job / "model.glb", category)
+    val = _summarize_validation(job / "model.glb", category, max_bytes=max_bytes)
     if val is not None:
         out["validation"] = val
     return out

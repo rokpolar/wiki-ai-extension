@@ -1,0 +1,310 @@
+import { useMemo, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { DEFAULT_STUDIO_CONFIG } from '../engine/domain/presets';
+import {
+  getCaseDefinition,
+  getCaseDefaultSpineMode,
+  getCaseSpineLimits,
+  setRuntimeCaseAppearance,
+  setRuntimeCaseSpineModes,
+} from '../engine/domain/caseRegistry';
+import { HARDWARE_CATALOG } from '../engine/domain/hardwareCatalog';
+import { formatMissingParts, sanitizeRestoredSelection, sanitizeRestoredStudioConfig } from '../utils/studioConfig';
+import type { StudioEngine } from '../engine/StudioEngine';
+import {
+  type RemoteCaseSpec,
+  type SavedBuildRecord,
+  fetchCatalog,
+  loadBuild,
+  saveBuild,
+} from '../api/studioApi';
+import type { SaveBuildDraft } from '../components/SaveBuildModal';
+import type {
+  AirflowConfig,
+  BuildSelection,
+  HardwareCatalogItem,
+  QualityTier,
+  StudioConfig,
+} from '../engine/domain/types';
+
+type CatalogResult = Awaited<ReturnType<typeof fetchCatalog>>;
+
+export function buildShareUrl(id: string): string {
+  return `${window.location.origin}${window.location.pathname}?build=${encodeURIComponent(id)}`;
+}
+
+function updateBuildLocation(id: string) {
+  const query = new URLSearchParams({ build: id });
+  const override = new URLSearchParams(window.location.search).get('tier');
+  if (override) query.set('tier', override);
+  window.history.replaceState(null, '', '?' + query);
+}
+
+export interface BuildPersistenceOptions {
+  engineRef: MutableRefObject<StudioEngine | null>;
+  loadSeqRef: MutableRefObject<number>;
+  activeTier: MutableRefObject<QualityTier>;
+  initialBuildId: string | null;
+  config: StudioConfig;
+  setConfig: Dispatch<SetStateAction<StudioConfig>>;
+  selection: BuildSelection;
+  setSelection: Dispatch<SetStateAction<BuildSelection>>;
+  setLoading: Dispatch<SetStateAction<boolean>>;
+  setError: Dispatch<SetStateAction<string | null>>;
+  setShowParticles: Dispatch<SetStateAction<boolean>>;
+  activeCaseName: string;
+  activeSpineSlot: StudioConfig['spineSlotMode'] | undefined;
+  airflow: AirflowConfig;
+  showToast: (msg: string) => void;
+  addRestoreNotices: (...messages: Array<string | null>) => void;
+  closeSocketPopover: () => void;
+}
+
+export interface BuildPersistence {
+  catalogParts: HardwareCatalogItem[];
+  remoteCases: RemoteCaseSpec[] | null;
+  apiConnected: boolean;
+  savingBuild: boolean;
+  saveModalOpen: boolean;
+  setSaveModalOpen: Dispatch<SetStateAction<boolean>>;
+  savePreviewThumb: string | null;
+  savedBuildId: string | null;
+  setSavedBuildId: Dispatch<SetStateAction<string | null>>;
+  shareUrl: string | null;
+  setShareUrl: Dispatch<SetStateAction<string | null>>;
+  suggestedBuildTitle: string;
+  applySavedBuildRecord: (
+    engine: StudioEngine,
+    rec: SavedBuildRecord,
+    opts?: { isCancelled?: () => boolean; catalog?: HardwareCatalogItem[] }
+  ) => Promise<void>;
+  handleOpenSaveModal: () => void;
+  handleSubmitSaveBuild: (draft: SaveBuildDraft) => Promise<void>;
+  handleLoadFromGallery: (buildId: string) => Promise<void>;
+  handleCopyBuildLink: (buildId: string) => Promise<void>;
+  handleCopyShareUrl: () => Promise<void>;
+  refreshCatalog: (cancelled?: () => boolean) => Promise<CatalogResult | null>;
+}
+
+export function useBuildPersistence({
+  engineRef,
+  loadSeqRef,
+  activeTier,
+  initialBuildId,
+  config,
+  setConfig,
+  selection,
+  setSelection,
+  setLoading,
+  setError,
+  setShowParticles,
+  activeCaseName,
+  activeSpineSlot,
+  airflow,
+  showToast,
+  addRestoreNotices,
+  closeSocketPopover,
+}: BuildPersistenceOptions): BuildPersistence {
+  const [catalogParts, setCatalogParts] = useState<HardwareCatalogItem[]>(HARDWARE_CATALOG);
+  const [remoteCases, setRemoteCases] = useState<RemoteCaseSpec[] | null>(null);
+  const [apiConnected, setApiConnected] = useState(false);
+  const [savingBuild, setSavingBuild] = useState(false);
+  const [saveModalOpen, setSaveModalOpen] = useState(false);
+  const [savePreviewThumb, setSavePreviewThumb] = useState<string | null>(null);
+  const [savedBuildId, setSavedBuildId] = useState<string | null>(initialBuildId);
+  const [shareUrl, setShareUrl] = useState<string | null>(() =>
+    initialBuildId ? window.location.href : null
+  );
+
+  const applySavedBuildRecord: BuildPersistence['applySavedBuildRecord'] = async (engine, rec, opts) => {
+    const seq = ++loadSeqRef.current;
+    const p = rec.payload;
+    const nextCaseDef = getCaseDefinition(p.caseId);
+    const requestedSpine = p.spineSlotMode ?? getCaseDefaultSpineMode(p.caseId) ?? 3.0;
+    const restoredConfig: StudioConfig = {
+      ...DEFAULT_STUDIO_CONFIG,
+      viewMode: 'assemble',
+      customFinish: undefined,
+      ...sanitizeRestoredStudioConfig(p.studioConfig as unknown as Record<string, unknown>, p.caseId),
+      caseId: p.caseId,
+      spineSlotMode: getCaseSpineLimits(p.caseId, requestedSpine).mode,
+      partFinishes: p.partFinishes ?? {},
+      qualityTier: activeTier.current,
+    };
+    const { selection: restoredSelection, missing: missingParts } = sanitizeRestoredSelection(
+      p.selection,
+      nextCaseDef.defaultSelection,
+      opts?.catalog ?? catalogParts,
+    );
+    setLoading(true);
+    setError(null);
+    closeSocketPopover();
+    try {
+      engine.updateConfig({
+        ...restoredConfig,
+        caseId: undefined,
+      });
+      engine.setBuildSelection(restoredSelection);
+      await engine.loadCaseById(p.caseId);
+      if (opts?.isCancelled?.() || seq !== loadSeqRef.current) return;
+
+      const nextUrl = buildShareUrl(rec.id);
+      updateBuildLocation(rec.id);
+      setConfig(restoredConfig);
+      setShowParticles(p.airflow?.showParticles === true);
+      setSelection(restoredSelection);
+      setSavedBuildId(rec.id);
+      setShareUrl(nextUrl);
+
+      if (p.cameraPose) {
+        engine.setCameraPose(p.cameraPose);
+      } else {
+        engine.setCameraAngle('hero', false);
+      }
+      showToast(`빌드 "${p.title || `#${rec.id}`}" 불러옴`);
+      addRestoreNotices(formatMissingParts(missingParts));
+    } finally {
+      if (!opts?.isCancelled?.() && seq === loadSeqRef.current) {
+        setLoading(false);
+      }
+    }
+  };
+
+  const suggestedBuildTitle = useMemo(() => {
+    const pickName = (id: string | null) =>
+      id ? catalogParts.find((p) => p.id === id)?.name.replace(/^★\s*|\s*★$/g, '') ?? null : null;
+    const bits = [activeCaseName, pickName(selection.gpu), pickName(selection.cooler)].filter(
+      Boolean
+    );
+    return bits.slice(0, 3).join(' · ').slice(0, 120);
+  }, [activeCaseName, catalogParts, selection.gpu, selection.cooler]);
+
+  const handleOpenSaveModal = () => {
+    const engine = engineRef.current;
+    if (!engine || savingBuild || !apiConnected) return;
+    setSavePreviewThumb(engine.captureThumbnailDataUrl(320, 180));
+    setSaveModalOpen(true);
+  };
+
+  const handleSubmitSaveBuild = async (draft: SaveBuildDraft) => {
+    const engine = engineRef.current;
+    if (!engine || savingBuild) return;
+
+    setSavingBuild(true);
+    try {
+      const rec = await saveBuild({
+        schemaVersion: 1,
+        title: draft.title || suggestedBuildTitle,
+        author: draft.author,
+        note: draft.note,
+        thumbnail: savePreviewThumb,
+        caseId: config.caseId,
+        spineSlotMode: activeSpineSlot,
+        selection,
+        partFinishes: config.partFinishes,
+        studioConfig: config,
+        airflow,
+        cameraPose: engine.getCameraPose(),
+      });
+      const url = buildShareUrl(rec.id);
+      updateBuildLocation(rec.id);
+      setSavedBuildId(rec.id);
+      setShareUrl(url);
+      setApiConnected(true);
+      setSaveModalOpen(false);
+
+      let copied = false;
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(url);
+          copied = true;
+        }
+      } catch {
+        copied = false;
+      }
+      showToast(
+        copied ? `빌드 #${rec.id} 저장 & 링크 복사 완료` : `빌드 #${rec.id} 저장됨 (주소창 URL 공유 가능)`
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      showToast(`빌드 저장 실패: ${msg}`);
+    } finally {
+      setSavingBuild(false);
+    }
+  };
+
+  const handleLoadFromGallery = async (buildId: string) => {
+    const engine = engineRef.current;
+    if (!engine || savingBuild) return;
+    try {
+      const rec = await loadBuild(buildId, true);
+      await applySavedBuildRecord(engine, rec);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      showToast(`빌드 불러오기 실패: ${msg}`);
+      throw err;
+    }
+  };
+
+  const handleCopyBuildLink = async (buildId: string) => {
+    const url = buildShareUrl(buildId);
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(`공유 링크 복사됨 (?build=${buildId})`);
+    } catch {
+      showToast(`공유 URL: ${url}`);
+    }
+  };
+
+  const handleCopyShareUrl = async () => {
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showToast(`공유 링크 복사됨 (?build=${savedBuildId})`);
+    } catch {
+      showToast(`주소창 URL을 복사해 주세요: ?build=${savedBuildId}`);
+    }
+  };
+
+  const refreshCatalog = async (cancelled: () => boolean = () => false) => {
+    try {
+      const cat = await fetchCatalog();
+      if (cancelled()) return null;
+      for (const rc of cat.cases) {
+        setRuntimeCaseAppearance(rc.id, rc.finishes, rc.fixedParts);
+        setRuntimeCaseSpineModes(rc.id, rc.spineModes, rc.defaultSpineSlot);
+      }
+      engineRef.current?.refreshCaseAppearance();
+      setCatalogParts(cat.parts);
+      setRemoteCases(cat.cases);
+      setApiConnected(true);
+      engineRef.current?.setCatalog(cat.parts);
+      engineRef.current?.setCommunityCases(cat.cases);
+      return cat;
+    } catch {
+      if (!cancelled()) setApiConnected(false);
+      return null;
+    }
+  };
+
+  return {
+    catalogParts,
+    remoteCases,
+    apiConnected,
+    savingBuild,
+    saveModalOpen,
+    setSaveModalOpen,
+    savePreviewThumb,
+    savedBuildId,
+    setSavedBuildId,
+    shareUrl,
+    setShareUrl,
+    suggestedBuildTitle,
+    applySavedBuildRecord,
+    handleOpenSaveModal,
+    handleSubmitSaveBuild,
+    handleLoadFromGallery,
+    handleCopyBuildLink,
+    handleCopyShareUrl,
+    refreshCatalog,
+  };
+}

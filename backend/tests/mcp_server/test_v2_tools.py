@@ -275,7 +275,9 @@ def test_find_page_images_tool_runs_the_media_search(monkeypatch):
 
 
 def _studio_session(monkeypatch, studio, **kw):
-    session = studio.context.WikiSession(username=kw.pop("username", "member"), wiki_cookies={"s": "1"}, **kw)
+    session = studio.context.WikiSession(
+        username=kw.pop("username", "member"), wiki_cookies={"s": "1"}, **kw
+    )
     monkeypatch.setattr(studio.context, "_write_session", lambda: session)
     for name in ("STUDIO_ADMIN_TOKEN", "STUDIO_SERVICE_TOKEN"):
         monkeypatch.delenv(name, raising=False)
@@ -319,7 +321,11 @@ def test_studio_minimal_tools(monkeypatch):
 
     monkeypatch.setattr(studio, "request", fake_request)
     blocks = call(
-        "generate_3d_model", page_title="RTX 5090", category="gpu", shapes=SHAPES, mount_interface="pcie.x16.v1",
+        "generate_3d_model",
+        page_title="RTX 5090",
+        category="gpu",
+        shapes=SHAPES,
+        mount_interface="pcie.x16.v1",
     )
     payload = json.loads(blocks[0].text)
     assert payload["status"] == "ready"
@@ -329,7 +335,9 @@ def test_studio_minimal_tools(monkeypatch):
     assert blocks[1].type == "image" and blocks[1].mime_type == "image/webp"
     assert blocks[1].data == "UklGRhAA"
 
-    reg = call("register_3d_model", page_title="RTX 5090", category="gpu", job_id="a" * 24, publish=True)
+    reg = call(
+        "register_3d_model", page_title="RTX 5090", category="gpu", job_id="a" * 24, publish=True
+    )
     assert reg == {"id": "sub12345", "status": "approved"}
 
 
@@ -345,7 +353,10 @@ def test_studio_member_generate_and_register_job(monkeypatch):
 
     def fake_request(path, method="GET", **kwargs):
         sent.append((path, kwargs))
-        assert kwargs["headers"] == {"X-Studio-Service-Token": "svc", "X-Studio-On-Behalf-Of": encoded}
+        assert kwargs["headers"] == {
+            "X-Studio-Service-Token": "svc",
+            "X-Studio-On-Behalf-Of": encoded,
+        }
         if path == "/render":
             return {"job_id": "b" * 24, "status": "ready", "existing_model": {"exists": True}}
         if path == "/wiki/verify":
@@ -357,16 +368,26 @@ def test_studio_member_generate_and_register_job(monkeypatch):
     assert json.loads(blocks[0].text)["existing_model"] == {"exists": True}
     assert sent[-1][1]["json"]["publish"] is False
 
-    reg = call("register_3d_model", page_title="RTX 5090", category="gpu", job_id="b" * 24,
-               submission_type="update")
+    reg = call(
+        "register_3d_model",
+        page_title="RTX 5090",
+        category="gpu",
+        job_id="b" * 24,
+        submission_type="update",
+    )
     assert reg == {"id": "sub1", "status": "pending"}
     assert sent[-1][0] == f"/render/{'b' * 24}/register"
     assert sent[-1][1]["json"] == {
-        "page_title": "RTX 5090", "category": "gpu", "publish": False, "license": "CC-BY-4.0",
+        "page_title": "RTX 5090",
+        "category": "gpu",
+        "publish": False,
+        "license": "CC-BY-4.0",
         "submission_type": "update",
     }
     # Approved members may publish immediately (page existence checked first).
-    reg = call("register_3d_model", page_title="RTX 5090", category="gpu", job_id="b" * 24, publish=True)
+    reg = call(
+        "register_3d_model", page_title="RTX 5090", category="gpu", job_id="b" * 24, publish=True
+    )
     assert reg["status"] == "approved"
     assert [path for path, _ in sent[-2:]] == ["/wiki/verify", f"/render/{'b' * 24}/register"]
     assert call("register_3d_model", page_title="RTX 5090", category="gpu", job_id="bad id") == {
@@ -382,13 +403,22 @@ def test_studio_rejects_pending_even_if_oauth_gate_is_bypassed(monkeypatch):
     _studio_session(monkeypatch, studio, groups=["user", "pending"])
     monkeypatch.setenv("STUDIO_SERVICE_TOKEN", "svc")
     sent = []
-    monkeypatch.setattr(studio, "request", lambda path, method="GET", **kw: sent.append(path) or {"id": "x"})
+    monkeypatch.setattr(
+        studio, "request", lambda path, method="GET", **kw: sent.append(path) or {"id": "x"}
+    )
 
-    blocks = call("generate_3d_model", page_title="RTX 5090", category="gpu", shapes=SHAPES, publish=True)
+    blocks = call(
+        "generate_3d_model", page_title="RTX 5090", category="gpu", shapes=SHAPES, publish=True
+    )
     assert json.loads(blocks[0].text)["error"] == "approval_pending"
-    reg = call("register_3d_model", page_title="RTX 5090", category="gpu", job_id="c" * 24, publish=True)
+    reg = call(
+        "register_3d_model", page_title="RTX 5090", category="gpu", job_id="c" * 24, publish=True
+    )
     assert reg["error"] == "approval_pending" and sent == []
-    assert call("register_3d_model", page_title="RTX 5090", category="gpu", job_id="c" * 24)["error"] == "approval_pending"
+    assert (
+        call("register_3d_model", page_title="RTX 5090", category="gpu", job_id="c" * 24)["error"]
+        == "approval_pending"
+    )
 
 
 def test_studio_publish_creates_missing_wiki_page(monkeypatch):
@@ -414,11 +444,21 @@ def test_studio_publish_creates_missing_wiki_page(monkeypatch):
             return {"edit": {"result": "Success"}}
 
     monkeypatch.setattr(studio, "WikiApi", FakeApi)
-    pages = {"New Part": {"exists": False, "source": "mediawiki", "wikiTitle": "New Part",
-                          "reason": "모델을 제출하려면 먼저 SFFWiki 문서를 작성해야 합니다."},
-             "Existing": {"exists": False, "source": "mediawiki", "wikiTitle": "Existing"},
-             "Down": {"exists": False, "source": "mediawiki", "wikiTitle": "Down",
-                      "reason": "SFFWiki 문서 존재 여부를 확인할 수 없습니다."}}
+    pages = {
+        "New Part": {
+            "exists": False,
+            "source": "mediawiki",
+            "wikiTitle": "New Part",
+            "reason": "모델을 제출하려면 먼저 SFFWiki 문서를 작성해야 합니다.",
+        },
+        "Existing": {"exists": False, "source": "mediawiki", "wikiTitle": "Existing"},
+        "Down": {
+            "exists": False,
+            "source": "mediawiki",
+            "wikiTitle": "Down",
+            "reason": "SFFWiki 문서 존재 여부를 확인할 수 없습니다.",
+        },
+    }
 
     def fake_request(path, method="GET", **kwargs):
         if path == "/wiki/verify":
@@ -429,18 +469,36 @@ def test_studio_publish_creates_missing_wiki_page(monkeypatch):
         return {"id": "sub", "status": "approved"}
 
     monkeypatch.setattr(studio, "request", fake_request)
-    assert call("register_3d_model", page_title="New Part", category="cooler", job_id="d" * 24, publish=True)[
-        "status"] == "approved"
+    assert (
+        call(
+            "register_3d_model",
+            page_title="New Part",
+            category="cooler",
+            job_id="d" * 24,
+            publish=True,
+        )["status"]
+        == "approved"
+    )
     edit = edits[-1]
     assert edit["action"] == "edit" and edit["createonly"] == 1 and edit["token"] == "tok"
     assert edit["summary"] == "Build Studio 3D 모델 업로드 시 문서 자동 생성"
-    assert edit["text"].startswith("'''New Part'''은(는) SFFWiki 3D Build Studio에 3D 모델이 등록된 제품 문서입니다.")
+    assert edit["text"].startswith(
+        "'''New Part'''은(는) SFFWiki 3D Build Studio에 3D 모델이 등록된 제품 문서입니다."
+    )
     # articleexists → never overwritten, registration continues.
-    assert call("register_3d_model", page_title="Existing", category="cooler", job_id="d" * 24, publish=True)[
-        "status"] == "approved"
-    assert call("register_3d_model", page_title="Down", category="cooler", job_id="d" * 24, publish=True) == {
-        "error": "wiki_unavailable"
-    }
+    assert (
+        call(
+            "register_3d_model",
+            page_title="Existing",
+            category="cooler",
+            job_id="d" * 24,
+            publish=True,
+        )["status"]
+        == "approved"
+    )
+    assert call(
+        "register_3d_model", page_title="Down", category="cooler", job_id="d" * 24, publish=True
+    ) == {"error": "wiki_unavailable"}
     # Queue submissions never create pages.
     count = len(edits)
     call("register_3d_model", page_title="New Part", category="cooler", job_id="d" * 24)
@@ -454,7 +512,12 @@ def test_studio_register_upload_headers(monkeypatch):
 
     session = _studio_session(monkeypatch, studio, username="홍길동", groups=["user"])
     monkeypatch.setattr(
-        studio, "fetch", lambda url, **kw: SimpleNamespace(status=200, content=b"glTF" + (2).to_bytes(4, "little") + (20).to_bytes(4, "little") + bytes(8))
+        studio,
+        "fetch",
+        lambda url, **kw: SimpleNamespace(
+            status=200,
+            content=b"glTF" + (2).to_bytes(4, "little") + (20).to_bytes(4, "little") + bytes(8),
+        ),
     )
     sent = []
 
@@ -475,8 +538,14 @@ def test_studio_register_upload_headers(monkeypatch):
     }
 
     monkeypatch.setenv("STUDIO_SERVICE_TOKEN", "svc")
-    assert call("register_3d_model", page_title="RTX 5090", category="gpu", model=model,
-                submission_type="update", license="CC0-1.0") == {"id": "sub12345", "status": "pending"}
+    assert call(
+        "register_3d_model",
+        page_title="RTX 5090",
+        category="gpu",
+        model=model,
+        submission_type="update",
+        license="CC0-1.0",
+    ) == {"id": "sub12345", "status": "pending"}
     headers, data = sent.pop()
     assert headers == {"X-Studio-Service-Token": "svc", "X-Studio-On-Behalf-Of": encoded}
     assert data["autoApprove"] == "false" and data["sourceChannel"] == "gpt_plugin"
@@ -487,14 +556,21 @@ def test_studio_register_upload_headers(monkeypatch):
     headers, data = sent.pop()
     assert headers["X-Studio-Service-Token"] == "svc" and data["autoApprove"] == "true"
     assert "submissionType" not in data
-    assert call("register_3d_model", page_title="RTX 5090", category="gpu", model=model,
-                submission_type="replace") == {"error": "invalid_submission_type"}
+    assert call(
+        "register_3d_model",
+        page_title="RTX 5090",
+        category="gpu",
+        model=model,
+        submission_type="replace",
+    ) == {"error": "invalid_submission_type"}
 
     # Admins with the admin token use it (validation bypass stays admin-only on the server).
     session.is_admin = True
     monkeypatch.setenv("STUDIO_ADMIN_TOKEN", "adm")
     for publish in (False, True):
-        call("register_3d_model", page_title="RTX 5090", category="gpu", model=model, publish=publish)
+        call(
+            "register_3d_model", page_title="RTX 5090", category="gpu", model=model, publish=publish
+        )
         headers, data = sent.pop()
         assert headers == {"X-Studio-Admin-Token": "adm", "X-Studio-On-Behalf-Of": encoded}
         assert data["autoApprove"] == str(publish).lower()
@@ -506,9 +582,10 @@ def test_mcp_publish_requires_live_verification(monkeypatch):
     session = _studio_session(monkeypatch, studio, groups=["user"])
     monkeypatch.setenv("STUDIO_SERVICE_TOKEN", "svc")
     for page in ({"error": "studio_unavailable"}, {"source": "seed", "exists": True}):
-        def request(path, **kwargs):
+
+        def request(path, *, _page=page, **kwargs):
             assert path == "/wiki/verify"
-            return page
+            return _page
 
         monkeypatch.setattr(studio, "request", request)
         assert studio._register(session, "Part", "gpu", None, None, "a" * 24, True) == {

@@ -536,6 +536,7 @@ def test_live_session_rejects_new_block(monkeypatch, field):
     from app.mcp_server.auth.sessions import WikiSessionRejected, live_wiki_groups
 
     info = {"id": 1, "name": "Member", "groups": ["user"]}
+
     def userinfo(self, *props):
         assert props == ("groups", "blockinfo")
         return info

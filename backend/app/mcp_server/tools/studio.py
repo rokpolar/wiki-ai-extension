@@ -19,7 +19,9 @@ from app.mcp_server import context
 def request(path, method="GET", timeout=60, **kwargs):
     base = os.getenv("STUDIO_API_URL", "https://sffwiki.org/build-studio/api/studio")
     try:
-        response = requests.request(method, base.rstrip("/") + path, timeout=timeout, allow_redirects=False, **kwargs)
+        response = requests.request(
+            method, base.rstrip("/") + path, timeout=timeout, allow_redirects=False, **kwargs
+        )
     except requests.RequestException:
         return {"error": "studio_unavailable"}
     try:
@@ -51,20 +53,72 @@ def _draft_text(title):
 
 
 _BLOCKED = {
-    'user', 'user talk', 'talk', 'file', 'file talk',
-    'image', 'image talk', 'template', 'template talk', 'category',
-    'category talk', 'special', 'mediawiki', 'mediawiki talk', 'help',
-    'help talk', 'module', 'module talk', 'project', 'project talk',
-    'media', 'sffwiki', 'sffwiki talk', 'timedtext', 'timedtext talk',
-    'widget', 'widget talk', 'form', 'form talk', '사용자',
-    '사용자토론', '사용자 토론', '토론', '파일', '파일토론',
-    '파일 토론', '그림', '그림토론', '그림 토론', '틀',
-    '틀토론', '틀 토론', '분류', '분류토론', '분류 토론',
-    '특수', '특수기능', '미디어위키', '미디어위키토론', '미디어위키 토론',
-    '도움말', '도움말토론', '도움말 토론', '모듈', '모듈토론',
-    '모듈 토론', '프로젝트', '프로젝트토론', '프로젝트 토론', '미디어',
-    '위키', '양식', '양식토론', '양식 토론',
+    "user",
+    "user talk",
+    "talk",
+    "file",
+    "file talk",
+    "image",
+    "image talk",
+    "template",
+    "template talk",
+    "category",
+    "category talk",
+    "special",
+    "mediawiki",
+    "mediawiki talk",
+    "help",
+    "help talk",
+    "module",
+    "module talk",
+    "project",
+    "project talk",
+    "media",
+    "sffwiki",
+    "sffwiki talk",
+    "timedtext",
+    "timedtext talk",
+    "widget",
+    "widget talk",
+    "form",
+    "form talk",
+    "사용자",
+    "사용자토론",
+    "사용자 토론",
+    "토론",
+    "파일",
+    "파일토론",
+    "파일 토론",
+    "그림",
+    "그림토론",
+    "그림 토론",
+    "틀",
+    "틀토론",
+    "틀 토론",
+    "분류",
+    "분류토론",
+    "분류 토론",
+    "특수",
+    "특수기능",
+    "미디어위키",
+    "미디어위키토론",
+    "미디어위키 토론",
+    "도움말",
+    "도움말토론",
+    "도움말 토론",
+    "모듈",
+    "모듈토론",
+    "모듈 토론",
+    "프로젝트",
+    "프로젝트토론",
+    "프로젝트 토론",
+    "미디어",
+    "위키",
+    "양식",
+    "양식토론",
+    "양식 토론",
 }
+
 
 def _invalid_title(title):
     if not isinstance(title, str) or re.search(r"[\x00-\x1f\x7f-\x9f|]", title):
@@ -106,9 +160,15 @@ def _submission_headers(session, publish):
 
 
 def _verify_page(page_title, category, headers):
-    page = request("/wiki/verify", params={"title": page_title, "category": category}, headers=headers)
-    if (page.get("error") or page.get("source") != "mediawiki"
-            or type(page.get("exists")) is not bool or "확인할 수 없습니다" in (page.get("reason") or "")):
+    page = request(
+        "/wiki/verify", params={"title": page_title, "category": category}, headers=headers
+    )
+    if (
+        page.get("error")
+        or page.get("source") != "mediawiki"
+        or type(page.get("exists")) is not bool
+        or "확인할 수 없습니다" in (page.get("reason") or "")
+    ):
         return {"error": "wiki_unavailable"}
     if _invalid_title(page.get("wikiTitle") or page_title):
         return {"error": "invalid_page_title"}
@@ -148,7 +208,13 @@ def _render(session, page_title, category, shapes, publish, mount_interface=None
         page = _verify_page(page_title, category, headers)
         if page.get("error"):
             return page
-    payload = {"title": page_title, "category": category, "shapes": shapes, "publish": False, "wait": True}
+    payload = {
+        "title": page_title,
+        "category": category,
+        "shapes": shapes,
+        "publish": False,
+        "wait": True,
+    }
     if mount_interface:
         payload["mount_interface"] = mount_interface
     rendered = request("/render", "POST", headers=headers, json=payload)
@@ -156,7 +222,9 @@ def _render(session, page_title, category, shapes, publish, mount_interface=None
         if not (rendered.get("validation") or {}).get("eligible"):
             rendered["publish_blocked"] = True
         else:
-            submission = _register(session, page_title, category, None, None, rendered["job_id"], True)
+            submission = _register(
+                session, page_title, category, None, None, rendered["job_id"], True
+            )
             if submission.get("error"):
                 return submission
             rendered["submission"] = submission
@@ -171,8 +239,13 @@ def _submit(session, page_title, category, headers, publish, path, **kwargs):
     result = request(path, "POST", headers=headers, **kwargs)
     # Only this response proves Studio checked ownership, GLB and submission type before edit.
     detail = result.get("detail")
-    if (publish and not page["exists"] and result.get("status") == 422 and isinstance(detail, dict)
-            and detail.get("code") == "wiki_page_required"):
+    if (
+        publish
+        and not page["exists"]
+        and result.get("status") == 422
+        and isinstance(detail, dict)
+        and detail.get("code") == "wiki_page_required"
+    ):
         error = _ensure_wiki_page(session, page.get("wikiTitle") or page_title)
         if error:
             return error
@@ -184,8 +257,17 @@ def _submit(session, page_title, category, headers, publish, path, **kwargs):
     return result
 
 
-def _register(session, page_title, category, model, preview, job_id, publish,
-              submission_type=None, license="CC-BY-4.0"):
+def _register(
+    session,
+    page_title,
+    category,
+    model,
+    preview,
+    job_id,
+    publish,
+    submission_type=None,
+    license="CC-BY-4.0",
+):
     if not model and not job_id:
         return {"error": "model_or_job_id_required"}
     if submission_type not in (None, "new", "update"):
@@ -198,15 +280,26 @@ def _register(session, page_title, category, model, preview, job_id, publish,
     if err:
         return err
     if job_id:
-        body = {"page_title": page_title, "category": category, "publish": publish, "license": license}
+        body = {
+            "page_title": page_title,
+            "category": category,
+            "publish": publish,
+            "license": license,
+        }
         if submission_type:
             body["submission_type"] = submission_type
-        return _submit(session, page_title, category, headers, publish, f"/render/{job_id}/register", json=body)
+        return _submit(
+            session, page_title, category, headers, publish, f"/render/{job_id}/register", json=body
+        )
 
     try:
         glb = fetch(model.download_url, timeout=25, max_bytes=15 * 1024 * 1024)
-        if (glb.status != 200 or len(glb.content) < 12 or glb.content[:8] != b"glTF\x02\x00\x00\x00"
-                or int.from_bytes(glb.content[8:12], "little") != len(glb.content)):
+        if (
+            glb.status != 200
+            or len(glb.content) < 12
+            or glb.content[:8] != b"glTF\x02\x00\x00\x00"
+            or int.from_bytes(glb.content[8:12], "little") != len(glb.content)
+        ):
             return {"error": "invalid_glb"}
         fields = {
             "wikiTitle": page_title,
@@ -224,8 +317,16 @@ def _register(session, page_title, category, model, preview, job_id, publish,
     except (FetchError, ValueError):
         return {"error": "attachment_invalid_or_unavailable"}
 
-    return _submit(session, page_title, category, headers, publish, "/submissions", data=fields,
-                   files={"file": ("model.glb", glb.content, "model/gltf-binary")})
+    return _submit(
+        session,
+        page_title,
+        category,
+        headers,
+        publish,
+        "/submissions",
+        data=fields,
+        files={"file": ("model.glb", glb.content, "model/gltf-binary")},
+    )
 
 
 def register_tools(mcp):
@@ -260,7 +361,9 @@ def register_tools(mcp):
         The response's existing_model tells whether the product already has a model (new vs update). To improve an existing model, GET its renderJobId design if provided, then re-render.
         publish=true publishes immediately (approved members & admins, validation must pass; a missing wiki page is created as a minimal draft). MCP requires approved SFFWiki membership. Pending accounts submit for review through /build-studio/?mode=submit."""
         session = await run_sync(context._write_session)
-        result = await run_sync(lambda: _render(session, page_title, category, shapes, publish, mount_interface))
+        result = await run_sync(
+            lambda: _render(session, page_title, category, shapes, publish, mount_interface)
+        )
         sheet = result.pop("inspection_sheet", None)
         preview = result.pop("preview", None)
         image = sheet or preview
@@ -286,5 +389,15 @@ def register_tools(mcp):
         submission_type: "new" for a product without a 3D model, "update" to improve/replace an existing model (omit to auto-detect). license: CC-BY-4.0 | CC0-1.0 | SFFWIKI-COMMUNITY."""
         session = await run_sync(context._write_session)
         return await run_sync(
-            lambda: _register(session, page_title, category, model, preview, job_id, publish, submission_type, license)
+            lambda: _register(
+                session,
+                page_title,
+                category,
+                model,
+                preview,
+                job_id,
+                publish,
+                submission_type,
+                license,
+            )
         )

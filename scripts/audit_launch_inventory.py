@@ -15,15 +15,16 @@ import re
 import sqlite3
 import sys
 from collections import defaultdict
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SEED = ROOT / "prototypes/build-studio/backend/data/sffwiki_seed.json"
-DEFAULT_CATALOG = ROOT / "prototypes/build-studio/src/engine/hardwareCatalog.ts"
+DEFAULT_CATALOG = ROOT / "prototypes/build-studio/src/engine/domain/hardwareCatalog.ts"
 DEFAULT_DB = ROOT / "prototypes/build-studio/backend/data/studio_builds.db"
 DEFAULT_SUBMISSIONS = ROOT / "prototypes/build-studio/backend/data/submissions"
 DEFAULT_RAG = ROOT / "outputs/rag"
@@ -112,7 +113,9 @@ def _literal_catalog_items(text: str) -> dict[str, dict[str, Any]]:
     return items
 
 
-def parse_hardware_catalog(text: str, seed_parts: list[dict[str, Any]]) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
+def parse_hardware_catalog(
+    text: str, seed_parts: list[dict[str, Any]]
+) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
     """Resolve fallback part ids and wikiTitle values from hardwareCatalog.ts.
 
     The current catalog assigns HARDWARE_CATALOG from the whole seed `parts`
@@ -121,7 +124,9 @@ def parse_hardware_catalog(text: str, seed_parts: list[dict[str, Any]]) -> tuple
     """
     assignment = re.search(r"export const HARDWARE_CATALOG\b[^=]*=\s*(.+?);", text, re.S)
     expression = assignment.group(1) if assignment else ""
-    derives_all = "seedParts" in expression and ".map(" in expression and ".filter(" not in expression
+    derives_all = (
+        "seedParts" in expression and ".map(" in expression and ".filter(" not in expression
+    )
     filtered_ids: list[str] = []
     if "seedParts" in expression and ".filter(" in expression:
         head = expression.split(".map", 1)[0]
@@ -225,7 +230,9 @@ def canonical_documents(seed: dict[str, Any]) -> list[dict[str, Any]]:
     return documents
 
 
-def compare_catalogs(seed: dict[str, Any], catalog: dict[str, dict[str, Any]], meta: dict[str, Any]) -> dict[str, Any]:
+def compare_catalogs(
+    seed: dict[str, Any], catalog: dict[str, dict[str, Any]], meta: dict[str, Any]
+) -> dict[str, Any]:
     seed_parts = {part["id"]: part for part in seed.get("parts") or []}
     seed_ids = set(seed_parts)
     catalog_ids = set(catalog)
@@ -239,7 +246,13 @@ def compare_catalogs(seed: dict[str, Any], catalog: dict[str, dict[str, Any]], m
         if catalog_title is None and seed_title:
             missing_wiki.append({"id": part_id, "seedWikiTitle": seed_title})
         else:
-            conflicts.append({"id": part_id, "seedWikiTitle": seed_title, "catalogWikiTitle": catalog_title})
+            conflicts.append(
+                {
+                    "id": part_id,
+                    "seedWikiTitle": seed_title,
+                    "catalogWikiTitle": catalog_title,
+                }
+            )
     only_seed = sorted(seed_ids - catalog_ids)
     only_catalog = sorted(catalog_ids - seed_ids)
     return {
@@ -361,9 +374,13 @@ def scan_submissions(
     status_counts: dict[str, int] = defaultdict(int)
     rows_out = []
     parse_errors = 0
-    table_present = connection is not None and "studio_model_submissions" in _table_names(connection)
+    table_present = connection is not None and "studio_model_submissions" in _table_names(
+        connection
+    )
     if table_present and connection is not None:
-        fetched = connection.execute("SELECT id, status, payload FROM studio_model_submissions").fetchall()
+        fetched = connection.execute(
+            "SELECT id, status, payload FROM studio_model_submissions"
+        ).fetchall()
         for row_id, status, raw in fetched:
             status_counts[status or ""] += 1
             payload = _submission_record(raw)
@@ -376,7 +393,9 @@ def scan_submissions(
             wiki_title = payload.get("wikiTitle") or ""
             wiki_url = payload.get("wikiUrl") or ""
             published = payload.get("publishedGlbUrl") or ""
-            local_files = _match_submission_file(str(payload.get("id") or row_id), file_info["files"])
+            local_files = _match_submission_file(
+                str(payload.get("id") or row_id), file_info["files"]
+            )
             title_key = mediawiki_key(wiki_title) if wiki_title else ""
             canonical_hit = bool(title_key) and (title_key in exact or title_key in folded[0])
             retired = isinstance(part_id, str) and part_id in RETIRED_PART_IDS
@@ -423,7 +442,9 @@ def scan_submissions(
     }
 
 
-def _title_indexes(documents: list[dict[str, Any]]) -> tuple[dict[str, str], tuple[dict[str, str], dict[str, str]]]:
+def _title_indexes(
+    documents: list[dict[str, Any]],
+) -> tuple[dict[str, str], tuple[dict[str, str], dict[str, str]]]:
     exact: dict[str, str] = {}
     aliases: dict[str, str] = {}
     for doc in documents:
@@ -433,7 +454,9 @@ def _title_indexes(documents: list[dict[str, Any]]) -> tuple[dict[str, str], tup
     return exact, (aliases, {})
 
 
-def classify_ns0_pages(pages: list[dict[str, Any]], documents: list[dict[str, Any]]) -> dict[str, Any]:
+def classify_ns0_pages(
+    pages: list[dict[str, Any]], documents: list[dict[str, Any]]
+) -> dict[str, Any]:
     exact, (aliases, _) = _title_indexes(documents)
     exact_fold = {key.casefold(): title for key, title in exact.items()}
     alias_fold = {key.casefold(): title for key, title in aliases.items()}
@@ -469,7 +492,9 @@ def classify_ns0_pages(pages: list[dict[str, Any]], documents: list[dict[str, An
         folded = key.casefold()
         if folded in exact_fold or folded in alias_fold:
             record["canonicalTitle"] = exact_fold.get(folded) or alias_fold[folded]
-            record["reason"] = "대소문자만 다른 기존 제목. 이동 또는 리다이렉트 후 대표 제목으로 맞출 후보"
+            record["reason"] = (
+                "대소문자만 다른 기존 제목. 이동 또는 리다이렉트 후 대표 제목으로 맞출 후보"
+            )
             buckets["case_variants"].append(record)
             continue
         if record["is_redirect"]:
@@ -528,7 +553,13 @@ def fetch_ns0_pages(api_url: str, fetch_json: FetchJson | None = None) -> list[d
         payload = fetch(api_url, params)
         batch = ((payload.get("query") or {}).get("allpages")) or []
         for item in batch:
-            pages.append({"pageid": item.get("pageid"), "title": item.get("title") or "", "ns": item.get("ns", 0)})
+            pages.append(
+                {
+                    "pageid": item.get("pageid"),
+                    "title": item.get("title") or "",
+                    "ns": item.get("ns", 0),
+                }
+            )
         token = payload.get("continue") or {}
         if "apcontinue" not in token:
             break
@@ -539,7 +570,12 @@ def fetch_ns0_pages(api_url: str, fetch_json: FetchJson | None = None) -> list[d
         chunk = pageids[offset : offset + 50]
         payload = fetch(
             api_url,
-            {"action": "query", "format": "json", "prop": "info", "pageids": "|".join(chunk)},
+            {
+                "action": "query",
+                "format": "json",
+                "prop": "info",
+                "pageids": "|".join(chunk),
+            },
         )
         for raw in ((payload.get("query") or {}).get("pages") or {}).values():
             if isinstance(raw, dict) and raw.get("pageid") is not None:
@@ -596,7 +632,12 @@ def scan_rag(rag_dir: Path, documents: list[dict[str, Any]]) -> dict[str, Any]:
         if key in by_key:
             exact_hits.append({"canonicalTitle": doc["canonicalTitle"], "ragTitle": by_key[key]})
         elif key.casefold() in by_fold:
-            folded_hits.append({"canonicalTitle": doc["canonicalTitle"], "ragTitle": by_fold[key.casefold()]})
+            folded_hits.append(
+                {
+                    "canonicalTitle": doc["canonicalTitle"],
+                    "ragTitle": by_fold[key.casefold()],
+                }
+            )
         else:
             missing.append(doc["canonicalTitle"])
     report["exact_matches"] = exact_hits
@@ -606,13 +647,19 @@ def scan_rag(rag_dir: Path, documents: list[dict[str, Any]]) -> dict[str, Any]:
         with connect_readonly(index) as connection:
             names = _table_names(connection)
             if "evidence" in names:
-                report["evidence_rows"] = connection.execute("SELECT COUNT(*) FROM evidence").fetchone()[0]
+                report["evidence_rows"] = connection.execute(
+                    "SELECT COUNT(*) FROM evidence"
+                ).fetchone()[0]
             if "catalog" in names:
-                report["catalog_rows"] = connection.execute("SELECT COUNT(*) FROM catalog").fetchone()[0]
+                report["catalog_rows"] = connection.execute(
+                    "SELECT COUNT(*) FROM catalog"
+                ).fetchone()[0]
     return report
 
 
-def scan_sqlite_overview(connection: sqlite3.Connection | None, seed: dict[str, Any]) -> dict[str, Any]:
+def scan_sqlite_overview(
+    connection: sqlite3.Connection | None, seed: dict[str, Any]
+) -> dict[str, Any]:
     if connection is None:
         return {"present": False, "tables": []}
     tables = []
@@ -627,7 +674,9 @@ def scan_sqlite_overview(connection: sqlite3.Connection | None, seed: dict[str, 
     if "studio_catalog" in names:
         rows = connection.execute("SELECT kind, id FROM studio_catalog").fetchall()
         ids = [row[1] for row in rows]
-        seed_ids = {part["id"] for part in seed.get("parts") or []} | {case["id"] for case in seed.get("cases") or []}
+        seed_ids = {part["id"] for part in seed.get("parts") or []} | {
+            case["id"] for case in seed.get("cases") or []
+        }
         catalog_note = {
             "rows": len(rows),
             "retired_ids_present": [part_id for part_id in RETIRED_PART_IDS if part_id in ids],
@@ -681,8 +730,19 @@ def run_audit(
     else:
         try:
             pages = fetch_ns0_pages(mediawiki_api, fetch_json)
-            mediawiki = {"queried": True, "api": mediawiki_api, **classify_ns0_pages(pages, documents)}
-        except (HTTPError, URLError, TimeoutError, ValueError, json.JSONDecodeError, OSError) as exc:
+            mediawiki = {
+                "queried": True,
+                "api": mediawiki_api,
+                **classify_ns0_pages(pages, documents),
+            }
+        except (
+            HTTPError,
+            URLError,
+            TimeoutError,
+            ValueError,
+            json.JSONDecodeError,
+            OSError,
+        ) as exc:
             mediawiki = {"queried": True, "api": mediawiki_api, "error": str(exc)}
     rag: dict[str, Any] | None
     if rag_dir is None:
@@ -696,7 +756,12 @@ def run_audit(
         "read_only": True,
         "seed": str(seed_path),
         "catalog": str(catalog_path),
-        "database": {"path": str(db_path), "present": db_path.is_file(), "error": db_error, **overview},
+        "database": {
+            "path": str(db_path),
+            "present": db_path.is_file(),
+            "error": db_error,
+            **overview,
+        },
         "canonical": {
             "document_count": len(documents),
             "sku_count": sku_count,
@@ -742,12 +807,18 @@ def summary_counts(report: dict[str, Any]) -> dict[str, Any]:
         "ids_only_in_seed": len(diff["ids_only_in_seed"]),
         "wiki_title_missing_in_catalog": len(diff["wiki_title_missing_in_catalog"]),
         "wiki_title_conflicts": len(diff["wiki_title_mismatch"]),
-        "rag_exact_canonical_matches": None if report.get("rag") is None else len(rag.get("exact_matches") or []),
-        "rag_casefold_canonical_matches": None if report.get("rag") is None else len(rag.get("casefold_matches") or []),
+        "rag_exact_canonical_matches": None
+        if report.get("rag") is None
+        else len(rag.get("exact_matches") or []),
+        "rag_casefold_canonical_matches": None
+        if report.get("rag") is None
+        else len(rag.get("casefold_matches") or []),
         "rag_visibility_rows": None if report.get("rag") is None else rag.get("visibility_rows"),
         "mediawiki_queried": wiki.get("queried"),
         "mediawiki_core_matches": wiki.get("core_match_count"),
-        "mediawiki_delete_candidates": None if "delete_candidates" not in wiki else len(wiki["delete_candidates"]),
+        "mediawiki_delete_candidates": None
+        if "delete_candidates" not in wiki
+        else len(wiki["delete_candidates"]),
         "mediawiki_error": wiki.get("error"),
     }
 
@@ -791,7 +862,10 @@ def render_markdown(report: dict[str, Any]) -> str:
             )
     if report["submissions"]["orphan_glb_files"]:
         lines.append("")
-        lines.append("DB 행과 연결되지 않은 GLB: " + ", ".join(f"`{name}`" for name in report["submissions"]["orphan_glb_files"]))
+        lines.append(
+            "DB 행과 연결되지 않은 GLB: "
+            + ", ".join(f"`{name}`" for name in report["submissions"]["orphan_glb_files"])
+        )
     diff = report["catalog_diff"]
     lines.extend(
         [
@@ -867,7 +941,9 @@ def main(argv: list[str] | None = None) -> int:
     text = json.dumps(summary_counts(report), ensure_ascii=False, indent=2)
     print(text)
     if args.output_json:
-        args.output_json.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        args.output_json.write_text(
+            json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
     if args.output_md:
         args.output_md.write_text(render_markdown(report), encoding="utf-8")
     return 0

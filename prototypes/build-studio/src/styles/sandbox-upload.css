@@ -1,0 +1,45 @@
+/* 3D 모델 올리기 · 작업 유형 / 업로드 방법 / 기존 모델 */
+.sandbox-upload { display: grid; gap: 12px; min-height: 0; }
+.sandbox-mode-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sandbox-mode-bar .top-btn[aria-pressed="true"] {
+  border-color: var(--accent, #60a5fa);
+  background: rgba(96, 165, 250, 0.14);
+  color: var(--text, #e5e7eb);
+}
+.sandbox-mode-hint { font-size: 12px; color: var(--muted, #9ca3af); }
+.sandbox-methods { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.sandbox-method {
+  display: grid;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  padding: 10px 12px;
+  font-size: 12.5px;
+}
+.sandbox-method ol { margin: 0; padding-left: 18px; display: grid; gap: 2px; color: var(--muted, #9ca3af); }
+.sandbox-method .top-btn { justify-self: start; }
+.sandbox-existing-model {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  padding: 10px;
+}
+.sandbox-existing-model img,
+.sandbox-existing-placeholder {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  display: grid;
+  place-items: center;
+}
+.sandbox-existing-model > div { display: grid; gap: 4px; font-size: 12.5px; }
+.sandbox-existing-model .top-btn { justify-self: start; }
+[data-testid="submission-badges"] span.warn { color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); }
+

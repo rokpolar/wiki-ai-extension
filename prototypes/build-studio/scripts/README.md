@@ -4,7 +4,7 @@ Run every command from `prototypes/build-studio/`.
 
 | Folder | What it holds |
 | --- | --- |
-| `ops/` | Release and maintenance tools: sync, publish, verify, optimize, precompress, render previews, inspect, datum normalize and derive |
+| `ops/` | Release and maintenance tools: sync, publish, verify, optimize, precompress, render previews, inspect, datum normalize/derive, and OpenAPI contract check |
 | `builders/` | One script per hardware or case asset that writes GLBs into `public/models/` (`.mjs` runs in Node, `.py` runs in Blender) |
 | `checks/` | Checks for generated assets |
 | `lib/` | Shared helpers imported by builders and ops (datum, geometry, GPU rotor, case details, rear panel) |
@@ -20,5 +20,6 @@ npm run verify:models:live     # live end-to-end check only
 node scripts/ops/normalize-datum.mjs --audit
 node scripts/ops/derive-datum-manifest.mjs
 node scripts/ops/verify-models.mjs SOURCE_DIR DEST_DIR
+node scripts/ops/check-api-contracts.mjs
 blender -b -P scripts/builders/build-atmos.py -- /path/to/Atmos
 ```

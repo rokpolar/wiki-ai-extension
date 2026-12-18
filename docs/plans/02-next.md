@@ -6,9 +6,9 @@
 ---
 
 ## 1. 운영 마무리 · 배포 브랜치 정리
-- [ ] **`feat/v2-wiki-plugin` → `main` PR 생성 및 병합**
-  - 운영(`releases/v12`) 코드 + 커스텀 도색·소켓 피커·법적 고지 모달·전체 아키텍처 리팩토링(최신 `ac2a4db`)까지 `feat/v2-wiki-plugin`에 커밋됨 — 로컬이 `origin/feat/v2-wiki-plugin`보다 5커밋 앞서 있으므로 푸시 후 PR 생성
-  - `wiki-ai-extension` 메인 서비스(`ai_extension_api` / `ai_extension_plugin`) 운영 컨테이너에도 최신 편집 정책(`2026-12-17.1`) 배포 및 필요 시 기존 로컬 SQLite 드래프트/RAG 스냅샷 정리
+- [ ] **`feat/v2-wiki-plugin` 원격 푸시, 운영 반영 및 `main` PR 병합**
+  - Build Studio 전체 아키텍처·OOP 리팩토링, OpenAPI 계약 검증, 법적 고지 모달 및 `gpt-6.2-sol` 교차 리뷰 수정 사항까지 `feat/v2-wiki-plugin` 로컬에 커밋 완료 — `git push origin feat/v2-wiki-plugin` 후 `main` PR 생성
+  - 운영 서버에서 Build Studio(`npm ci && npm run build` 후 `studio_api` / `studio_renderer` 재빌드 교체) 및 `wiki-ai-extension` 메인 서비스(`ai_extension_api` / `ai_extension_plugin`, 최신 편집 정책 `2026-12-17.1`) 배포 및 필요 시 기존 로컬 SQLite 드래프트/RAG 스냅샷 정리
 - [ ] **ChatGPT 웹 플러그인 UI 메타데이터 새로고침 및 대화 1회 확인**
   - 서버 `ai_extension_plugin`의 최신 13개 MCP 도구(`generate_3d_model`, `register_3d_model`) 노출 및 `studio_renderer` + `gltfpack` + R2 라이브 E2E 검증은 완료됨
   - ChatGPT 웹 설정 화면에서 커넥터/플러그인 메타데이터 새로고침 버튼 클릭 후 실제 채팅에서 1회 호출 확인

@@ -90,11 +90,12 @@
 ### 4) 커스텀 도색 · 소켓 피커 · 법적 고지 · 전체 아키텍처 리팩토링 (2026-12-18, `feat/v2-wiki-plugin`)
 - **커스텀 케이스 도색 / 재질 팔레트**: `CustomPaintControls` + `caseMaterials.ts` 기반 사용자 지정 컬러·재질 마감, URL·`?build=` 저장/복원 연동 및 멀티 케이스 비교 모드 반영
 - **3D 결착점(소켓) 클릭 부품 피커 & 장착 제어 GUI**: `socketOverlay.ts`(뷰포트 결착점 표시) + `socketManager.ts` + `SocketPopover`(클릭 시 부품 추가·교체) + `MountControls`(장착 위치·방향 변경) 연동
-- **법적 고지 · 권리자 수정/삭제 요청 모달 UI**: `LegalNoticeModal.tsx`(비공식·참고용 근사 모델 면책, 상표 귀속 안내, Takedown 문의 안내) 구현 — 운영 문의 창구 최종 확인은 [02-next.md](02-next.md) 참고
+- **법적 고지 · 권리자 수정/삭제 요청 모달 UI**: `LegalNoticeModal.tsx`(비공식·참고용 근사 모델 면책, 상표 귀속 안내, Takedown 문의 안내, 포커스 트랩/복원·모바일 비겹침 배치) 구현 — 운영 문의 창구 최종 확인은 [02-next.md](02-next.md) 참고
 - **Build Studio 전체 아키텍처·OOP 리팩토링 & CI/문서 정비**:
-  - **프론트엔드**: 3D 엔진 5도메인 디렉터리 재편(`core/domain/assembly/rendering/simulation`), `CaseProfile` 다형성, `ViewportRuntime` 공통 코어, `PointerInteractionController`·`RenderLoopController` OOP 합성, `StudioStore` Context/Reducer 도입 및 `App.tsx` 분해, `styles.css` 12파셜 분리, Vite `manualChunks`(Three.js·React·지연 pathtracer) 최적화, 신규 컨트롤러/스토어 단위 테스트 추가
-  - **백엔드**: 엄격 4계층(`domain/adapters/services/api`), `Protocol` 포트·`ServiceError`·`Actor`/`SubmissionAuthPort` 도메인 분리, `import-linter` 3개 계약·`mypy` 56파일 0오류·`ruff` 0오류, 결정론적 OpenAPI 3.1.0 exporter
-  - **스크립트·CI·문서**: `scripts/` 역할별 5개 폴더(`ops/builders/checks/lib/manifests`) 재구성, GitHub Actions Build Studio CI·PR/Issue 템플릿·Dependabot, 루트/문서/Build Studio README 정비
+  - **프론트엔드**: 3D 엔진 5도메인 디렉터리 재편(`core/domain/assembly/rendering/simulation`), `CaseProfile` 다형성, `ViewportRuntime` 공통 코어, 상태 소유 `Disposable` 컨트롤러 5종(`PointerInteractionController`·`RenderLoopController`·`ComparisonCoordinator`·`EnvironmentController`·`AirflowAndMotionController`) 합성 및 `StudioEngine.ts` 슬림화(3,606→1,767줄), `proceduralHardware`·`pathtracerSnapshot`·`glbValidator` 하위 모듈 분해, `StudioStore` Context/Reducer 도입 및 `App.tsx`·`ModelSandboxModal`·`EmbedViewer`·`studioApi` 분해, `styles.css` 12파셜 분리, Vite `manualChunks`(Three.js·React·지연 pathtracer) 최적화, `studioEngineFixture.ts` DI 픽스처 도입
+  - **백엔드**: 엄격 4계층(`domain/adapters/services/api`), `Protocol` 포트·`ServiceError`·`Actor`/`SubmissionAuthPort` 도메인 분리, `import-linter` 3개 엄격 계약(`TYPE_CHECKING` 예외 제거)·`mypy` 56파일 0오류·`ruff` 0오류, 디스크 SQLite 비접근 OpenAPI 3.1.0 exporter(`export_openapi.py`), `app.model_jobs` `__main__` 워커 진입점 보존, `UploadGuard` ASGI `root_path` 정규화 및 렌더 모델 용량 초과 422 일관화
+  - **계약·스크립트·CI·문서**: OpenAPI SSOT ↔ 프론트 `src/api/` 17개 라우트·14개 스키마 자동 드리프트 검증(`scripts/ops/check-api-contracts.mjs`, `make studio-contracts`), `scripts/` 역할별 5개 폴더(`ops/builders/checks/lib/manifests`) 재구성, GitHub Actions Build Studio CI·PR/Issue 템플릿·Dependabot, 루트/문서/Build Studio README 정비
+  - **최종 검증 기준선 (GPT-6.2-Sol 교차 리뷰·수정 완료)**: 루트 `make lint contracts typecheck` 통과 · Build Studio 프론트 `npm run build` 0오류/0경고 · Vitest **44파일 492 passed** · 백엔드 `ruff`/`lint-imports`/`mypy` 0오류 · pytest **212 passed** · `make studio-contracts` 통과
 
 ---
 

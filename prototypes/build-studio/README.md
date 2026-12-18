@@ -7,20 +7,20 @@ Interactive 3D SFF PC build configurator, multi-case comparison viewer, embeddab
 ### Frontend (`src/`)
 - **`src/engine/`** — Three.js PBR 3D engine organized by domain:
   - Top-level facades: `StudioEngine.ts` (full configurator), `EmbedEngine.ts` (lightweight wiki embed turntable)
-  - `core/` — Shared `ViewportRuntime`, `sceneSetup`, `RenderLoopController`, `PointerInteractionController`, GPU profile, mesh batching, disposal
-  - `domain/` — Polymorphic `CaseProfile` hierarchy (`caseProfiles.ts`), `caseRegistry`, `hardwareCatalog`, `presets`, `multiCaseCompare`, `glbValidator`, datum specs, types
-  - `assembly/` — Case loader, 6-DoF mating & variable mounting, hardware mounter, socket overlay/manager, 3D cable router, AIO tubes, procedural hardware
-  - `rendering/` — Case materials/paint, PBR textures, studio environment/rooms/lighting, interior RGB lighting, GPU pathtracer & tiled SSAA snapshots
-  - `simulation/` — Airflow analysis/particles, concentric fan rotor animation, RGB zones, power button, exploded view animation
+  - `core/` — Shared `ViewportRuntime`, `sceneSetup`, `RenderLoopController`, `PointerInteractionController`, `ComparisonCoordinator`, GPU profile, mesh batching, disposal
+  - `domain/` — Polymorphic `CaseProfile` hierarchy (`caseProfiles.ts`), `caseRegistry`, `hardwareCatalog`, `presets`, `multiCaseCompare`, `glbValidator` (`glb/`), datum specs, types
+  - `assembly/` — Case loader, 6-DoF mating & variable mounting, hardware mounter, socket overlay/manager, 3D cable router, AIO tubes, procedural hardware (`procedural/`)
+  - `rendering/` — Case materials/paint, PBR textures, `EnvironmentController`, studio environment/rooms/lighting, interior RGB lighting, GPU pathtracer (`pathtracer/`) & tiled SSAA snapshots
+  - `simulation/` — `AirflowAndMotionController`, airflow analysis/particles, concentric fan rotor animation, RGB zones, power button, exploded view animation
 - **`src/state/studioStore.tsx`** — Unidirectional React Context + pure `studioReducer` (`StudioProvider`, `useStudioState`, `useStudioDispatch`, `useStudioActions`)
 - **`src/hooks/`** — Engine boot, build persistence, case switch, multi-case comparison, sandbox preview, socket picker, toast
-- **`src/components/`** — Studio shell (`studio/`), model validator/submission modal (`sandbox/`), embed viewer (`embed/`), and focused controls
+- **`src/components/`** — Studio shell & `LegalNoticeModal` (`studio/`), model validator/submission modal (`sandbox/`), embed viewer (`embed/`), and focused controls
 - **`src/api/`** — Domain HTTP clients (`client.ts`, `catalogApi.ts`, `buildsApi.ts`, `submissionsApi.ts`) re-exported via `studioApi.ts`
 - **`src/styles/`** — Ordered CSS cascade partials imported by `src/styles.css`
 
 ### Backend (`backend/app/`)
 Strict 4-layer architecture enforced by [`backend/.importlinter`](backend/.importlinter):
-- **`domain/`** — Framework-free Pydantic schemas (`models.py`), compatibility rules, GLB validator, `Protocol` ports (`ports.py`), `ServiceError`, wiki title helpers
+- **`domain/`** — Framework-free Pydantic schemas (`models.py`), compatibility rules, GLB validator, `Protocol` ports (`ports.py`), `Actor`/`SubmissionAuthPort` (`auth_types.py`), `ServiceError`, wiki title helpers
 - **`adapters/`** — SQLite/Redis build & submission stores, Cloudflare R2, SFFWiki parser/adapter/auth/verifier, Blender/gltfpack converters & model jobs
 - **`services/`** — Framework-free application orchestration (`submission_services.py`)
 - **`api/`** — FastAPI transport (`main.py`, `submission_api.py`, `submission_auth.py`, `http_guards.py`, `export_openapi.py`)
@@ -28,7 +28,7 @@ Strict 4-layer architecture enforced by [`backend/.importlinter`](backend/.impor
 
 ### Asset & Ops Scripts (`scripts/`)
 Organized by role — see [`scripts/README.md`](scripts/README.md):
-- `ops/` — Sync, R2 publish, verify, precompress, optimize, preview rendering, datum normalization
+- `ops/` — Sync, R2 publish, verify, precompress, optimize, preview rendering, datum normalization, OpenAPI ↔ frontend API contract check (`check-api-contracts.mjs`)
 - `builders/` — Individual case/GPU/cooler/PSU 3D GLB build scripts
 - `checks/` — Asset verification scripts
 - `lib/` — Shared geometry/detail helpers
@@ -43,18 +43,20 @@ npm run dev
 npm run build        # tsc --noEmit && vite build
 npm test             # vitest run
 
-# Backend lint, architecture boundary check & tests
+# Backend lint, architecture boundary check, typecheck & tests
 cd backend
 ruff check app tests
 lint-imports --no-cache
+mypy --no-incremental app
 pytest -q
 
-# Export deterministic OpenAPI 3.1 schema (no DB/network required)
+# Export deterministic OpenAPI 3.1 schema (no disk DB/network required) & verify frontend contract parity
 python -m app.api.export_openapi
+node ../scripts/ops/check-api-contracts.mjs
 
 # Model sync / publish pipeline
 npm run sync:models
 npm run verify:models:live
 ```
 
-From the repository root you can also run `make studio-check` (`studio-lint`, `studio-build`, `studio-test`) or `make studio-openapi`.
+From the repository root you can also run `make studio-check` (`studio-lint`, `studio-build`, `studio-test`, `studio-contracts`) or `make studio-openapi`.

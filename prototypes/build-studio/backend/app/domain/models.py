@@ -9,7 +9,7 @@ from typing import Any, Literal, Optional
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, FiniteFloat, PrivateAttr, field_validator, model_validator
 
 CaseId = Literal["lp-p8", "formd-t1", "ncase-m2-round", "dan-a4-h2o", "fractal-design-terra", "fractal-design-ridge", "jonsplus-z20", "fractal-design-mood", "deepcool-ch170", "fractal-design-meshify-2", "fractal-design-define-7", "fractal-design-north", "fractal-design-north-xl"]
-SpineSlotMode = Literal[2.0, 2.25, 2.5, 2.75, 3.0, 3.25]
+SpineSlotMode = Literal[2.0, 2.25, 2.5, 2.75, 3.0, 3.25]  # type: ignore[valid-type]
 PartCategory = Literal["mobo", "ram", "gpu", "psu", "cooler", "fan_top", "fan_rear"]
 GallerySort = Literal["latest", "popular"]
 

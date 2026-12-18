@@ -123,8 +123,8 @@ def merge_live_parts(seed: dict, live: list[dict]) -> tuple[list[dict], bool]:
         if p.get("wikiTitle"):
             by_title.setdefault((category, _norm(p["wikiTitle"])), []).append(p)
         names = [p["id"], p["name"], *(p.get("wikiAliases") or [])]
-        for key in {_norm(name) for name in names}:
-            by_alias.setdefault((category, key), []).append(p)
+        for alias in {_norm(name) for name in names}:
+            by_alias.setdefault((category, alias), []).append(p)
     changed = False
     records = [rec for rec in live if "category" in rec]
     # Canonical rows take precedence over legacy alias rows for shared specs and URLs.

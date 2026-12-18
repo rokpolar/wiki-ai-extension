@@ -17,7 +17,7 @@ import sqlite3
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Literal, Optional, cast
 
 import httpx
 
@@ -310,7 +310,7 @@ def _parse_llm_json(raw: str, case_id: str, wiki_title: Optional[str]) -> Option
         led_obj = LedProfileSpec(
             zone=str(raw_led["zone"])[:32],
             hex=_valid_hex(raw_led.get("hex"), "#ff5a2a"),
-            mode=mode,
+            mode=cast(Literal["fixed", "argb", "off"], mode),
         )
 
     if not finishes and not fixed_parts and led_obj is None:

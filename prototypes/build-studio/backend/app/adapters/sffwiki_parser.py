@@ -199,7 +199,8 @@ def parse_sffwiki_group_payload(template: str, payload: Any) -> list[dict]:
         if not title:
             continue
         f = _fields(rec)
-        num_map = rec.get("num") if isinstance(rec.get("num"), dict) else {}
+        raw_num = rec.get("num")
+        num_map: dict[str, Any] = raw_num if isinstance(raw_num, dict) else {}
         brand = str(f.get("제조사") or "").strip() or title.split(" ")[0]
         item: dict[str, Any] = {
             "title": title,
@@ -207,11 +208,11 @@ def parse_sffwiki_group_payload(template: str, payload: Any) -> list[dict]:
             "wikiUrl": _sanitize_wiki_url(rec.get("url") or rec.get("wikiUrl")),
         }
         if template == "Case":
-            dims = [_num_val(num_map, f"사이즈.{axis}") for axis in "WDH"]
-            if any(dim is None for dim in dims):
-                dims = _nums(f.get("사이즈"))[:3]
-            if len(dims) == 3:
-                item["dimensionsMm"] = dims
+            case_dims: list[float | None] = [_num_val(num_map, f"사이즈.{axis}") for axis in "WDH"]
+            if any(dim is None for dim in case_dims):
+                case_dims = list(_nums(f.get("사이즈"))[:3])
+            if len(case_dims) == 3:
+                item["dimensionsMm"] = case_dims
             if (v := _first(f.get("부피"))) is not None:
                 item["volumeL"] = v
             if (v := _first(f.get("CPU 높이"))) is not None:

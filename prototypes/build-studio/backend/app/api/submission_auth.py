@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import hmac
 import re
-from dataclasses import dataclass, field
 from typing import Callable
 from urllib.parse import unquote
 
 from fastapi import HTTPException, Request
 
+from ..domain.auth_types import Actor
 from ..adapters.wiki_auth import (
     WikiAuthUnavailable,
     WikiSessionAuth,
@@ -20,6 +20,8 @@ from ..adapters.wiki_auth import (
     site_url,
     wiki_cookies,
 )
+
+__all__ = ["Actor", "AUTH_MESSAGES", "SubmissionAuthContext"]
 
 _ON_BEHALF_RE = re.compile(r"^[^\x00-\x1f\x7f-\x9f#<>\[\]|{}/]{1,80}$")
 AUTH_MESSAGES = {
@@ -32,22 +34,6 @@ AUTH_MESSAGES = {
     "auth_unavailable": "SFFWiki 로그인 상태를 확인할 수 없습니다. 잠시 후 다시 시도하세요.",
     "csrf_failed": "허용되지 않은 출처의 업로드 요청입니다. Build Studio 화면에서 다시 시도하세요.",
 }
-
-
-@dataclass
-class Actor:
-    """Who is calling: admin token, MCP service token (on behalf of a wiki account),
-    a browser SFFWiki session, or anyone when STUDIO_REQUIRE_AUTH is off."""
-
-    kind: str  # "admin" | "service" | "browser" | "anonymous"
-    username: str = ""
-    user_id: int | None = None
-    pending: bool = False
-    cookies: dict = field(default_factory=dict)
-
-    @property
-    def verified(self) -> bool:
-        return self.kind in ("service", "browser") or (self.kind == "admin" and bool(self.username))
 
 
 def _token_matches(secret: str, token: str) -> bool:

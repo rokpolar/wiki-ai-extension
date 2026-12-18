@@ -14,6 +14,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any, cast
 from urllib.parse import urlsplit
 
 import httpx
@@ -92,7 +93,7 @@ class WikiSessionAuth:
     def __init__(
         self,
         settings: StudioSettings,
-        http_get: Callable[[str, dict, dict], object] | None = None,
+        http_get: Callable[[str, dict, dict], Any] | None = None,
         ttl_sec: float = 30.0,
         clock: Callable[[], float] = time.monotonic,
     ):
@@ -120,7 +121,7 @@ class WikiSessionAuth:
     def service_user(self, username: str) -> WikiUser:
         """Check the attributed account independently of the trusted service credential."""
         try:
-            response = self._get(self.api_url, {
+            response = self._get(cast(str, self.api_url), {
                 "action": "query", "list": "users", "ususers": username, "usprop": "groups|blockinfo",
                 "format": "json", "formatversion": "2",
             }, {})
@@ -207,7 +208,7 @@ class WikiPageCreator:
     """Create a missing main-namespace article with the uploader's own MediaWiki session."""
 
     def __init__(self, settings: StudioSettings,
-                 http: Callable[[str, str, dict, dict], object] | None = None):
+                 http: Callable[[str, str, dict, dict], Any] | None = None):
         self.settings = settings
         self._http = http or self._http_call
 

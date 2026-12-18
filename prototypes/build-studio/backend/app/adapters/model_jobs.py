@@ -231,7 +231,7 @@ def wait_for_job(job: Path, timeout: float = 35.0) -> dict | None:
 def process(job: Path, executable: str = "blender", *, preview: bool = False) -> dict:
     script = Path(__file__).resolve().parent.parent.joinpath("render_glb_preview.py" if preview else "render_model.py")
     try:
-        timeout = 180
+        timeout: float = 180
         if preview:
             timeout = min(timeout, float((job / "preview.deadline").read_text()) - time.time())
             if timeout <= 0:

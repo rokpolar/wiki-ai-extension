@@ -328,7 +328,7 @@ def apply_boolean_cut(target_obj: bpy.types.Object, cutter_obj: bpy.types.Object
     probe = target_obj.modifiers.new("_Probe", "BOOLEAN")
     available = {item.identifier for item in probe.bl_rna.properties["solver"].enum_items}
     target_obj.modifiers.remove(probe)
-    solvers = [s for s in ("EXACT", "FLOAT", "FAST") if s in available] or [None]
+    solvers: list[str | None] = [s for s in ("EXACT", "FLOAT", "FAST") if s in available] or [None]
 
     for solver in solvers:
         mod = target_obj.modifiers.new("Cut", "BOOLEAN")
@@ -472,7 +472,7 @@ bpy.ops.export_scene.gltf(
 # Cap render threads to avoid oversubscribing CPU-limited containers
 scene.render.threads_mode = "FIXED"
 try:
-    avail_cpus = len(os.sched_getaffinity(0))
+    avail_cpus = len(getattr(os, "sched_getaffinity")(0))
 except AttributeError:
     avail_cpus = os.cpu_count() or 2
 scene.render.threads = max(1, min(avail_cpus, int(os.getenv("STUDIO_RENDER_THREADS", "4"))))

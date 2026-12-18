@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import cast
 from urllib.parse import urlencode
 
 import httpx
@@ -164,7 +165,7 @@ class WikiPageVerifier:
             if not isinstance(page.get("pageid"), int) or page["pageid"] <= 0:
                 return missing("mediawiki", _UNAVAILABLE)
             try:
-                canonical = clean_title(page.get("title"))
+                canonical = clean_title(cast(str, page.get("title")))
             except ValueError:
                 return missing("mediawiki", _UNAVAILABLE)
             return found(

@@ -35,6 +35,7 @@ coverage:
 studio-lint:
 	cd prototypes/build-studio/backend && $(abspath $(PYTHON)) -m ruff check app tests
 	cd prototypes/build-studio/backend && $(abspath $(LINT_IMPORTS)) --no-cache
+	cd prototypes/build-studio/backend && $(abspath $(MYPY)) --no-incremental app
 
 studio-test:
 	cd prototypes/build-studio/backend && $(abspath $(PYTHON)) -m pytest -q -p no:cacheprovider

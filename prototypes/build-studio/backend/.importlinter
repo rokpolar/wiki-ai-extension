@@ -1,7 +1,6 @@
 [importlinter]
 root_package = app
 include_external_packages = True
-exclude_type_checking_imports = True
 
 [importlinter:contract:domain-pure]
 name = app.domain is framework-free and depends on no outer layer

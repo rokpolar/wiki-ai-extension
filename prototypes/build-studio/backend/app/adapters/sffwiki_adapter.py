@@ -14,7 +14,7 @@ import logging
 from pathlib import Path
 import threading
 import time
-from typing import Any, Callable, Optional, get_args
+from typing import Any, Callable, Literal, Optional, cast, get_args
 from urllib.parse import quote
 
 import httpx
@@ -31,6 +31,7 @@ from ..domain.models import (
     CaseSpec,
     CatalogResponse,
     HardwarePartSpec,
+    PartCategory,
     ResolvedProduct,
     ResolvePartsResponse,
     derive_mount_interface,
@@ -83,7 +84,7 @@ class SffwikiAdapter:
         self._refresh_lock = threading.Lock()
         self._warming_appearances = False
         self._cache: Optional[tuple[float, CatalogResponse]] = None
-        self._last_catalog = None
+        self._last_catalog: Optional[CatalogResponse] = None
         self._last_good_live: Optional[CatalogResponse] = None
         self._asset_meta_cache: dict[str, tuple[Optional[int], Optional[str]]] = {}
 
@@ -103,9 +104,12 @@ class SffwikiAdapter:
             if not sub.publishedGlbUrl:
                 continue
             category = "cooler" if sub.category == "aio" else sub.category
-            records = catalog.cases if category == "case" else catalog.parts
+            records = cast(
+                "list[CaseSpec | HardwarePartSpec]",
+                catalog.cases if category == "case" else catalog.parts,
+            )
             key = _norm(sub.wikiTitle)
-            match = next((item for item in records if item.id == sub.partId
+            match: CaseSpec | HardwarePartSpec | None = next((item for item in records if item.id == sub.partId
                           and not item.isGeneric
                           and getattr(item, "category", "case") == category), None)
             if match is None:
@@ -115,7 +119,7 @@ class SffwikiAdapter:
             if match is None:
                 live = catalog._live_products.get((category, key), {})
                 part_id = sub.partId or slugify(sub.wikiTitle) or key or sub.id
-                if any(item.id == part_id for item in (*catalog.cases, *catalog.parts)):
+                if any(item.id == part_id for item in catalog.cases) or any(item.id == part_id for item in catalog.parts):
                     part_id += "-" + sub.id
                 common = dict(
                     id=part_id, name=sub.wikiTitle, brand=live.get("brand") or sub.wikiTitle.split()[0],
@@ -135,7 +139,7 @@ class SffwikiAdapter:
                     catalog.cases.append(match)
                 else:
                     match = HardwarePartSpec(
-                        **common, category=category, socketId=SOCKETS[category],
+                        **common, category=cast(PartCategory, category), socketId=SOCKETS[category],
                         source="community", modelTier="glb", glbUrl=sub.publishedGlbUrl,
                         specs=live.get("specs", {}),
                     )
@@ -273,7 +277,8 @@ class SffwikiAdapter:
         seed = load_seed()
         pending: set[AppearanceInput] = set()
         source, cases, parts, ok = "seed", seed["cases"], seed["parts"], True
-        live_parts, live_cases = [], []
+        live_parts: list[dict] = []
+        live_cases: list[dict] = []
         if self._settings.SFFWIKI_FILTER_API_URL:
             live_parts, live_cases, succeeded = self._fetch_live()
             if succeeded == 0 and not live_cases:
@@ -336,8 +341,9 @@ class SffwikiAdapter:
 
     def available_models(self) -> AvailableModelsResponse:
         catalog = self.get_catalog(include_unregistered_cases=True)
-        items = [item for item in [*catalog.cases, *catalog.parts] if item.glbUrl]
-        models = {}
+        products: list[CaseSpec | HardwarePartSpec] = [*catalog.cases, *catalog.parts]
+        items = [item for item in products if item.glbUrl]
+        models: dict[tuple[Literal["case", "part"], str], AvailableModel] = {}
         by_title = self._title_index(items)
         for item in items:
             preview_url = item.previewUrl or self._resolve_asset_meta(item.glbUrl)[1]
@@ -345,8 +351,11 @@ class SffwikiAdapter:
                 **self._product_fields(item), name=item.name,
                 normalizedTitle=_norm(item.wikiTitle) if item.wikiTitle else None,
                 isGeneric=item.isGeneric,
-                mountInterface=item.mountInterface, glbUrl=item.glbUrl, previewUrl=preview_url,
-                dimensionsMm=(item.dimensionsMm if isinstance(item, CaseSpec) else item.specs.dimensions_wdh()),
+                mountInterface=cast(str, item.mountInterface), glbUrl=cast(str, item.glbUrl), previewUrl=preview_url,
+                dimensionsMm=cast(
+                    "list[float | None]",
+                    item.dimensionsMm if isinstance(item, CaseSpec) else item.specs.dimensions_wdh(),
+                ),
                 source="community" if item._community_asset else "seed",
             )
             models[(model.kind, model.id)] = model
@@ -354,7 +363,7 @@ class SffwikiAdapter:
             if model.normalizedTitle:
                 primary = by_title[model.normalizedTitle]
                 if primary.id != model.id:
-                    kind = "case" if isinstance(primary, CaseSpec) else "part"
+                    kind: Literal["case", "part"] = "case" if isinstance(primary, CaseSpec) else "part"
                     models[(kind, primary.id)].variants.append(model.id)
         return AvailableModelsResponse(
             updatedAt=datetime.now(timezone.utc).isoformat(),

@@ -6,9 +6,9 @@ import base64
 import json
 from pathlib import Path
 
-from typing import TYPE_CHECKING
 from pydantic import ValidationError
 
+from ..domain.auth_types import Actor, SubmissionAuthPort
 from ..domain.glb_validator import RULES, GlbParseError, validate_glb_bytes
 from ..domain.models import (
     AssetCategory,
@@ -23,9 +23,6 @@ from ..domain.errors import ServiceError
 from ..adapters.submissions import ID_RE, SubmissionConflict
 from ..adapters.wiki_auth import WikiEditFailed, WikiPageCreator
 from ..adapters.wiki_verifier import _UNAVAILABLE as WIKI_UNAVAILABLE, build_wiki_page_url
-
-if TYPE_CHECKING:
-    from ..api.submission_auth import Actor, SubmissionAuthContext
 
 LICENSES = {"CC-BY-4.0", "SFFWIKI-COMMUNITY", "CC0-1.0"}
 _MAX_PREVIEW_BYTES = 262144
@@ -139,7 +136,7 @@ def _page_link(page: WikiPageVerification) -> tuple[str, str]:
 class SubmissionServices:
     """Domain operations behind the Studio submission/render routes."""
 
-    def __init__(self, settings, adapter, store, verifier, auth: SubmissionAuthContext,
+    def __init__(self, settings, adapter, store, verifier, auth: SubmissionAuthPort,
                  wiki_editor: WikiPageCreator):
         self.settings = settings
         self.adapter = adapter
@@ -270,7 +267,8 @@ class SubmissionServices:
         publish = (actor.kind in ("admin", "service") and auto_approve) or (
             actor.kind == "browser" and not actor.pending)
         page_missing = False
-        page = None
+        page: WikiPageVerification | None = None
+        wiki_url: str | None
         if admin_bypass:
             page = self.try_lookup_page(wiki_title_in, category)
             if page is not None:
@@ -317,6 +315,7 @@ class SubmissionServices:
 
         resolved_type = resolve_submission_type(submission_type, has_existing, existing_glb)
         if publish and not admin_bypass and license in LICENSES:
+            assert page is not None  # set by the non-bypass branch above
             page = self.ensure_publish_page(actor, page, category)
             wiki_title, wiki_url = page.wikiTitle, page.wikiUrl
         try:
@@ -399,6 +398,8 @@ class SubmissionServices:
             raise ServiceError(422, "invalid license")
         member = actor is not None and (actor.kind == "service" or (publish and bool(actor.username)))
         page_missing = False
+        page: WikiPageVerification | None
+        wiki_url: str | None
         if member:
             page = self.lookup_page(title, category)
             page_missing = not page.exists
@@ -422,6 +423,7 @@ class SubmissionServices:
             validation = _fallback_validation(data, category, "model.glb")
         resolved_type = resolve_submission_type(submission_type, has_existing, existing_glb)
         if member and publish:
+            assert actor is not None and page is not None  # member implies both
             page = self.ensure_publish_page(actor, page, category)
             wiki_title, wiki_url, page_missing = page.wikiTitle, page.wikiUrl, False
         author = actor.username if actor and actor.username else "Studio Blender"

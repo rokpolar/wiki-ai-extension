@@ -37,6 +37,7 @@ const CLICK_SLOP_PX = 5;
 export class PointerInteractionController implements Disposable {
   private pointerDownPos: THREE.Vector2 | null = null;
   private comparePressPos: THREE.Vector2 | null = null;
+  private activePointerId: number | null = null;
   private powerHover = false;
   private attached = false;
 
@@ -53,6 +54,7 @@ export class PointerInteractionController implements Disposable {
     el.addEventListener('pointermove', this.onPointerMove);
     el.addEventListener('pointerup', this.onPointerUp);
     el.addEventListener('pointerleave', this.onPointerLeave);
+    el.addEventListener('pointercancel', this.onPointerCancel);
     this.attached = true;
   }
 
@@ -63,12 +65,22 @@ export class PointerInteractionController implements Disposable {
       el.removeEventListener('pointermove', this.onPointerMove);
       el.removeEventListener('pointerup', this.onPointerUp);
       el.removeEventListener('pointerleave', this.onPointerLeave);
+      el.removeEventListener('pointercancel', this.onPointerCancel);
       this.attached = false;
     }
     this.host.domElement.style.cursor = '';
     this.pointerDownPos = null;
     this.comparePressPos = null;
+    this.activePointerId = null;
     this.powerHover = false;
+  }
+
+  /** Drop any in-flight click (multi-touch, cancelled gesture). */
+  private cancelClick(): void {
+    this.activePointerId = null;
+    this.pointerDownPos = null;
+    this.comparePressPos = null;
+    this.host.getPowerClick()?.cancel();
   }
 
   public dispose(): void {
@@ -88,11 +100,14 @@ export class PointerInteractionController implements Disposable {
 
   private onPointerDown = (event: PointerEvent): void => {
     if (event.button !== 0 || this.host.isCapturing()) return;
-    const powerClick = this.host.getPowerClick();
-    if (event.pointerType === 'touch' && !event.isPrimary) {
-      powerClick?.cancel();
+    const isTouch = event.pointerType === 'touch';
+    if (isTouch && (!event.isPrimary || this.activePointerId !== null)) {
+      // A second finger turns the gesture into pinch/rotate: no click for anyone.
+      this.cancelClick();
       return;
     }
+    const powerClick = this.host.getPowerClick();
+    this.activePointerId = event.pointerId ?? null;
     this.pointerDownPos = new THREE.Vector2(event.clientX, event.clientY);
     if (this.host.getCompareRoots().length) {
       this.comparePressPos = new THREE.Vector2(event.clientX, event.clientY);
@@ -127,6 +142,8 @@ export class PointerInteractionController implements Disposable {
   };
 
   private onPointerUp = (event: PointerEvent): void => {
+    if (this.activePointerId !== null && event.pointerId !== this.activePointerId) return;
+    this.activePointerId = null;
     const powerClick = this.host.getPowerClick();
     if (!powerClick || this.host.isCapturing() || event.button !== 0) return;
     const up = new THREE.Vector2(event.clientX, event.clientY);
@@ -154,6 +171,10 @@ export class PointerInteractionController implements Disposable {
     else if (clicked && this.host.socketsInteractive() && this.host.getSelectedSocketId()) {
       this.host.selectSocket(null);
     }
+  };
+
+  private onPointerCancel = (): void => {
+    this.cancelClick();
   };
 
   private onPointerLeave = (): void => {

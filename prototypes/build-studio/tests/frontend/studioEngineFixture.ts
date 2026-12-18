@@ -53,13 +53,20 @@ export function createHeadlessStudioEngine(
   const { config, selection, ...fields } = overrides;
   const fullConfig: StudioConfig = { ...DEFAULT_STUDIO_CONFIG, ...config };
   const engine = Object.create(StudioEngine.prototype) as StudioEngine;
+  const caseRoot = new THREE.Group();
+  const socketRoot = new THREE.Group();
+  const cableRoot = new THREE.Group();
+  const aioTubeRoot = new THREE.Group();
+  caseRoot.add(socketRoot, cableRoot, aioTubeRoot);
   const state: Record<string, unknown> = {
     config: fullConfig,
     selection: { ...(selection ?? DEFAULT_BUILD_SELECTION) },
     callbacks: {},
     caseDef: getCaseDefinition(fullConfig.caseId),
-    caseRoot: new THREE.Group(),
-    socketRoot: new THREE.Group(),
+    caseRoot,
+    socketRoot,
+    cableRoot,
+    aioTubeRoot,
     roomRoot: new THREE.Group(),
     contactShadowMesh: new THREE.Mesh(),
     shellBounds: new THREE.Box3(),

@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../src/engine/assembly/socketManager', () => ({
+vi.mock('../../src/engine/assembly/socketManager', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   setRaycasterFromPointer: vi.fn(() => false),
 }));
-vi.mock('../../src/engine/simulation/systemPowerAndRgb', () => ({
+vi.mock('../../src/engine/simulation/systemPowerAndRgb', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   objectIsPowerButton: vi.fn(() => false),
 }));
 vi.mock('../../src/engine/assembly/caseLoader', () => ({
@@ -31,6 +33,7 @@ import {
 import { restoreCaseBatches, substituteCaseBatches } from '../../src/engine/assembly/caseLoader';
 import { AirflowFrameCache } from '../../src/engine/core/AirflowFrameCache';
 import type { SocketId } from '../../src/engine/domain/types';
+import { createHeadlessStudioEngine } from './studioEngineFixture';
 
 // ---------------------------------------------------------------- Pointer
 
@@ -96,8 +99,8 @@ describe('PointerInteractionController', () => {
     const c = new PointerInteractionController(host);
     c.attach();
     c.attach();
-    expect(canvas.el.addEventListener).toHaveBeenCalledTimes(4);
-    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointerleave']) expect(canvas.count(t)).toBe(1);
+    expect(canvas.el.addEventListener).toHaveBeenCalledTimes(5);
+    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointerleave', 'pointercancel']) expect(canvas.count(t)).toBe(1);
   });
 
   it('dispose() removes listeners and resets cursor & hover state', () => {
@@ -111,12 +114,12 @@ describe('PointerInteractionController', () => {
     expect(canvas.el.style.cursor).toBe('pointer');
 
     c.dispose();
-    expect(canvas.el.removeEventListener).toHaveBeenCalledTimes(4);
-    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointerleave']) expect(canvas.count(t)).toBe(0);
+    expect(canvas.el.removeEventListener).toHaveBeenCalledTimes(5);
+    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointerleave', 'pointercancel']) expect(canvas.count(t)).toBe(0);
     expect(canvas.el.style.cursor).toBe('');
     expect(c.isPowerHovered()).toBe(false);
     c.detach(); // second detach is safe
-    expect(canvas.el.removeEventListener).toHaveBeenCalledTimes(4);
+    expect(canvas.el.removeEventListener).toHaveBeenCalledTimes(5);
   });
 
   it('socket hover takes priority over power hover', () => {
@@ -186,6 +189,41 @@ describe('PointerInteractionController', () => {
     canvas.fire('pointerdown', { pointerType: 'touch', isPrimary: false });
     expect(powerClick.cancel).toHaveBeenCalledTimes(1);
     expect(powerClick.pointerDown).not.toHaveBeenCalled();
+  });
+
+  it('secondary touch cancels the primary click entirely', () => {
+    const { host, canvas, powerClick, setPicked } = makePointerHost();
+    new PointerInteractionController(host).attach();
+    setPicked(SOCKET);
+    canvas.fire('pointerdown', { pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 });
+    canvas.fire('pointerdown', { pointerType: 'touch', pointerId: 2, isPrimary: false, clientX: 50, clientY: 50 });
+    canvas.fire('pointerup', { pointerType: 'touch', pointerId: 2, isPrimary: false, clientX: 50, clientY: 50 });
+    canvas.fire('pointerup', { pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 });
+    expect(powerClick.cancel).toHaveBeenCalled();
+    expect(host.selectSocket).not.toHaveBeenCalled();
+  });
+
+  it('pointerup from a different pointerId is ignored', () => {
+    const { host, canvas, powerClick, setPicked } = makePointerHost();
+    new PointerInteractionController(host).attach();
+    setPicked(SOCKET);
+    canvas.fire('pointerdown', { pointerId: 1, clientX: 10, clientY: 10 });
+    canvas.fire('pointerup', { pointerId: 7, clientX: 10, clientY: 10 });
+    expect(host.selectSocket).not.toHaveBeenCalled();
+    expect(powerClick.pointerUp).not.toHaveBeenCalled();
+    canvas.fire('pointerup', { pointerId: 1, clientX: 10, clientY: 10 });
+    expect(host.selectSocket).toHaveBeenCalledWith(SOCKET);
+  });
+
+  it('pointercancel drops the in-flight click', () => {
+    const { host, canvas, powerClick, setPicked } = makePointerHost();
+    new PointerInteractionController(host).attach();
+    setPicked(SOCKET);
+    canvas.fire('pointerdown', { pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 });
+    canvas.fire('pointercancel', { pointerType: 'touch', pointerId: 1 });
+    expect(powerClick.cancel).toHaveBeenCalledTimes(1);
+    canvas.fire('pointerup', { pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 });
+    expect(host.selectSocket).not.toHaveBeenCalled();
   });
 
   it('pointerleave clears hover, resets cursor and cancels power click', () => {
@@ -401,5 +439,40 @@ describe('RenderLoopController', () => {
     expect(caf).toHaveBeenCalledTimes(1);
     expect(loop.isRunning()).toBe(false);
     expect(cache.dispose).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ---------------------------------------------------------------- Airflow analysis
+
+describe('AirflowAndMotionController analysis', () => {
+  const base = { top: 'exhaust', rear: 'exhaust', showArrows: false, showParticles: false, fanRpm: 1200 } as const;
+
+  it('re-entrant onAirflowAnalysis does not duplicate particle systems', () => {
+    const { engine, motion } = createHeadlessStudioEngine();
+    // Headless (no window/renderer): pixel-ratio resync is irrelevant here.
+    (engine as unknown as { syncEffectivePixelRatio: () => void }).syncEffectivePixelRatio = () => {};
+    let reentered = false;
+    (engine as unknown as { callbacks: Record<string, unknown> }).callbacks.onAirflowAnalysis = () => {
+      if (reentered) return;
+      reentered = true;
+      motion.setAirflowConfig({ ...base, top: 'intake', showParticles: true });
+    };
+    motion.setAirflowConfig({ ...base, showParticles: true });
+    expect(reentered).toBe(true);
+    const sys = motion.getAirflowParticleSystem();
+    expect(motion.getAirflowRoot().children).toEqual([sys!.group]);
+  });
+
+  it('RPM-only change emits updated analysis; unchanged inputs do not re-emit', () => {
+    const { engine, motion } = createHeadlessStudioEngine();
+    const onAirflowAnalysis = vi.fn();
+    (engine as unknown as { callbacks: Record<string, unknown> }).callbacks.onAirflowAnalysis = onAirflowAnalysis;
+    motion.setAirflowConfig({ ...base, fanRpm: 1800 });
+    expect(onAirflowAnalysis).toHaveBeenCalledTimes(1);
+    motion.setAirflowConfig({ ...base, fanRpm: 1800 });
+    motion.rebuildAirflow();
+    expect(onAirflowAnalysis).toHaveBeenCalledTimes(1);
+    motion.setAirflowConfig({ ...base, fanRpm: 2000 });
+    expect(onAirflowAnalysis).toHaveBeenCalledTimes(2);
   });
 });

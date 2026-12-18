@@ -79,6 +79,7 @@ export class AirflowAndMotionController implements Disposable {
   private fallbackPowerButton: THREE.Object3D | null = null;
   private caseAccentLight: THREE.Object3D | null = null;
   private disposed = false;
+  private lastAnalysisKey: string | null = null;
 
   constructor(
     private readonly host: MotionSystemHost,
@@ -150,10 +151,13 @@ export class AirflowAndMotionController implements Disposable {
     if (topologyChanged) {
       this.rebuildAirflow();
       if (particlesToggled) this.host.releaseAirflowCache();
-    } else if (this.airflow.showParticles && this.airflowParticleSystem) {
+    } else {
       // RPM-only update: keep existing geometry & phase, just adjust speed smoothly
-      this.airflowParticleSystem.update(0, this.airflow.fanRpm);
-      return;
+      if (this.airflow.showParticles && this.airflowParticleSystem) {
+        this.airflowParticleSystem.update(0, this.airflow.fanRpm);
+      }
+      this.publishAnalysis();
+      if (this.airflow.showParticles && this.airflowParticleSystem) return;
     }
     this.host.invalidate();
   }
@@ -167,8 +171,10 @@ export class AirflowAndMotionController implements Disposable {
     disposeChildren(this.airflowRoot, this.textures);
     const selection = this.host.getSelection();
     const caseId = this.host.getCaseDef().id;
-    this.host.onAirflowAnalysis(analyzeAirflow(selection, this.airflow, caseId));
-    if (!this.airflow.showArrows && !this.airflow.showParticles) return;
+    if (!this.airflow.showArrows && !this.airflow.showParticles) {
+      this.publishAnalysis();
+      return;
+    }
 
     const posMap = new Map<SocketId, THREE.Vector3>();
     for (const [id, sock] of this.host.sockets.entries()) {
@@ -190,6 +196,19 @@ export class AirflowAndMotionController implements Disposable {
       this.airflowParticleSystem = particleSys;
       this.airflowRoot.add(particleSys.group);
     }
+    // Notify last: a re-entrant subscriber may rebuild airflow, which must see a consistent state.
+    this.publishAnalysis();
+  }
+
+  /** Emit analysis only when its inputs (case, selection, directions, effective RPM) changed. */
+  private publishAnalysis(): void {
+    const selection = this.host.getSelection();
+    const caseId = this.host.getCaseDef().id;
+    const { top, rear, fanRpm } = this.airflow;
+    const key = JSON.stringify([caseId, top, rear, fanRpm, selection]);
+    if (key === this.lastAnalysisKey) return;
+    this.lastAnalysisKey = key;
+    this.host.onAirflowAnalysis(analyzeAirflow(selection, this.airflow, caseId));
   }
 
   applyRgbToggle(enabled: boolean): void {

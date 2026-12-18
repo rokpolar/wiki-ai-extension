@@ -615,6 +615,8 @@ export class StudioEngine {
 
   private communityCaseUrls = new Map<CaseId, string>();
   private requestedCaseId?: CaseId;
+  /** Last case id whose load completed; failed loads roll `requestedCaseId` back to it. */
+  private loadedCaseId?: CaseId;
 
   public setCommunityCases(cases: ReadonlyArray<{ id: CaseId; glbUrl?: string | null }>): void {
     const current = this.requestedCaseId;
@@ -716,9 +718,12 @@ export class StudioEngine {
 
       this.refreshSocketOverlay();
       this.invalidate();
+      this.loadedCaseId = resolvedId;
       this.callbacks.onLoaded?.(this.getCaseParts(), { ...this.metrics });
     } catch (err) {
       if (this.disposed || loadVersion !== this.caseLoadVersion) return;
+      // Let the next syncComparison/config patch retry this case instead of treating it as loaded.
+      this.requestedCaseId = this.loadedCaseId;
       const error = err instanceof Error ? err : new Error(String(err));
       this.callbacks.onError?.(error);
       throw error;

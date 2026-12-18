@@ -7,7 +7,7 @@
 
 ## 1. 운영 마무리 · 배포 브랜치 정리
 - [ ] **`feat/v2-wiki-plugin` → `main` PR 생성 및 병합**
-  - 현재 운영(`releases/v12`)과 동일한 코드가 `origin/feat/v2-wiki-plugin`에 푸시되어 있음
+  - 운영(`releases/v12`) 코드 + 커스텀 도색·소켓 피커·법적 고지 모달·전체 아키텍처 리팩토링(최신 `ac2a4db`)까지 `feat/v2-wiki-plugin`에 커밋됨 — 로컬이 `origin/feat/v2-wiki-plugin`보다 5커밋 앞서 있으므로 푸시 후 PR 생성
   - `wiki-ai-extension` 메인 서비스(`ai_extension_api` / `ai_extension_plugin`) 운영 컨테이너에도 최신 편집 정책(`2026-12-17.1`) 배포 및 필요 시 기존 로컬 SQLite 드래프트/RAG 스냅샷 정리
 - [ ] **ChatGPT 웹 플러그인 UI 메타데이터 새로고침 및 대화 1회 확인**
   - 서버 `ai_extension_plugin`의 최신 13개 MCP 도구(`generate_3d_model`, `register_3d_model`) 노출 및 `studio_renderer` + `gltfpack` + R2 라이브 E2E 검증은 완료됨
@@ -25,8 +25,6 @@
   - 오프라인 렌더러(`studio_renderer`): 현재 CPU Cycles(`render_model.py`, `render_glb_preview.py`) 기반에서 GPU 호스트 환경 지원 시 CUDA/OptiX/HIP/Metal 디바이스 자동 감지 및 Docker GPU 패스스루 옵션 추가
 
 ## 3. 법적 고지 · 권리자 대응 창구 정비
-- [ ] **Build Studio / 위키 UI 면책·비공식 고지(Disclaimer) 상시 표기**
-  - 공개 스펙 기반의 단순화 근사 모델(참고용)이며 실제 온도·호환성·제조사 공식 성능을 보장하지 않음을 명시
-  - 비공식 커뮤니티 도구이며 모든 제품명·상표의 권리는 각 제조사에 귀속됨을 안내
-- [ ] **권리자 삭제·수정 요청 창구(Contact / Takedown) 마련**
-  - 제조사나 권리자가 특정 3D 모델·이미지·표기의 수정 또는 삭제를 요청할 수 있는 문의 이메일/접수 안내를 사이트 하단(푸터·안내 페이지)에 배치 및 대응 절차 정리
+> 면책·비공식 고지 및 권리자 수정/삭제 요청 모달 UI(`LegalNoticeModal.tsx`)는 구현 완료 → [01-done.md](01-done.md)
+- [ ] **실제 운영 문의 이메일/창구 주소 최종 확인**
+  - 현재 코드 값 `LEGAL_CONTACT_EMAIL = 'contact@sffwiki.org'`의 실제 수신 가능 여부 확인 및 권리자 요청 대응 절차 정리

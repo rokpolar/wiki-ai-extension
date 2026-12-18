@@ -3120,7 +3120,7 @@ output.text-input { display: block; }
 
 .socket-tooltip {
   position: absolute;
-  z-index: 6;
+  z-index: 21;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -3145,7 +3145,7 @@ output.text-input { display: block; }
 
 .socket-popover {
   position: absolute;
-  z-index: 7;
+  z-index: 22;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -3225,6 +3225,16 @@ output.text-input { display: block; }
 
 .socket-interference p { margin: 0; }
 .socket-interference p + p { margin-top: 3px; }
+
+.socket-info-banner {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: var(--text);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
 
 .socket-relocate {
   padding: 7px 9px;
@@ -3340,8 +3350,8 @@ output.text-input { display: block; }
     position: fixed;
     left: 8px;
     right: 8px;
-    bottom: 8px;
-    max-height: 58vh;
-    z-index: 30;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    max-height: 52vh;
+    z-index: 25;
   }
 }

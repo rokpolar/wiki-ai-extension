@@ -140,9 +140,13 @@ const aliases: Record<string, string> = {
   'gpu.pcie.v1': MOUNT_INTERFACES.gpu, 'ram.ddr5.v1': MOUNT_INTERFACES.ram,
   'cooler.am5.v1': MOUNT_INTERFACES.cooler, 'mobo.itx.v1': MOUNT_INTERFACES.mobo,
 };
+export function canonicalMountInterface(mountInterface: string): string {
+  return aliases[mountInterface] ?? mountInterface;
+}
 export function socketAcceptsInterface(frame: SocketFrame, mountInterface: string): boolean {
+  const target = canonicalMountInterface(mountInterface);
   return [frame.mountInterface, ...frame.compatibleInterfaces].some(
-    id => (aliases[id] ?? id) === (aliases[mountInterface] ?? mountInterface)
+    id => canonicalMountInterface(id) === target
   );
 }
 

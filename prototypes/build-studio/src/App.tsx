@@ -52,6 +52,7 @@ import {
   parseInitialStateFromUrl,
   sanitizeRestoredSelection,
   sanitizeRestoredStudioConfig,
+  serializeCustomFinishParam,
 } from './utils/studioConfig';
 import { filterReturnHref, formatCategoryConflicts, resolveStudioQuery } from './utils/filterDeepLink';
 import { StudioEngine } from './engine/StudioEngine';
@@ -366,6 +367,23 @@ export default function App() {
       onSocketHover: info => {
         if (!cancelled) setHoveredSocket(info);
       },
+      onSocketAnchorMove: ({ selected, hovered }) => {
+        if (cancelled) return;
+        if (selected !== undefined) {
+          setSocketInfo(prev => {
+            if (!prev || !selected) return prev;
+            if (Math.abs(prev.screenPos.x - selected.x) < 0.5 && Math.abs(prev.screenPos.y - selected.y) < 0.5) return prev;
+            return { ...prev, screenPos: selected };
+          });
+        }
+        if (hovered !== undefined) {
+          setHoveredSocket(prev => {
+            if (!prev || !hovered) return prev;
+            if (Math.abs(prev.screenPos.x - hovered.x) < 0.5 && Math.abs(prev.screenPos.y - hovered.y) < 0.5) return prev;
+            return { ...prev, screenPos: hovered };
+          });
+        }
+      },
       onPartSelected: (part) => {
         if (!cancelled) setSelectedPart(part);
       },
@@ -518,13 +536,13 @@ export default function App() {
     }
   }, [socketMarkersOpen, comparing]);
 
-  // Keep the open popover live as the build changes.
+  // Keep the open popover live as the build or viewport size changes.
   const openSocketId = socketInfo?.socketId;
   useEffect(() => {
     if (!openSocketId) return;
     const fresh = engineRef.current?.getSocketInfos?.().find(info => info.socketId === openSocketId);
     if (fresh) setSocketInfo(fresh);
-  }, [selection, config.mountOptions, volumetricInterferences, socketTick, openSocketId]);
+  }, [selection, config.mountOptions, volumetricInterferences, socketTick, openSocketId, viewportSize]);
 
   const closeSocketPopover = () => {
     setSocketInfo(null);
@@ -551,6 +569,15 @@ export default function App() {
     if (patch.mountOptions) {
       setSavedBuildId(null);
       setShareUrl(null);
+    }
+    if ('customFinish' in patch && !comparing) {
+      const url = new URL(window.location.href);
+      if (!url.searchParams.has('build')) {
+        const serialized = serializeCustomFinishParam(patch.customFinish);
+        if (serialized) url.searchParams.set('paint', serialized);
+        else url.searchParams.delete('paint');
+        window.history.replaceState(window.history.state, '', url);
+      }
     }
     setConfig((prev) => ({ ...prev, ...patch }));
     if (comparing) {
@@ -581,7 +608,12 @@ export default function App() {
     );
     if (comparing) {
       const next = [...slots];
-      next[active] = { ...makeSlot(nextCaseId), selection: nextSelection, caseFinish: nextFinish };
+      next[active] = {
+        ...makeSlot(nextCaseId),
+        selection: nextSelection,
+        caseFinish: nextFinish,
+        customFinish: config.customFinish?.enabled ? config.customFinish : undefined,
+      };
       editSlot(next, active);
       return;
     }
@@ -1275,7 +1307,13 @@ export default function App() {
               aria-expanded={mobileDrawer === 'parts'}
               aria-label={mobileDrawer === 'parts' ? '조립 · 설정 접기' : '조립 · 설정 열기'}
               className={mobileDrawer === 'parts' ? 'active' : ''}
-              onClick={() => setMobileDrawer((prev) => (prev === 'parts' ? 'none' : 'parts'))}
+              onClick={() => {
+                setMobileDrawer((prev) => {
+                  const next = prev === 'parts' ? 'none' : 'parts';
+                  if (next !== 'none') closeSocketPopover();
+                  return next;
+                });
+              }}
             >
               조립 · 설정
               <span className="case-chip">{activeCaseDef.name}</span>
@@ -1289,7 +1327,13 @@ export default function App() {
               aria-expanded={mobileDrawer === 'studio'}
               aria-label={mobileDrawer === 'studio' ? '스튜디오 접기' : '스튜디오 열기'}
               className={mobileDrawer === 'studio' ? 'active' : ''}
-              onClick={() => setMobileDrawer((prev) => (prev === 'studio' ? 'none' : 'studio'))}
+              onClick={() => {
+                setMobileDrawer((prev) => {
+                  const next = prev === 'studio' ? 'none' : 'studio';
+                  if (next !== 'none') closeSocketPopover();
+                  return next;
+                });
+              }}
             >
               스튜디오
             </button>

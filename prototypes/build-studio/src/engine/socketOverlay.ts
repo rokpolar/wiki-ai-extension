@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { adapters } from '../../backend/data/sffwiki_seed.json';
 import { isAioCooler } from './aioBuilder';
 import { getSeedCase } from './caseRegistry';
-import { categoryOfSocket, deriveMountInterface, MOUNT_INTERFACES } from './matingSystem';
+import { canonicalMountInterface, categoryOfSocket, deriveMountInterface, MOUNT_INTERFACES } from './matingSystem';
 import type { CaseId, HardwareCatalogItem, PartCategory, SocketId, SocketMarkerInfo } from './types';
 
 /** Interface a part must expose to plug into the child socket of an official adapter plate. */
@@ -55,14 +55,16 @@ type SocketCompatInput = Pick<SocketMarkerInfo,
 export function isPartCompatibleWithSocket(item: HardwareCatalogItem, socket: SocketCompatInput): boolean {
   if (item.category !== socket.category) return false;
   if (socket.isRadiatorSocket) return isAioCooler(item);
-  const itemInterface = item.mountInterface ?? deriveMountInterface(item.category, item.formFactor ?? item.specs.formFactor);
-  const accepted = [socket.mountInterface, ...socket.compatibleInterfaces];
+  const itemInterface = canonicalMountInterface(
+    item.mountInterface ?? deriveMountInterface(item.category, item.formFactor ?? item.specs.formFactor),
+  );
+  const accepted = [socket.mountInterface, ...socket.compatibleInterfaces].map(canonicalMountInterface);
   if (accepted.includes(itemInterface)) return true;
   return adapters.some((adapter) => {
-    if (!accepted.includes(adapter.mountInterface)) return false;
+    if (!accepted.includes(canonicalMountInterface(adapter.mountInterface))) return false;
     const childInterface = ADAPTER_CHILD_INTERFACE[adapter.childSocket]
       ?? (categoryOfSocket(adapter.childSocket) ? deriveMountInterface(categoryOfSocket(adapter.childSocket)!) : null);
-    return childInterface === itemInterface;
+    return childInterface ? canonicalMountInterface(childInterface) === itemInterface : false;
   });
 }
 

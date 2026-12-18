@@ -17,7 +17,7 @@ export function parseCompare(search: string): CaseId[] {
 
 export function makeSlot(caseId: CaseId): CompareSlot {
   const def = getCaseDefinition(caseId);
-  return { caseId, caseFinish: def.defaultFinish, selection: { ...def.defaultSelection },
+  return { caseId, caseFinish: def.defaultFinish, customFinish: undefined, selection: { ...def.defaultSelection },
     spineSlotMode: getCaseDefaultSpineMode(caseId) ?? 3, partFinishes: {},
     mountOptions: structuredClone(DEFAULT_STUDIO_CONFIG.mountOptions) };
 }

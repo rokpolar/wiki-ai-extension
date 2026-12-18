@@ -184,6 +184,11 @@ export interface StudioEngineCallbacks {
   onSocketSelect?: (info: SocketMarkerInfo | null) => void;
   /** Pointer entered / left a 3D socket pin. */
   onSocketHover?: (info: SocketMarkerInfo | null) => void;
+  /** Screen-space anchor update for the active / hovered socket pin during camera orbit or layout shifts. */
+  onSocketAnchorMove?: (positions: {
+    selected?: { x: number; y: number } | null;
+    hovered?: { x: number; y: number } | null;
+  }) => void;
 }
 
 /** Halton low-discrepancy sequence for jittered sub-pixel AA & softbox area-light sampling */
@@ -533,6 +538,7 @@ export class StudioEngine {
       this.controls.addEventListener('change', () => {
         this.viewChanged = true;
         this.controlsMoving = true;
+        this.emitSocketAnchorMove();
         this.invalidate();
       });
       this.controls.addEventListener('start', () => {
@@ -705,9 +711,10 @@ export class StudioEngine {
     this.compareKey = key;
     for (const peer of this.peers.splice(Math.max(0, slots.length - 1))) peer.dispose();
     slots.forEach(({ selection, ...settings }, i) => {
+      const slotSettings = { ...settings, customFinish: settings.customFinish };
       let unit = i ? this.peers[i-1] : this;
       if (!unit) {
-        unit = new StudioEngine(this.container, { ...this.config, ...settings }, {
+        unit = new StudioEngine(this.container, { ...this.config, ...slotSettings }, {
           onMountWarnings: changed, onLoaded: changed, onError: this.callbacks.onError,
         }, this);
         this.peers.push(unit);
@@ -715,14 +722,14 @@ export class StudioEngine {
         this.refreshSocketOverlay();
       }
       const different = JSON.stringify(selection) !== JSON.stringify(unit.selection);
-      if (unit.requestedCaseId !== settings.caseId) {
-        unit.config = { ...unit.config, ...settings };
+      if (unit.requestedCaseId !== slotSettings.caseId) {
+        unit.config = { ...unit.config, ...slotSettings };
         unit.selection = { ...selection };
         unit.caseRoot.visible = false;
         unit.contactShadowMesh.visible = false;
-        void unit.loadCaseById(settings.caseId).catch(() => {});
+        void unit.loadCaseById(slotSettings.caseId).catch(() => {});
       } else {
-        unit.updateConfig(settings);
+        unit.updateConfig(slotSettings);
         if (different) unit.setBuildSelection(selection);
       }
     });
@@ -1967,8 +1974,7 @@ export class StudioEngine {
   public focusInterference(id: string): void {
     const item = this.volumetricInterferences.find(i => i.id === id);
     if (!item || this.disposed || this.isCapturing) return;
-    const center = new THREE.Vector3(...item.boxMin).add(new THREE.Vector3(...item.boxMax)).multiplyScalar(0.5);
-    const endTarget = center.add(this.caseRoot.position);
+    const endTarget = new THREE.Vector3(...item.boxMin).add(new THREE.Vector3(...item.boxMax)).multiplyScalar(0.5);
     const offset = this.camera.position.clone().sub(this.controls.target);
     this.activeCameraLerp = {
       startPos: this.camera.position.clone(),
@@ -2040,11 +2046,15 @@ export class StudioEngine {
   /** Sockets that get a pin: user-mountable ones (board sockets only once a board is mounted). */
   private pinnableSockets(): { id: SocketId; sock: SocketAnchor; category: PartCategory }[] {
     const hasBoard = [...(this.mountedHardware?.keys() ?? [])].some((id) => id.startsWith('socket_mobo_'));
+    const aioActive = isAioCooler(getCatalogItem(this.selection?.cooler ?? null));
+    const hasRadSocket = [...(this.sockets?.keys() ?? [])].some((id) => id.startsWith(RAD_SOCKET_PREFIX));
     const out: { id: SocketId; sock: SocketAnchor; category: PartCategory }[] = [];
     for (const [id, sock] of this.sockets ?? []) {
       if (id === 'socket_cpu') continue;
       const category = categoryOfSocket(id);
       if (!category || (sock.parentSocket && !hasBoard)) continue;
+      // Standalone top fan sockets are superseded by the radiator while an AIO is mounted.
+      if (category === 'fan_top' && aioActive && hasRadSocket) continue;
       out.push({ id, sock, category });
     }
     return out;
@@ -2083,6 +2093,17 @@ export class StudioEngine {
     }));
     overlay.sync(entries);
     overlay.updateBillboards(this.camera.quaternion);
+    this.emitSocketAnchorMove();
+  }
+
+  private emitSocketAnchorMove(): void {
+    if (!this.socketsInteractive() || (!this.selectedSocketId && !this.hoveredSocketId)) return;
+    const cb = this.callbacks?.onSocketAnchorMove;
+    if (!cb) return;
+    cb({
+      ...(this.selectedSocketId ? { selected: this.projectSocketToScreen(this.selectedSocketId) } : {}),
+      ...(this.hoveredSocketId ? { hovered: this.projectSocketToScreen(this.hoveredSocketId) } : {}),
+    });
   }
 
   public setSocketMarkersVisible(visible: boolean): void {
@@ -2132,6 +2153,7 @@ export class StudioEngine {
         mountedPartName: meta?.partName ?? null,
         isRadiatorSocket: id.startsWith(RAD_SOCKET_PREFIX),
         hasRail: Boolean(sock.frame.rail),
+        railRange: sock.frame.rail ? [sock.frame.rail.min, sock.frame.rail.max] : undefined,
         hasInterference: interfering.has(id),
         screenPos: this.projectSocketToScreen(id) ?? { x: 0, y: 0 },
       });
@@ -2152,7 +2174,7 @@ export class StudioEngine {
     this.invalidate();
   }
 
-  private pickSocket(event: PointerEvent): SocketId | null {
+  private pickSocket(event: Pick<MouseEvent, 'clientX' | 'clientY'>): SocketId | null {
     const rect = this.renderer.domElement.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
     this.raycaster.setFromCamera(
@@ -2402,7 +2424,6 @@ export class StudioEngine {
       this.activeRoom?.updateForCamera(this.camera.position);
       this.controls.update();
       this.renderer.render(this.scene, this.camera);
-      this.interferenceRoot.visible = overlayWasVisible;
 
       const src = this.renderer.domElement;
       if (src.width === 0 || src.height === 0) return null;
@@ -3376,6 +3397,7 @@ export class StudioEngine {
 
   private onDoubleClick = (e: MouseEvent): void => {
     if (this.isCapturing) return;
+    if (this.socketsInteractive() && this.pickSocket(e)) return;
     if (this.isolatedUuid) {
       this.isolatePart(null);
       return;

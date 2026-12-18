@@ -363,6 +363,8 @@ export interface SocketMarkerInfo {
   mountedPartName: string | null;
   isRadiatorSocket: boolean;
   hasRail: boolean;
+  /** Rail travel bounds [minMm, maxMm] when `hasRail` is true */
+  railRange?: [number, number];
   hasInterference: boolean;
   /** Screen-space pixel coordinates relative to the viewport container */
   screenPos: { x: number; y: number };

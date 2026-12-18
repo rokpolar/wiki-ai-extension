@@ -19,6 +19,7 @@ const parts: HardwareCatalogItem[] = [
   part({ id: 'atx-a', category: 'psu', name: 'Seasonic ATX 850', formFactor: 'ATX' }),
   part({ id: 'gpu-a', category: 'gpu', name: 'RTX 4080 SFF' }),
   part({ id: 'fan-a', category: 'fan_top', name: 'Noctua NF-A12x25' }),
+  part({ id: 'aio-a', category: 'cooler', name: 'Atmos 240', coolerStyle: 'aio' }),
 ];
 const emptySelection: BuildSelection = { mobo: null, ram: null, gpu: null, psu: null, cooler: null, fan_top: null, fan_rear: null };
 const baseOptions: MountOptions = DEFAULT_STUDIO_CONFIG.mountOptions;
@@ -114,20 +115,45 @@ describe('SocketPopover', () => {
     expect(onChangeMountOptions).toHaveBeenCalledWith({ gpuMountMode: 'horizontal' });
   });
 
-  it('changes inline mount options (fan direction, PSU flip)', () => {
-    render({ socket: socket({ socketId: 'socket_fan_top_1', category: 'fan_top', mountInterface: 'fan.120.v1', label: '상단 팬 #1' }),
-      selection: { ...emptySelection, fan_top: 'fan-a' } });
+  it('changes inline mount options (fan direction, rail bounds from socket, PSU flip)', () => {
+    render({
+      socket: socket({
+        socketId: 'socket_fan_top_1', category: 'fan_top', mountInterface: 'fan.120.v1', label: '상단 팬 #1',
+        hasRail: true, railRange: [-25, 25], occupied: true, mountedPartId: 'fan-a',
+      }),
+      selection: { ...emptySelection, fan_top: 'fan-a' },
+    });
+    expect(button('미장착 (전체 탈착)')).toBeDefined();
     const select = host.querySelector<HTMLSelectElement>('select[aria-label="상단 팬"]')!;
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'intake');
       select.dispatchEvent(new Event('change', { bubbles: true }));
     });
     expect(onChangeMountOptions).toHaveBeenCalledWith({ fanTopDirection: 'intake' });
-    expect(host.querySelector('input[type="range"]')).not.toBeNull(); // M2 rail slider
+    const rail = host.querySelector<HTMLInputElement>('input[type="range"]')!;
+    expect(rail).not.toBeNull();
+    expect(rail.min).toBe('-25');
+    expect(rail.max).toBe('25');
+
+    // A fan socket without `hasRail` must not display the rail slider even on M2.
+    render({
+      socket: socket({ socketId: 'socket_fan_rear_1', category: 'fan_rear', mountInterface: 'fan.120.v1', label: '후면 팬 #1', hasRail: false }),
+      selection: { ...emptySelection, fan_rear: 'fan-a' },
+    });
+    expect(host.querySelector('input[type="range"]')).toBeNull();
 
     render({ socket: socket({}), selection: { ...emptySelection, psu: 'sfx-a' } });
     act(() => host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
     expect(onChangeMountOptions).toHaveBeenCalledWith({ psuFlip: true });
+  });
+
+  it('disables standalone fan_top picking when an AIO cooler is active', () => {
+    render({
+      socket: socket({ socketId: 'socket_fan_top_1', category: 'fan_top', mountInterface: 'fan.120.v1', label: '상단 팬 #1' }),
+      selection: { ...emptySelection, cooler: 'aio-a' },
+    });
+    expect(host.querySelector('.socket-info-banner')?.textContent).toContain('AIO 라디에이터');
+    expect(host.querySelector('.socket-part-list')).toBeNull();
   });
 
   it('shows the interference message', () => {

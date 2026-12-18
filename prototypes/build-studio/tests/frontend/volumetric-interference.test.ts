@@ -72,15 +72,21 @@ describe('synthetic', () => {
     expect(analyzeVolumetricInterferences([gpu, psu])).toEqual([]);
   });
 
-  it('ignores LED meshes and does not inflate L-shaped parts', () => {
-    const gpu = entry('g', 'gpu', box(0, 0, 0, 0.1, 0.1, 0.1));
-    const psu = entry('p', 'psu', box(0.05, 0, 0, 0.1, 0.1, 0.1, 'rgb_led_strip'));
-    expect(analyzeVolumetricInterferences([gpu, psu])).toEqual([]);
+  it('ignores LED/cable/tube tokens without dropping normal words like cooled/sealed, and checks vertical GPU↔mobo and GPU↔RAM', () => {
+    const gpu = entry('socket_gpu_vertical', 'gpu', box(0, 0, 0, 0.1, 0.1, 0.1, 'air_cooled_shroud'));
+    const psuLed = entry('p', 'psu', box(0.05, 0, 0, 0.1, 0.1, 0.1, 'rgb_led_strip'));
+    expect(analyzeVolumetricInterferences([gpu, psuLed])).toEqual([]);
+    const psuSolid = entry('p2', 'psu', box(0.094, 0, 0, 0.1, 0.1, 0.1, 'sealed_housing'));
+    expect(analyzeVolumetricInterferences([gpu, psuSolid])).toHaveLength(1);
+    const mobo = entry('socket_mobo_itx', 'mobo', box(0.094, 0, 0, 0.1, 0.1, 0.1));
+    expect(analyzeVolumetricInterferences([gpu, mobo])).toHaveLength(1);
+    const ram = entry('socket_dimm_1', 'ram', box(0.094, 0, 0, 0.1, 0.1, 0.1));
+    expect(analyzeVolumetricInterferences([gpu, ram])).toHaveLength(1);
     const l = new THREE.Group();
     l.add(box(0, 0, 0, 0.2, 0.01, 0.01), box(0.095, 0.1, 0, 0.01, 0.2, 0.01));
     const cooler = { socketId: 'c', category: 'cooler' as const, label: 'c', root: l };
-    const ram = entry('r', 'ram', box(-0.05, 0.1, 0, 0.02, 0.02, 0.02)); // in the empty crook of the L
-    expect(analyzeVolumetricInterferences([cooler, ram])).toEqual([]);
+    const ramClear = entry('r', 'ram', box(-0.05, 0.1, 0, 0.02, 0.02, 0.02)); // in the empty crook of the L
+    expect(analyzeVolumetricInterferences([cooler, ramClear])).toEqual([]);
   });
 
   it('detects case protrusion', () => {

@@ -75,10 +75,19 @@ describe('isPartCompatibleWithSocket', () => {
     expect(isPartCompatibleWithSocket(gpu, sock('socket_gpu_pcie', 'gpu', 'pcie.x16.v1'))).toBe(true);
   });
 
-  it('filters the real catalog sensibly', () => {
-    const socket = sock('socket_psu_sfx', 'psu', 'psu.sfx.v1');
+  it('filters the real catalog sensibly including mountInterface aliases', () => {
+    const sfxSocket = sock('socket_psu_sfx', 'psu', 'psu.sfx.v1');
     const psus = HARDWARE_CATALOG.filter((p) => p.category === 'psu');
-    expect(psus.some((p) => isPartCompatibleWithSocket(p, socket))).toBe(true);
+    expect(psus.some((p) => isPartCompatibleWithSocket(p, sfxSocket))).toBe(true);
+
+    // Real catalog parts using expansion GLB aliases must be accepted just like matingSystem.socketAcceptsInterface.
+    const proart = HARDWARE_CATALOG.find((p) => p.id === 'proart-4080s')!;
+    const nhL9a = HARDWARE_CATALOG.find((p) => p.id === 'nh-l9a-am5')!;
+    const axp53 = HARDWARE_CATALOG.find((p) => p.id === 'axp90-x53-black')!;
+    expect(isPartCompatibleWithSocket(proart, sock('socket_gpu_pcie', 'gpu', 'pcie.x16.v1'))).toBe(true);
+    expect(isPartCompatibleWithSocket(proart, sock('socket_gpu_vertical', 'gpu', 'gpu.vertical.v1'))).toBe(true);
+    expect(isPartCompatibleWithSocket(nhL9a, sock('socket_cooler_cpu', 'cooler', 'cooler.cpu.v1'))).toBe(true);
+    expect(isPartCompatibleWithSocket(axp53, sock('socket_cooler_cpu', 'cooler', 'cooler.cpu.v1'))).toBe(true);
   });
 });
 

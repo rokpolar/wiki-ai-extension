@@ -24,23 +24,29 @@ const CRITICAL_MM = 5;
 
 /** Physically meaningful collision pairs; everything else (mating pairs, same-category) is skipped. */
 const CHECKED: Record<string, readonly Cat[]> = {
-  gpu: ['psu', 'cooler', 'aio_radiator', 'fan_top', 'fan_rear'],
+  gpu: ['psu', 'cooler', 'aio_radiator', 'fan_top', 'fan_rear', 'ram'],
   psu: ['cooler', 'aio_radiator', 'fan_top', 'fan_rear', 'ram', 'mobo'],
   cooler: ['ram', 'fan_top', 'fan_rear'],
   ram: ['fan_top', 'fan_rear', 'aio_radiator'],
   aio_radiator: ['mobo', 'fan_rear'],
 };
 
-function isChecked(a: Cat, b: Cat): boolean {
-  return !!CHECKED[a]?.includes(b) || !!CHECKED[b]?.includes(a);
+function isCheckedPair(a: MountedVolumeEntry, b: MountedVolumeEntry): boolean {
+  if (a.category === b.category) return false;
+  if (CHECKED[a.category]?.includes(b.category) || CHECKED[b.category]?.includes(a.category)) return true;
+  // Vertical/riser GPU mounts do not mate directly to the board's PCIe slot, so GPU↔mobo overlap is a real clash.
+  const gpu = a.category === 'gpu' ? a : b.category === 'gpu' ? b : null;
+  const mobo = a.category === 'mobo' ? a : b.category === 'mobo' ? b : null;
+  return Boolean(gpu && mobo && gpu.socketId === 'socket_gpu_vertical');
 }
 
-function isIgnoredMesh(mesh: THREE.Mesh): boolean {
-  const name = mesh.name.toLowerCase();
-  if (mesh.userData.isRgb || name.includes('led') || name.includes('cable') || name.includes('tube')) return true;
-  for (let n: THREE.Object3D | null = mesh.parent; n; n = n.parent) {
-    if (n.userData.isRgb || /led|cable|tube/i.test(n.name)) return true;
-    if (n.userData.volumeRoot) break;
+const IGNORED_NAME_TOKEN = /(?:^|[^a-z0-9])(led|cable|tube)(?:$|[^a-z0-9])/i;
+
+function isIgnoredMesh(mesh: THREE.Mesh, stopAt: THREE.Object3D): boolean {
+  if (mesh.userData.isRgb || IGNORED_NAME_TOKEN.test(mesh.name)) return true;
+  for (let n: THREE.Object3D | null = mesh.parent; n && n !== stopAt.parent; n = n.parent) {
+    if (n.userData.isRgb || IGNORED_NAME_TOKEN.test(n.name)) return true;
+    if (n === stopAt) break;
   }
   return false;
 }
@@ -50,7 +56,7 @@ function subBoxes(entry: MountedVolumeEntry): THREE.Box3[] {
   entry.root.updateWorldMatrix(true, true);
   const out: THREE.Box3[] = [];
   entry.root.traverse(node => {
-    if (!(node instanceof THREE.Mesh) || !node.visible || isIgnoredMesh(node)) return;
+    if (!(node instanceof THREE.Mesh) || !node.visible || isIgnoredMesh(node, entry.root)) return;
     let hidden = false;
     for (let n: THREE.Object3D | null = node.parent; n && n !== entry.root.parent; n = n.parent) {
       if (!n.visible) { hidden = true; break; }
@@ -79,7 +85,7 @@ export function analyzeVolumetricInterferences(
     for (let j = i + 1; j < entries.length; j++) {
       const a = entries[i];
       const b = entries[j];
-      if (a.category === b.category || !isChecked(a.category, b.category)) continue;
+      if (!isCheckedPair(a, b)) continue;
       const pair = [a.category, b.category];
       const threshold = pair.includes('mobo') ? MOBO_THRESHOLD_MM
         : pair.includes('ram') && pair.includes('cooler') ? RAM_COOLER_THRESHOLD_MM : DEFAULT_THRESHOLD_MM;

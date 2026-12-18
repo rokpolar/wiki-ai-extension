@@ -133,8 +133,11 @@ describe('case comparison', () => {
     }));
     const [host, peer] = units;
     host.peers = [peer];
+    expect(Object.hasOwn(slots[1], 'customFinish')).toBe(true);
+    expect(slots[1].customFinish).toBeUndefined();
     slots[1].selection.gpu = null;
     host.syncComparison(slots, vi.fn(), vi.fn());
+    expect(peer.updateConfig).toHaveBeenCalledWith(expect.objectContaining({ customFinish: undefined }));
     expect(peer.caseRoot.position.x-host.caseRoot.position.x).toBeCloseTo(.2425);
     expect(peer.caseRoot.position.y).toBe(.006);
     expect(peer.caseRoot.position.z).toBeCloseTo(host.caseRoot.position.z);

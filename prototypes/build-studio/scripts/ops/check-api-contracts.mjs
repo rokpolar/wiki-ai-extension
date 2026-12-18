@@ -77,7 +77,7 @@ function normalizeUrl(raw) {
  */
 export function extractRoutes(sources) {
   const routes = [];
-  const callRe = /\b(?:(?:globalThis|window)\.)?(?:fetchJson<[^>(]*(?:<[^>]*>[^>(]*)*>|fetchJson|fetch)\s*\(\s*(?:assetUrl\(\s*)?(['`])(\/api\/[^'`]*)\1/g;
+  const callRe = /(?<![\w$.])(?:(?:globalThis|window)\.)?(?:fetchJson<[^>(]*(?:<[^>]*>[^>(]*)*>|fetchJson|fetch)\s*\(\s*(?:assetUrl\(\s*)?(['`])(\/api\/[^'`]*)\1/g;
   for (const { file, text } of sources) {
     for (const m of text.matchAll(callRe)) {
       const rawUrl = m[2];

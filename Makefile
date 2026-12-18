@@ -2,7 +2,8 @@ PYTHON ?= .venv/bin/python
 LINT_IMPORTS ?= .venv/bin/lint-imports
 MYPY ?= .venv/bin/mypy
 
-.PHONY: lint format test contracts contracts-update coverage typecheck shell
+.PHONY: lint format test contracts contracts-update coverage typecheck shell \
+	studio-lint studio-test studio-build studio-openapi studio-check
 
 lint:
 	cd backend && $(PYTHON) -m ruff check . ../scripts
@@ -30,3 +31,19 @@ contracts-update:
 
 coverage:
 	cd backend && $(PYTHON) -m pytest -q -p no:cacheprovider --cov=app --cov-report=term --cov-report=xml:coverage.xml --cov-report=json:coverage.json
+
+studio-lint:
+	cd prototypes/build-studio/backend && $(abspath $(PYTHON)) -m ruff check app tests
+	cd prototypes/build-studio/backend && $(abspath $(LINT_IMPORTS)) --no-cache
+
+studio-test:
+	cd prototypes/build-studio/backend && $(abspath $(PYTHON)) -m pytest -q -p no:cacheprovider
+	cd prototypes/build-studio && npm test
+
+studio-build:
+	cd prototypes/build-studio && npm run build
+
+studio-openapi:
+	@cd prototypes/build-studio/backend && $(abspath $(PYTHON)) -m app.api.export_openapi
+
+studio-check: studio-lint studio-build studio-test

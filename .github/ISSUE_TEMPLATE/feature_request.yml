@@ -1,0 +1,31 @@
+name: Feature Request
+description: Propose a feature, 3D model addition, or refactor
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Wiki MCP / Backend
+        - Draft Workspace Frontend
+        - Build Studio (3D Frontend / Engine)
+        - Build Studio (3D Asset / Catalog)
+        - Build Studio (Backend / API)
+        - Docs / Infrastructure
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or goal
+      description: What problem does this solve or what capability does it add?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed approach
+      description: Suggested UX, API, or architectural changes.
+    validations:
+      required: false

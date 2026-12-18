@@ -42,3 +42,8 @@ frontend/node_modules/
 /prototypes/build-studio/backend/data/studio_builds.db*
 /prototypes/build-studio/backend/data/jobs/
 /prototypes/build-studio/backend/data/submissions/
+/prototypes/build-studio/backend/.import_linter_cache/
+/prototypes/build-studio/dist/
+
+# 로컬 에디터/에이전트 작업 설정
+.claude/

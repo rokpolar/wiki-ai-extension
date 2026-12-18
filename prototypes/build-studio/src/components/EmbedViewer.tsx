@@ -1,79 +1,26 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ExternalLink, Pause, Play, RotateCcw, Box } from 'lucide-react';
 import { lookupAssetByPage, type AssetLookupResponse } from '../api/studioApi';
-import { assetUrl } from '../engine/assetUrl';
 import { EmbedEngine, type EmbedTheme } from '../engine/EmbedEngine';
-import type { CaseFinishSpec } from '../engine/types';
+import type { CaseFinishSpec } from '../engine/domain/types';
+import {
+  formatBytes,
+  formatDimensions,
+  getPreviewUrl,
+  getReferrerOrigin,
+  isAllowedParentOrigin,
+  isDataSaverOrLargeMobile,
+} from './embed/embedUtils';
+import {
+  EmbedCameraControls,
+  EmbedErrorState,
+  EmbedFinishSwitcher,
+  EmbedInfoHud,
+  EmbedLoadGate,
+  EmbedLoadingOverlay,
+  EmbedStudioLink,
+} from './embed/EmbedOverlays';
 
-const MOBILE_SIZE_GUARD_BYTES = 2.5 * 1024 * 1024; // 2.5 MB
-
-function formatBytes(bytes?: number | null): string | null {
-  if (!bytes || bytes <= 0) return null;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function formatDimensions(dims?: number[] | null): string | null {
-  if (!dims || dims.length < 3) return null;
-  const [a, b, c] = dims.map((v) => Math.round(v));
-  if (!a && !b && !c) return null;
-  return `${a} × ${b} × ${c} mm`;
-}
-
-function isDataSaverOrLargeMobile(fileSizeBytes?: number | null): {
-  gated: boolean;
-  reason: 'save-data' | 'mobile-large' | null;
-} {
-  const nav = navigator as Navigator & {
-    connection?: { saveData?: boolean; effectiveType?: string };
-  };
-  if (nav.connection?.saveData) {
-    return { gated: true, reason: 'save-data' };
-  }
-  const isMobile =
-    window.matchMedia?.('(max-width: 768px)').matches ||
-    window.matchMedia?.('(pointer: coarse)').matches;
-  if (isMobile && fileSizeBytes && fileSizeBytes > MOBILE_SIZE_GUARD_BYTES) {
-    return { gated: true, reason: 'mobile-large' };
-  }
-  return { gated: false, reason: null };
-}
-
-function getReferrerOrigin(): string | undefined {
-  try {
-    return new URL(document.referrer).origin;
-  } catch {
-    return undefined;
-  }
-}
-
-export function isAllowedParentOrigin(
-  origin: string,
-  referrerOrigin?: string,
-  viewerOrigin = window.location.origin
-): boolean {
-  try {
-    const { protocol, hostname, origin: canonicalOrigin } = new URL(origin);
-    if (origin !== canonicalOrigin || (protocol !== 'https:' && protocol !== 'http:')) return false;
-    return origin === viewerOrigin ||
-      origin === referrerOrigin ||
-      hostname === 'sffwiki.org' ||
-      hostname.endsWith('.sffwiki.org') ||
-      hostname === 'localhost' ||
-      hostname === '127.0.0.1';
-  } catch {
-    return false;
-  }
-}
-
-function getPreviewUrl(path?: string | null): string | null {
-  if (!path) return null;
-  try {
-    return assetUrl(path);
-  } catch {
-    return null;
-  }
-}
+export { isAllowedParentOrigin } from './embed/embedUtils';
 
 export default function EmbedViewer() {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
@@ -308,317 +255,32 @@ export default function EmbedViewer() {
         style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
       />
 
-      {/* Top-left minimal metadata HUD */}
       {asset?.found && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 12,
-            left: 12,
-            zIndex: 10,
-            pointerEvents: 'none',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 3,
-            padding: '7px 11px',
-            borderRadius: 10,
-            background: isLight ? 'rgba(255,255,255,0.78)' : 'rgba(15,19,26,0.72)',
-            backdropFilter: 'blur(10px)',
-            border: isLight
-              ? '1px solid rgba(15,23,42,0.1)'
-              : '1px solid rgba(255,255,255,0.1)',
-            maxWidth: 'calc(100% - 110px)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            <span
-              style={{
-                fontSize: 10,
-                fontWeight: 700,
-                letterSpacing: '0.06em',
-                textTransform: 'uppercase',
-                padding: '1px 5px',
-                borderRadius: 4,
-                background: isLight ? 'rgba(37,99,235,0.12)' : 'rgba(96,165,250,0.18)',
-                color: isLight ? '#1d4ed8' : '#93c5fd',
-              }}
-            >
-              3D VIEW
-            </span>
-            {asset.brand && (
-              <span style={{ fontSize: 11, opacity: 0.72, fontWeight: 500 }}>{asset.brand}</span>
-            )}
-            {sizeText && (
-              <span style={{ fontSize: 10, opacity: 0.52 }}>· {sizeText}</span>
-            )}
-          </div>
-          <div
-            style={{
-              fontSize: 13,
-              fontWeight: 650,
-              lineHeight: 1.25,
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-            }}
-          >
-            {asset.wikiTitle || asset.name}
-          </div>
-          {dimsText && (
-            <div style={{ fontSize: 11, opacity: 0.68, fontVariantNumeric: 'tabular-nums' }}>
-              {dimsText}
-            </div>
-          )}
-        </div>
+        <EmbedInfoHud asset={asset} isLight={isLight} sizeText={sizeText} dimsText={dimsText} />
       )}
 
-      {/* Top-right lightweight camera controls */}
       {modelReady && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 12,
-            right: 12,
-            zIndex: 10,
-            display: 'flex',
-            gap: 6,
-          }}
-        >
-          <button
-            type="button"
-            onClick={handleToggleRotate}
-            title={autoRotate ? '자동 회전 일시정지' : '자동 회전 재생'}
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: 8,
-              border: isLight
-                ? '1px solid rgba(15,23,42,0.12)'
-                : '1px solid rgba(255,255,255,0.14)',
-              background: isLight ? 'rgba(255,255,255,0.82)' : 'rgba(15,19,26,0.74)',
-              color: 'inherit',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              backdropFilter: 'blur(8px)',
-            }}
-          >
-            {autoRotate ? <Pause size={14} /> : <Play size={14} />}
-          </button>
-          <button
-            type="button"
-            onClick={handleResetCamera}
-            title="시점 초기화"
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: 8,
-              border: isLight
-                ? '1px solid rgba(15,23,42,0.12)'
-                : '1px solid rgba(255,255,255,0.14)',
-              background: isLight ? 'rgba(255,255,255,0.82)' : 'rgba(15,19,26,0.74)',
-              color: 'inherit',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              backdropFilter: 'blur(8px)',
-            }}
-          >
-            <RotateCcw size={14} />
-          </button>
-        </div>
+        <EmbedCameraControls isLight={isLight} autoRotate={autoRotate}
+          onToggleRotate={handleToggleRotate} onResetCamera={handleResetCamera} />
       )}
 
-      {/* Bottom-left official case finish switcher */}
       {modelReady && asset?.kind === 'case' && asset.finishes && asset.finishes.length > 1 && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 12,
-            left: 12,
-            zIndex: 10,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            padding: '6px 9px',
-            borderRadius: 10,
-            background: isLight ? 'rgba(255,255,255,0.82)' : 'rgba(15,19,26,0.76)',
-            backdropFilter: 'blur(10px)',
-            border: isLight
-              ? '1px solid rgba(15,23,42,0.1)'
-              : '1px solid rgba(255,255,255,0.12)',
-          }}
-        >
-          {asset.finishes.map((f) => {
-            const active = selectedFinishId === f.id;
-            return (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => handleFinishSelect(f)}
-                title={f.label}
-                style={{
-                  width: 20,
-                  height: 20,
-                  borderRadius: '50%',
-                  padding: 0,
-                  cursor: 'pointer',
-                  border: active
-                    ? `2px solid ${isLight ? '#2563eb' : '#60a5fa'}`
-                    : '1px solid rgba(148,163,184,0.45)',
-                  background: f.isTwoTone
-                    ? `linear-gradient(135deg, ${f.swatchHex} 50%, ${f.secondaryHex} 50%)`
-                    : f.swatchHex,
-                  boxShadow: active ? '0 0 0 2px rgba(96,165,250,0.35)' : 'none',
-                }}
-              />
-            );
-          })}
-        </div>
+        <EmbedFinishSwitcher finishes={asset.finishes} selectedFinishId={selectedFinishId}
+          isLight={isLight} onSelect={handleFinishSelect} />
       )}
 
-      {/* Bottom-right Build Studio deep-link CTA */}
-      {asset?.found && (
-        <a
-          href={studioHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{
-            position: 'absolute',
-            bottom: 12,
-            right: 12,
-            zIndex: 10,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            padding: '7px 12px',
-            borderRadius: 9,
-            fontSize: 12,
-            fontWeight: 600,
-            textDecoration: 'none',
-            background: isLight ? '#111827' : 'rgba(37, 99, 235, 0.92)',
-            color: '#ffffff',
-            boxShadow: '0 4px 14px rgba(0,0,0,0.28)',
-          }}
-        >
-          <span>3D 빌드 스튜디오에서 조립해보기</span>
-          <ExternalLink size={13} />
-        </a>
-      )}
+      {asset?.found && <EmbedStudioLink href={studioHref} isLight={isLight} />}
 
-      {/* Data-saver / mobile >2.5MB click-to-load gate */}
       {asset?.found && guard.gated && !userApprovedLoad && (
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            zIndex: 20,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 12,
-            padding: 20,
-            textAlign: 'center',
-            background: previewUrl
-              ? `linear-gradient(rgba(15,19,26,0.58), rgba(15,19,26,0.72)), url(${JSON.stringify(previewUrl)}) center/contain no-repeat`
-              : isLight
-                ? 'rgba(238,241,246,0.92)'
-                : 'rgba(15,19,26,0.88)',
-          }}
-        >
-          <Box size={28} style={{ opacity: 0.85 }} />
-          <div style={{ fontSize: 13, fontWeight: 600 }}>
-            {guard.reason === 'save-data'
-              ? '데이터 절약 모드가 켜져 있습니다'
-              : '모바일 데이터 보호를 위해 3D 로드가 대기 중입니다'}
-          </div>
-          <button
-            type="button"
-            onClick={() => setUserApprovedLoad(true)}
-            style={{
-              padding: '9px 18px',
-              borderRadius: 999,
-              border: 'none',
-              background: '#2563eb',
-              color: '#ffffff',
-              fontSize: 13,
-              fontWeight: 650,
-              cursor: 'pointer',
-              boxShadow: '0 6px 18px rgba(37,99,235,0.35)',
-            }}
-          >
-            3D 모델 보기{sizeText ? ` · ${sizeText}` : ''}
-          </button>
-        </div>
+        <EmbedLoadGate reason={guard.reason} previewUrl={previewUrl} isLight={isLight}
+          sizeText={sizeText} onApprove={() => setUserApprovedLoad(true)} />
       )}
 
-      {/* Loading progress overlay (with static WebP preview fallback when available) */}
       {shouldLoadModel && !modelReady && !modelError && (
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            zIndex: 15,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 10,
-            pointerEvents: 'none',
-            background: previewUrl
-              ? `linear-gradient(rgba(15,19,26,0.35), rgba(15,19,26,0.5)), url(${JSON.stringify(previewUrl)}) center/contain no-repeat`
-              : 'transparent',
-          }}
-        >
-          <div
-            style={{
-              width: 140,
-              height: 4,
-              borderRadius: 999,
-              background: isLight ? 'rgba(15,23,42,0.14)' : 'rgba(255,255,255,0.14)',
-              overflow: 'hidden',
-            }}
-          >
-            <div
-              style={{
-                width: `${Math.max(8, Math.round(loadProgress * 100))}%`,
-                height: '100%',
-                background: '#3b82f6',
-                transition: 'width 120ms ease-out',
-              }}
-            />
-          </div>
-          <span style={{ fontSize: 11, opacity: 0.75 }}>
-            3D 모델 불러오는 중 ({Math.round(loadProgress * 100)}%)
-          </span>
-        </div>
+        <EmbedLoadingOverlay previewUrl={previewUrl} isLight={isLight} loadProgress={loadProgress} />
       )}
 
-      {/* Error / not-found state */}
-      {(lookupError || modelError) && (
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            zIndex: 25,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-            padding: 20,
-            textAlign: 'center',
-            fontSize: 13,
-            opacity: 0.85,
-          }}
-        >
-          <Box size={24} style={{ opacity: 0.6 }} />
-          <div>{lookupError || modelError}</div>
-        </div>
-      )}
+      {(lookupError || modelError) && <EmbedErrorState message={lookupError || modelError || ''} />}
     </div>
   );
 }

@@ -29,6 +29,9 @@ import { StudioControlsSidebar } from './components/studio/StudioControlsSidebar
 import { ViewportStatus } from './components/studio/ViewportStatus';
 import { SandboxPreviewHud } from './components/studio/SandboxPreviewHud';
 import { CameraBar } from './components/studio/CameraBar';
+import { DetachedPanelsChip } from './components/studio/DetachedPanelsChip';
+import { PartManipulationBar } from './components/studio/PartManipulationBar';
+import { useInteractiveManipulation } from './hooks/useInteractiveManipulation';
 import { SocketTooltip } from './components/studio/SocketTooltip';
 import { MobileDrawerBar, type MobileDrawer } from './components/studio/MobileDrawerBar';
 import { SidebarEdgeToggles } from './components/studio/SidebarEdgeToggles';
@@ -39,6 +42,7 @@ import type {
   MountOptions,
   PartCategory,
   QualityTier,
+  SocketId,
   StudioConfig,
 } from './engine/domain/types';
 
@@ -163,11 +167,39 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
   }), [remoteCases]);
   const modeledParts = useMemo(() => catalogParts.filter((item) => item.glbUrl || item.category === 'fan_rear'), [catalogParts]);
 
+  const interactive = useInteractiveManipulation({
+    engineRef,
+    comparing,
+    loading,
+    sandboxPreviewActive,
+    onCloseSocketPopover: () => {
+      setSocketMarkersOpen(false);
+      closeSocketPopover();
+    },
+  });
+
+  const openReplaceForSocket = (socketId: SocketId) => {
+    interactive.setInteractiveMode(false);
+    setSocketMarkersOpen(true);
+    engineRef.current?.setSocketMarkersVisible?.(true);
+    engineRef.current?.setSelectedSocket?.(socketId);
+    const info = engineRef.current?.getSocketInfos?.().find((s) => s.socketId === socketId) ?? null;
+    if (info) setSocketInfo(info);
+  };
+
   useStudioEngineBoot({
     viewportRef, engineRef, activeTier, initialUrlRef, initialSearch, sandboxReportRef, unmountedRef,
     setLoading, setMountWarnings, setSocketTick, setSocketInfo, setHoveredSocket, setSelectedPart,
     setSandboxPreviewActive, setContextLost, setError, setConfig, setSelection, setFilterTemplate,
     setSavedBuildId, setShareUrl, refreshCatalog, applySavedBuildRecord, showToast, addRestoreNotices,
+    setInteractiveSnapshot: interactive.setSnapshot,
+    onInteractiveMountOptionsPatch: (patch) => {
+      // Engine already applied the patch via commitMountOptions → updateConfig; only sync React
+      // state and invalidate the share chip here to avoid a duplicate remount.
+      setConfig((prev) => ({ ...prev, mountOptions: { ...prev.mountOptions, ...patch } }));
+      setSavedBuildId(null);
+      setShareUrl(null);
+    },
   });
 
   useSocketPickerEffects({
@@ -303,8 +335,32 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
           <CameraBar
             socketMarkersOpen={socketMarkersOpen} socketToggleDisabled={comparing || loading}
             onCameraAngle={(id) => engineRef.current?.setCameraAngle(id, true)}
-            onToggleSocketMarkers={() => setSocketMarkersOpen(open => !open)}
+            onToggleSocketMarkers={() => {
+              if (!socketMarkersOpen) interactive.setInteractiveMode(false);
+              setSocketMarkersOpen(open => !open);
+            }}
+            interactiveMode={interactive.effectiveOn}
+            interactiveToggleDisabled={comparing || loading || sandboxPreviewActive}
+            onToggleInteractiveMode={interactive.toggleInteractiveMode}
           />
+
+          {!comparing && !loading && !sandboxPreviewActive && (
+            <>
+              <DetachedPanelsChip
+                panels={interactive.snapshot.detachedPanels}
+                onRestorePanel={interactive.restorePanel}
+                onRestoreAll={interactive.restoreAllPanels}
+              />
+              <PartManipulationBar
+                snapshot={interactive.snapshot}
+                onTogglePullOut={interactive.togglePullOut}
+                onRotate={interactive.rotateSelected}
+                onOpenReplace={openReplaceForSocket}
+                onClearSelection={interactive.clearSelection}
+                onResetAll={interactive.resetAllManipulation}
+              />
+            </>
+          )}
 
           {hoveredSocket && hoveredSocket.socketId !== socketInfo?.socketId && (
             <SocketTooltip socket={hoveredSocket} viewportSize={viewportSize} />

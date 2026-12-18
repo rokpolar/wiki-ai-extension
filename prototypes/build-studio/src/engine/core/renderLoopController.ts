@@ -18,6 +18,8 @@ export interface RenderBatchUnit {
   isolatedUuid: string | null;
   isCurrentlyXray: boolean;
   caseBatches: CaseBatch[];
+  /** Interactive panel detach offsets move nodes off their batched pose: render authored nodes. */
+  hasCustomPanelMotion?: boolean;
 }
 
 export interface RenderLoopHost {
@@ -198,7 +200,7 @@ export class RenderLoopController {
     // Substitute only during rasterization. Picking, snapshots and layout see authored nodes.
     const active: CaseBatch[] = [];
     for (const unit of this.host.getBatchUnits()) {
-      if (!unit.caseRoot.visible || unit.isolatedUuid || unit.isCurrentlyXray) continue;
+      if (!unit.caseRoot.visible || unit.isolatedUuid || unit.isCurrentlyXray || unit.hasCustomPanelMotion) continue;
       substituteCaseBatches(unit.caseRoot, unit.caseBatches, active);
     }
     try {

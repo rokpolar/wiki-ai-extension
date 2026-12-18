@@ -1,6 +1,6 @@
 # 1. 이미 진행한 내용
 
-> 최종 정리: 2026-12-18  
+> 최종 정리: 2026-12-19  
 > 구현·검증 및 운영 반영이 완료된 현재 프로젝트 기준선입니다.
 
 ---
@@ -96,6 +96,14 @@
   - **백엔드**: 엄격 4계층(`domain/adapters/services/api`), `Protocol` 포트·`ServiceError`·`Actor`/`SubmissionAuthPort` 도메인 분리, `import-linter` 3개 엄격 계약(`TYPE_CHECKING` 예외 제거)·`mypy` 56파일 0오류·`ruff` 0오류, 디스크 SQLite 비접근 OpenAPI 3.1.0 exporter(`export_openapi.py`), `app.model_jobs` `__main__` 워커 진입점 보존, `UploadGuard` ASGI `root_path` 정규화 및 렌더 모델 용량 초과 422 일관화
   - **계약·스크립트·CI·문서**: OpenAPI SSOT ↔ 프론트 `src/api/` 17개 라우트·14개 스키마 자동 드리프트 검증(`scripts/ops/check-api-contracts.mjs`, `make studio-contracts`), `scripts/` 역할별 5개 폴더(`ops/builders/checks/lib/manifests`) 재구성, GitHub Actions Build Studio CI·PR/Issue 템플릿·Dependabot, 루트/문서/Build Studio README 정비
   - **최종 검증 기준선 (GPT-6.2-Sol 교차 리뷰·수정 완료)**: 루트 `make lint contracts typecheck` 통과 · Build Studio 프론트 `npm run build` 0오류/0경고 · Vitest **44파일 492 passed** · 백엔드 `ruff`/`lint-imports`/`mypy` 0오류 · pytest **212 passed** · `make studio-contracts` 통과
+
+### 5) 사용자 인터랙티브 내부 조작 · 직접 조작 모드 (2026-12-19, `feat/v2-wiki-plugin`)
+- **`직접 조작` 모드 토글**: `CameraBar`에 모드 토글 추가 — 비교/로딩/샌드박스 프리뷰 시 자동 해제, `결착점` 모드와 상호 전환
+- **케이스 외장 패널 개별 탈거/장착**: 패널 개별 클릭 탈거·장착(`panelInteraction.ts`), `DetachedPanelsChip.tsx` 개별 복원·일괄 닫기, 개별 탈거 중 정적 배칭 자동 우회
+- **내부 부품 직접 선택 · 비파괴 3D 오버레이**: 장착된 내부 부품 호버·클릭 선택 및 하이라이트/스냅 링/레일 가이드 오버레이 (`interactionOverlay.ts`, `interactiveController.ts`)
+- **스냅·조립 중심 드래그 조작 (`partManipulationRules.ts`)**: 레일 소켓 드래그 슬라이드(`fanRailOffsetMm`), 호환 대체 소켓 자석 스냅 이동(SFX PSU 전면/측면/ATX 어댑터, GPU 수평/수직), 단일 소켓 부품 당겨 꺼내기(Pull-out Inspect) 및 원위치 복귀
+- **선택 부품 미니 액션바 · 키보드 단축키**: `PartManipulationBar.tsx` + `R`(회전/반전)·`I`(꺼내기 토글)·`Esc`(선택 해제), `교체` 버튼으로 기존 `SocketPopover` 연계
+- **검증 결과 (GPT-6.3-Astra 교차 리뷰 P1 8건 · P2 5건 수정 완료)**: Build Studio `npm run typecheck` · `npm run build` 0오류 통과 · Vitest **51파일 599 passed** (신규 6파일 103개 테스트 포함; 로컬 구현 완료·커밋/운영 반영 대기)
 
 ---
 

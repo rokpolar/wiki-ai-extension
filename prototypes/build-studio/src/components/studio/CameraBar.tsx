@@ -1,4 +1,4 @@
-import { Crosshair } from 'lucide-react';
+import { Crosshair, Hand } from 'lucide-react';
 import { CAMERA_PRESETS } from '../../engine/domain/presets';
 import type { CameraAngleId } from '../../engine/domain/types';
 
@@ -7,9 +7,15 @@ export interface CameraBarProps {
   socketToggleDisabled: boolean;
   onCameraAngle: (id: CameraAngleId) => void;
   onToggleSocketMarkers: () => void;
+  interactiveMode?: boolean;
+  interactiveToggleDisabled?: boolean;
+  onToggleInteractiveMode?: () => void;
 }
 
-export function CameraBar({ socketMarkersOpen, socketToggleDisabled, onCameraAngle, onToggleSocketMarkers }: CameraBarProps) {
+export function CameraBar({
+  socketMarkersOpen, socketToggleDisabled, onCameraAngle, onToggleSocketMarkers,
+  interactiveMode, interactiveToggleDisabled, onToggleInteractiveMode,
+}: CameraBarProps) {
   return (
     <div className="camera-bar">
       {(Object.keys(CAMERA_PRESETS) as CameraAngleId[]).map((id) => (
@@ -32,6 +38,18 @@ export function CameraBar({ socketMarkersOpen, socketToggleDisabled, onCameraAng
       >
         <Crosshair size={13} /> 결착점
       </button>
+      {onToggleInteractiveMode && (
+        <button
+          type="button"
+          className={`chip-btn interactive-toggle-btn ${interactiveMode ? 'active' : ''}`}
+          aria-pressed={Boolean(interactiveMode)}
+          title="케이스 패널을 클릭해 열고 내부 부품을 직접 선택 · 드래그"
+          disabled={interactiveToggleDisabled}
+          onClick={onToggleInteractiveMode}
+        >
+          <Hand size={13} /> 직접 조작
+        </button>
+      )}
     </div>
   );
 }

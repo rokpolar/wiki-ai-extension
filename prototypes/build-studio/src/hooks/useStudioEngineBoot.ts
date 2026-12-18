@@ -7,9 +7,11 @@ import type { GlbValidationReport } from '../engine/domain/glbValidator';
 import { formatCategoryConflicts, resolveStudioQuery } from '../utils/filterDeepLink';
 import type { parseInitialStateFromUrl } from '../utils/studioConfig';
 import { loadBuild, resolvePartsByTitles } from '../api/studioApi';
+import type { InteractiveSnapshot } from '../engine/domain/interactionTypes';
 import type {
   BuildSelection,
   CasePartInfo,
+  MountOptions,
   QualityTier,
   SocketMarkerInfo,
   StudioConfig,
@@ -42,6 +44,8 @@ export interface StudioEngineBootOptions {
   applySavedBuildRecord: BuildPersistence['applySavedBuildRecord'];
   showToast: (msg: string) => void;
   addRestoreNotices: (...messages: Array<string | null>) => void;
+  setInteractiveSnapshot?: Dispatch<SetStateAction<InteractiveSnapshot>>;
+  onInteractiveMountOptionsPatch?: (patch: Partial<MountOptions>) => void;
 }
 
 /**
@@ -54,6 +58,7 @@ export function useStudioEngineBoot({
   setLoading, setMountWarnings, setSocketTick, setSocketInfo, setHoveredSocket, setSelectedPart,
   setSandboxPreviewActive, setContextLost, setError, setConfig, setSelection, setFilterTemplate,
   setSavedBuildId, setShareUrl, refreshCatalog, applySavedBuildRecord, showToast, addRestoreNotices,
+  setInteractiveSnapshot, onInteractiveMountOptionsPatch,
 }: StudioEngineBootOptions): void {
   // Boot 3D engine + fetch remote catalog + optionally restore shared `?build=<id>`
   useEffect(() => {
@@ -122,6 +127,12 @@ export function useStudioEngineBoot({
       },
       onPowerToggle: (powerOn) => {
         if (!cancelled) setConfig((prev) => ({ ...prev, systemPowerOn: powerOn }));
+      },
+      onInteractiveStateChange: (snap) => {
+        if (!cancelled) setInteractiveSnapshot?.(snap);
+      },
+      onInteractiveMountOptionsPatch: (patch) => {
+        if (!cancelled) onInteractiveMountOptionsPatch?.(patch);
       },
     });
     engineRef.current = engine;

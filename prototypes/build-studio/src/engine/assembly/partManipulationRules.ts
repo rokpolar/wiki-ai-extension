@@ -1,0 +1,261 @@
+import * as THREE from 'three';
+import { isAioCooler } from './aioBuilder';
+import {
+  canonicalMountInterface,
+  deriveMountInterface,
+  MOUNT_INTERFACES,
+  socketAcceptsInterface,
+  type SocketFrame,
+} from './matingSystem';
+import { formatSocketLabel, isPartCompatibleWithSocket } from './socketOverlay';
+import { getCaseDefinition, getSeedCase } from '../domain/caseRegistry';
+import type { SnapTargetCandidate } from '../domain/interactionTypes';
+import type { CaseId, HardwareCatalogItem, MountOptions, PartCategory, SocketId } from '../domain/types';
+
+/**
+ * Pure rules/maths for direct manipulation of internal parts: rotate/flip, alternate-socket snapping,
+ * rail drag projection and pull-out inspection vectors. No scene mutation happens here.
+ */
+
+export interface RotateSpec {
+  label: string;
+  patch: Partial<MountOptions>;
+}
+
+type ManipulatedCategory = PartCategory | 'aio_radiator';
+
+function isSandwichCase(caseId: CaseId): boolean {
+  try {
+    return getSeedCase(caseId).layout === 'sandwich';
+  } catch {
+    return false;
+  }
+}
+
+function canToggleGpuMount(caseId: CaseId): boolean {
+  return Boolean(getCaseDefinition(caseId).supportsVerticalGpu) && !isSandwichCase(caseId);
+}
+
+function isSfxPsu(item: HardwareCatalogItem | null): item is HardwareCatalogItem {
+  if (!item || item.category !== 'psu') return false;
+  const iface = item.mountInterface ?? deriveMountInterface('psu', item.formFactor ?? item.specs.formFactor);
+  return canonicalMountInterface(iface) === MOUNT_INTERFACES.psuSfx;
+}
+
+const flipDirection = (d: 'exhaust' | 'intake'): 'exhaust' | 'intake' => (d === 'exhaust' ? 'intake' : 'exhaust');
+const directionLabel = (d: 'exhaust' | 'intake') => (d === 'exhaust' ? '흡기로 반전' : '배기로 반전');
+
+/** The next rotate/flip step for the part, or `null` when the part has no rotation affordance. */
+export function computeNextRotateSpec(
+  category: ManipulatedCategory,
+  item: HardwareCatalogItem | null,
+  caseId: CaseId,
+  mountOptions: MountOptions,
+): RotateSpec | null {
+  switch (category) {
+    case 'psu':
+      return {
+        label: mountOptions.psuFlip ? 'PSU 팬 원위치' : 'PSU 팬 반전',
+        patch: { psuFlip: !mountOptions.psuFlip },
+      };
+    case 'gpu': {
+      if (!canToggleGpuMount(caseId)) return null;
+      const vertical = mountOptions.gpuMountMode === 'vertical';
+      return {
+        label: vertical ? 'GPU 수평 장착' : 'GPU 수직 장착',
+        patch: { gpuMountMode: vertical ? 'horizontal' : 'vertical' },
+      };
+    }
+    case 'cooler':
+    case 'aio_radiator': {
+      if (category === 'aio_radiator' || isAioCooler(item)) {
+        const next = ((mountOptions.aioHoseOrientationDeg + 90) % 360) as MountOptions['aioHoseOrientationDeg'];
+        return { label: 'AIO 호스 90° 회전', patch: { aioHoseOrientationDeg: next } };
+      }
+      return {
+        label: '쿨러 90° 회전',
+        patch: { coolerOrientationDeg: mountOptions.coolerOrientationDeg === 90 ? 0 : 90 },
+      };
+    }
+    case 'fan_top':
+      return {
+        label: directionLabel(mountOptions.fanTopDirection),
+        patch: { fanTopDirection: flipDirection(mountOptions.fanTopDirection) },
+      };
+    case 'fan_rear':
+      return {
+        label: directionLabel(mountOptions.fanRearDirection),
+        patch: { fanRearDirection: flipDirection(mountOptions.fanRearDirection) },
+      };
+    default:
+      return null;
+  }
+}
+
+/** Alternate compatible sockets the part can be dragged onto (the current socket is excluded). */
+export function findSnapTargetsForSocket(params: {
+  currentSocketId: SocketId;
+  category: ManipulatedCategory;
+  item: HardwareCatalogItem | null;
+  caseId: CaseId;
+  sockets: ReadonlyMap<SocketId, { anchor: THREE.Object3D; frame: SocketFrame }>;
+  mountOptions: MountOptions;
+  aioActive: boolean;
+}): SnapTargetCandidate[] {
+  const { currentSocketId, category, item, caseId, sockets, aioActive } = params;
+  const wanted: [SocketId, Partial<MountOptions>][] = [];
+
+  if (category === 'psu' && isSfxPsu(item)) {
+    const sfx = MOUNT_INTERFACES.psuSfx;
+    const front = sockets.get('socket_psu_sfx');
+    if (front && socketAcceptsInterface(front.frame, sfx)) wanted.push(['socket_psu_sfx', { psuPosition: 'front' }]);
+    const side = sockets.get('socket_psu_sfx_side');
+    const sideBlockedByAio = aioActive && sockets.get('socket_rad_top')?.frame.exclusiveGroup === 'side_bay';
+    if (side && !sideBlockedByAio && socketAcceptsInterface(side.frame, sfx))
+      wanted.push(['socket_psu_sfx_side', { psuPosition: 'side' }]);
+    const atx = sockets.get('socket_psu_atx');
+    if (atx && isPartCompatibleWithSocket(item, {
+      socketId: 'socket_psu_atx',
+      category: 'psu',
+      mountInterface: atx.frame.mountInterface,
+      compatibleInterfaces: atx.frame.compatibleInterfaces,
+      isRadiatorSocket: false,
+    })) wanted.push(['socket_psu_atx', { psuPosition: 'atx-adapter' }]);
+  } else if (category === 'gpu' && canToggleGpuMount(caseId)) {
+    if (sockets.has('socket_gpu_pcie')) wanted.push(['socket_gpu_pcie', { gpuMountMode: 'horizontal' }]);
+    if (sockets.has('socket_gpu_vertical')) wanted.push(['socket_gpu_vertical', { gpuMountMode: 'vertical' }]);
+  }
+
+  const world = new THREE.Vector3();
+  return wanted
+    .filter(([socketId]) => socketId !== currentSocketId)
+    .map(([socketId, patch]) => {
+      const { anchor } = sockets.get(socketId)!;
+      anchor.updateWorldMatrix(true, false);
+      anchor.getWorldPosition(world);
+      return {
+        socketId,
+        label: formatSocketLabel(socketId, caseId),
+        position: [world.x, world.y, world.z] as [number, number, number],
+        mountOptionPatch: patch,
+      };
+    });
+}
+
+/** Closest candidate within `thresholdM` (meters) of `worldPoint`, else `null`. */
+export function findNearestSnapTarget(
+  worldPoint: THREE.Vector3,
+  candidates: readonly SnapTargetCandidate[],
+  thresholdM = 0.075,
+): SnapTargetCandidate | null {
+  let best: SnapTargetCandidate | null = null;
+  let bestDistance = Infinity;
+  const p = new THREE.Vector3();
+  for (const candidate of candidates) {
+    const d = worldPoint.distanceTo(p.fromArray(candidate.position));
+    if (d < bestDistance) {
+      bestDistance = d;
+      best = candidate;
+    }
+  }
+  return best && bestDistance <= thresholdM ? best : null;
+}
+
+export interface ScreenSnapParams {
+  /** Pointer client offset relative to viewport top-left, in pixels. */
+  pointerPx: { x: number; y: number };
+  /** Optional screen-space offset from pointer to anchor center at drag start, in pixels. */
+  anchorScreenOffsetPx?: { x: number; y: number };
+  camera: THREE.Camera;
+  viewportWidth: number;
+  viewportHeight: number;
+  candidates: readonly SnapTargetCandidate[];
+  /** Max pixel distance on screen to snap (default 56px). */
+  thresholdPx?: number;
+}
+
+/** Tie window (px) inside which the candidate nearer to the camera (smaller NDC z) wins. */
+const SCREEN_SNAP_TIE_PX = 0.5;
+
+/**
+ * Screen-space snap: projects each candidate into the viewport and picks the one closest (in pixels) to the
+ * pointer probe, so sockets at very different camera depths snap equally well when hovered.
+ */
+export function findNearestSnapTargetScreen(params: ScreenSnapParams): SnapTargetCandidate | null {
+  const { pointerPx, anchorScreenOffsetPx, camera, viewportWidth, viewportHeight, candidates } = params;
+  const thresholdPx = params.thresholdPx ?? 56;
+  if (viewportWidth <= 0 || viewportHeight <= 0 || candidates.length === 0) return null;
+  const probeX = pointerPx.x + (anchorScreenOffsetPx?.x ?? 0);
+  const probeY = pointerPx.y + (anchorScreenOffsetPx?.y ?? 0);
+  camera.updateMatrixWorld();
+  let best: SnapTargetCandidate | null = null;
+  let bestDist = Infinity;
+  let bestZ = Infinity;
+  const ndc = new THREE.Vector3();
+  for (const candidate of candidates) {
+    ndc.fromArray(candidate.position).project(camera);
+    if (!Number.isFinite(ndc.z) || ndc.z < -1 || ndc.z > 1) continue;
+    const sx = (ndc.x * 0.5 + 0.5) * viewportWidth;
+    const sy = (-ndc.y * 0.5 + 0.5) * viewportHeight;
+    const distPx = Math.hypot(sx - probeX, sy - probeY);
+    if (distPx > thresholdPx) continue;
+    const tie = Math.abs(distPx - bestDist) <= SCREEN_SNAP_TIE_PX;
+    if ((tie && ndc.z < bestZ) || (!tie && distPx < bestDist)) {
+      best = candidate;
+      bestDist = distPx;
+      bestZ = ndc.z;
+    }
+  }
+  return best;
+}
+
+/** Projects a world-space drag onto the socket rail and returns the clamped, integer rail offset (mm). */
+export function projectDragToRailOffsetMm(
+  startWorldPoint: THREE.Vector3,
+  currentWorldPoint: THREE.Vector3,
+  startOffsetMm: number,
+  rail: NonNullable<SocketFrame['rail']>,
+  anchorParentWorldQuat?: THREE.Quaternion,
+): number {
+  const axis = rail.axis.clone();
+  if (anchorParentWorldQuat) axis.applyQuaternion(anchorParentWorldQuat);
+  if (axis.lengthSq() > 0) axis.normalize();
+  const deltaMm = currentWorldPoint.clone().sub(startWorldPoint).dot(axis) * 1000;
+  return Math.round(THREE.MathUtils.clamp(startOffsetMm + deltaMm, rail.min, rail.max));
+}
+
+export interface PullOutVectorOptions {
+  /** Parent anchor quaternion in socketRoot space when `frame` belongs to a child socket (e.g. DIMM/cooler on mobo). */
+  parentQuaternion?: THREE.Quaternion;
+  /** Socket root container used to convert world-space fallback vectors into socketRoot local space. */
+  socketRoot?: THREE.Object3D;
+}
+
+/** Translation (meters, socket-root/case space) that slides a part out of the case for inspection. */
+export function computePullOutVector(
+  anchor: THREE.Object3D,
+  frame: SocketFrame,
+  caseCenterWorld: THREE.Vector3,
+  distanceM = 0.095,
+  opts?: PullOutVectorOptions,
+): THREE.Vector3 {
+  const travel = new THREE.Vector3(...frame.extraTravel);
+  if (travel.length() > 0.005) {
+    // Same maths as socketManager.boardLocalExplodeDelta (explode = 1); inlined to keep this module scene-free.
+    if (opts?.parentQuaternion) travel.applyQuaternion(opts.parentQuaternion);
+    return travel.normalize().multiplyScalar(distanceM);
+  }
+  anchor.updateWorldMatrix(true, false);
+  const anchorWorld = anchor.getWorldPosition(new THREE.Vector3());
+  let outward: THREE.Vector3;
+  if (opts?.socketRoot) {
+    opts.socketRoot.updateWorldMatrix(true, false);
+    const anchorLocal = opts.socketRoot.worldToLocal(anchorWorld);
+    const centerLocal = opts.socketRoot.worldToLocal(caseCenterWorld.clone());
+    outward = anchorLocal.sub(centerLocal);
+  } else {
+    outward = anchorWorld.sub(caseCenterWorld);
+  }
+  if (outward.length() < 1e-4) outward.set(0, 0, 1);
+  return outward.normalize().multiplyScalar(distanceM);
+}

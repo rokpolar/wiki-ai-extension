@@ -1,6 +1,7 @@
 import type { CaseDefinition } from '../domain/caseRegistry';
 import type { TrackedNode } from '../core/engineInternals';
 import { openMoodPanel } from '../assembly/variableMounting';
+import { isRemovableCasePanel, type PanelDetachEntry } from './panelInteraction';
 
 /** Animated explode / side-panel / spine-slide amounts. */
 export interface ExplodeState {
@@ -47,6 +48,7 @@ export function poseCaseNodes(
   caseDef: CaseDefinition,
   state: ExplodeState,
   isolatedUuid: string | null,
+  panelDetachStates?: ReadonlyMap<string, PanelDetachEntry>,
 ): void {
   const sidePanels = caseDef.sidePanelGroups;
   for (const node of nodes) {
@@ -57,18 +59,30 @@ export function poseCaseNodes(
     if (state.explode > 0) {
       node.object.position.addScaledVector(node.travelMeters, state.explode);
     }
+    const detach = panelDetachStates?.get(node.object.uuid)?.current ?? 0;
     const panel = sidePanels.find((p) => p.group === node.partGroup);
-    if (panel && state.sideOpen > 0 && state.explode < 0.05) {
-      if (caseDef.id === 'fractal-design-mood') {
-        openMoodPanel(node.object.position, panel.group, state.sideOpen);
-      } else {
-        node.object.position.x += panel.dirX * caseDef.sidePanelTravelM * state.sideOpen;
+    if (panel) {
+      // Whole-case side opening and per-panel detach drive the same motion: take the max, never the sum.
+      const effectiveOpen = Math.max(state.sideOpen, detach);
+      if (effectiveOpen > 0.0005 && state.explode < 0.05) {
+        if (caseDef.id === 'fractal-design-mood') {
+          openMoodPanel(node.object.position, panel.group, effectiveOpen);
+        } else {
+          node.object.position.x += panel.dirX * caseDef.sidePanelTravelM * effectiveOpen;
+        }
+        node.object.visible =
+          !node.userHidden && effectiveOpen < 0.96 && (!isolatedUuid || isolatedUuid === node.object.uuid);
+      } else if (!isolatedUuid) {
+        node.object.visible = !node.userHidden;
+      }
+    } else if (detach > 0.0005) {
+      if (state.explode < 0.05 && node.travelMeters.lengthSq() > 1e-6) {
+        node.object.position.addScaledVector(node.travelMeters, detach * 1.15);
       }
       node.object.visible =
-        !node.userHidden &&
-        state.sideOpen < 0.96 &&
-        (!isolatedUuid || isolatedUuid === node.object.uuid);
-    } else if (panel && !isolatedUuid) {
+        !node.userHidden && detach < 0.96 && (!isolatedUuid || isolatedUuid === node.object.uuid);
+    } else if (!isolatedUuid && isRemovableCasePanel(node, caseDef)) {
+      // Internal hardware riding on panel groups (Ridge_AC_plug, slot covers, brackets) owns its own visibility.
       node.object.visible = !node.userHidden;
     }
   }

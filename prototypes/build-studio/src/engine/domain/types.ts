@@ -350,3 +350,4 @@ export interface SocketMarkerInfo {
   /** Screen-space pixel coordinates relative to the viewport container */
   screenPos: { x: number; y: number };
 }
+export * from './interactionTypes';

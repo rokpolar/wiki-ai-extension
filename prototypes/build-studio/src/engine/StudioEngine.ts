@@ -5,6 +5,8 @@ import { AirflowAndMotionController } from './simulation/airflowAndMotionControl
 import type { AirflowAnalysis } from './simulation/airflowAnalyzer';
 import { PointerInteractionController, type Disposable } from './core/pointerController';
 import { RenderLoopController } from './core/renderLoopController';
+import { InteractiveManipulationController, type InteractiveControllerHost } from './core/interactiveController';
+import { EMPTY_INTERACTIVE_SNAPSHOT, type InteractiveSnapshot } from './domain/interactionTypes';
 import { disposeObject3D } from './core/disposeThree';
 import {
   applyCaseFinish,
@@ -114,6 +116,7 @@ import type {
   CaseId,
   CasePartInfo,
   HardwareCatalogItem,
+  MountOptions,
   PartCategory,
   QualityTier,
   SceneMetrics,
@@ -150,6 +153,10 @@ export interface StudioEngineCallbacks {
     selected?: { x: number; y: number } | null;
     hovered?: { x: number; y: number } | null;
   }) => void;
+  /** Direct-manipulation state (hover / selection / drag / detached panels) changed. */
+  onInteractiveStateChange?: (snapshot: InteractiveSnapshot) => void;
+  /** A direct-manipulation gesture committed mount options (rail offset, snap, rotation). */
+  onInteractiveMountOptionsPatch?: (patch: Partial<MountOptions>) => void;
 }
 
 export { boardLocalExplodeDelta } from './assembly/socketManager';
@@ -239,6 +246,8 @@ export class StudioEngine {
   private intersectionObserver: IntersectionObserver;
   private isVisibleInViewport = true;
   private isCapturing = false;
+  /** Held by an in-flight direct-manipulation drag; kept apart from the capture lock. */
+  private interactiveControlsLocked = false;
   private disposed = false;
   private currentExplode = 0;
   private currentSideOpen = 0;
@@ -262,6 +271,7 @@ export class StudioEngine {
   private envController?: EnvironmentController;
   private motionController?: AirflowAndMotionController;
   private compareUnit?: ComparePeerUnit;
+  private interactiveController?: InteractiveManipulationController;
 
   constructor(
     container: HTMLElement,
@@ -401,6 +411,48 @@ export class StudioEngine {
     this.disposables.push(this.comparison);
     this.envController = new EnvironmentController(this.createEnvironmentHost());
     this.disposables.push(this.envController);
+    this.interactiveController = new InteractiveManipulationController(this.createInteractiveHost());
+    // Headless fixtures may build the engine without a scene; the overlay is then simply detached.
+    this.scene?.add(this.interactiveController.overlay.root);
+    this.disposables.push(this.interactiveController);
+  }
+
+  private createInteractiveHost(): InteractiveControllerHost {
+    const e = this;
+    return {
+      // Headless fixtures run without a renderer; the controller treats a missing canvas as "no cursor".
+      get domElement() { return e.renderer?.domElement; },
+      get camera() { return e.camera; },
+      get raycaster() { return e.raycaster; },
+      get socketRoot() { return e.socketRoot; },
+      getCaseDef: () => e.caseDef,
+      getCaseNodes: () => e.caseNodes,
+      getShellBounds: () => e.shellBounds,
+      getCaseOpacity: () => e.config.caseOpacity,
+      getSockets: () => e.sockets,
+      getMountedHardware: () => e.mountedHardware,
+      getMountMeta: () => e.mountMeta,
+      getMountOptions: () => e.config.mountOptions,
+      getSelection: () => e.selection,
+      isInteractiveAllowed: () => !e.isCapturing && !e.comparison?.hasPeers() && !e.sandboxPreview,
+      isSidePanelOpen: () => e.currentSideOpen > 0.01 || e.config.sidePanelOpen,
+      setControlsEnabled: (enabled) => {
+        e.interactiveControlsLocked = !enabled;
+        e.syncControlsEnabled();
+      },
+      commitMountOptions: (patch) => {
+        e.updateConfig({ mountOptions: { ...e.config.mountOptions, ...patch } });
+        e.callbacks.onInteractiveMountOptionsPatch?.(patch);
+      },
+      markLayoutDirty: () => { e.layoutDirty = true; },
+      onStateChange: (snapshot) => e.callbacks.onInteractiveStateChange?.(snapshot),
+      invalidate: () => e.invalidate(),
+    };
+  }
+
+  /** OrbitControls run only when neither a capture nor a manipulation drag holds them. */
+  private syncControlsEnabled(): void {
+    if (this.controls) this.controls.enabled = !this.isCapturing && !this.interactiveControlsLocked;
   }
 
   private createMotionHost(): ConstructorParameters<typeof AirflowAndMotionController>[0] {
@@ -538,6 +590,7 @@ export class StudioEngine {
           isolatedUuid: u.isolatedUuid,
           isCurrentlyXray: u.isCurrentlyXray,
           caseBatches: u.caseBatches,
+          hasCustomPanelMotion: u.interactiveController?.hasCustomPanelMotion() ?? false,
         })),
       animateBuilds: (dtSec) => {
         let animating = false;
@@ -550,6 +603,7 @@ export class StudioEngine {
       fitShadowCamera: () => this.fitShadowCamera(),
       updateSocketBillboards: () => {
         if (this.socketOverlay?.root.visible) this.socketOverlay.updateBillboards(this.camera.quaternion);
+        this.interactiveController?.updateBillboards(this.camera.quaternion);
       },
       onFpsSample: (fps) => {
         this.metrics.fps = fps;
@@ -585,6 +639,7 @@ export class StudioEngine {
       },
       onCompareFocus: (index) => this.comparison?.focusSlot(index),
       invalidate: () => this.invalidate(),
+      getInteractive: () => this.interactiveController ?? null,
     });
   }
 
@@ -604,6 +659,11 @@ export class StudioEngine {
   }
 
   public syncComparison(slots: CompareSlot[], focus: (index: number) => void, changed: () => void): void {
+    // Direct manipulation is single-case only: leave it before peers appear.
+    if (slots.length > 1) {
+      this.interactiveController?.resetAllImmediate();
+      this.interactiveController?.setEnabled(false);
+    }
     this.comparison?.syncComparison(slots, focus, changed);
   }
 
@@ -717,6 +777,7 @@ export class StudioEngine {
         glbBytes: buffer.byteLength,
       };
 
+      this.interactiveController?.onCaseChanged();
       this.refreshSocketOverlay();
       this.invalidate();
       this.loadedCaseId = resolvedId;
@@ -754,6 +815,8 @@ export class StudioEngine {
 
   private layoutSocketAnchors(explode: number): void {
     layoutSocketAnchors(this.anchorHost, explode);
+    // Exactly once per layout pass: rail / pull-out offsets ride on top of the freshly laid-out anchors.
+    this.interactiveController?.applyAnchorOffsets();
   }
 
   /** Live view of the socket anchor state (reads fields lazily so partially built engines still work). */
@@ -858,6 +921,7 @@ export class StudioEngine {
     this.recomputeHardwareMetrics();
     this.rebuildAirflow();
     this.refreshSocketOverlay();
+    this.interactiveController?.onSelectionChanged();
     this.invalidate();
 
     if (toFetch.length === 0) {
@@ -910,6 +974,8 @@ export class StudioEngine {
         })
         .finally(() => {
           if (this.disposed || this.selectionVersion !== version) return;
+          // Async mount finished (GLB, procedural fallback, or adapter failure): re-sync manipulation state.
+          this.interactiveController?.onSelectionChanged();
           remaining = Math.max(0, remaining - 1);
           this.callbacks.onHardwareLoadingChange?.(remaining);
         });
@@ -954,6 +1020,8 @@ export class StudioEngine {
     // The preview shows the contributor's GLB exactly where a datum-v2 part of that category would sit.
     const target = findSandboxSocket(this.sockets, category);
     if (!target) return false;
+    this.interactiveController?.resetAllImmediate();
+    this.interactiveController?.setEnabled(false);
 
     if (this.isolatedUuid !== null) {
       this.isolatePart(null);
@@ -1034,8 +1102,9 @@ export class StudioEngine {
   }
 
   private syncCableVisibility(): void {
+    const displaced = this.interactiveController?.hasDisplacedParts() ?? false;
     const canShow =
-      this.isolatedUuid === null && !this.spineAnimating && this.currentExplode <= 0.03;
+      this.isolatedUuid === null && !this.spineAnimating && this.currentExplode <= 0.03 && !displaced;
     if (canShow && this.currentExplode <= 0.00001 && this.aioTubesDirty) {
       this.rebuildPowerCables();
       this.recomputeHardwareMetrics();
@@ -1366,7 +1435,41 @@ export class StudioEngine {
     this.invalidate();
   }
 
+  /** Toggles direct-manipulation mode (no-op on peers / while comparing). */
+  public setInteractiveMode(enabled: boolean): void {
+    this.interactiveController?.setEnabled(enabled);
+  }
+
+  public getInteractiveState(): InteractiveSnapshot {
+    return this.interactiveController?.getSnapshot() ?? { ...EMPTY_INTERACTIVE_SNAPSHOT };
+  }
+
+  public selectInteractivePart(socketId: SocketId | null): void {
+    this.interactiveController?.selectPart(socketId);
+  }
+
+  public toggleSelectedPartPullOut(): boolean {
+    return this.interactiveController?.toggleSelectedPullOut() ?? false;
+  }
+
+  public rotateSelectedPart(): boolean {
+    return this.interactiveController?.rotateSelectedPart() ?? false;
+  }
+
+  public restoreDetachedPanel(uuid: string): boolean {
+    return this.interactiveController?.restorePanel(uuid) ?? false;
+  }
+
+  public restoreAllDetachedPanels(): void {
+    this.interactiveController?.restoreAllPanels();
+  }
+
+  public resetAllInteractiveManipulation(): void {
+    this.interactiveController?.resetAll();
+  }
+
   public resetAllPartVisibility(): void {
+    this.interactiveController?.restoreAllPanels();
     this.isolatedUuid = null;
     this.socketRoot.visible = true;
     this.syncCableVisibility();
@@ -1419,7 +1522,14 @@ export class StudioEngine {
     if (this.disposed || this.isCapturing || this.renderer.getContext().isContextLost()) {
       return null;
     }
-    return captureThumbnail({ ...this.snapshotContext(), overlayRoot: this.socketOverlay?.root ?? null }, width, height);
+    const interactiveRoot = this.interactiveController?.overlay.root;
+    const interactiveWasVisible = interactiveRoot?.visible ?? false;
+    if (interactiveRoot) interactiveRoot.visible = false;
+    try {
+      return captureThumbnail({ ...this.snapshotContext(), overlayRoot: this.socketOverlay?.root ?? null }, width, height);
+    } finally {
+      if (interactiveRoot) interactiveRoot.visible = interactiveWasVisible;
+    }
   }
 
   private snapshotContext(): SnapshotCaptureContext {
@@ -1469,12 +1579,15 @@ export class StudioEngine {
 
     if (this.isCapturing) throw new Error('스냅샷 촬영이 이미 진행 중입니다.');
     const previousLerp = this.renderLoop?.cancelCameraLerp() ?? null;
-    const previousControlsEnabled = this.controls.enabled;
     const captureStarted = performance.now();
     const { clientWidth, clientHeight } = this.container;
+    const interactiveRoot = this.interactiveController?.overlay.root;
+    const interactiveWasVisible = interactiveRoot?.visible ?? false;
     try {
-      // Cancel any interactive loop & freeze viewpoint immediately
+      // Cancel any interactive loop & freeze viewpoint immediately (drop an in-flight drag first)
+      this.interactiveController?.onPointerCancel();
       this.isCapturing = true;
+      if (interactiveRoot) interactiveRoot.visible = false;
       this.refreshSocketOverlay();
       this.renderLoop?.releaseAirflowCache();
       this.controls.enabled = false;
@@ -1483,9 +1596,10 @@ export class StudioEngine {
       return await captureSnapshotCanvas(this.snapshotContext(), width, height, options, onProgress, signal);
     } finally {
       this.isCapturing = false;
+      if (interactiveRoot) interactiveRoot.visible = interactiveWasVisible;
       if (!this.disposed) {
         this.refreshSocketOverlay();
-        this.controls.enabled = previousControlsEnabled;
+        this.syncControlsEnabled();
         if (previousLerp) {
           const current = this.renderLoop?.cancelCameraLerp() ?? null;
           if (!current) previousLerp.startTime += performance.now() - captureStarted;
@@ -1596,7 +1710,7 @@ export class StudioEngine {
     this.currentSideOpen = next.sideOpen;
     this.currentSpineDeltaX = next.spineDeltaX;
 
-    poseCaseNodes(this.caseNodes, this.caseDef, next, this.isolatedUuid);
+    poseCaseNodes(this.caseNodes, this.caseDef, next, this.isolatedUuid, this.interactiveController?.getPanelDetachStates());
     this.layoutSocketAnchors(this.currentExplode);
 
     const spineStillMoving =
@@ -1633,6 +1747,8 @@ export class StudioEngine {
 
   private onDoubleClick = (e: MouseEvent): void => {
     if (this.isCapturing) return;
+    // Direct manipulation owns clicks: never isolate a part from a double-click in that mode.
+    if (this.interactiveController?.isEnabled()) return;
     if (this.socketsInteractive() && this.pickSocket(e)) return;
     if (this.isolatedUuid) {
       this.isolatePart(null);
@@ -1692,6 +1808,8 @@ export class StudioEngine {
 
   private animateBuild(dtSec: number) {
     let animating = false;
+    // Must run before the layout pass so a `layoutDirty` it raises is applied this same frame.
+    if (this.interactiveController?.animate(dtSec)) animating = true;
     if (this.updateExplodeAndPanelOffsets(dtSec)) {
       animating = true;
     }

@@ -7,6 +7,19 @@ export interface Disposable {
   dispose(): void;
 }
 
+/**
+ * Direct-manipulation handler (e.g. `InteractiveManipulationController`) that gets first
+ * refusal on pointer events while enabled. `true` from a handler means "consumed".
+ */
+export interface InteractivePointerDelegate {
+  isEnabled(): boolean;
+  onPointerDown(event: PointerEvent): boolean;
+  onPointerMove(event: PointerEvent): boolean;
+  onPointerUp(event: PointerEvent): boolean;
+  onPointerCancel(): void;
+  onPointerLeave(): void;
+}
+
 /** Engine surface needed by canvas pointer interactions. */
 export interface PointerControllerHost {
   domElement: HTMLCanvasElement;
@@ -30,6 +43,8 @@ export interface PointerControllerHost {
   selectSocket(socketId: SocketId | null): void;
   onCompareFocus(index: number): void;
   invalidate(): void;
+  /** Optional direct-manipulation delegate; absent or disabled leaves behavior unchanged. */
+  getInteractive?: () => InteractivePointerDelegate | null;
 }
 
 const CLICK_SLOP_PX = 5;
@@ -38,6 +53,10 @@ export class PointerInteractionController implements Disposable {
   private pointerDownPos: THREE.Vector2 | null = null;
   private comparePressPos: THREE.Vector2 | null = null;
   private activePointerId: number | null = null;
+  /** Touch pointers currently down on the canvas. */
+  private readonly activeTouchIds = new Set<number>();
+  /** Set once a second finger lands; cleared when every finger has lifted. No clicks/drags meanwhile. */
+  private multiTouchActive = false;
   private powerHover = false;
   private attached = false;
 
@@ -59,6 +78,7 @@ export class PointerInteractionController implements Disposable {
   }
 
   public detach(): void {
+    this.host.getInteractive?.()?.onPointerCancel();
     if (this.attached) {
       const el = this.host.domElement;
       el.removeEventListener('pointerdown', this.onPointerDown);
@@ -72,6 +92,8 @@ export class PointerInteractionController implements Disposable {
     this.pointerDownPos = null;
     this.comparePressPos = null;
     this.activePointerId = null;
+    this.activeTouchIds.clear();
+    this.multiTouchActive = false;
     this.powerHover = false;
   }
 
@@ -101,8 +123,16 @@ export class PointerInteractionController implements Disposable {
   private onPointerDown = (event: PointerEvent): void => {
     if (event.button !== 0 || this.host.isCapturing()) return;
     const isTouch = event.pointerType === 'touch';
-    if (isTouch && (!event.isPrimary || this.activePointerId !== null)) {
-      // A second finger turns the gesture into pinch/rotate: no click for anyone.
+    if (isTouch && event.pointerId !== undefined) this.activeTouchIds.add(event.pointerId);
+    if (isTouch && (!event.isPrimary || this.activeTouchIds.size > 1 || this.activePointerId !== null)) {
+      // A second finger turns the gesture into pinch/rotate: drop any drag (camera back) and no click for anyone.
+      this.multiTouchActive = true;
+      this.host.getInteractive?.()?.onPointerCancel();
+      this.cancelClick();
+      return;
+    }
+    const interactive = this.host.getInteractive?.();
+    if (interactive?.isEnabled() && interactive.onPointerDown(event)) {
       this.cancelClick();
       return;
     }
@@ -116,7 +146,21 @@ export class PointerInteractionController implements Disposable {
   };
 
   private onPointerMove = (event: PointerEvent): void => {
-    if (event.pointerType === 'touch' || this.host.isCapturing() || !this.host.getPowerClick()) return;
+    if (this.host.isCapturing()) return;
+    const interactive = this.host.getInteractive?.();
+    const interactiveOn = Boolean(interactive?.isEnabled());
+    // An active drag owns the pointer: skip socket / power hover entirely.
+    if (interactiveOn && interactive!.onPointerMove(event)) return;
+    if (event.pointerType === 'touch' || !this.host.getPowerClick()) return;
+    if (interactiveOn && !this.host.socketsInteractive()) {
+      // Manipulation mode drives cursor + hover; drop any stale power-LED hover.
+      if (this.powerHover) {
+        this.powerHover = false;
+        this.host.paintPowerLed(false);
+        this.host.invalidate();
+      }
+      return;
+    }
     if (this.host.socketsInteractive()) {
       const socketHit = this.host.pickSocket(event);
       if (socketHit) {
@@ -142,6 +186,18 @@ export class PointerInteractionController implements Disposable {
   };
 
   private onPointerUp = (event: PointerEvent): void => {
+    if (event.pointerType === 'touch' && event.pointerId !== undefined) this.activeTouchIds.delete(event.pointerId);
+    if (this.multiTouchActive) {
+      // Lifting fingers after a pinch must never select / click; re-arm once the last finger is up.
+      if (this.activeTouchIds.size === 0) this.multiTouchActive = false;
+      this.cancelClick();
+      return;
+    }
+    const interactive = this.host.getInteractive?.();
+    if (interactive?.isEnabled() && interactive.onPointerUp(event)) {
+      this.cancelClick();
+      return;
+    }
     if (this.activePointerId !== null && event.pointerId !== this.activePointerId) return;
     this.activePointerId = null;
     const powerClick = this.host.getPowerClick();
@@ -174,11 +230,18 @@ export class PointerInteractionController implements Disposable {
   };
 
   private onPointerCancel = (event: PointerEvent): void => {
+    if (event.pointerType === 'touch' && event.pointerId !== undefined) this.activeTouchIds.delete(event.pointerId);
+    if (this.activeTouchIds.size === 0) this.multiTouchActive = false;
+    this.host.getInteractive?.()?.onPointerCancel();
+    // A stray cancel from an unrelated pointer must not eat the active pointer's click.
     if (this.activePointerId !== null && event.pointerId !== this.activePointerId) return;
     this.cancelClick();
   };
 
   private onPointerLeave = (): void => {
+    this.host.getInteractive?.()?.onPointerLeave();
+    this.activeTouchIds.clear();
+    this.multiTouchActive = false;
     this.cancelClick();
     this.host.clearHoveredSocket();
     if (!this.powerHover) return;

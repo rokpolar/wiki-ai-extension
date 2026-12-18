@@ -561,7 +561,14 @@
 
 @media (max-width: 900px) {
   .legal-notice-trigger {
-    bottom: calc(118px + env(safe-area-inset-bottom, 0px));
-    right: 8px;
+    /* top-right keeps clear of CameraBar, MobileDrawerBar and SocketPopover */
+    top: 10px;
+    right: 10px;
+    bottom: auto;
+  }
+
+  /* airflow legend spans the top edge on mobile — drop below it */
+  .viewport-area:has(.airflow-legend) .legal-notice-trigger {
+    top: 56px;
   }
 }

@@ -29,7 +29,6 @@ export default defineConfig({
           if (id.includes('/node_modules/three/examples/')) return 'vendor-three-addons';
           if (id.includes('/node_modules/three/')) return 'vendor-three-core';
           if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'vendor-react';
-          if (id.includes('/node_modules/lucide-react/')) return 'vendor-icons';
           return undefined;
         },
       },

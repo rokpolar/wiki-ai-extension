@@ -77,13 +77,13 @@ export function studioReducer(state: StudioSessionState, action: StudioAction): 
       return state[key] ? state : { ...state, [key]: true };
     }
     case 'openGallery':
-      return { ...state, galleryOpen: true };
+      return state.galleryOpen === true ? state : { ...state, galleryOpen: true };
     case 'closeGallery':
-      return { ...state, galleryOpen: false };
+      return state.galleryOpen === false ? state : { ...state, galleryOpen: false };
     case 'openSandbox':
-      return { ...state, sandboxOpen: true };
+      return state.sandboxOpen === true ? state : { ...state, sandboxOpen: true };
     case 'closeSandbox':
-      return { ...state, sandboxOpen: false };
+      return state.sandboxOpen === false ? state : { ...state, sandboxOpen: false };
     default:
       return state;
   }

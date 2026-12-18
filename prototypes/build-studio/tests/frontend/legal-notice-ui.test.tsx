@@ -73,4 +73,45 @@ describe('LegalNoticeModal', () => {
     act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('stops Escape from reaching other window listeners', () => {
+    const other = vi.fn();
+    window.addEventListener('keydown', other);
+    try {
+      const onClose = render(true);
+      act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(other).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('keydown', other);
+    }
+  });
+
+  it('moves focus into the dialog on open and restores it on close', () => {
+    const trigger = document.createElement('button');
+    document.body.appendChild(trigger);
+    trigger.focus();
+    try {
+      render(true);
+      const dialog = host.querySelector('[role="dialog"]')!;
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('닫기');
+      render(false);
+      expect(document.activeElement).toBe(trigger);
+    } finally {
+      trigger.remove();
+    }
+  });
+
+  it('traps Tab and Shift+Tab within the dialog', () => {
+    render(true);
+    const items = Array.from(host.querySelectorAll<HTMLElement>('[role="dialog"] a[href], [role="dialog"] button'));
+    const first = items[0];
+    const last = items[items.length - 1];
+    last.focus();
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true })); });
+    expect(document.activeElement).toBe(first);
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true })); });
+    expect(document.activeElement).toBe(last);
+  });
 });

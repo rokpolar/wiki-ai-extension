@@ -224,6 +224,7 @@ export function useModelSandbox({
     setSubmitError('');
     setError(null);
     setConvertInfo(null);
+    setConverting(false);
     autoMountRef.current = false;
     lastFileRef.current = null;
     onReportChange(null);

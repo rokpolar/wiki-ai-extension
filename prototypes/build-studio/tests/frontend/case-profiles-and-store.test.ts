@@ -385,6 +385,15 @@ describe('studioReducer', () => {
     expect(s.sandboxOpen).toBe(false);
   });
 
+  it('returns the same reference when modal flags already match', () => {
+    const s0 = base();
+    expect(studioReducer(s0, { type: 'closeGallery' })).toBe(s0);
+    expect(studioReducer(s0, { type: 'closeSandbox' })).toBe(s0);
+    const open = studioReducer(studioReducer(s0, { type: 'openGallery' }), { type: 'openSandbox' });
+    expect(studioReducer(open, { type: 'openGallery' })).toBe(open);
+    expect(studioReducer(open, { type: 'openSandbox' })).toBe(open);
+  });
+
   it('does not mutate the previous state', () => {
     const s0 = base();
     const snapshot = { ...s0 };

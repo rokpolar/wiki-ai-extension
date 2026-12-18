@@ -330,7 +330,7 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
             galleryDisabled={!apiConnected || comparing} onToggle={toggleMobileDrawer}
           />
           <SidebarEdgeToggles />
-          <button type="button" className="legal-notice-trigger" onClick={() => setLegalOpen(true)}>
+          <button type="button" className="legal-notice-trigger" onClick={() => { closeSocketPopover(); setLegalOpen(true); }}>
             비공식 참고 모델 · 법적 고지
           </button>
         </section>

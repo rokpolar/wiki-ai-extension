@@ -193,6 +193,7 @@ export async function convertModelFile(
   if (mountInterface) body.append('mountInterface', mountInterface);
   const controller = new AbortController();
   const onAbort = () => controller.abort();
+  if (signal?.aborted) controller.abort();
   signal?.addEventListener('abort', onAbort, { once: true });
   const timer = window.setTimeout(() => controller.abort(), 90000);
   try {

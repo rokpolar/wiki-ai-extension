@@ -51,7 +51,7 @@ export function useStudioComparison({
   const [compareOpen, setCompareOpen] = useState<boolean>(() => initialIds.length >= 2);
   const [savedSlots, setSavedSlots] = useState<CompareSlot[]>(() => initialIds.map(makeSlot));
   const [active, setActive] = useState(0);
-  const [, refreshWarnings] = useState(0);
+  const [warnTick, refreshWarnings] = useState(0);
 
   const slots = useMemo(() => {
     const { caseId, caseFinish, partFinishes, mountOptions, spineSlotMode, customFinish } = config;
@@ -85,7 +85,7 @@ export function useStudioComparison({
   const mountWarnings = useMemo(
     () => (hasMultiSlots ? warnings(active) ?? [] : mergeWarnings(primaryWarnings, slots[0]) ?? []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [hasMultiSlots, active, primaryWarnings, slots, catalogParts]
+    [hasMultiSlots, active, primaryWarnings, slots, catalogParts, warnTick]
   );
 
   function editSlot(next: CompareSlot[], index: number) {

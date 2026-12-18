@@ -11,6 +11,30 @@ export default defineConfig({
   // Deployed under https://sffwiki.org/build-studio/ with VITE_BASE=/build-studio/
   base: process.env.VITE_BASE ?? '/',
   plugins: [react()],
+  build: {
+    // vendor-three-core (three/build, minified) is ~565 kB and cannot be split
+    // further; every app chunk stays well under 500 kB. Raise just enough to
+    // cover three core so new oversized app chunks still warn.
+    chunkSizeWarningLimit: 600,
+    rollupOptions: {
+      output: {
+        // Split large vendors into stable chunks for long-term caching.
+        // Pathtracer stays in its own chunk that is only reached via the lazy
+        // pathtracerSnapshot import, so it never lands in the entry chunk.
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('/node_modules/three-gpu-pathtracer/') || id.includes('/node_modules/three-mesh-bvh/')) {
+            return 'vendor-pathtracer';
+          }
+          if (id.includes('/node_modules/three/examples/')) return 'vendor-three-addons';
+          if (id.includes('/node_modules/three/')) return 'vendor-three-core';
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'vendor-react';
+          if (id.includes('/node_modules/lucide-react/')) return 'vendor-icons';
+          return undefined;
+        },
+      },
+    },
+  },
   server: {
     host: '127.0.0.1',
     port: 5178,

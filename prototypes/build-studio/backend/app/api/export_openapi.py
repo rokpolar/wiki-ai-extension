@@ -20,9 +20,13 @@ def build_schema() -> dict:
     """Generate the schema from the router definitions without touching stores or the network."""
     from ..config import StudioSettings
     from ..adapters.storage import SqliteBuildStore
+    from ..adapters.case_appearance import CaseAppearanceExtractor
+    from ..adapters.sffwiki_adapter import SffwikiAdapter
     from .main import create_app
 
-    app = create_app(settings=StudioSettings(), store=SqliteBuildStore(":memory:"))
+    settings = StudioSettings()
+    adapter = SffwikiAdapter(settings, appearance_extractor=CaseAppearanceExtractor(Path(":memory:")))
+    app = create_app(settings=settings, store=SqliteBuildStore(":memory:"), adapter=adapter)
     return get_openapi(title=app.title, version=app.version, openapi_version=app.openapi_version,
                        description=app.description, routes=app.routes)
 

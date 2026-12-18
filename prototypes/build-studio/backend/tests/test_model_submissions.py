@@ -1738,3 +1738,19 @@ def test_oversized_conversion_rejected_before_read(settings, monkeypatch):
         response = convert(c)
         assert response.status_code == 413
         assert response.json()["detail"]["code"] == "converted_glb_too_large"
+
+
+def test_register_rendered_model_over_lowered_upload_limit_returns_422(settings):
+    settings.STUDIO_MAX_UPLOAD_BYTES = 100
+    with TestClient(create_app(settings)) as c:
+        payload = {
+            "title": CARD,
+            "category": "gpu",
+            "shapes": [{"kind": "box", "name": "card", "center": [0, 0, 0], "size": [137, 40, 304]}],
+            "wait": False,
+        }
+        job = c.post(API + "/render", headers=ADMIN, json=payload).json()
+        (settings.STUDIO_JOBS_DIR / job["job_id"] / "model.glb").write_bytes(pack(scene()))
+        reg = c.post(f"{API}/render/{job['job_id']}/register", headers=ADMIN, json={"publish": True})
+        assert reg.status_code == 422, reg.text
+        assert reg.json()["detail"]["code"] == "glb_validation_failed"

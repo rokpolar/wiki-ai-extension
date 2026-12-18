@@ -32,7 +32,7 @@ from ..adapters.storage import (BuildStore, InvalidBuildId, RateLimiter, RedisBu
 mimetypes.add_type("image/webp", ".webp")
 
 # Re-exported for backwards compatibility (tests import _is_trusted_proxy from app.main).
-__all__ = ["UploadGuard", "_client_ip", "_is_trusted_proxy", "_read_bounded_body", "app", "create_app"]
+__all__ = ["UploadGuard", "_client_ip", "_is_trusted_proxy", "_read_bounded_body", "create_app"]
 
 
 def _make_store(settings: StudioSettings) -> BuildStore:
@@ -248,4 +248,14 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
     return app
 
 
-app = create_app()
+_default_app: Optional[FastAPI] = None
+
+
+def __getattr__(name: str) -> FastAPI:
+    """Build the default ``app`` lazily so importing this module never opens stores."""
+    global _default_app
+    if name == "app":
+        if _default_app is None:
+            _default_app = create_app()
+        return _default_app
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

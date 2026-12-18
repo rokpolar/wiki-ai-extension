@@ -9,7 +9,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from ..domain.auth_types import Actor, SubmissionAuthPort
-from ..domain.glb_validator import RULES, GlbParseError, validate_glb_bytes
+from ..domain.glb_validator import MAX_BYTES, RULES, GlbParseError, validate_glb_bytes
 from ..domain.models import (
     AssetCategory,
     GlbValidationMetrics,
@@ -66,11 +66,24 @@ def _fallback_validation(data: bytes, category: AssetCategory, file_name: str) -
         )
 
 
-def _summarize_validation(glb_path: Path, category: AssetCategory) -> dict | None:
+def _parse_failed(exc: GlbParseError) -> ServiceError:
+    return ServiceError(422, dict(
+        code="glb_validation_failed",
+        message=str(exc),
+        validation=dict(
+            verdict="fail",
+            eligibleForSubmission=False,
+            checks=[dict(id="parse", severity="fail", label="GLB", detail=str(exc))],
+        ),
+    ))
+
+
+def _summarize_validation(glb_path: Path, category: AssetCategory, max_bytes: int | None = None) -> dict | None:
     if not glb_path.is_file():
         return None
     try:
-        val = validate_glb_bytes(glb_path.read_bytes(), category, file_name="model.glb")
+        val = validate_glb_bytes(glb_path.read_bytes(), category, None,
+                                 max_bytes if max_bytes is not None else MAX_BYTES, "model.glb")
     except Exception as exc:
         return {
             "verdict": "fail",
@@ -298,15 +311,7 @@ class SubmissionServices:
                     self.settings.STUDIO_MAX_UPLOAD_BYTES, file_name,
                 )
             except GlbParseError as exc:
-                raise ServiceError(422, dict(
-                    code="glb_validation_failed",
-                    message=str(exc),
-                    validation=dict(
-                        verdict="fail",
-                        eligibleForSubmission=False,
-                        checks=[dict(id="parse", severity="fail", label="GLB", detail=str(exc))],
-                    ),
-                )) from exc
+                raise _parse_failed(exc) from exc
             if not validation.eligibleForSubmission:
                 raise _validation_failed(validation)
             wiki_title, wiki_url = _page_link(page)
@@ -406,10 +411,13 @@ class SubmissionServices:
             wiki_title, wiki_url = _page_link(page)
             part_id = page.matchedId
             has_existing, existing_glb = page.hasExistingModel, page.existingGlbUrl
-            validation = validate_glb_bytes(
-                data, category, _dimensions(page.specs) if page.exists else None,
-                self.settings.STUDIO_MAX_UPLOAD_BYTES, "model.glb",
-            )
+            try:
+                validation = validate_glb_bytes(
+                    data, category, _dimensions(page.specs) if page.exists else None,
+                    self.settings.STUDIO_MAX_UPLOAD_BYTES, "model.glb",
+                )
+            except GlbParseError as exc:
+                raise _parse_failed(exc) from exc
             if not validation.eligibleForSubmission:
                 raise _validation_failed(validation)
         else:

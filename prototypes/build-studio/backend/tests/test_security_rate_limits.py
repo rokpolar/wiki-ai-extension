@@ -110,3 +110,20 @@ def test_oversized_build_payload_rejected_413(tmp_path):
     huge = "{" + '"x":"' + ("a" * 70_000) + '"}'
     res = client.post("/api/studio/builds", content=huge, headers={"Content-Type": "application/json"})
     assert res.status_code == 413
+
+
+def test_upload_guard_enforces_limits_under_root_path():
+    from starlette.responses import PlainTextResponse
+
+    from app.main import UploadGuard
+
+    async def inner(scope, receive, send):
+        while (await receive()).get("more_body"):
+            pass
+        await PlainTextResponse("ok")(scope, receive, send)
+
+    guard = UploadGuard(inner, limiter=RateLimiter(1), max_bytes=10)
+    client = TestClient(guard, root_path="/build-studio")
+    url = "/build-studio/api/studio/submissions"
+    assert client.post(url, content=b"x" * 600_000).status_code == 413
+    assert client.post(url, content=b"x").status_code == 429

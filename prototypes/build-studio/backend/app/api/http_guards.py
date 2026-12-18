@@ -70,7 +70,13 @@ class UploadGuard:
         }
 
     async def __call__(self, scope, receive, send):
-        path = scope["path"].rstrip("/") if scope["type"] == "http" else ""
+        path = ""
+        if scope["type"] == "http":
+            path = scope["path"]
+            root_path = scope.get("root_path", "")
+            if root_path and path.startswith(root_path):
+                path = path[len(root_path):]
+            path = path.rstrip("/")
         if scope["type"] != "http" or scope["method"] != "POST" or path not in self.limits:
             return await self.app(scope, receive, send)
         request = Request(scope)

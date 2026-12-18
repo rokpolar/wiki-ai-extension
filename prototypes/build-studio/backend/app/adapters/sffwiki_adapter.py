@@ -40,16 +40,20 @@ from ..domain.models import (
 # Keep the adapter's existing import surface while the implementation lives in these modules.
 from .sffwiki_merge import merge_live_cases, merge_live_parts
 from .sffwiki_parser import (
+    ALLOWED_WIKI_HOSTS,
     SOCKETS,
     TEMPLATE_CATEGORY,
     _norm,
+    _sanitize_wiki_url,
     parse_sffwiki_group_payload,
     slugify,
 )
 
 __all__ = [
+    "ALLOWED_WIKI_HOSTS",
     "SffwikiAdapter",
     "TEMPLATE_CATEGORY",
+    "_sanitize_wiki_url",
     "load_seed",
     "parse_sffwiki_group_payload",
     "slugify",

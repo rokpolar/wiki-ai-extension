@@ -367,7 +367,7 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         if body and body.category and body.category != design.category:
             raise HTTPException(
                 422, f"category mismatch: rendered as '{design.category}', cannot register as '{body.category}'")
-        val = _summarize_validation(job / "model.glb", design.category)
+        val = _summarize_validation(job / "model.glb", design.category, settings.STUDIO_MAX_UPLOAD_BYTES)
         if not val or not val.get("eligible"):
             raise HTTPException(422, {"code": "glb_validation_failed", "validation": val})
         body = body or RegisterRenderRequest()

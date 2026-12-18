@@ -418,3 +418,16 @@ def test_find_page_images_extracts_dcinside_post_images_with_referer(monkeypatch
     result = media.find_page_images([dc_page], limit=10)
     assert seen == [(dc_img, dc_page)]
     assert [c["image_url"] for c in result["candidates"]] == [dc_img]
+
+
+def test_find_page_images_reports_js_challenge_as_remote_block(monkeypatch):
+    url = "https://vendor.example/product/123"
+    challenge_html = (
+        "<html><head><title>Just a moment...</title></head><body>cf-chl-opt</body></html>"
+    )
+    monkeypatch.setattr(
+        media, "default_html_fetcher", lambda u: {"url": u, "status": 200, "text": challenge_html}
+    )
+    result = media.find_page_images([url])
+    assert result["candidates"] == []
+    assert result["failures"] == [{"url": url, "reason": "remote_block"}]

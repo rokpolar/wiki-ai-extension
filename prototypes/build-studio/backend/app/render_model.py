@@ -489,6 +489,7 @@ if bg is not None:
 
 cam_data = bpy.data.cameras.new("StudioCam")
 cam_data.type = "ORTHO"
+cam_data.sensor_fit = "HORIZONTAL"
 cam_data.ortho_scale = 1.38 * span
 cam_data.clip_start = 0.0001
 cam_data.clip_end = max(100.0, span * 50.0)
@@ -496,11 +497,27 @@ camera = bpy.data.objects.new("StudioCam", cam_data)
 scene.collection.objects.link(camera)
 scene.camera = camera
 
+bbox_corners = [
+    Vector((x, y, z))
+    for x in (low.x, high.x)
+    for y in (low.y, high.y)
+    for z in (low.z, high.z)
+]
 
-def aim_camera(direction: tuple[float, float, float], scale_mult: float = 1.38) -> None:
-    camera.location = center + Vector(direction) * span
-    camera.data.ortho_scale = scale_mult * span
-    camera.rotation_euler = (center - camera.location).to_track_quat("-Z", "Y").to_euler()
+
+def aim_camera(direction: tuple[float, float, float], pad: float = 1.16) -> None:
+    d = Vector(direction)
+    d = d.normalized() if d.length > 1e-6 else Vector((0.0, -1.0, 0.0))
+    camera.location = center + d * (span * 2.5)
+    rot = (center - camera.location).to_track_quat("-Z", "Y")
+    camera.rotation_euler = rot.to_euler()
+    rot_mat = rot.to_matrix()
+    right_axis = rot_mat @ Vector((1.0, 0.0, 0.0))
+    up_axis = rot_mat @ Vector((0.0, 1.0, 0.0))
+    proj_w = max(abs((c - center).dot(right_axis)) for c in bbox_corners) * 2.0
+    proj_h = max(abs((c - center).dot(up_axis)) for c in bbox_corners) * 2.0
+    aspect = scene.render.resolution_x / max(1, scene.render.resolution_y)
+    camera.data.ortho_scale = max(proj_w, proj_h * aspect, 0.01) * pad
 
 
 for idx, (direction, power) in enumerate([
@@ -527,15 +544,15 @@ scene.render.image_settings.color_mode = "RGBA"
 scene.render.image_settings.quality = 82
 
 # 1. Clean single hero view for catalog/wiki thumbnail
-hero_dir = (-1.25, -1.55, -1.15) if design.get("category") == "gpu" else (-1.25, -1.75, 0.95)
-aim_camera(hero_dir, 1.38)
 scene.render.resolution_x = 800
 scene.render.resolution_y = 600
+hero_dir = (-1.25, -1.55, -1.15) if design.get("category") == "gpu" else (-1.25, -1.75, 0.95)
+aim_camera(hero_dir, 1.22)
 scene.render.filepath = str(job / "preview.webp")
 bpy.ops.render.render(write_still=True)
 
-# 2. Multi-angle 2x2 inspection contact sheet for visual QA (512x384 tiles @ 12 samples)
-tile_w, tile_h = 512, 384
+# 2. Multi-angle 3x2 inspection contact sheet for visual QA (448x336 tiles @ 12 samples, tight per-view framing)
+tile_w, tile_h = 448, 336
 scene.render.resolution_x = tile_w
 scene.render.resolution_y = tile_h
 scene.render.image_settings.file_format = "PNG"
@@ -543,17 +560,21 @@ scene.render.image_settings.color_mode = "RGBA"
 
 if design.get("category") in ("gpu", "psu"):
     views = [
-        ("fan_3q", (-1.25, -1.55, -1.15), 1.38),      # Top-Left: Bottom-Left 3/4 (-Y fan/shroud face)
-        ("top_3q", (-1.25, -1.75, 0.95), 1.38),       # Top-Right: Top-Left 3/4 (+Y backplate/top)
-        ("rear_3q", (1.35, 1.65, 0.75), 1.38),        # Bottom-Left: Rear-Right 3/4 (-Z I/O / AC inlet)
-        ("side_window", (-2.2, 0.0, 0.05), 1.25),     # Bottom-Right: Side elevation (-X profile/fins)
+        ("fan_3q", (-1.25, -1.55, -1.15), 1.15),      # Row 1 Col 1: Bottom-Left 3/4 (-Y fan/shroud)
+        ("top_3q", (-1.25, -1.75, 0.95), 1.15),       # Row 1 Col 2: Top-Left 3/4 (+Y backplate/top)
+        ("rear_3q", (1.35, 1.65, 0.75), 1.15),        # Row 1 Col 3: Rear-Right 3/4 (-Z I/O / AC inlet)
+        ("front", (0.0, -2.0, 0.02), 1.14),           # Row 2 Col 1: Straight Front (+Z)
+        ("rear", (0.0, 2.0, 0.02), 1.14),             # Row 2 Col 2: Straight Rear (-Z)
+        ("side_window", (-2.0, 0.0, 0.02), 1.14),     # Row 2 Col 3: Straight Side (-X)
     ]
 else:
     views = [
-        ("front_left", (-1.25, -1.75, 0.95), 1.38),   # Top-Left: Front-Left 3/4 (+Z front, -X window)
-        ("rear_right", (1.35, 1.65, 0.95), 1.38),     # Top-Right: Rear-Right 3/4 (-Z rear I/O, +X right)
-        ("side_window", (-2.2, 0.0, 0.05), 1.25),     # Bottom-Left: Side elevation (-X window/front face)
-        ("top_front", (-0.35, -1.15, 2.05), 1.38),    # Bottom-Right: Top-Front elevated view
+        ("front_left", (-1.25, -1.75, 0.95), 1.15),   # Row 1 Col 1: Front-Left 3/4 (+Z front, -X window)
+        ("rear_right", (1.35, 1.65, 0.95), 1.15),     # Row 1 Col 2: Rear-Right 3/4 (-Z rear, +X right)
+        ("top_front", (-0.35, -1.15, 2.05), 1.15),    # Row 1 Col 3: Top-Front elevated (+Y top/I/O)
+        ("front", (0.0, -2.0, 0.02), 1.14),           # Row 2 Col 1: Straight Front (+Z)
+        ("rear", (0.0, 2.0, 0.02), 1.14),             # Row 2 Col 2: Straight Rear (-Z)
+        ("side_window", (-2.0, 0.0, 0.02), 1.14),     # Row 2 Col 3: Straight Side (-X window)
     ]
 
 # Medium-slate sRGB backdrop so dark anodized hardware silhouettes stay clearly readable
@@ -561,8 +582,8 @@ backdrop_rgb = np.array([0.20, 0.23, 0.28], dtype=np.float32)
 divider_rgb = np.array([0.36, 0.40, 0.48], dtype=np.float32)
 tiles: list[np.ndarray] = []
 
-for label, direction, scale_mult in views:
-    aim_camera(direction, scale_mult)
+for label, direction, pad in views:
+    aim_camera(direction, pad)
     tile_path = job / f"_tile_{label}.png"
     scene.render.filepath = str(tile_path)
     bpy.ops.render.render(write_still=True)
@@ -578,16 +599,20 @@ for label, direction, scale_mult in views:
     out = np.concatenate([comp, np.ones((tile_h, tile_w, 1), dtype=np.float32)], axis=2)
     tiles.append(out)
 
-sheet = np.zeros((tile_h * 2, tile_w * 2, 4), dtype=np.float32)
+cols, rows = 3, 2
+sheet = np.zeros((tile_h * rows, tile_w * cols, 4), dtype=np.float32)
 # Blender image pixels are bottom-to-top
-sheet[tile_h : tile_h * 2, 0:tile_w] = tiles[0]             # Top-Left
-sheet[tile_h : tile_h * 2, tile_w : tile_w * 2] = tiles[1]  # Top-Right
-sheet[0:tile_h, 0:tile_w] = tiles[2]                        # Bottom-Left
-sheet[0:tile_h, tile_w : tile_w * 2] = tiles[3]             # Bottom-Right
+for idx, tile in enumerate(tiles):
+    row = 1 - (idx // cols)
+    col = idx % cols
+    sheet[row * tile_h : (row + 1) * tile_h, col * tile_w : (col + 1) * tile_w] = tile
 sheet[tile_h - 1 : tile_h + 1, :, :3] = divider_rgb
 sheet[:, tile_w - 1 : tile_w + 1, :3] = divider_rgb
+sheet[:, tile_w * 2 - 1 : tile_w * 2 + 1, :3] = divider_rgb
 
-sheet_img = bpy.data.images.new("InspectionSheet", width=tile_w * 2, height=tile_h * 2, alpha=False)
+sheet_img = bpy.data.images.new(
+    "InspectionSheet", width=tile_w * cols, height=tile_h * rows, alpha=False
+)
 sheet_img.colorspace_settings.name = "Non-Color"
 sheet_img.pixels.foreach_set(sheet.ravel())
 sheet_img.filepath_raw = str(job / "sheet.webp")

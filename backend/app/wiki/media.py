@@ -28,6 +28,7 @@ from app.sources.community import (
     fetch_post_images,
     is_dcinside_url,
 )
+from app.sources.errors import challenge_failure
 
 UPLOAD_TASK_ID = "chatgpt-plugin"
 MAX_URLS = 5
@@ -119,6 +120,9 @@ def _extract(url: str, product_name: str) -> list[dict]:
         raise ConnectionError(f"http_{status}")
     page_url = fetched.get("url") or url
     html = fetched.get("text") or ""
+    blocked = challenge_failure(page_url, status or 200, html)
+    if blocked:
+        raise ConnectionError(blocked["error_type"])
     if is_dcinside_url(page_url):
         post_imgs = extract_post_images(html, page_url, max_images=MAX_CANDIDATES)
         if post_imgs:

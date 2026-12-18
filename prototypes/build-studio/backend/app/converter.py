@@ -1,76 +1,10 @@
-"""API-side helper: hand a modeling file to the shared Blender worker and wait for a GLB."""
+"""Backwards-compatible alias for :mod:`app.adapters.converter`.
 
-from __future__ import annotations
+The module object itself is aliased so ``monkeypatch.setattr("app.converter.X", ...)``
+patches the implementation module that callers actually use.
+"""
+import sys
 
-import json
-import shutil
-import time
-from dataclasses import dataclass, field
+from .adapters import converter as _impl
 
-from .config import StudioSettings
-from .model_jobs import WORKER_HEARTBEAT, enqueue_convert, wait_for_convert
-
-
-class ConverterUnavailable(Exception):
-    """The renderer worker is not running or did not finish in time."""
-
-
-class ConvertedGlbTooLarge(Exception):
-    """The exported GLB exceeds the submission limit."""
-
-
-class ConversionFailed(Exception):
-    """Blender could not import or export the file."""
-
-
-@dataclass
-class ConversionResult:
-    glb: bytes
-    report: dict = field(default_factory=dict)
-
-    @property
-    def auto_mate_primary(self) -> bool:
-        return bool(self.report.get("autoMatePrimary"))
-
-
-def check_gltf_self_contained(data: bytes) -> None:
-    """Reject .gltf files that reference external files (only data: URIs are allowed)."""
-    try:
-        doc = json.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError) as exc:
-        raise ConversionFailed("invalid .gltf JSON") from exc
-    if not isinstance(doc, dict):
-        raise ConversionFailed("invalid .gltf JSON")
-    for key in ("buffers", "images"):
-        for entry in doc.get(key) or []:
-            uri = entry.get("uri") if isinstance(entry, dict) else None
-            if uri is not None and not (isinstance(uri, str) and uri.startswith("data:")):
-                raise ConversionFailed(".gltf must embed buffers/images as data: URIs (or upload .glb)")
-
-
-def convert_to_glb(settings: StudioSettings, data: bytes, ext: str, category: str,
-                   mount_interface: str = "") -> ConversionResult:
-    root = settings.STUDIO_JOBS_DIR
-    try:
-        if time.time() - (root / WORKER_HEARTBEAT).stat().st_mtime > 5:
-            raise ConverterUnavailable("renderer heartbeat expired")
-    except OSError as exc:
-        raise ConverterUnavailable("renderer not running") from exc
-    if ext == ".gltf":
-        check_gltf_self_contained(data)
-    job = enqueue_convert(root, data, ext, category, mount_interface)
-    try:
-        result = wait_for_convert(job, settings.STUDIO_CONVERT_TIMEOUT_SEC)
-        if result is None:
-            raise ConverterUnavailable("conversion timed out")
-        if result.get("status") != "ready":
-            raise ConversionFailed(str(result.get("reason") or "conversion failed")[:1200])
-        output = job / "model.glb"
-        if output.stat().st_size > settings.STUDIO_MAX_UPLOAD_BYTES:
-            raise ConvertedGlbTooLarge
-        glb = output.read_bytes()
-        if glb[:4] != b"glTF":
-            raise ConversionFailed("converted file is not a GLB")
-        return ConversionResult(glb, result.get("report") or {})
-    finally:
-        shutil.rmtree(job, ignore_errors=True)
+sys.modules[__name__] = _impl

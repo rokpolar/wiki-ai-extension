@@ -1,0 +1,498 @@
+"""SFFWiki (rokpolar/sffwiki) `/api/group/{template}` adapter + seed merge.
+
+Live records are *additive*: curated seed entries (cases, 3D GLB bindings, ids)
+always win; live data only adds new parametric parts and fills missing specs.
+Any failure (unconfigured, unreachable, malformed) falls back to the seed or
+the last good live catalog.
+"""
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+import json
+import logging
+from pathlib import Path
+import threading
+import time
+from typing import Any, Callable, Optional, get_args
+from urllib.parse import quote
+
+import httpx
+
+from .case_appearance import AppearanceInput, CaseAppearanceExtractor
+from .submissions import PUBLIC_PREFIX, SubmissionStore
+from ..config import SEED_PATH, StudioSettings
+from ..domain.models import (
+    PSU_INTERFACE_BY_FORM_FACTOR,
+    AssetLookupResponse,
+    AvailableModel,
+    AvailableModelsResponse,
+    CaseId,
+    CaseSpec,
+    CatalogResponse,
+    HardwarePartSpec,
+    ResolvedProduct,
+    ResolvePartsResponse,
+    derive_mount_interface,
+)
+
+# Keep the adapter's existing import surface while the implementation lives in these modules.
+from .sffwiki_merge import merge_live_cases, merge_live_parts
+from .sffwiki_parser import (
+    SOCKETS,
+    TEMPLATE_CATEGORY,
+    _norm,
+    parse_sffwiki_group_payload,
+    slugify,
+)
+
+__all__ = [
+    "SffwikiAdapter",
+    "TEMPLATE_CATEGORY",
+    "load_seed",
+    "parse_sffwiki_group_payload",
+    "slugify",
+]
+
+log = logging.getLogger(__name__)
+
+
+def load_seed() -> dict:
+    with open(SEED_PATH, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+class SffwikiAdapter:
+    FAILURE_TTL_SEC = 30
+
+    def __init__(self, settings: StudioSettings, clock: Callable[[], float] = time.monotonic,
+                 http_get: Optional[Callable[[str], Any]] = None,
+                 appearance_extractor: Optional[CaseAppearanceExtractor] = None,
+                 submission_store: Optional[SubmissionStore] = None):
+        self.submission_store = submission_store
+        self._settings = settings
+        self._clock = clock
+        self._http_get = http_get or self._default_get
+        self._extractor = appearance_extractor or CaseAppearanceExtractor(
+            db_path=settings.db_path,
+            llm_enabled=settings.STUDIO_APPEARANCE_LLM_ENABLED,
+            gemini_api_key=settings.GEMINI_API_KEY,
+            gemini_model=settings.STUDIO_APPEARANCE_LLM_MODEL,
+        )
+        self._lock = threading.Lock()
+        self._refresh_lock = threading.Lock()
+        self._warming_appearances = False
+        self._cache: Optional[tuple[float, CatalogResponse]] = None
+        self._last_catalog = None
+        self._last_good_live: Optional[CatalogResponse] = None
+        self._asset_meta_cache: dict[str, tuple[Optional[int], Optional[str]]] = {}
+
+    def invalidate_cache(self) -> None:
+        with self._refresh_lock, self._lock:
+            self._cache = None
+            self._asset_meta_cache.clear()
+
+    def _overlay(self, catalog: CatalogResponse) -> CatalogResponse:
+        if not self.submission_store:
+            return catalog
+        approved = self.submission_store.list_approved_submissions()
+        if not approved:
+            return catalog
+        catalog = catalog.model_copy(update={"cases": list(catalog.cases), "parts": list(catalog.parts)})
+        for sub in approved:
+            if not sub.publishedGlbUrl:
+                continue
+            category = "cooler" if sub.category == "aio" else sub.category
+            records = catalog.cases if category == "case" else catalog.parts
+            key = _norm(sub.wikiTitle)
+            match = next((item for item in records if item.id == sub.partId
+                          and not item.isGeneric
+                          and getattr(item, "category", "case") == category), None)
+            if match is None:
+                match = self._title_index(
+                    item for item in records if getattr(item, "category", "case") == category
+                ).get(key)
+            if match is None:
+                live = catalog._live_products.get((category, key), {})
+                part_id = sub.partId or slugify(sub.wikiTitle) or key or sub.id
+                if any(item.id == part_id for item in (*catalog.cases, *catalog.parts)):
+                    part_id += "-" + sub.id
+                common = dict(
+                    id=part_id, name=sub.wikiTitle, brand=live.get("brand") or sub.wikiTitle.split()[0],
+                    subtitle="SFFWiki Community", wikiTitle=sub.wikiTitle, wikiUrl=sub.wikiUrl,
+                )
+                if category == "case":
+                    x, y, z = sub.validation.metrics.dimensionsMm
+                    match = CaseSpec(
+                        **common, layout="direct", dimensionsMm=live.get("dimensionsMm") or [x, z, y],
+                        volumeL=live.get("volumeL", x * y * z / 1_000_000),
+                        maxGpuLengthMm=live.get("maxGpuLengthMm", 0),
+                        maxGpuSlots=live.get("maxGpuSlots", 0),
+                        maxCoolerHeightMm=live.get("maxCoolerHeightMm", 0),
+                        supportedPsuFormFactors=[], supportedCategories=[], defaultFinish="default",
+                        defaultSelection={},
+                    )
+                    catalog.cases.append(match)
+                else:
+                    match = HardwarePartSpec(
+                        **common, category=category, socketId=SOCKETS[category],
+                        source="community", modelTier="glb", glbUrl=sub.publishedGlbUrl,
+                        specs=live.get("specs", {}),
+                    )
+                    catalog.parts.append(match)
+            else:
+                index = records.index(match)
+                match = match.model_copy(deep=True)
+                records[index] = match
+
+            if match.wikiTitle and key != _norm(match.wikiTitle) and sub.wikiTitle not in match.wikiAliases:
+                match.wikiAliases.append(sub.wikiTitle)
+            match.glbUrl = sub.publishedGlbUrl
+            match.previewUrl = sub.publishedPreviewUrl
+            match.wikiTitle = match.wikiTitle or sub.wikiTitle
+            match.wikiUrl = match.wikiUrl or sub.wikiUrl
+            match.mountInterface = sub.validation.mount_interface or match.mountInterface
+            match._community_asset = True
+            if isinstance(match, HardwarePartSpec):
+                match.modelTier = "glb"
+                if category == "psu":
+                    form_factor = match.specs.formFactor
+                    if not form_factor or derive_mount_interface(category, form_factor) != match.mountInterface:
+                        match.specs.formFactor = next(
+                            (factor for factor, interface in PSU_INTERFACE_BY_FORM_FACTOR.items()
+                             if interface == match.mountInterface), form_factor,
+                        )
+                if sub.category == "aio":
+                    match.specs.coolerStyle = "aio"
+                # Use measured GLB bounds for axes absent from the product specs.
+                x, y, z = sub.validation.metrics.dimensionsMm
+                fields = ("widthMm", "lengthMm", "heightMm")
+                for field, known, measured in zip(fields, match.specs.dimensions_wdh(), (x, z, y)):
+                    if known is None and measured > 0:
+                        setattr(match.specs, field, measured)
+        return catalog
+
+    def _asset_root_dirs(self) -> list[Path]:
+        roots: list[Path] = []
+        if self._settings.STUDIO_STATIC_DIR:
+            p = Path(self._settings.STUDIO_STATIC_DIR)
+            if p.is_dir():
+                roots.append(p)
+        # Dev fallback: prototypes/build-studio/public relative to backend/app/adapters/sffwiki_adapter.py
+        dev_public = Path(__file__).resolve().parents[3] / "public"
+        if dev_public.is_dir() and dev_public not in roots:
+            roots.append(dev_public)
+        return roots
+
+    def _resolve_asset_meta(
+        self, glb_url: Optional[str], radiator_glb_url: Optional[str] = None
+    ) -> tuple[Optional[int], Optional[str]]:
+        cache_key = f"{glb_url or ''}|{radiator_glb_url or ''}"
+        cached = self._asset_meta_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+        roots = self._asset_root_dirs()
+        total_bytes = 0
+        found_any = False
+        preview_url: Optional[str] = None
+
+        for rel in (glb_url, radiator_glb_url):
+            if not rel:
+                continue
+            if not rel.startswith("/"):
+                if self.submission_store and (size := self.submission_store.promoted_glb_size(rel)) is not None:
+                    total_bytes += size
+                    found_any = True
+                continue
+            if rel.startswith(PUBLIC_PREFIX) and self.submission_store:
+                fname = rel.removeprefix(PUBLIC_PREFIX)
+                asset = self.submission_store.get_approved_asset_path(fname)
+                if asset:
+                    total_bytes += asset.stat().st_size
+                    found_any = True
+                    if preview_url is None and rel == glb_url:
+                        preview_url = self.submission_store.get_approved_preview_url(fname)
+                continue
+            clean_rel = rel.lstrip("/")
+            if ".." in Path(clean_rel).parts:
+                continue
+            for root in roots:
+                candidate = (root / clean_rel).resolve()
+                try:
+                    candidate.relative_to(root.resolve())
+                except ValueError:
+                    continue
+                if candidate.is_file():
+                    total_bytes += candidate.stat().st_size
+                    found_any = True
+                    if preview_url is None and rel == glb_url:
+                        stem = candidate.stem
+                        prev_rel = f"previews/{stem}.webp"
+                        if (root / prev_rel).is_file():
+                            preview_url = f"/{prev_rel}"
+                    break
+
+        result = (total_bytes if found_any else None, preview_url)
+        self._asset_meta_cache[cache_key] = result
+        return result
+
+    @staticmethod
+    def _default_get(url: str) -> Any:
+        resp = httpx.get(url, timeout=4.0, follow_redirects=True)
+        resp.raise_for_status()
+        return resp.json()
+
+    def _fetch_one(self, base: str, template: str) -> tuple[list[dict], bool]:
+        try:
+            payload = self._http_get(f"{base}/api/group/{quote(template, safe='')}")
+            return parse_sffwiki_group_payload(template, payload), True
+        except Exception as exc:
+            log.warning("SFFWiki live fetch failed for template %s: %s", template, exc)
+            return [], False
+
+    def _fetch_live(self) -> tuple[list[dict], list[dict], int]:
+        base = (self._settings.SFFWIKI_FILTER_API_URL or "").rstrip("/")
+        templates = ["Case", *TEMPLATE_CATEGORY.keys()]
+        live_parts: list[dict] = []
+        live_cases: list[dict] = []
+        succeeded = 0
+        with ThreadPoolExecutor(max_workers=len(templates)) as pool:
+            futures = [(t, pool.submit(self._fetch_one, base, t)) for t in templates]
+            for t, fut in futures:
+                rows, ok = fut.result()
+                if ok:
+                    if t == "Case":
+                        live_cases.extend(rows)
+                    else:
+                        succeeded += 1
+                        live_parts.extend(rows)
+        return live_parts, live_cases, succeeded
+
+    def _build(self) -> tuple[CatalogResponse, bool, set[AppearanceInput]]:
+        seed = load_seed()
+        pending: set[AppearanceInput] = set()
+        source, cases, parts, ok = "seed", seed["cases"], seed["parts"], True
+        live_parts, live_cases = [], []
+        if self._settings.SFFWIKI_FILTER_API_URL:
+            live_parts, live_cases, succeeded = self._fetch_live()
+            if succeeded == 0 and not live_cases:
+                if self._last_good_live is not None:
+                    return self._last_good_live, False, pending
+                ok = False
+            else:
+                cases, cases_changed = merge_live_cases(seed, live_cases, self._extractor, pending.add)
+                parts, parts_changed = merge_live_parts(seed, live_parts)
+                source = "sffwiki+seed" if (cases_changed or parts_changed) else "seed"
+                ok = succeeded == len(TEMPLATE_CATEGORY)
+        resp = CatalogResponse(
+            source=source,  # type: ignore[arg-type]
+            cases=[CaseSpec.model_validate(c) for c in cases],
+            parts=[HardwarePartSpec.model_validate(p) for p in parts],
+        )
+        resp._live_products = {
+            (record.get("category", "case"), _norm(record["title"])): record
+            for record in [*live_cases, *live_parts]
+        }
+        if ok and source == "sffwiki+seed":
+            self._last_good_live = resp
+        return resp, ok, pending
+
+    def _warm_appearances(self, pending: set[AppearanceInput]) -> None:
+        enriched = False
+        try:
+            for args in pending:
+                try:
+                    profile = self._extractor.extract(*args, allow_llm=True)
+                    enriched |= profile.source == "wiki-llm"
+                except Exception:
+                    log.exception("Failed to warm case appearance for %s", args[0])
+        finally:
+            # Serialize invalidation with catalog publication, which may be in progress.
+            with self._refresh_lock, self._lock:
+                if enriched:
+                    self._cache = None
+                self._warming_appearances = False
+
+    @staticmethod
+    def _title_index(items):
+        items = [item for item in items if item.wikiTitle and not item.isGeneric]
+        by_title = {}
+        # The first curated SKU for a canonical title supplies its default asset.
+        for item in items:
+            if key := _norm(item.wikiTitle):
+                by_title.setdefault(key, item)
+        for item in items:
+            for alias in item.wikiAliases:
+                if key := _norm(alias):
+                    by_title.setdefault(key, item)
+        return by_title
+
+    @staticmethod
+    def _product_fields(item) -> dict:
+        case = isinstance(item, CaseSpec)
+        return dict(id=item.id, kind="case" if case else "part",
+                    category="case" if case else item.category, wikiTitle=item.wikiTitle)
+
+    def available_models(self) -> AvailableModelsResponse:
+        catalog = self.get_catalog(include_unregistered_cases=True)
+        items = [item for item in [*catalog.cases, *catalog.parts] if item.glbUrl]
+        models = {}
+        by_title = self._title_index(items)
+        for item in items:
+            preview_url = item.previewUrl or self._resolve_asset_meta(item.glbUrl)[1]
+            model = AvailableModel(
+                **self._product_fields(item), name=item.name,
+                normalizedTitle=_norm(item.wikiTitle) if item.wikiTitle else None,
+                isGeneric=item.isGeneric,
+                mountInterface=item.mountInterface, glbUrl=item.glbUrl, previewUrl=preview_url,
+                dimensionsMm=(item.dimensionsMm if isinstance(item, CaseSpec) else item.specs.dimensions_wdh()),
+                source="community" if item._community_asset else "seed",
+            )
+            models[(model.kind, model.id)] = model
+        for model in models.values():
+            if model.normalizedTitle:
+                primary = by_title[model.normalizedTitle]
+                if primary.id != model.id:
+                    kind = "case" if isinstance(primary, CaseSpec) else "part"
+                    models[(kind, primary.id)].variants.append(model.id)
+        return AvailableModelsResponse(
+            updatedAt=datetime.now(timezone.utc).isoformat(),
+            count=len(models), models=list(models.values()),
+            byWikiTitle={
+                title: models[(("case" if isinstance(item, CaseSpec) else "part"), item.id)]
+                for title, item in by_title.items()
+            },
+        )
+
+    def resolve_parts(self, titles: list[str]) -> ResolvePartsResponse:
+        catalog = self.get_catalog(include_unregistered_cases=True)
+        by_title = self._title_index([*catalog.cases, *catalog.parts])
+        resolved, unresolved = {}, []
+        for title in titles:
+            item = by_title.get(_norm(title))
+            if item is not None:
+                resolved[title] = ResolvedProduct(**self._product_fields(item))
+            else:
+                unresolved.append(title)
+        return ResolvePartsResponse(resolved=resolved, unresolved=unresolved)
+
+    def lookup_asset_by_page(self, title: str) -> AssetLookupResponse:
+        """Look up a real 3D GLB case or part by SFFWiki page title or alias."""
+        needle = _norm(title)
+        if not needle:
+            return AssetLookupResponse(found=False)
+        cat = self.get_catalog(include_unregistered_cases=True)
+        items = [item for item in [*cat.cases, *cat.parts] if item.glbUrl]
+        match = self._title_index(items).get(needle)
+        for c in cat.cases:
+            candidates = [c.id, c.name, c.wikiTitle or "", *c.wikiAliases]
+            if c.glbUrl and not c.isGeneric and (
+                match is c or (match is None and needle in map(_norm, candidates))
+            ):
+                page_title = c.wikiTitle or c.name
+                file_size, preview_url = self._resolve_asset_meta(c.glbUrl)
+                return AssetLookupResponse(
+                    found=True,
+                    kind="case",
+                    id=c.id,
+                    name=c.name,
+                    brand=c.brand,
+                    category="case",
+                    wikiTitle=page_title,
+                    wikiUrl=c.wikiUrl,
+                    glbUrl=c.glbUrl,
+                    fileSizeBytes=file_size,
+                    previewUrl=c.previewUrl or preview_url,
+                    dimensionsMm=c.dimensionsMm,
+                    finishes=c.finishes,
+                    fixedParts=c.fixedParts,
+                    embedUrl=(
+                        f"/build-studio/?embed=case&case={quote(c.id)}" if c.id in get_args(CaseId)
+                        else f"/build-studio/?embed=case&title={quote(page_title)}"
+                    ),
+                    studioUrl=f"/build-studio/?case={quote(c.id)}",
+                )
+        for p in cat.parts:
+            if p.modelTier != "glb" or not p.glbUrl or p.isGeneric:
+                continue
+            candidates = [p.id, p.name.replace("★", ""), p.wikiTitle or "", *p.wikiAliases]
+            if match is p or (match is None and needle in map(_norm, candidates)):
+                page_title = p.wikiTitle or p.name.replace("★", "").strip()
+                dims: Optional[list[float]] = None
+                if p.specs.lengthMm or p.specs.widthMm or p.specs.heightMm:
+                    dims = [
+                        p.specs.lengthMm or 0.0,
+                        p.specs.widthMm or 0.0,
+                        p.specs.heightMm or 0.0,
+                    ]
+                file_size, preview_url = self._resolve_asset_meta(p.glbUrl, p.radiatorGlbUrl)
+                return AssetLookupResponse(
+                    found=True,
+                    kind="part",
+                    id=p.id,
+                    name=p.name,
+                    brand=p.brand,
+                    category=p.category,
+                    wikiTitle=page_title,
+                    wikiUrl=p.wikiUrl,
+                    glbUrl=p.glbUrl,
+                    radiatorGlbUrl=p.radiatorGlbUrl,
+                    fileSizeBytes=file_size,
+                    previewUrl=p.previewUrl or preview_url,
+                    dimensionsMm=dims,
+                    embedUrl=f"/build-studio/?embed=part&part={quote(p.id)}",
+                    studioUrl=f"/build-studio/?part={quote(p.id)}",
+                )
+        return AssetLookupResponse(found=False)
+
+    def _seed_catalog(self) -> CatalogResponse:
+        seed = load_seed()
+        return CatalogResponse(
+            source="seed",
+            cases=[CaseSpec.model_validate(c) for c in seed["cases"]],
+            parts=[HardwarePartSpec.model_validate(p) for p in seed["parts"]],
+        )
+
+    def get_catalog(self, *, include_unregistered_cases: bool = False) -> CatalogResponse:
+        # Read approvals independently of the live catalog TTL, including across workers.
+        base = self._get_base_catalog()
+        catalog = self._overlay(base)
+        if not include_unregistered_cases and len(catalog.cases) > len(base.cases):
+            # Assembly profiles are registered separately from standalone chassis models.
+            return catalog.model_copy(update={"cases": catalog.cases[:len(base.cases)]})
+        return catalog
+
+    def _get_base_catalog(self) -> CatalogResponse:
+        now = self._clock()
+        with self._lock:
+            if self._cache and self._cache[0] > now:
+                return self._cache[1]
+        # Single-flight refresh prevents thundering herd on cache expiry
+        with self._refresh_lock:
+            now = self._clock()
+            with self._lock:
+                if self._cache and self._cache[0] > now:
+                    return self._cache[1]
+            pending: set[AppearanceInput] = set()
+            try:
+                resp, ok, pending = self._build()
+                self._last_catalog = resp
+            except Exception as exc:
+                log.exception("Catalog build failed; serving fallback catalog: %s", exc)
+                resp = self._last_catalog or self._seed_catalog()
+                ok = False
+            ttl = self._settings.SFFWIKI_CACHE_TTL_SEC if ok else self.FAILURE_TTL_SEC
+            with self._lock:
+                self._cache = (self._clock() + ttl, resp)
+                start_warmup = bool(pending) and not self._warming_appearances
+                if start_warmup:
+                    self._warming_appearances = True
+        if start_warmup:
+            try:
+                threading.Thread(target=self._warm_appearances, args=(pending,), daemon=True).start()
+            except RuntimeError:
+                with self._lock:
+                    self._warming_appearances = False
+                log.exception("Failed to start case appearance warmup")
+        return resp

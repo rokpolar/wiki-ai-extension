@@ -3,7 +3,7 @@ LINT_IMPORTS ?= .venv/bin/lint-imports
 MYPY ?= .venv/bin/mypy
 
 .PHONY: lint format test contracts contracts-update coverage typecheck shell \
-	studio-lint studio-test studio-build studio-openapi studio-check
+	studio-lint studio-test studio-build studio-openapi studio-contracts studio-check
 
 lint:
 	cd backend && $(PYTHON) -m ruff check . ../scripts
@@ -47,4 +47,7 @@ studio-build:
 studio-openapi:
 	@cd prototypes/build-studio/backend && $(abspath $(PYTHON)) -m app.api.export_openapi
 
-studio-check: studio-lint studio-build studio-test
+studio-contracts:
+	cd prototypes/build-studio/backend && PYTHON=$(abspath $(PYTHON)) node ../scripts/ops/check-api-contracts.mjs
+
+studio-check: studio-lint studio-build studio-test studio-contracts

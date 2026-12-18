@@ -97,6 +97,8 @@ jobs:
       - run: lint-imports --no-cache
       - run: mypy --no-incremental app
       - run: pytest -q
+      - name: OpenAPI <-> frontend src/api contract parity
+        run: PYTHON=python node ../scripts/ops/check-api-contracts.mjs
 
   build-studio-frontend:
     runs-on: ubuntu-latest

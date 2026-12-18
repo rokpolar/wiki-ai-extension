@@ -93,7 +93,7 @@ describe('isPartCompatibleWithSocket', () => {
 
 describe('SocketOverlayManager', () => {
   const pin = (socketId: string, over: Partial<SocketPinState> = {}): SocketPinState => ({
-    socketId, position: new THREE.Vector3(0.1, 0.05, 0), occupied: false, hasInterference: false, ...over,
+    socketId, position: new THREE.Vector3(0.1, 0.05, 0), occupied: false, ...over,
   });
   const ringColor = (m: SocketOverlayManager, id: string) =>
     ((m.getMarker(id)!.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial).color.getHexString();
@@ -113,12 +113,11 @@ describe('SocketOverlayManager', () => {
     const m = new SocketOverlayManager();
     const hex = (c: string) => c.slice(1);
     m.sync([
-      pin('socket_a'), pin('socket_b', { occupied: true }), pin('socket_c', { occupied: true, hasInterference: true }),
+      pin('socket_a'), pin('socket_b', { occupied: true }),
       pin('socket_d', { selected: true }), pin('socket_e', { hovered: true }),
     ]);
     expect(ringColor(m, 'socket_a')).toBe(hex(SOCKET_PIN_COLORS.empty));
     expect(ringColor(m, 'socket_b')).toBe(hex(SOCKET_PIN_COLORS.occupied));
-    expect(ringColor(m, 'socket_c')).toBe(hex(SOCKET_PIN_COLORS.interference));
     expect(ringColor(m, 'socket_d')).toBe(hex(SOCKET_PIN_COLORS.active));
     expect(m.getMarker('socket_d')!.scale.x).toBeCloseTo(1.32);
     expect(m.getMarker('socket_e')!.scale.x).toBeCloseTo(1.32);

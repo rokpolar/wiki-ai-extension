@@ -333,24 +333,6 @@ export interface SnapshotProgress {
   detail: string;
 }
 
-export interface VolumetricInterferenceItem {
-  id: string;
-  kind: 'part-part' | 'case-protrusion';
-  socketA: SocketId;
-  socketB: SocketId | 'case_shell';
-  categoryA: PartCategory | 'aio_radiator';
-  categoryB: PartCategory | 'aio_radiator' | 'case_shell';
-  labelA: string;
-  labelB: string;
-  /** Minimum overlap axis in mm (for part-part) or maximum protrusion beyond case shell in mm (for case-protrusion) */
-  penetrationMm: number;
-  /** World-space intersection or protrusion box in meters */
-  boxMin: [number, number, number];
-  boxMax: [number, number, number];
-  severity: 'warn' | 'critical';
-  message: string;
-}
-
 /** A clickable `socket_*` pin in the 3D viewport, as exposed to the UI. */
 export interface SocketMarkerInfo {
   socketId: SocketId;
@@ -365,7 +347,6 @@ export interface SocketMarkerInfo {
   hasRail: boolean;
   /** Rail travel bounds [minMm, maxMm] when `hasRail` is true */
   railRange?: [number, number];
-  hasInterference: boolean;
   /** Screen-space pixel coordinates relative to the viewport container */
   screenPos: { x: number; y: number };
 }

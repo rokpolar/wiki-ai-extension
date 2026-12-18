@@ -124,7 +124,7 @@ describe('case comparison', () => {
     const slots = compareIds.slice(0,2).map(makeSlot);
     const units = slots.map(slot => Object.assign(Object.create(StudioEngine.prototype), {
       config: {...slot, explodeAmount: 0}, requestedCaseId: slot.caseId,
-      interferenceRoot: new Group(), volumetricInterferences: [], mountedHardware: new Map(), mountMeta: new Map(), callbacks: {},
+      mountedHardware: new Map(), mountMeta: new Map(), callbacks: {},
       caseRoot: new Group(), contactShadowMesh: new Group(), roomRoot: new Group(),
       shellBounds: new Box3(new Vector3(-.08,-.006,-.16), new Vector3(.08,.26,.17)),
       selection: {...slot.selection}, setBuildSelection: vi.fn(), updateConfig: vi.fn(),

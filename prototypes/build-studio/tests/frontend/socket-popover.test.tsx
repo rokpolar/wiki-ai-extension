@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SocketPopover } from '../../src/components/SocketPopover';
 import { DEFAULT_STUDIO_CONFIG } from '../../src/engine/presets';
 import type {
-  BuildSelection, HardwareCatalogItem, MountOptions, SocketMarkerInfo, VolumetricInterferenceItem,
+  BuildSelection, HardwareCatalogItem, MountOptions, SocketMarkerInfo,
 } from '../../src/engine/types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -27,7 +27,7 @@ const baseOptions: MountOptions = DEFAULT_STUDIO_CONFIG.mountOptions;
 const socket = (over: Partial<SocketMarkerInfo>): SocketMarkerInfo => ({
   socketId: 'socket_psu_sfx', category: 'psu', label: '파워 (전면 SFX)', mountInterface: 'psu.sfx.v1',
   compatibleInterfaces: [], occupied: false, mountedPartId: null, mountedPartName: null, isRadiatorSocket: false,
-  hasRail: false, hasInterference: false, screenPos: { x: 400, y: 300 }, ...over,
+  hasRail: false, screenPos: { x: 400, y: 300 }, ...over,
 });
 
 describe('SocketPopover', () => {
@@ -39,12 +39,12 @@ describe('SocketPopover', () => {
 
   function render(props: {
     socket: SocketMarkerInfo; selection?: BuildSelection; mountOptions?: Partial<MountOptions>;
-    caseId?: 'ncase-m2-round' | 'lp-p8'; interferences?: VolumetricInterferenceItem[]; width?: number;
+    caseId?: 'ncase-m2-round' | 'lp-p8'; width?: number;
   }) {
     act(() => root.render(
       <SocketPopover socket={props.socket} caseId={props.caseId ?? 'ncase-m2-round'} parts={parts}
         selection={props.selection ?? emptySelection} mountOptions={{ ...baseOptions, ...props.mountOptions }}
-        interferences={props.interferences ?? []} viewportWidth={props.width ?? 1200} viewportHeight={800}
+        viewportWidth={props.width ?? 1200} viewportHeight={800}
         onSelectPart={onSelectPart} onChangeMountOptions={onChangeMountOptions} onClose={onClose} />,
     ));
   }
@@ -154,13 +154,6 @@ describe('SocketPopover', () => {
     });
     expect(host.querySelector('.socket-info-banner')?.textContent).toContain('AIO 라디에이터');
     expect(host.querySelector('.socket-part-list')).toBeNull();
-  });
-
-  it('shows the interference message', () => {
-    const item = { id: 'i1', socketA: 'socket_psu_sfx', socketB: 'socket_gpu_pcie', message: 'GPU와 PSU가 3mm 겹칩니다' } as VolumetricInterferenceItem;
-    render({ socket: socket({ hasInterference: true }), interferences: [item] });
-    expect(host.querySelector('.socket-interference')?.textContent).toContain('GPU와 PSU가 3mm 겹칩니다');
-    expect(host.textContent).toContain('간섭');
   });
 
   it('closes on Escape and via the close button, and docks as a sheet on mobile', () => {

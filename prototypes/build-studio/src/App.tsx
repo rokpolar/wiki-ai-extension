@@ -84,7 +84,6 @@ import type {
   SocketMarkerInfo,
   StudioConfig,
   StudioPresetId,
-  VolumetricInterferenceItem,
 } from './engine/types';
 
 const FOCAL_LENGTHS: FocalLengthMm[] = [35, 50, 85, 135];
@@ -150,8 +149,6 @@ export default function App() {
     () => new URLSearchParams(initialSearch.current).get('filter')?.trim() || null,
   );
   const [primaryWarnings, setMountWarnings] = useState<string[]>([]);
-  const [volumetricInterferences, setVolumetricInterferences] = useState<VolumetricInterferenceItem[]>([]);
-  const [showInterferenceOverlay, setShowInterferenceOverlay] = useState(true);
   const [showParticles, setShowParticles] = useState(false);
   const airflow = useMemo(() => ({
     top: config.mountOptions.fanTopDirection,
@@ -349,12 +346,6 @@ export default function App() {
       onMountWarnings: warnings => {
         if (!cancelled) setMountWarnings(warnings);
       },
-      onInterferences: items => {
-        if (!cancelled) {
-          setVolumetricInterferences(items);
-          setSocketTick(tick => tick + 1);
-        }
-      },
       onHardwareLoadingChange: () => {
         if (!cancelled) setSocketTick(tick => tick + 1);
       },
@@ -542,7 +533,7 @@ export default function App() {
     if (!openSocketId) return;
     const fresh = engineRef.current?.getSocketInfos?.().find(info => info.socketId === openSocketId);
     if (fresh) setSocketInfo(fresh);
-  }, [selection, config.mountOptions, volumetricInterferences, socketTick, openSocketId, viewportSize]);
+  }, [selection, config.mountOptions, socketTick, openSocketId, viewportSize]);
 
   const closeSocketPopover = () => {
     setSocketInfo(null);
@@ -1142,32 +1133,6 @@ export default function App() {
             </div>
           ))}
           {mountWarnings.map(message => <div role="status" key={message} className="mount-warning">{message}</div>)}
-          {volumetricInterferences.length > 0 && (
-            <section className="interference-block" aria-label="체적 간섭">
-              <div className="interference-head">
-                <strong>체적 간섭 {volumetricInterferences.length}건</strong>
-                <button type="button" className="interference-toggle" aria-pressed={showInterferenceOverlay}
-                  onClick={() => {
-                    const next = !showInterferenceOverlay;
-                    setShowInterferenceOverlay(next);
-                    engineRef.current?.setShowInterferenceOverlay(next);
-                  }}>
-                  {showInterferenceOverlay ? '3D 숨김' : '3D 표시'}
-                </button>
-              </div>
-              <ul className="interference-list">
-                {volumetricInterferences.map(item => (
-                  <li key={item.id}>
-                    <button type="button" className={`interference-item ${item.severity}`}
-                      onClick={() => engineRef.current?.focusInterference(item.id)}>
-                      <span className={`interference-badge ${item.severity}`}>{item.severity === 'critical' ? '심각' : '주의'}</span>
-                      <span className="interference-message">{item.message}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
           <MountControls showParticles={showParticles} onParticlesChange={setShowParticles}
             caseId={config.caseId} selection={selection} aio={isAioSelected}
             sfx={catalogParts.some(p => p.id === selection.psu && p.mountInterface === 'psu.sfx.v1')}
@@ -1291,7 +1256,6 @@ export default function App() {
               parts={modeledParts}
               selection={selection}
               mountOptions={config.mountOptions}
-              interferences={volumetricInterferences}
               viewportWidth={viewportSize.width}
               viewportHeight={viewportSize.height}
               onSelectPart={selectPartFromSocket}
@@ -1317,8 +1281,8 @@ export default function App() {
             >
               조립 · 설정
               <span className="case-chip">{activeCaseDef.name}</span>
-              {mountWarnings.length + volumetricInterferences.length > 0 && (
-                <span className="warning-count" aria-label={`경고 ${mountWarnings.length + volumetricInterferences.length}개`}>⚠ {mountWarnings.length + volumetricInterferences.length}</span>
+              {mountWarnings.length > 0 && (
+                <span className="warning-count" aria-label={`경고 ${mountWarnings.length}개`}>⚠ {mountWarnings.length}</span>
               )}
             </button>
             <button

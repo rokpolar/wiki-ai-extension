@@ -10,7 +10,6 @@ import type {
   MountOptions,
   PartCategory,
   SocketMarkerInfo,
-  VolumetricInterferenceItem,
 } from '../engine/types';
 
 export const SOCKET_POPOVER_WIDTH = 308;
@@ -25,7 +24,6 @@ interface Props {
   parts: readonly HardwareCatalogItem[];
   selection: BuildSelection;
   mountOptions: MountOptions;
-  interferences: readonly VolumetricInterferenceItem[];
   viewportWidth: number;
   viewportHeight: number;
   onSelectPart: (category: PartCategory, partId: string | null, mountOptionPatch?: Partial<MountOptions>) => void;
@@ -52,7 +50,7 @@ function optionPatchForSocket(socketId: string, item: HardwareCatalogItem): Part
 }
 
 export function SocketPopover({
-  socket, caseId, parts, selection, mountOptions, interferences, viewportWidth, viewportHeight,
+  socket, caseId, parts, selection, mountOptions, viewportWidth, viewportHeight,
   onSelectPart, onChangeMountOptions, onClose,
 }: Props) {
   const [query, setQuery] = useState('');
@@ -80,8 +78,6 @@ export function SocketPopover({
         .some((text) => text?.toLowerCase().includes(q)));
   }, [compatible, query]);
 
-  const issues = interferences.filter((i) => i.socketA === socket.socketId || i.socketB === socket.socketId);
-  const hasInterference = socket.hasInterference || issues.length > 0;
   const mountedItem = parts.find((p) => p.id === selection[socket.category]);
   const m2 = caseId === 'ncase-m2-round';
   const sandwich = (() => { try { return getSeedCase(caseId).layout === 'sandwich'; } catch { return false; } })();
@@ -154,8 +150,7 @@ export function SocketPopover({
       : option('공랭 쿨러', 'coolerOrientationDeg', [[0, '수평 0°'], [90, '수직 90°']])}</div>);
   }
 
-  const status = hasInterference ? { text: '간섭', cls: 'warn' }
-    : socket.occupied ? { text: '장착됨', cls: 'ok' } : { text: '비어 있음', cls: 'empty' };
+  const status = socket.occupied ? { text: '장착됨', cls: 'ok' } : { text: '비어 있음', cls: 'empty' };
 
   const mobile = viewportWidth <= MOBILE_BREAKPOINT;
   const maxHeight = Math.max(160, Math.min(SOCKET_POPOVER_MAX_HEIGHT, viewportHeight - MARGIN * 2));
@@ -176,11 +171,6 @@ export function SocketPopover({
         <button type="button" className="socket-popover-close" aria-label="닫기" onClick={onClose}><X size={14} /></button>
       </header>
       <div className="socket-popover-body">
-        {hasInterference && (
-          <div className="socket-interference" role="alert">
-            {issues.length ? issues.map((i) => <p key={i.id}>{i.message}</p>) : <p>다른 부품과 체적이 겹칩니다.</p>}
-          </div>
-        )}
         {fanTopBlockedByAio ? (
           <div className="socket-info-banner" role="status">
             AIO 라디에이터 장착 중에는 상단 단독 팬 슬롯이 비활성화됩니다. 쿨러 변경은 AIO 라디에이터 결착점을 사용해 주세요.

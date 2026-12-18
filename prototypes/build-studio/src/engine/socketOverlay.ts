@@ -73,7 +73,6 @@ export interface SocketPinState {
   /** World-space position of the socket frame (meters). */
   position: THREE.Vector3;
   occupied: boolean;
-  hasInterference: boolean;
   hovered?: boolean;
   selected?: boolean;
 }
@@ -81,7 +80,6 @@ export interface SocketPinState {
 export const SOCKET_PIN_COLORS = {
   empty: '#38bdf8',
   occupied: '#34d399',
-  interference: '#fb7185',
   active: '#f24405',
 } as const;
 
@@ -119,9 +117,8 @@ export class SocketOverlayManager {
     return this.markers.get(socketId)?.group;
   }
 
-  public static colorFor(state: Pick<SocketPinState, 'occupied' | 'hasInterference' | 'hovered' | 'selected'>): string {
+  public static colorFor(state: Pick<SocketPinState, 'occupied' | 'hovered' | 'selected'>): string {
     if (state.hovered || state.selected) return SOCKET_PIN_COLORS.active;
-    if (state.hasInterference) return SOCKET_PIN_COLORS.interference;
     return state.occupied ? SOCKET_PIN_COLORS.occupied : SOCKET_PIN_COLORS.empty;
   }
 

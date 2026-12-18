@@ -4,12 +4,6 @@ import { configureGlass, InteriorRgbLighting } from './interiorLighting';
 import { AirflowFrameCache } from './AirflowFrameCache';
 import { assetUrl } from './assetUrl';
 import { blenderMmToThree, countTriangles, ensureBoxUVs } from './geometryUtils';
-import {
-  analyzeVolumetricInterferences,
-  buildInterferenceOverlayGroup,
-  disposeInterferenceOverlay,
-  type MountedVolumeEntry,
-} from './volumetricInterference';
 import { disposeObject3D, stripSandboxLightsAndCameras } from './disposeThree';
 import {
   applyCaseFinish,
@@ -116,7 +110,6 @@ import type {
   SocketMarkerInfo,
   SpineSlotMode,
   StudioConfig,
-  VolumetricInterferenceItem,
 } from './types';
 
 export { blenderMmToThree } from './geometryUtils';
@@ -171,8 +164,6 @@ export interface StudioEngineCallbacks {
   onHardwareLoadingChange?: (loadingCount: number) => void;
   /** Parts that could not be mounted because no socket accepts their `mountInterface` (empty = all mounted) */
   onMountWarnings?: (warnings: string[]) => void;
-  /** Volumetric (AABB sub-mesh) assembly clashes and case-shell protrusions; fired only when the result changes. */
-  onInterferences?: (items: VolumetricInterferenceItem[]) => void;
   onMetricsUpdate?: (metrics: SceneMetrics) => void;
   onPartSelected?: (part: CasePartInfo | null) => void;
   onSandboxPreviewCleared?: () => void;
@@ -352,15 +343,11 @@ export class StudioEngine {
   private boardSocketFrames = new Map<SocketId, SocketFrame>();
   private mountWarnings: string[] = [];
   private mountMeta = new Map<SocketId, { category: PartCategory | 'aio_radiator'; label: string; partId: string; partName: string }>();
-  private interferenceRoot = new THREE.Group();
-  private interferenceOverlay: THREE.Group | null = null;
   private socketOverlay = new SocketOverlayManager();
   private socketMarkersVisible = false;
   private hoveredSocketId: SocketId | null = null;
   private selectedSocketId: SocketId | null = null;
   private pointerDownPos: THREE.Vector2 | null = null;
-  private volumetricInterferences: VolumetricInterferenceItem[] = [];
-  private showInterferenceOverlay = true;
   private mountedHardware = new Map<SocketId, { group: THREE.Group; pooled: boolean; plate?: THREE.Group }>();
   private fanAnimator!: FanAnimator;
   private interiorLighting: InteriorRgbLighting;
@@ -604,9 +591,6 @@ export class StudioEngine {
     this.caseRoot = new THREE.Group();
     this.caseRoot.name = 'case_root';
     this.scene.add(this.caseRoot);
-    this.interferenceRoot.name = 'volumetric_interference_root';
-    this.interferenceRoot.visible = false;
-    this.scene.add(this.interferenceRoot);
     if (!this.owner) {
       this.socketOverlay.root.visible = false;
       this.scene.add(this.socketOverlay.root);
@@ -699,7 +683,7 @@ export class StudioEngine {
       this.updateOrbitDistanceLimits(this.config.focalLengthMm);
       this.setCameraAngle('hero', false);
       this.markShadowDirty();
-      this.recomputeVolumetricInterferences();
+      this.refreshSocketOverlay();
       this.invalidate();
       return;
     }
@@ -718,7 +702,6 @@ export class StudioEngine {
           onMountWarnings: changed, onLoaded: changed, onError: this.callbacks.onError,
         }, this);
         this.peers.push(unit);
-        this.recomputeVolumetricInterferences();
         this.refreshSocketOverlay();
       }
       const different = JSON.stringify(selection) !== JSON.stringify(unit.selection);
@@ -972,7 +955,7 @@ export class StudioEngine {
         glbBytes: buffer.byteLength,
       };
 
-      this.recomputeVolumetricInterferences();
+      this.refreshSocketOverlay();
       this.invalidate();
       this.callbacks.onLoaded?.(this.getCaseParts(), { ...this.metrics });
     } catch (err) {
@@ -1486,7 +1469,7 @@ export class StudioEngine {
     this.rebuildPowerCables();
     this.recomputeHardwareMetrics();
     this.rebuildAirflow();
-    this.recomputeVolumetricInterferences();
+    this.refreshSocketOverlay();
     this.invalidate();
 
     if (toFetch.length === 0) {
@@ -1512,7 +1495,7 @@ export class StudioEngine {
           this.refreshMotionAndLights();
           this.rebuildPowerCables();
           this.recomputeHardwareMetrics();
-          this.recomputeVolumetricInterferences();
+          this.refreshSocketOverlay();
           this.invalidate();
         })
         .catch((err) => {
@@ -1532,7 +1515,7 @@ export class StudioEngine {
           this.refreshMotionAndLights();
           this.rebuildPowerCables();
           this.recomputeHardwareMetrics();
-          this.recomputeVolumetricInterferences();
+          this.refreshSocketOverlay();
           this.invalidate();
           const error = err instanceof Error ? err : new Error(String(err));
           this.callbacks.onError?.(error);
@@ -1946,95 +1929,6 @@ export class StudioEngine {
     }
     this.mountedHardware.clear();
     this.mountMeta.clear();
-    this.clearInterferenceOverlay();
-    if (this.volumetricInterferences.length) {
-      this.volumetricInterferences = [];
-      this.callbacks.onInterferences?.([]);
-    }
-  }
-
-  private clearInterferenceOverlay(): void {
-    if (!this.interferenceOverlay) return;
-    this.interferenceRoot.remove(this.interferenceOverlay);
-    disposeInterferenceOverlay(this.interferenceOverlay);
-    this.interferenceOverlay = null;
-  }
-
-  public getVolumetricInterferences(): readonly VolumetricInterferenceItem[] {
-    return this.volumetricInterferences;
-  }
-
-  public setShowInterferenceOverlay(show: boolean): void {
-    this.showInterferenceOverlay = show;
-    this.interferenceRoot.visible = show && !this.isCapturing && this.canAnalyzeInterference();
-    this.invalidate();
-  }
-
-  /** Smoothly re-aims the orbit target at an interference box, keeping the current viewing direction. */
-  public focusInterference(id: string): void {
-    const item = this.volumetricInterferences.find(i => i.id === id);
-    if (!item || this.disposed || this.isCapturing) return;
-    const endTarget = new THREE.Vector3(...item.boxMin).add(new THREE.Vector3(...item.boxMax)).multiplyScalar(0.5);
-    const offset = this.camera.position.clone().sub(this.controls.target);
-    this.activeCameraLerp = {
-      startPos: this.camera.position.clone(),
-      endPos: endTarget.clone().add(offset),
-      startTarget: this.controls.target.clone(),
-      endTarget,
-      startTime: performance.now(),
-      durationMs: 420,
-    };
-    this.invalidate();
-  }
-
-  private canAnalyzeInterference(): boolean {
-    return !this.owner && this.peers.length === 0 && this.currentExplode <= 0.01;
-  }
-
-  private recomputeVolumetricInterferences(): void {
-    this.analyzeVolumetricInterferences();
-    this.refreshSocketOverlay();
-  }
-
-  /** Evaluated against the assembled shell (`shellBounds`), so open side panels never shrink the envelope. */
-  private analyzeVolumetricInterferences(): void {
-    if (this.disposed) return;
-    if (!this.canAnalyzeInterference()) {
-      this.interferenceRoot.visible = false;
-      if ((this.owner || this.peers.length) && this.volumetricInterferences.length) {
-        this.clearInterferenceOverlay();
-        this.volumetricInterferences = [];
-        this.callbacks.onInterferences?.([]);
-      }
-      return;
-    }
-    const entries: MountedVolumeEntry[] = [];
-    for (const [socketId, entry] of this.mountedHardware) {
-      const meta = this.mountMeta.get(socketId);
-      if (meta) entries.push({ socketId, category: meta.category, label: meta.label, root: entry.group });
-    }
-    const items = analyzeVolumetricInterferences(entries, this.shellBounds.isEmpty() ? null : this.shellBounds);
-    const same = items.length === this.volumetricInterferences.length &&
-      items.every((it, i) => {
-        const prev = this.volumetricInterferences[i];
-        return it.id === prev.id &&
-          it.message === prev.message &&
-          it.boxMin.every((v, k) => Math.abs(v - prev.boxMin[k]) < 0.0005) &&
-          it.boxMax.every((v, k) => Math.abs(v - prev.boxMax[k]) < 0.0005);
-      });
-    if (same) {
-      this.interferenceRoot.visible = this.showInterferenceOverlay && !this.isCapturing;
-      return;
-    }
-    this.volumetricInterferences = items;
-    this.clearInterferenceOverlay();
-    if (items.length) {
-      this.interferenceOverlay = buildInterferenceOverlayGroup(items);
-      this.interferenceRoot.add(this.interferenceOverlay);
-    }
-    this.interferenceRoot.visible = this.showInterferenceOverlay && !this.isCapturing && items.length > 0;
-    this.callbacks.onInterferences?.([...items]);
-    this.invalidate();
   }
 
   // ---- 3D socket pins -------------------------------------------------------------------------------------
@@ -2060,15 +1954,6 @@ export class StudioEngine {
     return out;
   }
 
-  private interferingSocketIds(): Set<SocketId> {
-    const ids = new Set<SocketId>();
-    for (const item of this.volumetricInterferences ?? []) {
-      ids.add(item.socketA);
-      if (item.socketB !== 'case_shell') ids.add(item.socketB);
-    }
-    return ids;
-  }
-
   private socketWorldPosition(sock: SocketAnchor, target = new THREE.Vector3()): THREE.Vector3 {
     sock.anchor.updateWorldMatrix(true, false);
     return sock.anchor.getWorldPosition(target);
@@ -2082,12 +1967,10 @@ export class StudioEngine {
     overlay.root.visible = visible;
     if (!visible) return;
     this.caseRoot.updateWorldMatrix(true, false);
-    const interfering = this.interferingSocketIds();
     const entries: SocketPinState[] = this.pinnableSockets().map(({ id, sock }) => ({
       socketId: id,
       position: this.socketWorldPosition(sock),
       occupied: this.mountedHardware.has(id),
-      hasInterference: interfering.has(id),
       hovered: id === this.hoveredSocketId,
       selected: id === this.selectedSocketId,
     }));
@@ -2138,7 +2021,6 @@ export class StudioEngine {
   }
 
   public getSocketInfos(): SocketMarkerInfo[] {
-    const interfering = this.interferingSocketIds();
     const infos: SocketMarkerInfo[] = [];
     for (const { id, sock, category } of this.pinnableSockets()) {
       const meta = this.mountMeta.get(id);
@@ -2154,7 +2036,6 @@ export class StudioEngine {
         isRadiatorSocket: id.startsWith(RAD_SOCKET_PREFIX),
         hasRail: Boolean(sock.frame.rail),
         railRange: sock.frame.rail ? [sock.frame.rail.min, sock.frame.rail.max] : undefined,
-        hasInterference: interfering.has(id),
         screenPos: this.projectSocketToScreen(id) ?? { x: 0, y: 0 },
       });
     }
@@ -2416,9 +2297,7 @@ export class StudioEngine {
     if (this.disposed || this.isCapturing || this.renderer.getContext().isContextLost()) {
       return null;
     }
-    const overlayWasVisible = this.interferenceRoot.visible;
     const pinsWereVisible = this.socketOverlay?.root.visible ?? false;
-    this.interferenceRoot.visible = false;
     if (this.socketOverlay) this.socketOverlay.root.visible = false;
     try {
       this.activeRoom?.updateForCamera(this.camera.position);
@@ -2472,7 +2351,6 @@ export class StudioEngine {
     } catch {
       return null;
     } finally {
-      this.interferenceRoot.visible = overlayWasVisible;
       if (this.socketOverlay) this.socketOverlay.root.visible = pinsWereVisible;
     }
   }
@@ -2509,7 +2387,6 @@ export class StudioEngine {
     try {
       // Cancel any interactive loop & freeze viewpoint immediately
       this.isCapturing = true;
-      this.interferenceRoot.visible = false;
       this.refreshSocketOverlay();
       this.releaseAirflowCache();
       this.activeCameraLerp = null;
@@ -2582,7 +2459,6 @@ export class StudioEngine {
       this.isCapturing = false;
       if (!this.disposed) {
         this.refreshSocketOverlay();
-        this.interferenceRoot.visible = this.showInterferenceOverlay && this.volumetricInterferences.length > 0 && this.canAnalyzeInterference();
         this.controls.enabled = previousControlsEnabled;
         if (previousLerp && !this.activeCameraLerp) {
           previousLerp.startTime += performance.now() - captureStarted;
@@ -3317,14 +3193,10 @@ export class StudioEngine {
     this.layoutDirty = false;
 
     const lerpRate = Math.min(1, dtSec * 10);
-    const wasExploded = this.currentExplode > 0.01;
     this.currentExplode =
       explodeDiff > 0.0008
         ? this.currentExplode + (targetExplode - this.currentExplode) * lerpRate
         : targetExplode;
-    const isExploded = this.currentExplode > 0.01;
-    if (isExploded) this.interferenceRoot.visible = false;
-    else if (wasExploded) this.recomputeVolumetricInterferences();
     this.currentSideOpen =
       sideDiff > 0.0008
         ? this.currentSideOpen + (targetSideOpen - this.currentSideOpen) * lerpRate
@@ -3371,7 +3243,7 @@ export class StudioEngine {
       // Cable routes depend on the final spine offset: rebuild once the slide has finished
       this.rebuildPowerCables();
       this.recomputeHardwareMetrics();
-      this.recomputeVolumetricInterferences();
+      this.refreshSocketOverlay();
     }
 
     this.syncCableVisibility();
@@ -3667,8 +3539,6 @@ export class StudioEngine {
     if (this.disposed) return;
     this.disposed = true;
     for (const peer of this.peers.splice(0)) peer.dispose();
-    this.clearInterferenceOverlay();
-    this.interferenceRoot.removeFromParent();
     this.socketOverlay?.dispose();
     if (this.owner) {
       this.caseRoot.removeFromParent();

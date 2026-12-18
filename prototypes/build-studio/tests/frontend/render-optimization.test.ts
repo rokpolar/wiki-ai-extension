@@ -1,11 +1,11 @@
 import * as T from 'three';
 import { expect, it } from 'vitest';
-import { batchStaticMeshes } from '../../src/engine/meshBatcher';
-import { buildPowerCables } from '../../src/engine/powerCables';
-import { collectCableObstacles } from '../../src/engine/cableRouter3D';
-import { configureGlass, createTemperedGlass, preparePathtraceLighting } from '../../src/engine/interiorLighting';
+import { batchStaticMeshes } from '../../src/engine/core/meshBatcher';
+import { buildPowerCables } from '../../src/engine/assembly/powerCables';
+import { collectCableObstacles } from '../../src/engine/assembly/cableRouter3D';
+import { configureGlass, createTemperedGlass, preparePathtraceLighting } from '../../src/engine/rendering/interiorLighting';
 import { contactShadowScales } from '../../src/engine/StudioEngine';
-import { DEFAULT_STUDIO_CONFIG, DEFAULT_BUILD_SELECTION } from '../../src/engine/presets';
+import { DEFAULT_STUDIO_CONFIG, DEFAULT_BUILD_SELECTION } from '../../src/engine/domain/presets';
 import { mountBuild } from './datum-scene';
 
 it('merges static draws in root space without losing indexed or UV-less triangles', () => {

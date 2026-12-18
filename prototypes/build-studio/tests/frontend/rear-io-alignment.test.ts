@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { expect, it } from 'vitest';
-import { mountToSocket } from '../../src/engine/matingSystem';
+import { mountToSocket } from '../../src/engine/assembly/matingSystem';
 import { loadModel } from './datum-scene';
 
 function mm(node: T.Object3D) {

@@ -1,8 +1,8 @@
-import { CASE_IDS } from '../engine/types';
-import { SPINE_MODES, getCaseDefinition, getCaseFinishes } from '../engine/caseRegistry';
-import { detectOsAndMobile } from '../engine/gpuProfile';
-import { CATEGORY_LABELS, HARDWARE_CATALOG } from '../engine/hardwareCatalog';
-import { CAMERA_PRESETS, cloneRgbConfig, DEFAULT_RGB_CONFIG, DEFAULT_STUDIO_CONFIG, STUDIO_PRESETS } from '../engine/presets';
+import { CASE_IDS } from '../engine/domain/types';
+import { SPINE_MODES, getCaseDefinition, getCaseFinishes } from '../engine/domain/caseRegistry';
+import { detectOsAndMobile } from '../engine/core/gpuProfile';
+import { CATEGORY_LABELS, HARDWARE_CATALOG } from '../engine/domain/hardwareCatalog';
+import { CAMERA_PRESETS, cloneRgbConfig, DEFAULT_RGB_CONFIG, DEFAULT_STUDIO_CONFIG, STUDIO_PRESETS } from '../engine/domain/presets';
 import type {
   BuildSelection,
   CameraAngleId,
@@ -18,8 +18,8 @@ import type {
   StudioPresetId,
   HardwareCatalogItem,
   PartCategory,
-} from '../engine/types';
-import { RGB_ZONE_IDS } from '../engine/types';
+} from '../engine/domain/types';
+import { RGB_ZONE_IDS } from '../engine/domain/types';
 
 export function isSafeHttpUrl(url?: string | null): url is string {
   if (!url) return false;

@@ -1,7 +1,7 @@
-import { CASE_IDS } from '../engine/types';
-import { getCaseDefinition } from '../engine/caseRegistry';
-import { CATEGORY_LABELS } from '../engine/hardwareCatalog';
-import type { BuildSelection, CaseId, HardwareCatalogItem, PartCategory } from '../engine/types';
+import { CASE_IDS } from '../engine/domain/types';
+import { getCaseDefinition } from '../engine/domain/caseRegistry';
+import { CATEGORY_LABELS } from '../engine/domain/hardwareCatalog';
+import type { BuildSelection, CaseId, HardwareCatalogItem, PartCategory } from '../engine/domain/types';
 import { parseInitialStateFromUrl } from './studioConfig';
 
 const PART_CATEGORIES: readonly PartCategory[] = ['mobo', 'ram', 'gpu', 'psu', 'cooler', 'fan_top', 'fan_rear'];

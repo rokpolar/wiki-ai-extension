@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { focalLengthToVerticalFovDeg, kelvinToTintRgb } from '../../src/engine/presets';
+import { focalLengthToVerticalFovDeg, kelvinToTintRgb } from '../../src/engine/domain/presets';
 import { parseInitialStateFromUrl, sanitizeRestoredStudioConfig } from '../../src/utils/studioConfig';
-import type { FocalLengthMm } from '../../src/engine/types';
+import type { FocalLengthMm } from '../../src/engine/domain/types';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -37,7 +37,7 @@ describe('asset URLs', () => {
   it('routes app, model and Basis paths independently and preserves queries', async () => {
     vi.stubEnv('BASE_URL', '/build-studio/');
     vi.stubEnv('VITE_MODEL_BASE_URL', 'https://cdn.example/releases/v1/');
-    const { assetUrl } = await import('../../src/engine/assetUrl');
+    const { assetUrl } = await import('../../src/engine/core/assetUrl');
     expect(assetUrl('api/studio/asset-by-page?title=FormD%20T1')).toBe('/build-studio/api/studio/asset-by-page?title=FormD%20T1');
     expect(assetUrl('/models/T1.glb')).toBe('https://cdn.example/releases/v1/models/T1.glb');
     expect(assetUrl('/basis/')).toBe('https://cdn.example/releases/v1/basis/');
@@ -47,7 +47,7 @@ describe('asset URLs', () => {
   });
 
   it('rejects schemes, ambiguous authorities, traversal and controls', async () => {
-    const { assetUrl } = await import('../../src/engine/assetUrl');
+    const { assetUrl } = await import('../../src/engine/core/assetUrl');
     for (const url of [
       'javascript:alert(1)', 'data:image/png;base64,AA', '//evil.example/a',
       'https://evil.example/a', 'https://models.sffwiki.org.evil.example/a',

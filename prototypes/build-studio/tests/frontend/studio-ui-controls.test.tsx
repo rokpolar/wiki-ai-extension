@@ -4,10 +4,10 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MountControls } from '../../src/components/MountControls';
 import { PowerRgbControls } from '../../src/components/PowerRgbControls';
-import { cloneRgbConfig, DEFAULT_STUDIO_CONFIG } from '../../src/engine/presets';
+import { cloneRgbConfig, DEFAULT_STUDIO_CONFIG } from '../../src/engine/domain/presets';
 import { SearchableSelect } from '../../src/components/SearchableSelect';
-import { CASE_REGISTRY } from '../../src/engine/caseRegistry';
-import { HARDWARE_CATALOG } from '../../src/engine/hardwareCatalog';
+import { CASE_REGISTRY } from '../../src/engine/domain/caseRegistry';
+import { HARDWARE_CATALOG } from '../../src/engine/domain/hardwareCatalog';
 import { parseInitialStateFromUrl, sanitizeRestoredStudioConfig } from '../../src/utils/studioConfig';
 
 describe('SearchableSelect', () => {

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, X } from 'lucide-react';
-import { isAioCooler } from '../engine/aioBuilder';
-import { getCaseDefinition, getSeedCase } from '../engine/caseRegistry';
-import { isPartCompatibleWithSocket } from '../engine/socketOverlay';
+import { isAioCooler } from '../engine/assembly/aioBuilder';
+import { getCaseDefinition, getSeedCase } from '../engine/domain/caseRegistry';
+import { isPartCompatibleWithSocket } from '../engine/assembly/socketOverlay';
 import type {
   BuildSelection,
   CaseId,
@@ -10,7 +10,7 @@ import type {
   MountOptions,
   PartCategory,
   SocketMarkerInfo,
-} from '../engine/types';
+} from '../engine/domain/types';
 
 export const SOCKET_POPOVER_WIDTH = 308;
 export const SOCKET_POPOVER_MAX_HEIGHT = 440;

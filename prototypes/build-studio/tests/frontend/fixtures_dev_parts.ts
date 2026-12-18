@@ -4,8 +4,8 @@
  * engine regressions (rear-fan clearance, airflow) still need a parametric rear fan.
  * Inject them with `installDevParts()` and always `restoreCatalog()` afterwards.
  */
-import { HARDWARE_CATALOG, setRuntimeCatalog } from '../../src/engine/hardwareCatalog';
-import type { HardwareCatalogItem } from '../../src/engine/types';
+import { HARDWARE_CATALOG, setRuntimeCatalog } from '../../src/engine/domain/hardwareCatalog';
+import type { HardwareCatalogItem } from '../../src/engine/domain/types';
 
 export const DEV_PARTS: HardwareCatalogItem[] = [
   {

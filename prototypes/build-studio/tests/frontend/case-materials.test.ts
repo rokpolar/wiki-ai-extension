@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { disposeObject3D } from '../../src/engine/disposeThree';
-import { disposeThreeTree } from '../../src/engine/glbValidator';
-import { applyCaseFinish, disposeCaseModel, prepareCaseMaterials, reclassifyCaseMaterials } from '../../src/engine/caseMaterials';
-import { getCaseDefinition } from '../../src/engine/caseRegistry';
+import { disposeObject3D } from '../../src/engine/core/disposeThree';
+import { disposeThreeTree } from '../../src/engine/domain/glbValidator';
+import { applyCaseFinish, disposeCaseModel, prepareCaseMaterials, reclassifyCaseMaterials } from '../../src/engine/rendering/caseMaterials';
+import { getCaseDefinition } from '../../src/engine/domain/caseRegistry';
 
 describe.each([disposeObject3D, disposeThreeTree])('%s', (dispose) => {
   it('releases unique model resources and retains protected textures', () => {

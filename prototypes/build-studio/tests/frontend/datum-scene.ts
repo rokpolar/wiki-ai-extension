@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { vi } from 'vitest';
-import { getCaseDefinition, getSpineDeltaX } from '../../src/engine/caseRegistry';
-import { getCatalogItem } from '../../src/engine/hardwareCatalog';
+import { getCaseDefinition, getSpineDeltaX } from '../../src/engine/domain/caseRegistry';
+import { getCatalogItem } from '../../src/engine/domain/hardwareCatalog';
 import {
   CATEGORY_SOCKET_PREFIX,
   MOUNT_INTERFACES,
@@ -15,8 +15,8 @@ import {
   matchSockets,
   mountToSocket,
   type SocketFrame,
-} from '../../src/engine/matingSystem';
-import type { BuildSelection, CaseId, PartCategory, SpineSlotMode } from '../../src/engine/types';
+} from '../../src/engine/assembly/matingSystem';
+import type { BuildSelection, CaseId, PartCategory, SpineSlotMode } from '../../src/engine/domain/types';
 
 /**
  * Node-side mirror of the engine's datum-v2 mounting (case sockets + board sockets, interface matching, one

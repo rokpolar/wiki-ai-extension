@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { expect, test } from 'vitest';
-import { buildAioCoolantTubes } from '../../src/engine/aioBuilder';
-import { collectCableObstacles, type CableRoute, type PowerCableSceneContext } from '../../src/engine/cableRouter3D';
-import { buildProceduralPart } from '../../src/engine/proceduralHardware';
-import { getCatalogItem } from '../../src/engine/hardwareCatalog';
-import { mountToSocket } from '../../src/engine/matingSystem';
+import { buildAioCoolantTubes } from '../../src/engine/assembly/aioBuilder';
+import { collectCableObstacles, type CableRoute, type PowerCableSceneContext } from '../../src/engine/assembly/cableRouter3D';
+import { buildProceduralPart } from '../../src/engine/assembly/proceduralHardware';
+import { getCatalogItem } from '../../src/engine/domain/hardwareCatalog';
+import { mountToSocket } from '../../src/engine/assembly/matingSystem';
 import { mountBuild } from './datum-scene';
 
 function check(context: PowerCableSceneContext, label: string) {

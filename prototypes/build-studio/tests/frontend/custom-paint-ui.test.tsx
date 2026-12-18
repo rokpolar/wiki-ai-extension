@@ -3,8 +3,8 @@ import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CustomPaintControls } from '../../src/components/CustomPaintControls';
-import { CUSTOM_COLOR_SWATCHES, CUSTOM_TEXTURE_PRESETS } from '../../src/engine/caseMaterials';
-import type { CustomCaseFinish } from '../../src/engine/types';
+import { CUSTOM_COLOR_SWATCHES, CUSTOM_TEXTURE_PRESETS } from '../../src/engine/rendering/caseMaterials';
+import type { CustomCaseFinish } from '../../src/engine/domain/types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

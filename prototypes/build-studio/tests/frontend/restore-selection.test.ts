@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { getCaseDefinition } from '../../src/engine/caseRegistry';
-import { HARDWARE_CATALOG } from '../../src/engine/hardwareCatalog';
+import { getCaseDefinition } from '../../src/engine/domain/caseRegistry';
+import { HARDWARE_CATALOG } from '../../src/engine/domain/hardwareCatalog';
 import { formatMissingParts, sanitizeRestoredSelection } from '../../src/utils/studioConfig';
 
 const defaults = getCaseDefinition('lp-p8').defaultSelection;

@@ -1,8 +1,8 @@
 import * as T from 'three';
 import { expect, it } from 'vitest';
 import { mountBuild, worldBoxMm } from './datum-scene';
-import { getCaseDefinition } from '../../src/engine/caseRegistry';
-import { applyCaseFinish, prepareCaseMaterials } from '../../src/engine/caseMaterials';
+import { getCaseDefinition } from '../../src/engine/domain/caseRegistry';
+import { applyCaseFinish, prepareCaseMaterials } from '../../src/engine/rendering/caseMaterials';
 import { parseInitialStateFromUrl } from '../../src/utils/studioConfig';
 const id = 'fractal-design-north',
   north = getCaseDefinition(id);

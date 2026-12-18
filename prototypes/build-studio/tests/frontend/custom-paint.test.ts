@@ -3,10 +3,10 @@ import * as THREE from 'three';
 import {
   applyCaseFinish, createCustomFinishFromBase, CUSTOM_COLOR_SWATCHES, CUSTOM_TEXTURE_PRESETS,
   resolveEffectiveCaseFinish, type CaseMaterialEntry,
-} from '../../src/engine/caseMaterials';
-import { resolveCaseFinish } from '../../src/engine/caseRegistry';
+} from '../../src/engine/rendering/caseMaterials';
+import { resolveCaseFinish } from '../../src/engine/domain/caseRegistry';
 import { parseInitialStateFromUrl, sanitizeCustomCaseFinish, sanitizeRestoredStudioConfig, serializeCustomFinishParam } from '../../src/utils/studioConfig';
-import type { CustomCaseFinish } from '../../src/engine/types';
+import type { CustomCaseFinish } from '../../src/engine/domain/types';
 
 const base = resolveCaseFinish('lp-p8', resolveCaseFinish('lp-p8', 'obsidian').id);
 const custom: CustomCaseFinish = {

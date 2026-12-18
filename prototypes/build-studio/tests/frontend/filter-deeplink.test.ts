@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cases as seedCases } from '../../backend/data/sffwiki_seed.json';
-import { HARDWARE_CATALOG } from '../../src/engine/hardwareCatalog';
+import { HARDWARE_CATALOG } from '../../src/engine/domain/hardwareCatalog';
 import {
   formatCategoryConflicts,
   parseStudioDeepLink,

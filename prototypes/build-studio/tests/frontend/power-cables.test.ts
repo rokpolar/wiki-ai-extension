@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { expect, test, vi } from 'vitest';
-import { buildPowerCables, gpuPowerPlan, collectCableObstacles, resolveCablePorts, routeCableAvoidingObstacles, type CableRoute, type PowerCableSceneContext } from '../../src/engine/powerCables';
-import { buildAioCoolantTubes } from '../../src/engine/aioBuilder';
-import { CASE_REGISTRY } from '../../src/engine/caseRegistry';
+import { buildPowerCables, gpuPowerPlan, collectCableObstacles, resolveCablePorts, routeCableAvoidingObstacles, type CableRoute, type PowerCableSceneContext } from '../../src/engine/assembly/powerCables';
+import { buildAioCoolantTubes } from '../../src/engine/assembly/aioBuilder';
+import { CASE_REGISTRY } from '../../src/engine/domain/caseRegistry';
 import { makeGlb } from './glb-fixture';
 import { loadModel, mountBuild } from './datum-scene';
-import type { CaseId, SpineSlotMode } from '../../src/engine/types';
+import type { CaseId, SpineSlotMode } from '../../src/engine/domain/types';
 
 vi.stubGlobal('self', globalThis);
 vi.stubGlobal('createImageBitmap', async () => ({ width: 1, height: 1 }));

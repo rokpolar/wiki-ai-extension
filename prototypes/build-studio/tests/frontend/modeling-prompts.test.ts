@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildGptPluginPrompt, buildModelingPrompt, REFERENCE_SLOT, type ModelingPromptCategory,
-} from '../../src/engine/modelingPrompts';
+} from '../../src/engine/domain/modelingPrompts';
 
 const categories: ModelingPromptCategory[] = ['case', 'mobo', 'gpu', 'cooler', 'aio', 'ram', 'psu', 'fan'];
 

@@ -1,10 +1,10 @@
-import { enclosingCenter } from '../../src/engine/rotorCircle';
+import { enclosingCenter } from '../../src/engine/simulation/rotorCircle';
 import { loadModel, mountBuild } from './datum-scene';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { buildProceduralPart } from '../../src/engine/proceduralHardware';
-import { HARDWARE_CATALOG } from '../../src/engine/hardwareCatalog';
-import { cloneRgbConfig } from '../../src/engine/presets';
+import { buildProceduralPart } from '../../src/engine/assembly/proceduralHardware';
+import { HARDWARE_CATALOG } from '../../src/engine/domain/hardwareCatalog';
+import { cloneRgbConfig } from '../../src/engine/domain/presets';
 import {
   FAN_BASE_RPM,
   FanAnimator,
@@ -12,14 +12,14 @@ import {
   detectSpinAxis,
   stepFanAngle,
   stepRpmFactor,
-} from '../../src/engine/fanAnimator';
-import { RgbController, breathingScale, rainbowHex, resolveZonePresentation } from '../../src/engine/rgbController';
+} from '../../src/engine/simulation/fanAnimator';
+import { RgbController, breathingScale, rainbowHex, resolveZonePresentation } from '../../src/engine/simulation/rgbController';
 import {
   PowerButtonController,
   applyPowerLedMaterials,
   discoverOrAttachPowerButton,
-} from '../../src/engine/systemPowerAndRgb';
-import type { RgbConfig } from '../../src/engine/types';
+} from '../../src/engine/simulation/systemPowerAndRgb';
+import type { RgbConfig } from '../../src/engine/domain/types';
 
 const mount = { fanTopDirection: 'exhaust' as const, fanRearDirection: 'exhaust' as const };
 

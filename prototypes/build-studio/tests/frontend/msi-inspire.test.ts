@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import seed from '../../backend/data/sffwiki_seed.json';
-import { validateGlbBuffer } from '../../src/engine/glbValidator';
+import { validateGlbBuffer } from '../../src/engine/domain/glbValidator';
 
 it('loads the MSI INSPIRE with a single native 16-pin socket', async () => {
   const id = 'msi-rtx-5080-inspire-3x-oc';

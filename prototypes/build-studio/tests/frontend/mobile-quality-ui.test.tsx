@@ -3,7 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 import App from '../../src/App';
-import { detectRecommendedQualityTier as recommend } from '../../src/engine/gpuProfile';
+import { detectRecommendedQualityTier as recommend } from '../../src/engine/core/gpuProfile';
 
 vi.mock('../../src/engine/StudioEngine', () => ({
   StudioEngine: class {

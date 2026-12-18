@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { prepareCaseMaterials } from '../../src/engine/caseMaterials';
-import { configureGlass, createTemperedGlass, InteriorRgbLighting, preparePathtraceLighting } from '../../src/engine/interiorLighting';
-import { RgbController, type InteriorRgbSample } from '../../src/engine/rgbController';
-import { DEFAULT_STUDIO_CONFIG } from '../../src/engine/presets';
+import { prepareCaseMaterials } from '../../src/engine/rendering/caseMaterials';
+import { configureGlass, createTemperedGlass, InteriorRgbLighting, preparePathtraceLighting } from '../../src/engine/rendering/interiorLighting';
+import { RgbController, type InteriorRgbSample } from '../../src/engine/simulation/rgbController';
+import { DEFAULT_STUDIO_CONFIG } from '../../src/engine/domain/presets';
 
 const samples: InteriorRgbSample[] = [
   { zone: 'ram', position: [1, 0.1, 0], intensity: 2, color: '#ff0000' },

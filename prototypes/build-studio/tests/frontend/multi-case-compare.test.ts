@@ -5,11 +5,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { Box3, Group, Vector3 } from 'three';
 import { CaseCompareBar } from '../../src/components/CaseCompareBar';
 import { StudioEngine } from '../../src/engine/StudioEngine';
-import { evaluateCompatibility } from '../../src/engine/hardwareCatalog';
-import { getCaseDefinition, getCaseDefaultSpineMode } from '../../src/engine/caseRegistry';
+import { evaluateCompatibility } from '../../src/engine/domain/hardwareCatalog';
+import { getCaseDefinition, getCaseDefaultSpineMode } from '../../src/engine/domain/caseRegistry';
 import {
   addSlot, compareIds, compareSize, dimensions, layoutCases, makeSlot, parseCompare, removeSlot, replaceSlotCase,
-} from '../../src/engine/multiCaseCompare';
+} from '../../src/engine/domain/multiCaseCompare';
 
 describe('case comparison', () => {
   it.each([2,3,4])('centers %i cases with a common front and floor', count => {

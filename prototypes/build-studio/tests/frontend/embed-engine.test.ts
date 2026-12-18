@@ -62,7 +62,7 @@ vi.mock('three/examples/jsm/controls/OrbitControls.js', async () => {
   };
 });
 
-vi.mock('../../src/engine/studioEnvironment', async () => {
+vi.mock('../../src/engine/rendering/studioEnvironment', async () => {
   const { Texture } = await import('three');
   return {
     buildStudioEnvMap: () => {
@@ -73,7 +73,7 @@ vi.mock('../../src/engine/studioEnvironment', async () => {
   };
 });
 
-vi.mock('../../src/engine/pbrTextures', async () => {
+vi.mock('../../src/engine/rendering/pbrTextures', async () => {
   const { Texture } = await import('three');
   return {
     createAnodizedAluminumGrain: () => ({ roughnessMap: new Texture(), bumpMap: new Texture() }),

@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { getCatalogItem } from '../../src/engine/hardwareCatalog';
-import { extractSocketFrames, mountToSocket } from '../../src/engine/matingSystem';
+import { getCatalogItem } from '../../src/engine/domain/hardwareCatalog';
+import { extractSocketFrames, mountToSocket } from '../../src/engine/assembly/matingSystem';
 import {
   buildProceduralPart,
   buildSocketCpuMount,
   createSocketCpuMesh,
   deriveSocketCpuFrame,
   socketCpuHeightM,
-} from '../../src/engine/proceduralHardware';
+} from '../../src/engine/assembly/proceduralHardware';
 import { boardLocalExplodeDelta } from '../../src/engine/StudioEngine';
 
 function boxOf(obj: THREE.Object3D): THREE.Box3 {

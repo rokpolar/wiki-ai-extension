@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import seed from '../../backend/data/sffwiki_seed.json';
-import { validateGlbBuffer } from '../../src/engine/glbValidator';
+import { validateGlbBuffer } from '../../src/engine/domain/glbValidator';
 
 it.each([750, 850, 1000])('validates FOCUS GX-%i and modular ports', async watts => {
   const part = seed.parts.find(p => p.id === 'seasonic-focus-gx-' + watts)!;

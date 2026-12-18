@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { expect, test } from 'vitest';
-import { collectCableObstacles, routeCableAvoidingObstacles, type CablePort } from '../../src/engine/cableRouter3D';
+import { collectCableObstacles, routeCableAvoidingObstacles, type CablePort } from '../../src/engine/assembly/cableRouter3D';
 
 const v = (x: number,y: number,z: number) => new THREE.Vector3(x,y,z);
 const bounds = new THREE.Box3(v(-.16,-.085,-.07),v(.16,.085,.07));

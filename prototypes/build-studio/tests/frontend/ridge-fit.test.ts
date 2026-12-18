@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { mountBuild, worldBoxMm } from './datum-scene';
-import { getCaseDefinition } from '../../src/engine/caseRegistry';
-import { getCatalogItem, ridgeStockFansFit } from '../../src/engine/hardwareCatalog';
-import { applyCaseFinish, prepareCaseMaterials } from '../../src/engine/caseMaterials';
+import { getCaseDefinition } from '../../src/engine/domain/caseRegistry';
+import { getCatalogItem, ridgeStockFansFit } from '../../src/engine/domain/hardwareCatalog';
+import { applyCaseFinish, prepareCaseMaterials } from '../../src/engine/rendering/caseMaterials';
 import { parseInitialStateFromUrl } from '../../src/utils/studioConfig';
 
 const id = 'fractal-design-ridge';

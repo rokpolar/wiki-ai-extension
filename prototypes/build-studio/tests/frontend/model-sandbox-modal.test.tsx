@@ -3,7 +3,7 @@ import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ModelSandboxModal } from '../../src/components/ModelSandboxModal';
-import type { GlbValidationReport } from '../../src/engine/glbValidator';
+import type { GlbValidationReport } from '../../src/engine/domain/glbValidator';
 import { makeGlb } from './glb-fixture';
 
 const host = document.createElement('div');

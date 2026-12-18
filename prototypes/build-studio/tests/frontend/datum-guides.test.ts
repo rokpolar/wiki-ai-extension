@@ -4,7 +4,7 @@ import {
   MINI_ITX_HOLES_MM,
   buildDatumGuide,
   disposeDatumGuide,
-} from '../../src/engine/datumGuides';
+} from '../../src/engine/domain/datumGuides';
 
 function mesh(root: THREE.Object3D, name: string): THREE.Mesh {
   const found = root.getObjectByName(name);

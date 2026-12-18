@@ -15,7 +15,7 @@ import {
   extractSocketFrames,
   matchSockets,
   mountToSocket,
-} from '../../src/engine/matingSystem';
+} from '../../src/engine/assembly/matingSystem';
 
 async function loadModel(file: string): Promise<THREE.Group> {
   await MeshoptDecoder.ready;

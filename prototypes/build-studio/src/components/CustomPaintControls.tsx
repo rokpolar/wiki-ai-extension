@@ -1,5 +1,5 @@
-import { CUSTOM_COLOR_SWATCHES, CUSTOM_TEXTURE_PRESETS } from '../engine/caseMaterials';
-import type { CustomCaseFinish, CustomFinishTextureId } from '../engine/types';
+import { CUSTOM_COLOR_SWATCHES, CUSTOM_TEXTURE_PRESETS } from '../engine/rendering/caseMaterials';
+import type { CustomCaseFinish, CustomFinishTextureId } from '../engine/domain/types';
 
 const COLOR_FIELDS: ReadonlyArray<{ key: 'primaryHex' | 'secondaryHex' | 'railHex'; label: string }> = [
   { key: 'primaryHex', label: '외장' },

@@ -1,4 +1,4 @@
-import { CASE_IDS } from '../engine/types';
+import { CASE_IDS } from '../engine/domain/types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Copy,
@@ -18,8 +18,8 @@ import {
   likeBuild,
   listBuilds,
 } from '../api/studioApi';
-import { CASE_REGISTRY } from '../engine/caseRegistry';
-import type { CaseId, HardwareCatalogItem } from '../engine/types';
+import { CASE_REGISTRY } from '../engine/domain/caseRegistry';
+import type { CaseId, HardwareCatalogItem } from '../engine/domain/types';
 
 interface BuildGalleryModalProps {
   open: boolean;

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { HARDWARE_CATALOG } from '../../src/engine/hardwareCatalog';
+import { HARDWARE_CATALOG } from '../../src/engine/domain/hardwareCatalog';
 import {
   SOCKET_PIN_COLORS,
   SocketOverlayManager,
   formatSocketLabel,
   isPartCompatibleWithSocket,
   type SocketPinState,
-} from '../../src/engine/socketOverlay';
-import type { HardwareCatalogItem, SocketMarkerInfo } from '../../src/engine/types';
+} from '../../src/engine/assembly/socketOverlay';
+import type { HardwareCatalogItem, SocketMarkerInfo } from '../../src/engine/domain/types';
 
 type SocketSpec = Pick<SocketMarkerInfo, 'socketId' | 'category' | 'mountInterface' | 'compatibleInterfaces' | 'isRadiatorSocket'>;
 const sock = (socketId: string, category: SocketSpec['category'], mountInterface: string, extra: Partial<SocketSpec> = {}): SocketSpec =>

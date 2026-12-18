@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { loadModel, mountBuild, worldBoxMm } from './datum-scene';
-import { getCaseDefinition } from '../../src/engine/caseRegistry';
-import { evaluateCompatibility, getCatalogItem } from '../../src/engine/hardwareCatalog';
-import { DEFAULT_STUDIO_CONFIG } from '../../src/engine/presets';
-import { extractSocketFrames, matchSockets } from '../../src/engine/matingSystem';
-import { applyRailOffset, chooseMount, seatPart } from '../../src/engine/variableMounting';
-import { buildAioCoolantTubes } from '../../src/engine/aioBuilder';
-import { analyzeAirflow } from '../../src/engine/airflowAnalyzer';
+import { getCaseDefinition } from '../../src/engine/domain/caseRegistry';
+import { evaluateCompatibility, getCatalogItem } from '../../src/engine/domain/hardwareCatalog';
+import { DEFAULT_STUDIO_CONFIG } from '../../src/engine/domain/presets';
+import { extractSocketFrames, matchSockets } from '../../src/engine/assembly/matingSystem';
+import { applyRailOffset, chooseMount, seatPart } from '../../src/engine/assembly/variableMounting';
+import { buildAioCoolantTubes } from '../../src/engine/assembly/aioBuilder';
+import { analyzeAirflow } from '../../src/engine/simulation/airflowAnalyzer';
 import { parseInitialStateFromUrl, sanitizeRestoredStudioConfig } from '../../src/utils/studioConfig';
 
 import { installDevParts, restoreCatalog } from './fixtures_dev_parts';

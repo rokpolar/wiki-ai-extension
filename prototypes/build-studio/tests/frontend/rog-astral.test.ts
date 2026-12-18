@@ -2,7 +2,7 @@ import { Box3, Mesh, Vector3 } from 'three';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import seed from '../../backend/data/sffwiki_seed.json';
-import { validateGlbBuffer } from '../../src/engine/glbValidator';
+import { validateGlbBuffer } from '../../src/engine/domain/glbValidator';
 
 it('loads the ROG Astral with a single native 16-pin socket', async () => {
   const id = 'rog-astral-5090';

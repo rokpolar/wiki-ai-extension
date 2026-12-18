@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
-import { getCaseDefinition, getCaseSpineLimits } from '../engine/caseRegistry';
-import { compareIds, compareSize, dimensions, type CompareSlot } from '../engine/multiCaseCompare';
-import type { CaseId, HardwareCatalogItem } from '../engine/types';
+import { getCaseDefinition, getCaseSpineLimits } from '../engine/domain/caseRegistry';
+import { compareIds, compareSize, dimensions, type CompareSlot } from '../engine/domain/multiCaseCompare';
+import type { CaseId, HardwareCatalogItem } from '../engine/domain/types';
 
 interface Props {
   slots: CompareSlot[];

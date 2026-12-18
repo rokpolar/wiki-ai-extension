@@ -1,10 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { assetUrl } from './assetUrl';
-import { disposeObject3D } from './disposeThree';
+import { assetUrl } from './core/assetUrl';
+import { disposeObject3D } from './core/disposeThree';
 import {
   applyCaseFinish,
   disposeCaseModel,
@@ -12,17 +9,12 @@ import {
   prepareCaseMaterials,
   reclassifyCaseMaterials,
   type CaseMaterials,
-} from './caseMaterials';
-import {
-  createAnodizedAluminumGrain,
-  createPerforatedMeshTextures,
-  type AluminumGrainSet,
-  type PerforatedMeshTextureSet,
-  type PerforatedVariant,
-} from './pbrTextures';
-import { STUDIO_PRESETS } from './presets';
-import { buildStudioEnvMap, createContactShadowTexture } from './studioEnvironment';
-import type { CaseFinishSpec, CaseFixedPartSpec } from './types';
+} from './rendering/caseMaterials';
+import type { AluminumGrainSet, PerforatedMeshTextureSet, PerforatedVariant } from './rendering/pbrTextures';
+import { STUDIO_PRESETS } from './domain/presets';
+import { buildStudioEnvMap, createContactShadowTexture } from './rendering/studioEnvironment';
+import type { CaseFinishSpec, CaseFixedPartSpec } from './domain/types';
+import { ViewportRuntime } from './core/viewportRuntime';
 
 export type EmbedTheme = 'dark' | 'light';
 
@@ -53,16 +45,14 @@ function isNearBlackAlbedo(color: THREE.Color): boolean {
  */
 export class EmbedEngine {
   private readonly container: HTMLElement;
+  private readonly runtime: ViewportRuntime;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly controls: OrbitControls;
   private readonly pmrem: THREE.PMREMGenerator;
-  private readonly ktx2Loader: KTX2Loader;
-  private readonly gltfLoader: GLTFLoader;
   private readonly aluGrain: AluminumGrainSet;
-  private readonly perfTextures = new Map<PerforatedVariant, PerforatedMeshTextureSet>();
-  private readonly sharedTextures = new Set<THREE.Texture>();
+  private readonly sharedTextures: Set<THREE.Texture>;
   private readonly contactShadow: THREE.Mesh;
   private readonly rootGroup: THREE.Group;
   private readonly resizeObserver: ResizeObserver;
@@ -100,25 +90,24 @@ export class EmbedEngine {
     const width = Math.max(container.clientWidth, 300);
     const height = Math.max(container.clientHeight, 240);
 
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: false,
-      powerPreference: 'high-performance',
-    });
     const constrained = this.hasResourceConstraints();
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, constrained ? 1.25 : 2));
-    this.renderer.setSize(width, height, false);
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.AgXToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.domElement.style.width = '100%';
-    this.renderer.domElement.style.height = '100%';
-    this.renderer.domElement.style.display = 'block';
-    container.appendChild(this.renderer.domElement);
-
-    this.scene = new THREE.Scene();
+    this.runtime = new ViewportRuntime({
+      container,
+      alpha: false,
+      exposure: 1.05,
+      shadowMapEnabled: true,
+      shadowMapType: THREE.PCFSoftShadowMap,
+      pixelRatioCap: constrained ? 1.25 : 2,
+      minWidth: 300,
+      minHeight: 240,
+      maxAnisotropyCap: 8,
+      compileEquirectangularShader: true,
+    });
+    this.renderer = this.runtime.renderer;
+    this.scene = this.runtime.scene;
+    this.pmrem = this.runtime.pmremGenerator;
+    this.aluGrain = this.runtime.aluGrain;
+    this.sharedTextures = this.runtime.sharedTextures;
 
     this.camera = new THREE.PerspectiveCamera(34, width / height, 0.01, 20);
     this.camera.position.copy(this.defaultCameraPos);
@@ -139,9 +128,6 @@ export class EmbedEngine {
     });
     this.controls.addEventListener('change', this.requestFrame);
     this.controls.addEventListener('end', this.requestFrame);
-
-    this.pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.pmrem.compileEquirectangularShader();
 
     this.hemiLight = new THREE.HemisphereLight('#ffffff', '#1b202b', 0.45);
     this.scene.add(this.hemiLight);
@@ -179,19 +165,6 @@ export class EmbedEngine {
 
     this.rootGroup = new THREE.Group();
     this.scene.add(this.rootGroup);
-
-    const maxAniso = Math.min(this.renderer.capabilities.getMaxAnisotropy(), 8);
-    this.aluGrain = createAnodizedAluminumGrain(maxAniso);
-    this.sharedTextures.add(this.aluGrain.roughnessMap);
-    this.sharedTextures.add(this.aluGrain.bumpMap);
-
-    this.ktx2Loader = new KTX2Loader();
-    this.ktx2Loader.setTranscoderPath(assetUrl('/basis/'));
-    this.ktx2Loader.detectSupport(this.renderer);
-
-    this.gltfLoader = new GLTFLoader();
-    this.gltfLoader.setMeshoptDecoder(MeshoptDecoder);
-    this.gltfLoader.setKTX2Loader(this.ktx2Loader);
 
     this.setTheme(options.theme ?? 'dark');
 
@@ -365,7 +338,7 @@ export class EmbedEngine {
   private loadGlb(url: string, onProgress?: (ratio: number) => void): Promise<THREE.Group> {
     const resolved = assetUrl(url);
     return new Promise((resolve, reject) => {
-      this.gltfLoader.load(
+      this.runtime.gltfLoader.load(
         resolved,
         (gltf) => resolve(gltf.scene),
         (evt) => {
@@ -379,16 +352,7 @@ export class EmbedEngine {
   }
 
   private getPerfTextures(variant: PerforatedVariant): PerforatedMeshTextureSet {
-    let set = this.perfTextures.get(variant);
-    if (!set) {
-      const maxAniso = Math.min(this.renderer.capabilities.getMaxAnisotropy(), 8);
-      set = createPerforatedMeshTextures(variant, maxAniso);
-      this.perfTextures.set(variant, set);
-      this.sharedTextures.add(set.alphaMap);
-      this.sharedTextures.add(set.normalMap);
-      this.sharedTextures.add(set.roughnessMap);
-    }
-    return set;
+    return this.runtime.getPerforatedTextures(variant);
   }
 
   private preparePartMaterials(root: THREE.Object3D): void {
@@ -453,7 +417,7 @@ export class EmbedEngine {
     }
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(width, height, false);
+    this.runtime.resize(width, height);
     this.requestFrame();
   }
 
@@ -499,21 +463,10 @@ export class EmbedEngine {
     this.clearCurrentModel();
     this.controls.dispose();
     this.envTarget?.dispose();
-    this.pmrem.dispose();
-    this.ktx2Loader.dispose();
-    this.aluGrain.roughnessMap.dispose();
-    this.aluGrain.bumpMap.dispose();
-    for (const set of this.perfTextures.values()) set.dispose();
-    this.perfTextures.clear();
-    this.sharedTextures.clear();
     this.contactShadow.geometry.dispose();
     (this.contactShadow.material as THREE.MeshBasicMaterial).map?.dispose();
     (this.contactShadow.material as THREE.MeshBasicMaterial).dispose();
     this.keyLight.shadow.dispose();
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
-    if (this.renderer.domElement.parentElement === this.container) {
-      this.container.removeChild(this.renderer.domElement);
-    }
+    this.runtime.disposeCoreResources({ removeCanvas: true });
   }
 }

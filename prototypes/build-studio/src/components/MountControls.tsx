@@ -1,5 +1,5 @@
-import { getCaseDefinition, getSeedCase } from '../engine/caseRegistry';
-import type { BuildSelection, CaseId, MountOptions } from '../engine/types';
+import { getCaseDefinition, getSeedCase } from '../engine/domain/caseRegistry';
+import type { BuildSelection, CaseId, MountOptions } from '../engine/domain/types';
 
 interface Props {
   caseId: CaseId;

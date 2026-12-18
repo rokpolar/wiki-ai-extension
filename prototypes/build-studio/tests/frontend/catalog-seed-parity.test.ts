@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { cases as seedCases, parts as seedParts } from '../../backend/data/sffwiki_seed.json';
-import { DEFAULT_BUILD_SELECTION } from '../../src/engine/presets';
-import { CASE_REGISTRY } from '../../src/engine/caseRegistry';
-import { HARDWARE_CATALOG, getCatalogItems, getItemsByCategory, setRuntimeCatalog } from '../../src/engine/hardwareCatalog';
+import { DEFAULT_BUILD_SELECTION } from '../../src/engine/domain/presets';
+import { CASE_REGISTRY } from '../../src/engine/domain/caseRegistry';
+import { HARDWARE_CATALOG, getCatalogItems, getItemsByCategory, setRuntimeCatalog } from '../../src/engine/domain/hardwareCatalog';
 import { DEV_PARTS, installDevParts, restoreCatalog } from './fixtures_dev_parts';
 
 const REMOVED_DEV_IDS = [

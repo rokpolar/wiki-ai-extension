@@ -1,0 +1,259 @@
+import * as THREE from 'three';
+import { enclosingCenter } from './rotorCircle';
+import type { MountOptions } from '../domain/types';
+
+export type FanSpinAxis = 'x' | 'y' | 'z';
+
+export type FanHostKind = 'fan_top' | 'fan_rear' | 'cooler' | 'radiator' | 'gpu' | 'psu';
+
+/** Case fans ~1200, CPU/AIO ~1500, GPU ~1350, PSU ~900. */
+export const FAN_BASE_RPM: Record<FanHostKind, number> = {
+  fan_top: 1200,
+  fan_rear: 1200,
+  cooler: 1500,
+  radiator: 1500,
+  gpu: 1350,
+  psu: 900,
+};
+
+/** Full-speed 1200 RPM aliases at 60fps; this scale keeps blade motion readable. */
+export const FAN_VISUAL_RPM_SCALE = 0.16;
+
+export const FAN_SPIN_UP_SEC = 1.2;
+export const FAN_COAST_DOWN_SEC = 1.8;
+
+const AXIS_VECTOR: Record<FanSpinAxis, THREE.Vector3> = {
+  x: new THREE.Vector3(1, 0, 0),
+  y: new THREE.Vector3(0, 1, 0),
+  z: new THREE.Vector3(0, 0, 1),
+};
+
+export interface SpinningFanHandle {
+  node: THREE.Object3D;
+  axis: FanSpinAxis;
+  rpm: number;
+  direction: 1 | -1;
+  kind: FanHostKind;
+}
+
+export interface FanScanHost {
+  object: THREE.Object3D;
+  kind: FanHostKind;
+  socketId: string;
+}
+
+export function fanHostKindFromSocket(socketId: string): FanHostKind | null {
+  if (socketId.startsWith('socket_rad') || socketId.includes('radiator')) return 'radiator';
+  if (socketId.includes('fan_top')) return 'fan_top';
+  if (socketId.includes('fan_rear')) return 'fan_rear';
+  if (socketId.includes('cooler')) return 'cooler';
+  if (socketId.includes('gpu')) return 'gpu';
+  if (socketId.includes('psu')) return 'psu';
+  return null;
+}
+
+export function fanDirectionSign(
+  _kind: FanHostKind,
+  _mount: Pick<MountOptions, 'fanTopDirection' | 'fanRearDirection'>,
+): 1 | -1 {
+  // Intake is already rotated at the socket. Blade pitch stays fixed locally.
+  return 1;
+}
+
+export function stepRpmFactor(current: number, powerOn: boolean, dt: number): number {
+  const target = powerOn ? 1 : 0;
+  const duration = powerOn ? FAN_SPIN_UP_SEC : FAN_COAST_DOWN_SEC;
+  if (current === target || duration <= 0) return target;
+  const step = Math.max(0, dt) / duration;
+  return current < target ? Math.min(target, current + step) : Math.max(target, current - step);
+}
+
+/** Angular step in radians. Proportional to `dt` at a constant rpm factor. */
+export function stepFanAngle(
+  rpm: number,
+  rpmFactor: number,
+  dt: number,
+  direction: 1 | -1,
+): number {
+  const omega = (rpm * FAN_VISUAL_RPM_SCALE * Math.PI * 2) / 60;
+  return omega * rpmFactor * dt * direction;
+}
+
+export function detectSpinAxis(node: THREE.Object3D): FanSpinAxis {
+  const box = localBounds(node);
+  if (box.isEmpty()) return 'z';
+  return thinAxis(box);
+}
+
+function thinAxis(box: THREE.Box3): FanSpinAxis {
+  const size = box.getSize(new THREE.Vector3());
+  if (size.x <= size.y && size.x <= size.z) return 'x';
+  if (size.y <= size.x && size.y <= size.z) return 'y';
+  return 'z';
+}
+
+/** Evaluate bounds in the host frame, independent of case orientation and explode transforms. */
+function boundsInFrame(nodes: THREE.Object3D[], inverse: THREE.Matrix4): THREE.Box3 {
+  const box = new THREE.Box3();
+  const matrix = new THREE.Matrix4();
+  for (const node of nodes) node.traverse(child => {
+    if (!(child instanceof THREE.Mesh)) return;
+    const geometry = child.geometry;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    matrix.multiplyMatrices(inverse, child.matrixWorld);
+    box.union(geometry.boundingBox.clone().applyMatrix4(matrix));
+  });
+  return box;
+}
+
+const axes: FanSpinAxis[] = ['x', 'y', 'z'];
+
+function rotorCenter(nodes: THREE.Object3D[], inverse: THREE.Matrix4, bounds: THREE.Box3) {
+  const axis = thinAxis(bounds);
+  const [u, v] = axes.filter(a => a !== axis);
+  const points: THREE.Vector2[] = [];
+  const hubs: THREE.Vector2[] = [];
+  const diameter = bounds.max[u] - bounds.min[u];
+  const p = new THREE.Vector3();
+  for (const node of nodes) node.traverse(child => {
+    if (!(child instanceof THREE.Mesh)) return;
+    const matrix = new THREE.Matrix4().multiplyMatrices(inverse, child.matrixWorld);
+    const positions = child.geometry.attributes.position;
+    const start = points.length;
+    const box = new THREE.Box2();
+    for (let i = 0; i < positions.count; i++) {
+      p.fromBufferAttribute(positions, i).applyMatrix4(matrix);
+      const point = new THREE.Vector2(p[u], p[v]);
+      points.push(point);
+      box.expandByPoint(point);
+    }
+    const size = box.getSize(new THREE.Vector2());
+    if (size.x > 0 && size.x < diameter * .65 && Math.abs(size.x - size.y) <= .0006) {
+      hubs.push(enclosingCenter(points.slice(start)));
+    }
+  });
+  const outer = enclosingCenter(points);
+  const hub = hubs.find(h => h.distanceTo(outer) < .000025) ?? outer;
+  const center = new THREE.Vector3();
+  center[axis] = (bounds.min[axis] + bounds.max[axis]) / 2;
+  center[u] = hub.x;
+  center[v] = hub.y;
+  return { center, axis };
+}
+
+export function collectRotorNodes(root: THREE.Object3D): THREE.Object3D[] {
+  root.updateWorldMatrix(true, true);
+  const inverse = root.matrixWorld.clone().invert();
+  const loki = !!root.getObjectByName('Axial_blade');
+  const clusters = new Map<string, THREE.Object3D[]>();
+  const result: THREE.Object3D[] = [];
+  function visit(node: THREE.Object3D) {
+    if (node.userData.isRotorPivot) {
+      result.push(node);
+      return;
+    }
+    const name = node.name;
+    let key: string | undefined;
+    if (/^(fan_rotor_?\d*$|F02_곡면_임펠러$|Impeller$|(?:\d+__)?Rotor$|(?:Astral-)?Impeller-\d+$|Plastic_Matte_Impeller$)/i.test(name)) {
+      key = node.uuid;
+    } else if (loki && /^(Motor|ROG_emblem(?:001|002)?)$/.test(name)) {
+      key = 'single';
+    } else if (/^\d+__Axial_fan_/i.test(name)) {
+      key = name.replace(/(_-?1)_\d+$/, '$1');
+    } else if (/^(?:10__Rotor_hub|11__Nine_swept_blades|Axial_blade|14__Rotor_)/i.test(name)) {
+      key = 'single';
+    } else if (/^(Opal_blade|Hub)\d*$/i.test(name)) {
+      const center = boundsInFrame([node], inverse).getCenter(new THREE.Vector3());
+      key = center.z < 0 ? 'rear' : 'front';
+    }
+    if (!key) return node.children.forEach(visit);
+    const group = clusters.get(key) ?? [];
+    group.push(node);
+    clusters.set(key, group);
+  }
+  root.children.forEach(visit);
+  for (const nodes of clusters.values()) {
+    const bounds = boundsInFrame(nodes, inverse);
+    const [depth, width, height] = bounds.getSize(new THREE.Vector3()).toArray().sort((a, b) => a - b);
+    // Reject merged shrouds, connectors and isolated hub caps.
+    if (nodes.every(n => /^(Hub\d*|10__Rotor_hub.*)$/i.test(n.name))) continue;
+    if (width < .02 || width < .88 * height || depth > .55 * width) continue;
+    const { center, axis } = rotorCenter(nodes, inverse, bounds);
+    const first = nodes[0];
+    const origin = first.getWorldPosition(new THREE.Vector3()).applyMatrix4(inverse);
+    origin[axis] = center[axis];
+    if (nodes.length === 1 && origin.distanceTo(center) <= .00025) {
+      result.push(first);
+      continue;
+    }
+    const pivot = new THREE.Group();
+    pivot.name = 'pivot_' + first.name;
+    pivot.userData.isRotorPivot = true;
+    pivot.position.copy(center);
+    root.add(pivot);
+    for (const node of nodes) pivot.attach(node);
+    result.push(pivot);
+  }
+  return result;
+}
+
+function localBounds(root: THREE.Object3D): THREE.Box3 {
+  root.updateWorldMatrix(true, true);
+  return boundsInFrame([root], root.matrixWorld.clone().invert());
+}
+
+export class FanAnimator {
+  private fans: SpinningFanHandle[] = [];
+  rpmFactor = 0;
+
+  get handles(): readonly SpinningFanHandle[] {
+    return this.fans;
+  }
+
+  primeSpin(factor: number): void {
+    this.rpmFactor = Math.max(0, Math.min(1, factor));
+  }
+
+  rescan(hosts: readonly FanScanHost[]): void {
+    this.fans = [];
+    for (const host of hosts) {
+      const rotors = collectRotorNodes(host.object);
+      for (const node of rotors) {
+        this.fans.push({
+          node,
+          axis: detectSpinAxis(node),
+          rpm: FAN_BASE_RPM[host.kind],
+          direction: 1,
+          kind: host.kind,
+        });
+      }
+    }
+  }
+
+  /**
+   * Advances spin-up / coast-down and blade angle.
+   * Returns whether the render loop should stay awake.
+   */
+  update(
+    dt: number,
+    powerOn: boolean,
+    mount: Pick<MountOptions, 'fanTopDirection' | 'fanRearDirection'>,
+  ): boolean {
+    this.rpmFactor = stepRpmFactor(this.rpmFactor, powerOn, dt);
+    if (this.rpmFactor > 0) {
+      for (const fan of this.fans) {
+        if (!fan.node.parent) continue;
+        const direction = fanDirectionSign(fan.kind, mount);
+        fan.direction = direction;
+        const delta = stepFanAngle(fan.rpm, this.rpmFactor, dt, direction);
+        fan.node.rotateOnAxis(AXIS_VECTOR[fan.axis], delta);
+      }
+    }
+    return this.needsFrame(powerOn);
+  }
+
+  needsFrame(powerOn: boolean): boolean {
+    if (this.rpmFactor > 0.001) return true;
+    return powerOn && this.fans.length > 0;
+  }
+}

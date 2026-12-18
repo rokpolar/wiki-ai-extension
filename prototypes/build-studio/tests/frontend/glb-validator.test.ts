@@ -3,7 +3,7 @@ import rules from '../../backend/data/asset_compat_rules.json';
 import {
   ASSET_COMPAT_RULES, getCategoryCompatRule, SANDBOX_CATEGORY_BUDGETS, validateGlbBuffer,
   type SandboxAssetCategory,
-} from '../../src/engine/glbValidator';
+} from '../../src/engine/domain/glbValidator';
 import { makeGlb } from './glb-fixture';
 
 /** `mate_primary` Empty a conforming datum-v2 asset carries at its origin. */

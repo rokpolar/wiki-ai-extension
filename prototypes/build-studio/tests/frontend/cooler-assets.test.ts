@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import seed from '../../backend/data/sffwiki_seed.json';
-import { validateGlbBuffer } from '../../src/engine/glbValidator';
+import { validateGlbBuffer } from '../../src/engine/domain/glbValidator';
 
 it.each(['nh-d12l', 'cm-atmos-240', 'cm-atmos-240-white'])('validates the mounted cooler %s', async id => {
   const part = seed.parts.find(p => p.id === id)!;

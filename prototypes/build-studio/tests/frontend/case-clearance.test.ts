@@ -1,12 +1,12 @@
 import * as T from 'three';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { buildAioCoolantTubes } from '../../src/engine/aioBuilder';
-import { getCatalogItem } from '../../src/engine/hardwareCatalog';
-import { buildProceduralPart } from '../../src/engine/proceduralHardware';
-import { collectRotorNodes } from '../../src/engine/fanAnimator';
-import { mountToSocket } from '../../src/engine/matingSystem';
-import { discoverOrAttachPowerButton } from '../../src/engine/systemPowerAndRgb';
-import { RgbController } from '../../src/engine/rgbController';
+import { buildAioCoolantTubes } from '../../src/engine/assembly/aioBuilder';
+import { getCatalogItem } from '../../src/engine/domain/hardwareCatalog';
+import { buildProceduralPart } from '../../src/engine/assembly/proceduralHardware';
+import { collectRotorNodes } from '../../src/engine/simulation/fanAnimator';
+import { mountToSocket } from '../../src/engine/assembly/matingSystem';
+import { discoverOrAttachPowerButton } from '../../src/engine/simulation/systemPowerAndRgb';
+import { RgbController } from '../../src/engine/simulation/rgbController';
 import { loadModel, mountBuild, overlapMm, worldBoxMm } from './datum-scene';
 import { installDevParts, restoreCatalog } from './fixtures_dev_parts';
 

@@ -1,6 +1,6 @@
-import { cloneRgbConfig } from '../engine/presets';
-import type { RgbConfig, RgbEffectId, RgbZoneId, StudioConfig } from '../engine/types';
-import { RGB_ZONE_IDS } from '../engine/types';
+import { cloneRgbConfig } from '../engine/domain/presets';
+import type { RgbConfig, RgbEffectId, RgbZoneId, StudioConfig } from '../engine/domain/types';
+import { RGB_ZONE_IDS } from '../engine/domain/types';
 
 export const RGB_SWATCHES: ReadonlyArray<{ id: string; label: string; hex: string }> = [
   { id: 'ice', label: 'Ice Cyan', hex: '#7ee7ff' },

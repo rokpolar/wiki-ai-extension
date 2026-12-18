@@ -1626,6 +1626,208 @@
           "isTwoTone": false
         }
       ]
+    },
+    {
+      "id": "hyte-x50",
+      "name": "HYTE X50",
+      "brand": "HYTE",
+      "wikiTitle": "HYTE X50",
+      "wikiAliases": [
+        "HYTE X50 Snow White",
+        "HYTE X50 Pitch Black",
+        "HYTE X50 Matcha Milk",
+        "HYTE X50 Strawberry Milk",
+        "HYTE X50 Taro Milk",
+        "HYTE X50 Wild Cherry",
+        "HYTE X50 Astral Orange"
+      ],
+      "subtitle": "ATX · 접합유리 · 63L",
+      "glbUrl": "/models/HYTE-X50.glb",
+      "layout": "direct",
+      "volumeL": 63,
+      "dimensionsMm": [
+        255,
+        510,
+        485
+      ],
+      "maxGpuLengthMm": 430,
+      "maxAtxPsuLengthMm": 223,
+      "maxCoolerHeightMm": 170,
+      "maxGpuSlots": 7,
+      "maxGpuThicknessMm": 140,
+      "maxRadiatorStackMm": 105,
+      "specs": {
+        "dimensionsMm": [
+          255,
+          510,
+          485
+        ],
+        "maxGpuLengthMm": 430,
+        "maxAtxPsuLengthMm": 223,
+        "maxCoolerHeightMm": 170,
+        "maxGpuSlots": 7,
+        "maxGpuThicknessMm": 140,
+        "maxRadiatorStackMm": 105,
+        "maxGpuHeightMm": 160
+      },
+      "fanSupport": {
+        "rear": [
+          120
+        ],
+        "side": [
+          120,
+          120,
+          120
+        ],
+        "bottom": [
+          120,
+          120,
+          120
+        ],
+        "front": [
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ]
+        ]
+      },
+      "radSupportMm": [
+        120,
+        240,
+        360
+      ],
+      "conditions": "GPU 높이 160 mm 이하. 전면·측면 360 mm 라디에이터 지원(두께 각각 105·70 mm 이하). Studio에서는 후면 120 mm 팬과 공랭 쿨러 장착을 구현했습니다.",
+      "supportedMotherboards": [
+        "Mini-ITX",
+        "Micro-ATX",
+        "ATX"
+      ],
+      "supportedPsuFormFactors": [
+        "ATX",
+        "SFX",
+        "SFX-L"
+      ],
+      "supportedPsuInterfaces": [
+        "psu.atx.v1",
+        "psu.sfx.v1"
+      ],
+      "mountInterface": "case.chassis.v1",
+      "supportedCategories": [
+        "mobo",
+        "ram",
+        "gpu",
+        "psu",
+        "cooler",
+        "fan_rear"
+      ],
+      "defaultSelection": {
+        "mobo": "atx-x870e",
+        "ram": "trident-z5-rgb",
+        "gpu": "rtx-5090-fe",
+        "psu": "seasonic-focus-gx-1000",
+        "cooler": "nh-u12a-chromax-black",
+        "fan_top": null,
+        "fan_rear": null
+      },
+      "defaultFinish": "snow-white",
+      "fixedParts": [
+        {
+          "role": "rubber",
+          "label": "Feet and seals",
+          "hex": "#131417",
+          "materialMatch": [
+            "SFF_Case_Fixed_Rubber"
+          ]
+        }
+      ],
+      "isGeneric": false,
+      "finishes": [
+        {
+          "id": "snow-white",
+          "label": "Snow White",
+          "swatchHex": "#f2f2f1",
+          "albedoHex": "#f2f2f1",
+          "secondaryHex": "#f2f2f1",
+          "railHex": "#f2f2f1",
+          "metalness": 0.18,
+          "roughness": 0.46,
+          "isTwoTone": false
+        },
+        {
+          "id": "pitch-black",
+          "label": "Pitch Black",
+          "swatchHex": "#252529",
+          "albedoHex": "#252529",
+          "secondaryHex": "#252529",
+          "railHex": "#252529",
+          "metalness": 0.18,
+          "roughness": 0.46,
+          "isTwoTone": false
+        },
+        {
+          "id": "matcha-milk",
+          "label": "Matcha Milk",
+          "swatchHex": "#bcd875",
+          "albedoHex": "#bcd875",
+          "secondaryHex": "#bcd875",
+          "railHex": "#bcd875",
+          "metalness": 0.18,
+          "roughness": 0.46,
+          "isTwoTone": false
+        },
+        {
+          "id": "strawberry-milk",
+          "label": "Strawberry Milk",
+          "swatchHex": "#fa99b8",
+          "albedoHex": "#fa99b8",
+          "secondaryHex": "#fa99b8",
+          "railHex": "#fa99b8",
+          "metalness": 0.18,
+          "roughness": 0.46,
+          "isTwoTone": false
+        },
+        {
+          "id": "taro-milk",
+          "label": "Taro Milk",
+          "swatchHex": "#9688f2",
+          "albedoHex": "#9688f2",
+          "secondaryHex": "#9688f2",
+          "railHex": "#9688f2",
+          "metalness": 0.18,
+          "roughness": 0.46,
+          "isTwoTone": false
+        },
+        {
+          "id": "wild-cherry",
+          "label": "Wild Cherry",
+          "swatchHex": "#bd1822",
+          "albedoHex": "#bd1822",
+          "secondaryHex": "#bd1822",
+          "railHex": "#bd1822",
+          "metalness": 0.18,
+          "roughness": 0.46,
+          "isTwoTone": false
+        },
+        {
+          "id": "astral-orange",
+          "label": "Astral Orange",
+          "swatchHex": "#ff953f",
+          "albedoHex": "#ff953f",
+          "secondaryHex": "#ff953f",
+          "railHex": "#ff953f",
+          "metalness": 0.18,
+          "roughness": 0.46,
+          "isTwoTone": false
+        }
+      ]
     }
   ],
   "parts": [

@@ -54,7 +54,7 @@ describe('case comparison', () => {
     expect(parseCompare('?compare=lp-p8%2Cformd-t1')).toEqual(compareIds.slice(0,2));
     expect(parseCompare('?compare=bad,lp-p8,lp-p8')).toEqual(['lp-p8','lp-p8']);
     expect(parseCompare('?compare='+compareIds.join(',')+',lp-p8')).toEqual(compareIds.slice(0, 4));
-    expect(compareIds).toHaveLength(13);
+    expect(compareIds).toHaveLength(14);
     expect(parseCompare("?compare=jonsplus-z20,deepcool-ch170")).toEqual(["jonsplus-z20", "deepcool-ch170"]);
     for (const query of ['', '?compare=', '?compare=lp-p8,unknown']) expect(parseCompare(query)).toEqual([]);
   });

@@ -12,8 +12,8 @@ const REMOVED_DEV_IDS = [
 ];
 
 describe('fallback catalog === sffwiki_seed.json (SSOT)', () => {
-  it('registers all 13 chassis with their seed finishes and defaults', () => {
-    expect(seedCases).toHaveLength(13);
+  it('registers all 14 chassis with their seed finishes and defaults', () => {
+    expect(seedCases).toHaveLength(14);
     expect(Object.keys(CASE_REGISTRY).sort()).toEqual(seedCases.map(c => c.id).sort());
     for (const def of Object.values(CASE_REGISTRY)) {
       const seed = seedCases.find(c => c.id === def.id)!;

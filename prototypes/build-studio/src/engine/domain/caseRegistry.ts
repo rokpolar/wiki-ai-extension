@@ -171,6 +171,7 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
   'fractal-design-meshify-2': fixedCase('fractal-design-meshify-2'),
   'fractal-design-define-7': fixedCase('fractal-design-define-7'),
   'fractal-design-north': { ...fixedCase('fractal-design-north'), supportsPowerCables: false },
+  'hyte-x50': { ...fixedCase('hyte-x50'), sidePanelLabel: '접합유리 측판', supportsPowerCables: false },
   'fractal-design-north-xl': fixedCase('fractal-design-north-xl'),
   'deepcool-ch170': fixedCase('deepcool-ch170'),
   'lp-p8': {

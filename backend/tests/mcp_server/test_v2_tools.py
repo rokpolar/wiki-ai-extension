@@ -594,3 +594,31 @@ def test_mcp_publish_requires_live_verification(monkeypatch):
         assert studio._render(session, "File__talk:Part", "gpu", [], True) == {
             "error": "invalid_page_title"
         }
+
+
+def test_generate_3d_model_accepts_null_optional_shape_fields():
+    tool = tool_definition(mcp, "generate_3d_model")
+    parsed = tool.fn_metadata.arg_model.model_validate(
+        {
+            "page_title": "RTX 5090",
+            "category": "gpu",
+            "shapes": [
+                {
+                    "kind": "box",
+                    "name": "body",
+                    "center": [0, 0, 0],
+                    "size": [100, 40, 200],
+                    "tube_mm": None,
+                    "top_ratio": None,
+                    "profile": None,
+                    "target": None,
+                    "metallic": None,
+                    "roughness": None,
+                    "opacity": None,
+                    "emissive_strength": None,
+                }
+            ],
+        }
+    )
+    assert parsed.shapes[0]["tube_mm"] is None
+    assert parsed.shapes[0]["target"] is None

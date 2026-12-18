@@ -8,7 +8,7 @@ export type StudioPresetId =
 export const CASE_IDS = [
   'lp-p8', 'formd-t1', 'ncase-m2-round', 'dan-a4-h2o',
   'fractal-design-terra', 'fractal-design-ridge', 'jonsplus-z20', 'fractal-design-mood', 'deepcool-ch170',
-  'fractal-design-meshify-2', 'fractal-design-define-7', 'fractal-design-north', 'fractal-design-north-xl',
+  'fractal-design-meshify-2', 'fractal-design-define-7', 'fractal-design-north', 'fractal-design-north-xl', 'hyte-x50',
 ] as const;
 export type CaseId = typeof CASE_IDS[number];
 

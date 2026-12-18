@@ -211,6 +211,14 @@ export function applyCaseFinish(
 ): void {
   for (const entry of entries) {
     const { material, role, source } = entry;
+    if (source.name.startsWith('SFF_X50_Foot_')) {
+      const round = finish.id.endsWith('-milk') || finish.id === 'astral-orange';
+      material.visible = source.name.endsWith('Round') === round;
+      material.transparent = entry.origTransparent = false;
+      material.opacity = entry.origOpacity = 1;
+      material.depthWrite = entry.origDepthWrite = true;
+      if (material instanceof THREE.MeshStandardMaterial) material.color.set(finish.albedoHex);
+    }
     const mesh = finish.id.endsWith('-mesh');
     if (source.name === 'SFF_North_Side') {
       material.visible = mesh;

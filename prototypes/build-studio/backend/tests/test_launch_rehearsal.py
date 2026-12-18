@@ -18,6 +18,7 @@ AIO_TITLE = "Cooler Master MasterLiquid 240 Atmos"
 GENERIC_IDS = {"matx-b850m", "atx-x870e", "tfx-500w"}
 DOCUMENTS = {
     "Case": (
+        "HYTE X50",
         "Fractal Design Terra",
         "Fractal Design Ridge",
         "JONSPLUS Z20",
@@ -121,7 +122,7 @@ def test_public_documents_and_assets(rehearsal):
     available = client.get(API + "/available-models").json()
     product_models = [model for model in available["models"] if not model["isGeneric"]]
     generic_models = [model for model in available["models"] if model["isGeneric"]]
-    assert available["count"] == 54 and len(product_models) == 51
+    assert available["count"] == 55 and len(product_models) == 52
     assert {model["wikiTitle"] for model in product_models} == titles
     assert {model["id"] for model in generic_models} == GENERIC_IDS
     assert not {model["id"] for model in available["byWikiTitle"].values()} & GENERIC_IDS
@@ -130,7 +131,7 @@ def test_public_documents_and_assets(rehearsal):
         assert not asset_for(client, model["id"])["found"]
 
     resolved = client.get(API + "/resolve-parts", params={"titles": ",".join(sorted(titles))}).json()
-    assert not resolved["unresolved"] and len(resolved["resolved"]) == len(titles) == 49
+    assert not resolved["unresolved"] and len(resolved["resolved"]) == len(titles) == 50
     for title, product in resolved["resolved"].items():
         asset = asset_for(client, title)
         assert asset["found"] and asset["id"] == product["id"]

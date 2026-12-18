@@ -534,13 +534,12 @@ scene.render.resolution_y = 600
 scene.render.filepath = str(job / "preview.webp")
 bpy.ops.render.render(write_still=True)
 
-# 2. Multi-angle 2x2 inspection contact sheet for visual QA (fast 384x288 tiles @ 6 samples)
-tile_w, tile_h = 384, 288
+# 2. Multi-angle 2x2 inspection contact sheet for visual QA (512x384 tiles @ 12 samples)
+tile_w, tile_h = 512, 384
 scene.render.resolution_x = tile_w
 scene.render.resolution_y = tile_h
 scene.render.image_settings.file_format = "PNG"
 scene.render.image_settings.color_mode = "RGBA"
-scene.cycles.samples = 6
 
 if design.get("category") in ("gpu", "psu"):
     views = [

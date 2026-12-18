@@ -3,11 +3,12 @@
 import json
 import os
 import re
-from typing import Literal
+from typing import Literal, Required
 from urllib.parse import quote
 
 import requests
 from mcp.types import ImageContent, TextContent
+from typing_extensions import TypedDict
 
 from app.core.async_io import run_sync
 from app.images.files import download_chatgpt_image
@@ -329,17 +330,43 @@ def _register(
     )
 
 
+class ShapeSpec(TypedDict, total=False):
+    kind: Required[Literal["box", "cylinder", "torus", "cone", "extrude", "marker"]]
+    name: Required[str]
+    center: Required[list[float]]
+    size: list[float]
+    rotation: list[float]
+    repeat: int
+    step: list[float]
+    pivot: list[float]
+    angular_step: list[float]
+    tube_mm: float | None
+    top_ratio: float | None
+    profile: list[list[float]] | None
+    operation: Literal["add", "subtract"]
+    target: str | None
+    extras: dict[str, str | int | float | bool | list[int] | list[float]]
+    bevel: float
+    color: str
+    material: str
+    metallic: float | None
+    roughness: float | None
+    opacity: float | None
+    emissive_strength: float | None
+
+
 def register_tools(mcp):
     @mcp.tool(annotations=context.WRITE_NEW)
     async def generate_3d_model(
         page_title: str,
         category: str,
-        shapes: list[dict],
+        shapes: list[ShapeSpec],
         publish: bool = False,
         mount_interface: str | None = None,
     ):
         """Approved SFFWiki members (and admins). Render a Mechanical Datum v2 GLB + hero & 4-view WebP inspection sheet in Blender from mm shapes (glTF axes: +Y up, +Z front, -X window).
-        Purpose: Build Studio is an interactive 3D SFF PC assembly simulator. Model ONLY the single standalone part (or EMPTY case chassis) with faithful external silhouette and visible details—it snaps onto other real parts at runtime.
+        Purpose: Build Studio is an interactive 3D SFF PC assembly simulator. Model ONLY the single standalone part (or EMPTY case chassis) with high visual craftsmanship and faithful detail across every visible surface—it snaps onto other real parts at runtime.
+        Quality & pacing: Take sufficient time—do NOT rush or cut corners to finish quickly. Study real product photos from all angles and capture full detail across EVERY visible exterior area (curves, contours, seams, recesses, cutouts, alignment, proportions, surface finishes). Avoid crude blockouts, flat stand-ins for curved surfaces, misaligned seams, or coplanar/Z-fighting overlaps.
         STRICTLY FORBIDDEN (do NOT model): power/PCIe/24-pin/fan/internal cables, AIO hoses/radiator/fans (aio = CPU waterblock/pump ONLY), other hardware inside a case (no mobo/GPU/PSU/cooler/RAM/fans), hidden internal PCB/capacitors/wiring, or 3D-punched mesh hole arrays (use flat SFF_Perf_Mesh / SFF_Case_Fixed_Mesh).
         Categories & datum origins (0,0,0 = mate_primary, auto-embedded with mount_interface):
         - case: minY=0, empty chassis/panels/frame/feet/I/O + socket_mobo_itx, socket_psu_sfx/atx, socket_fan_*.
@@ -357,7 +384,7 @@ def register_tools(mcp):
         bevel mm, repeat+step or pivot+angular_step (for fins/blades/grilles; not allowed on markers), extras (marker-only metadata; unique marker names; mate_primary reserved),
         material (SFF_Case_Primary|SFF_Case_Secondary|SFF_Case_Fixed_*|SFF_Alu_Anodized_*|SFF_Heatsink_Fin_*|SFF_Copper_Pipe|SFF_Steel_Powder_*|SFF_PCB_Matte|SFF_Plastic_Matte_*|SFF_Glass_Smoke|SFF_Perf_Mesh|SFF_LED_Fixed_*|SFF_LED_ARGB),
         color (6 hex, avoid pure black), optional metallic/roughness/opacity/emissive_strength.
-        Workflow: call with publish=false first, inspect the returned 4-view contact sheet + metrics/validation, refine details/proportions until accurate and validation passes, then call register_3d_model(job_id=...).
+        Workflow: call with publish=false first, carefully inspect the returned 4-view contact sheet + metrics/validation against real photos (never stop at a rough first pass just because validation passes), and iterate as many refinement passes as needed until every visible detail, curve, and proportion is faithful; only then call register_3d_model(job_id=...).
         The response's existing_model tells whether the product already has a model (new vs update). To improve an existing model, GET its renderJobId design if provided, then re-render.
         publish=true publishes immediately (approved members & admins, validation must pass; a missing wiki page is created as a minimal draft). MCP requires approved SFFWiki membership. Pending accounts submit for review through /build-studio/?mode=submit."""
         session = await run_sync(context._write_session)

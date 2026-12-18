@@ -15,10 +15,10 @@
 
 ## 2. 지속적 에셋 확충 · 실측 보정 (운영 중 반복)
 - [ ] **신규 케이스·부품 실물 GLB 확충 ("위키 등록 → 필터 반영 → 3D 승격" 루프)**
-  - 신규 모델 추가 시 `scripts/normalize-datum.mjs --audit` 통과 → `node scripts/render-previews.mjs` 프리뷰 생성 → `node scripts/sync-models.mjs --execute --release v13`(순차 버전)으로 배포
+  - 신규 모델 추가 시 `node scripts/ops/normalize-datum.mjs --audit` 통과 → `node scripts/ops/render-previews.mjs` 프리뷰 생성 → `node scripts/ops/sync-models.mjs --execute --release v13`(순차 버전)으로 배포
   - 위키 DB 시트형 표준 문서 동시 등록 후 `filter-extension` 캐시 갱신
 - [ ] **NCASE M2 브래킷 실물 치수 보정 (실측 데이터 확보 시)**
-  - 현재 공식 스펙 기반 독립 SFX/ATX 브래킷 및 다단 레일 소켓 반영 완료; 실물 캘리퍼스 실측 확보 시 `scripts/build-m2-round.mjs` 미세 치수 갱신
+  - 현재 공식 스펙 기반 독립 SFX/ATX 브래킷 및 다단 레일 소켓 반영 완료; 실물 캘리퍼스 실측 확보 시 `scripts/builders/build-m2-round.mjs` 미세 치수 갱신
 - [ ] **사용자 커스텀 배경(방·책상) 위 케이스 배치 기능 검토** ([03-ideas.md](03-ideas.md) 참고)
 - [ ] **Build Studio GPU 가속 지원 강화 (클라이언트 · 오프라인 렌더러)**
   - 클라이언트: Three.js `WebGPURenderer` 전환/병행 검토 및 WebGL2 하드웨어 GPU 가속 경로(실시간 RT 프리뷰·고품질 섀도우/강화유리 투과) 최적화

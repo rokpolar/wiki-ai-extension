@@ -19,12 +19,14 @@ import {
   deriveMountInterface,
   matchSockets,
   mountToSocket,
+  socketAcceptsInterface,
   socketFramesByPrefix,
   type SocketFrame,
 } from './matingSystem';
 import { batchStaticMeshes } from '../core/meshBatcher';
 import type { AluminumGrainSet } from '../rendering/pbrTextures';
 import { buildProceduralPart, buildSocketCpuMount, type ProceduralKind } from './proceduralHardware';
+import { canFitFanAtSocket, getFanSizeMm } from './fanSlotLayout';
 import { chooseMount, seatPart } from './variableMounting';
 import type {
   MountMeta,
@@ -251,6 +253,19 @@ export function planMounts(
   for (const [id, sock] of sockets) frames.set(id, sock.frame);
   const mounts: PlannedMount[] = [];
   const warnings: string[] = [];
+  /** `exclusiveGroup`s already taken by a planned mount (shared by parts, radiator and every fan zone). */
+  const claimedGroups = new Set<string>();
+  const claimGroupOf = (socketId: SocketId) => {
+    const group = frames.get(socketId)?.exclusiveGroup;
+    if (group) claimedGroups.add(group);
+  };
+  /** Sizes of the fans planned so far, filled as fan mounts are added (neighbour fit checks). */
+  const mountedFanSizes = new Map<SocketId, number>();
+  const pushFan = (item: HardwareCatalogItem, kind: 'fan_top' | 'fan_rear', frame: SocketFrame) => {
+    mounts.push({ item, kind, socketId: frame.name, isAioRadiator: false });
+    mountedFanSizes.set(frame.name, getFanSizeMm(item));
+    if (frame.exclusiveGroup) claimedGroups.add(frame.exclusiveGroup);
+  };
 
   const claim = (
     item: HardwareCatalogItem,
@@ -267,25 +282,93 @@ export function planMounts(
     const choice = sideOccupied ? undefined : chooseMount(frames, item, mountInterface, mountOptions);
     if (choice) {
       mounts.push({ item, kind, isAioRadiator, ...choice });
+      claimGroupOf(choice.socketId);
       return;
     }
     const family = socketFramesByPrefix(frames, prefix);
     if (family.length === 0) return; // the case simply has no such slot
     const hosts = matchSockets(frames, prefix, mountInterface).slice(0, limit);
     if (hosts.length === 0) {
-      const accepted = [...new Set(family.flatMap((f) => [f.mountInterface, ...f.compatibleInterfaces]))];
-      warnings.push(
-        `${item.name}(${mountInterface})은(는) ${caseName}의 소켓(${accepted.join(', ')})과 ` +
-          '인터페이스가 맞지 않아 장착되지 않았습니다'
-      );
+      warnMismatch(item, mountInterface, family);
       return;
     }
-    for (const host of hosts) mounts.push({ item, kind, socketId: host.name, isAioRadiator });
+    for (const host of hosts) {
+      mounts.push({ item, kind, socketId: host.name, isAioRadiator });
+      claimGroupOf(host.name);
+    }
+  };
+  const warnMismatch = (item: HardwareCatalogItem, mountInterface: string, family: readonly SocketFrame[]) => {
+    const accepted = [...new Set(family.flatMap((f) => [f.mountInterface, ...f.compatibleInterfaces]))];
+    warnings.push(
+      `${item.name}(${mountInterface})은(는) ${caseName}의 소켓(${accepted.join(', ')})과 ` +
+        '인터페이스가 맞지 않아 장착되지 않았습니다'
+    );
+  };
+  const itemInterfaceOf = (item: HardwareCatalogItem) =>
+    item.mountInterface ??
+    deriveMountInterface(item.category, item.formFactor ?? item.specs.formFactor, item.specs.fanSizeMm ?? item.specs.widthMm);
+  const fanSlots = mountOptions.fanSlots;
+
+  /**
+   * One fan zone, socket by socket: an explicit `fanSlots` part wins, `partId: null` keeps the slot empty, and an
+   * untouched slot falls back to the zone's category selection (`fallback`, if any). Returns whether any fan mounted
+   * from an override, so the category's interface warning only fires when the zone really stayed empty.
+   */
+  const planFanZone = (
+    prefix: string,
+    kind: 'fan_top' | 'fan_rear',
+    fallback?: { item: HardwareCatalogItem; limit: number },
+  ) => {
+    const family = socketFramesByPrefix(frames, prefix);
+    if (family.length === 0) return;
+    const fallbackIface = fallback && itemInterfaceOf(fallback.item);
+    const fallbackMatches = fallback && fallbackIface ? matchSockets(frames, prefix, fallbackIface) : [];
+    // The category selection owns its default slots first; a slot the user moved / emptied is NOT backfilled by
+    // the next matching socket (a single rear fan moved off `rear_1` must not respawn on `rear_2`).
+    const defaultSlots = fallbackMatches.slice(0, fallback?.limit ?? 0);
+    const fallbackHosts = new Set(
+      defaultSlots.filter((f) => fanSlots?.[f.name]?.partId === undefined).map((f) => f.name)
+    );
+    let overrideMounted = false;
+    for (const frame of family) {
+      const partId = fanSlots?.[frame.name]?.partId;
+      if (partId === null) continue;
+      const groupTaken = Boolean(frame.exclusiveGroup && claimedGroups.has(frame.exclusiveGroup));
+      if (typeof partId === 'string') {
+        const item = getCatalogItem(partId);
+        if (!item || !socketAcceptsInterface(frame, itemInterfaceOf(item))) continue;
+        if (groupTaken) {
+          warnings.push(
+            `${item.name}은(는) ${frame.name} 소켓이 다른 부품과 같은 장착 영역(${frame.exclusiveGroup})을 ` +
+              '공유해 장착되지 않았습니다'
+          );
+          continue;
+        }
+        const fits = canFitFanAtSocket({
+          targetSocketId: frame.name,
+          fanSizeMm: getFanSizeMm(item),
+          frames,
+          mountedFanSizes,
+          options: mountOptions,
+        });
+        if (!fits) {
+          warnings.push(`${item.name}은(는) ${frame.name} 소켓에서 이웃 팬과 겹쳐 장착되지 않았습니다`);
+          continue;
+        }
+        pushFan(item, kind, frame);
+        overrideMounted = true;
+        continue;
+      }
+      if (fallback && fallbackHosts.has(frame.name) && !groupTaken) pushFan(fallback.item, kind, frame);
+    }
+    if (fallback && fallbackIface && fallbackMatches.length === 0 && !overrideMounted) {
+      warnMismatch(fallback.item, fallbackIface, family);
+    }
   };
 
   const cooler = getCatalogItem(selection.cooler);
   const aioActive = isAioCooler(cooler);
-  const categories: PartCategory[] = ['mobo', 'ram', 'gpu', 'psu', 'cooler', 'fan_top', 'fan_rear'];
+  const categories: PartCategory[] = ['mobo', 'ram', 'gpu', 'psu', 'cooler'];
   for (const category of categories) {
     const item = getCatalogItem(selection[category]);
     if (!item) continue;
@@ -293,16 +376,25 @@ export function planMounts(
         (category === 'cooler' || category === 'ram' ||
          (category === 'gpu' && !caseSocketFrames.has('socket_gpu_pcie') &&
           mountOptions.gpuMountMode === 'horizontal'))) continue;
-    // When an AIO is active, the top sockets belong to its radiator, not to a standalone fan
-    if (category === 'fan_top' && aioActive) continue;
     const mountInterface = item.mountInterface ?? deriveMountInterface(category, item.formFactor ?? item.specs.formFactor);
-    const limit = category === 'ram' || category === 'fan_top' ? Number.POSITIVE_INFINITY
-      : category === 'fan_rear' ? Math.max(1, item.fanCount ?? 1) : 1;
+    const limit = category === 'ram' ? Number.POSITIVE_INFINITY : 1;
     claim(item, CATEGORY_SOCKET_PREFIX[category], mountInterface, category, limit);
   }
+  // When an AIO is active, the top sockets belong to its radiator, not to a standalone fan
+  if (!aioActive) {
+    const topItem = getCatalogItem(selection.fan_top);
+    planFanZone(CATEGORY_SOCKET_PREFIX.fan_top, 'fan_top',
+      topItem ? { item: topItem, limit: Number.POSITIVE_INFINITY } : undefined);
+  }
+  // The radiator claims its bay (`exclusiveGroup`) before any fan zone is planned.
   if (aioActive && cooler && mounts.some(m => m.kind === 'cooler')) {
     claim(cooler, RAD_SOCKET_PREFIX, MOUNT_INTERFACES.rad, 'aio_radiator', 1, true);
   }
+  const rearItem = getCatalogItem(selection.fan_rear);
+  planFanZone(CATEGORY_SOCKET_PREFIX.fan_rear, 'fan_rear',
+    rearItem ? { item: rearItem, limit: Math.max(1, rearItem.fanCount ?? 1) } : undefined);
+  // Front / bottom / side fans are empty by default and only mount from explicit `fanSlots` picks.
+  for (const zone of ['front', 'bottom', 'side'] as const) planFanZone(`socket_fan_${zone}_`, 'fan_top');
   return { mounts, warnings };
 }
 
@@ -371,7 +463,7 @@ export function seatHardware(host: HardwareMountHost, mount: PlannedMount, socke
   const plate = mount.adapter && host.glbHardwarePool.get(mount.adapter.glbUrl);
   if (mount.isAioRadiator) mountToSocket(socket.anchor, group);
   else seatPart(socket.anchor, group, mount.item, host.mountOptions,
-    isAioCooler(mount.item), mount.adapter, plate);
+    isAioCooler(mount.item), mount.adapter, plate, mount.socketId);
   host.mountedHardware.set(mount.socketId, { group, pooled, plate });
   host.mountMeta.set(mount.socketId, {
     category: mount.isAioRadiator ? 'aio_radiator' : mount.item.category,

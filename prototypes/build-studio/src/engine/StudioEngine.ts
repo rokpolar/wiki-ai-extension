@@ -462,6 +462,7 @@ export class StudioEngine {
       get hardwareRoot() { return e.socketRoot; },
       get sockets() { return e.sockets; },
       get mountedHardware() { return e.mountedHardware; },
+      get mountMeta() { return e.mountMeta; },
       get sharedEngineTextures() { return e.sharedEngineTextures; },
       getCaseId: () => e.caseDef.id,
       getCaseDef: () => e.caseDef,
@@ -834,6 +835,8 @@ export class StudioEngine {
       set boardSocketFrames(frames) { e.boardSocketFrames = frames; },
       get layoutDirty() { return e.layoutDirty; },
       set layoutDirty(dirty) { e.layoutDirty = dirty; },
+      get mountMeta() { return e.mountMeta; },
+      get mountedHardware() { return e.mountedHardware; },
       refreshSocketOverlay: () => e.refreshSocketOverlay(),
     };
   }
@@ -899,6 +902,17 @@ export class StudioEngine {
     };
   }
 
+
+  /** Offset-only fast path: anchors slide along their rails, mounted parts ride along without a remount. */
+  private relayoutFanRailOffsets(): void {
+    this.layoutSocketAnchors(this.currentExplode);
+    this.refreshSocketOverlay();
+    this.interactiveController?.onMountOptionsChanged();
+    this.markShadowDirty();
+    const airflow = this.motionController?.getAirflowConfig();
+    if (airflow && (airflow.showArrows || airflow.showParticles)) this.rebuildAirflow();
+    this.invalidate();
+  }
 
   public setBuildSelection(selection: BuildSelection): void {
     this.selection = { ...selection };
@@ -1198,6 +1212,7 @@ export class StudioEngine {
       get sockets() { return e.sockets; },
       get mountedSocketIds() { return e.mountedHardware; },
       get mountMeta() { return e.mountMeta; },
+      get mountOptions() { return e.config.mountOptions; },
       get coolerId() { return e.selection?.cooler ?? null; },
       get caseId() { return e.caseDef.id; },
       get caseRoot() { return e.caseRoot; },
@@ -1318,10 +1333,15 @@ export class StudioEngine {
     if (patch.spineSlotMode !== undefined && patch.spineSlotMode !== prev.spineSlotMode) {
       this.setSpineSlotMode(patch.spineSlotMode);
     }
-    if (
-      (patch.mountOptions && JSON.stringify(patch.mountOptions) !== JSON.stringify(prev.mountOptions)) ||
-      (patch.partFinishes && JSON.stringify(patch.partFinishes) !== JSON.stringify(prev.partFinishes))
-    ) {
+    const mountOptionsChanged =
+      !!patch.mountOptions && JSON.stringify(patch.mountOptions) !== JSON.stringify(prev.mountOptions);
+    const partFinishesChanged =
+      !!patch.partFinishes && JSON.stringify(patch.partFinishes) !== JSON.stringify(prev.partFinishes);
+    if (mountOptionsChanged && !partFinishesChanged
+      && isFanRailOffsetOnlyChange(prev.mountOptions, this.config.mountOptions)) {
+      // Rail offsets only move socket anchors: re-lay them out instead of remounting every part.
+      this.relayoutFanRailOffsets();
+    } else if (mountOptionsChanged || partFinishesChanged) {
       this.setBuildSelection(this.selection);
     }
     if (patch.exposure !== undefined) {
@@ -1454,6 +1474,14 @@ export class StudioEngine {
 
   public rotateSelectedPart(): boolean {
     return this.interactiveController?.rotateSelectedPart() ?? false;
+  }
+
+  public setSelectedFanRailOffsetMm(offsetMm: number): boolean {
+    return this.interactiveController?.setSelectedFanOffsetMm(offsetMm) ?? false;
+  }
+
+  public detachSelectedInteractivePart(): boolean {
+    return this.interactiveController?.detachSelectedPart() ?? false;
   }
 
   public restoreDetachedPanel(uuid: string): boolean {
@@ -1896,4 +1924,25 @@ export class StudioEngine {
       this.container.removeChild(this.renderer.domElement);
     }
   }
+}
+
+const FAN_RAIL_INVARIANT_KEYS = [
+  'psuPosition', 'psuFlip', 'gpuMountMode', 'fanTopDirection', 'fanRearDirection',
+  'aioHoseOrientationDeg', 'coolerOrientationDeg',
+] as const satisfies readonly (keyof MountOptions)[];
+
+/**
+ * `true` when `prev → next` only moves fans along their rails (`fanRailOffsetMm` / `fanSlots[id].railOffsetMm`):
+ * every other mount option and each slot's `partId` / `direction` are unchanged.
+ */
+export function isFanRailOffsetOnlyChange(prev: MountOptions, next: MountOptions): boolean {
+  if (FAN_RAIL_INVARIANT_KEYS.some((key) => prev[key] !== next[key])) return false;
+  const prevSlots = prev.fanSlots ?? {};
+  const nextSlots = next.fanSlots ?? {};
+  for (const id of new Set([...Object.keys(prevSlots), ...Object.keys(nextSlots)])) {
+    const a = prevSlots[id];
+    const b = nextSlots[id];
+    if (a?.partId !== b?.partId || a?.direction !== b?.direction) return false;
+  }
+  return true;
 }

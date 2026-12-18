@@ -4,6 +4,7 @@ import { getCaseDefinition, getCaseDefaultSpineMode } from '../engine/domain/cas
 import { makeSlot, type CompareSlot } from '../engine/domain/multiCaseCompare';
 import type { StudioEngine } from '../engine/StudioEngine';
 import type { RemoteCaseSpec } from '../api/studioApi';
+import { useI18n } from '../i18n';
 import type {
   BuildSelection,
   CaseFinishId,
@@ -55,6 +56,7 @@ export function useCaseSwitch({
   remoteCases, catalogParts, setLoading, setError, setSandboxPreviewActive, setSavedBuildId, setShareUrl,
   closeSocketPopover,
 }: CaseSwitchOptions): (nextCaseId: CaseId) => Promise<void> {
+  const { t } = useI18n();
   const handleCaseSwitch = async (nextCaseId: CaseId) => {
     const engine = engineRef.current;
     if (!engine || nextCaseId === config.caseId) return;
@@ -119,7 +121,7 @@ export function useCaseSwitch({
       engine.updateConfig({ ...prevConfig, caseId: undefined });
       engine.setBuildSelection(prevSelection);
       const msg = err instanceof Error ? err.message : String(err);
-      setError(`케이스 전환 실패: ${msg}`);
+      setError(t('toast.caseSwitchFailed', { message: msg }));
     } finally {
       if (seq === loadSeqRef.current) {
         setLoading(false);

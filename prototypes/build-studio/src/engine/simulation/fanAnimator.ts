@@ -44,8 +44,9 @@ export interface FanScanHost {
 
 export function fanHostKindFromSocket(socketId: string): FanHostKind | null {
   if (socketId.startsWith('socket_rad') || socketId.includes('radiator')) return 'radiator';
-  if (socketId.includes('fan_top')) return 'fan_top';
   if (socketId.includes('fan_rear')) return 'fan_rear';
+  // Top / front / bottom / side fan sockets all spin as standalone fans.
+  if (socketId.includes('fan_')) return 'fan_top';
   if (socketId.includes('cooler')) return 'cooler';
   if (socketId.includes('gpu')) return 'gpu';
   if (socketId.includes('psu')) return 'psu';

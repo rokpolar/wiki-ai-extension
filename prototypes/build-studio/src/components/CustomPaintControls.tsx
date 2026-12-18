@@ -1,10 +1,11 @@
 import { CUSTOM_COLOR_SWATCHES, CUSTOM_TEXTURE_PRESETS } from '../engine/rendering/caseMaterials';
 import type { CustomCaseFinish, CustomFinishTextureId } from '../engine/domain/types';
+import { translatePaintSwatch, translateTexturePreset, useI18n, type TranslationKey } from '../i18n';
 
-const COLOR_FIELDS: ReadonlyArray<{ key: 'primaryHex' | 'secondaryHex' | 'railHex'; label: string }> = [
-  { key: 'primaryHex', label: '외장' },
-  { key: 'secondaryHex', label: '서브·메쉬' },
-  { key: 'railHex', label: '프레임·레일' },
+const COLOR_FIELDS: ReadonlyArray<{ key: 'primaryHex' | 'secondaryHex' | 'railHex'; labelKey: TranslationKey }> = [
+  { key: 'primaryHex', labelKey: 'paint.field.primaryHex' },
+  { key: 'secondaryHex', labelKey: 'paint.field.secondaryHex' },
+  { key: 'railHex', labelKey: 'paint.field.railHex' },
 ];
 
 export function CustomPaintControls({
@@ -17,6 +18,7 @@ export function CustomPaintControls({
   /** Returns a disabled-or-enabled copy seeded from the currently selected official finish. */
   onImportFromOfficial: () => void;
 }) {
+  const { locale, t } = useI18n();
   const patch = (next: Partial<CustomCaseFinish>) => onChange({ ...custom, ...next });
   const applyTexture = (id: CustomFinishTextureId) => {
     const preset = CUSTOM_TEXTURE_PRESETS.find((p) => p.id === id);
@@ -27,7 +29,7 @@ export function CustomPaintControls({
   return (
     <details className="power-rgb-panel custom-paint-panel">
       <summary>
-        커스텀 도색
+        {t('paint.summary')}
         {custom.enabled && (
           <span
             className="custom-paint-dot"
@@ -38,7 +40,7 @@ export function CustomPaintControls({
       </summary>
       <div className="power-rgb-body">
         <label className="toggle-row">
-          <span>커스텀 도색 적용</span>
+          <span>{t('paint.enable')}</span>
           <input
             type="checkbox"
             checked={custom.enabled}
@@ -46,68 +48,77 @@ export function CustomPaintControls({
           />
         </label>
         <button type="button" className="custom-paint-reset" onClick={onImportFromOfficial}>
-          공식 마감에서 가져오기 / 초기화
+          {t('paint.importOfficial')}
         </button>
 
-        <div className="custom-paint-swatches" role="list" aria-label="커스텀 팔레트">
-          {CUSTOM_COLOR_SWATCHES.map((swatch) => (
-            <button
-              key={swatch.id}
-              type="button"
-              role="listitem"
-              className="custom-paint-swatch"
-              data-swatch={swatch.id}
-              title={swatch.label}
-              aria-label={swatch.label}
-              style={{ background: `linear-gradient(135deg, ${swatch.primaryHex} 50%, ${swatch.secondaryHex} 50%)` }}
-              onClick={() => {
-                const texture = CUSTOM_TEXTURE_PRESETS.find((p) => p.id === swatch.texturePreset);
-                patch({
-                  enabled: true,
-                  primaryHex: swatch.primaryHex,
-                  secondaryHex: swatch.secondaryHex,
-                  railHex: swatch.railHex,
-                  texturePreset: swatch.texturePreset,
-                  ...(texture ? { metalness: texture.metalness, roughness: texture.roughness } : {}),
-                });
-              }}
-            />
-          ))}
+        <div className="custom-paint-swatches" role="list" aria-label={t('paint.paletteAria')}>
+          {CUSTOM_COLOR_SWATCHES.map((swatch) => {
+            const swatchLabel = translatePaintSwatch(swatch.id, locale);
+            return (
+              <button
+                key={swatch.id}
+                type="button"
+                role="listitem"
+                className="custom-paint-swatch"
+                data-swatch={swatch.id}
+                title={swatchLabel}
+                aria-label={swatchLabel}
+                style={{ background: `linear-gradient(135deg, ${swatch.primaryHex} 50%, ${swatch.secondaryHex} 50%)` }}
+                onClick={() => {
+                  const texture = CUSTOM_TEXTURE_PRESETS.find((p) => p.id === swatch.texturePreset);
+                  patch({
+                    enabled: true,
+                    primaryHex: swatch.primaryHex,
+                    secondaryHex: swatch.secondaryHex,
+                    railHex: swatch.railHex,
+                    texturePreset: swatch.texturePreset,
+                    ...(texture ? { metalness: texture.metalness, roughness: texture.roughness } : {}),
+                  });
+                }}
+              />
+            );
+          })}
         </div>
 
         <div className="custom-paint-colors">
-          {COLOR_FIELDS.map(({ key, label }) => (
-            <label key={key} className="custom-paint-color">
-              <span>{label}</span>
-              <input
-                type="color"
-                aria-label={label}
-                value={custom[key]}
-                onChange={(event) => patch({ enabled: true, [key]: event.target.value })}
-              />
-              <code>{custom[key]}</code>
-            </label>
-          ))}
+          {COLOR_FIELDS.map(({ key, labelKey }) => {
+            const label = t(labelKey);
+            return (
+              <label key={key} className="custom-paint-color">
+                <span>{label}</span>
+                <input
+                  type="color"
+                  aria-label={label}
+                  value={custom[key]}
+                  onChange={(event) => patch({ enabled: true, [key]: event.target.value })}
+                />
+                <code>{custom[key]}</code>
+              </label>
+            );
+          })}
         </div>
 
-        <div className="segmented custom-paint-textures" role="group" aria-label="표면 질감">
-          {CUSTOM_TEXTURE_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              title={preset.label}
-              className={custom.texturePreset === preset.id ? 'active' : ''}
-              onClick={() => applyTexture(preset.id)}
-            >
-              {preset.shortLabel}
-            </button>
-          ))}
+        <div className="segmented custom-paint-textures" role="group" aria-label={t('paint.textureAria')}>
+          {CUSTOM_TEXTURE_PRESETS.map((preset) => {
+            const tx = translateTexturePreset(preset.id, locale);
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                title={tx.label}
+                className={custom.texturePreset === preset.id ? 'active' : ''}
+                onClick={() => applyTexture(preset.id)}
+              >
+                {tx.shortLabel}
+              </button>
+            );
+          })}
         </div>
 
         <label className="slider-row">
-          <span>금속감 ({Math.round(custom.metalness * 100)}%)</span>
+          <span>{t('paint.metalness', { value: Math.round(custom.metalness * 100) })}</span>
           <input
-            aria-label="금속감"
+            aria-label={t('paint.metalnessAria')}
             type="range"
             min={0}
             max={100}
@@ -117,9 +128,9 @@ export function CustomPaintControls({
           />
         </label>
         <label className="slider-row">
-          <span>거칠기 ({Math.round(custom.roughness * 100)}%)</span>
+          <span>{t('paint.roughness', { value: Math.round(custom.roughness * 100) })}</span>
           <input
-            aria-label="거칠기"
+            aria-label={t('paint.roughnessAria')}
             type="range"
             min={5}
             max={95}

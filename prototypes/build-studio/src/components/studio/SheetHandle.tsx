@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { X } from 'lucide-react';
+import { useI18n } from '../../i18n';
 
 export interface SheetHandleProps {
   label: string;
@@ -9,9 +10,11 @@ export interface SheetHandleProps {
 /** Mobile bottom-sheet header: tap or swipe down (>48px) to close. */
 export function SheetHandle({ label, close }: SheetHandleProps) {
   const startY = useRef<number | null>(null);
+  const { t } = useI18n();
+  const collapseLabel = t('mobile.collapseLabel', { label });
   return (
     <button type="button" className="mobile-drawer-header icon-close-btn"
-      aria-label={label + ' 접기'}
+      aria-label={collapseLabel}
       onPointerDown={event => {
         startY.current = event.clientY;
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -22,7 +25,7 @@ export function SheetHandle({ label, close }: SheetHandleProps) {
         startY.current = null;
       }}
       onClick={close}>
-      <span>{label} 접기</span>
+      <span>{collapseLabel}</span>
       <X size={18} />
     </button>
   );

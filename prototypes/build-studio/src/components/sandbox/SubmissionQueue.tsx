@@ -2,15 +2,19 @@ import { useEffect, useState } from 'react';
 import {
   listModelSubmissions, reviewModelSubmission, type ModelSubmission, type SubmissionStatus,
 } from '../../api/studioApi';
-import { SANDBOX_CATEGORY_BUDGETS } from '../../engine/domain/glbValidator';
+import { translateSandboxCategory, useI18n } from '../../i18n';
 import { WikiLink } from './ExistingModelSection';
 import { fmtBytes } from './sandboxUtils';
-
-const statuses = { pending: '대기 중', approved: '승인됨', rejected: '반려됨' } as const;
 
 export function SubmissionQueue({ connected, refresh }: {
   connected: boolean; refresh: () => void | Promise<void>;
 }) {
+  const { locale, t } = useI18n();
+  const statuses = {
+    pending: t('sandbox.queue.status.pending'),
+    approved: t('sandbox.queue.status.approved'),
+    rejected: t('sandbox.queue.status.rejected'),
+  } as const;
   const [filter, setFilter] = useState<SubmissionStatus | ''>('approved');
   const [offset, setOffset] = useState(0);
   const [revision, setRevision] = useState(0);
@@ -30,7 +34,7 @@ export function SubmissionQueue({ connected, refresh }: {
     if ((filter === 'pending' || filter === 'rejected') && !token.trim()) {
       setItems([]);
       setTotal(0);
-      setError('대기/반려 목록 조회에는 관리자 토큰이 필요합니다.');
+      setError(t('sandbox.queue.adminTokenRequired'));
       return;
     }
     const controller = new AbortController();
@@ -49,7 +53,7 @@ export function SubmissionQueue({ connected, refresh }: {
       })
       .catch(err => { if (!controller.signal.aborted) setError(String(err)); });
     return () => controller.abort();
-  }, [connected, filter, revision, offset, token]);
+  }, [connected, filter, revision, offset, token, t]);
 
   async function review(id: string, action: 'approve' | 'reject') {
     setBusy(true);
@@ -65,27 +69,27 @@ export function SubmissionQueue({ connected, refresh }: {
     }
   }
 
-  if (!connected) return <div className="gallery-empty">API 연결 필요</div>;
+  if (!connected) return <div className="gallery-empty">{t('sandbox.queue.apiRequired')}</div>;
   return <div className="sandbox-col sandbox-panel">
     <div className="sandbox-row">
-      <select className="text-input" aria-label="제출 상태" value={filter} onChange={e => {
+      <select className="text-input" aria-label={t('sandbox.queue.statusAria')} value={filter} onChange={e => {
         setFilter(e.target.value as SubmissionStatus | '');
         setOffset(0);
       }}>
-        <option value="approved">승인됨</option>
-        {isAdminUrl && <option value="pending">검수 대기</option>}
-        {isAdminUrl && <option value="rejected">반려됨</option>}
-        {isAdminUrl && <option value="">전체</option>}
+        <option value="approved">{t('sandbox.queue.status.approved')}</option>
+        {isAdminUrl && <option value="pending">{t('sandbox.queue.filterPending')}</option>}
+        {isAdminUrl && <option value="rejected">{t('sandbox.queue.status.rejected')}</option>}
+        {isAdminUrl && <option value="">{t('sandbox.queue.filterAll')}</option>}
       </select>
-      <button className="top-btn" onClick={reload}>새로고침</button>
-      <span>총 {total}건</span>
+      <button className="top-btn" onClick={reload}>{t('common.refresh')}</button>
+      <span>{t('sandbox.queue.totalCount', { total })}</span>
     </div>
     {isAdminUrl && <details open={admin} onToggle={e => setAdmin(e.currentTarget.open)}>
-      <summary>관리자 검수</summary>
+      <summary>{t('sandbox.queue.adminReview')}</summary>
       <div className="sandbox-row">
-        <input className="text-input" type="password" autoComplete="off" placeholder="관리자 토큰"
+        <input className="text-input" type="password" autoComplete="off" placeholder={t('sandbox.queue.adminTokenPlaceholder')}
           value={token} onChange={e => setToken(e.target.value)} />
-        <input className="text-input" placeholder="검수 메모 (선택)" maxLength={1000}
+        <input className="text-input" placeholder={t('sandbox.queue.reviewNotePlaceholder')} maxLength={1000}
           value={note} onChange={e => setNote(e.target.value)} />
       </div>
     </details>}
@@ -93,7 +97,7 @@ export function SubmissionQueue({ connected, refresh }: {
     {items.map(item => <article key={item.id}>
       <div className="sandbox-row">
         <strong>{item.fileName}</strong>
-        <span>{SANDBOX_CATEGORY_BUDGETS[item.category].label}</span>
+        <span>{translateSandboxCategory(item.category, locale)}</span>
         <span className={'verdict-pill ' + (item.status === 'pending' ? 'warn' : item.status === 'approved' ? 'pass' : 'fail')}>
           {statuses[item.status]}
         </span>
@@ -101,20 +105,20 @@ export function SubmissionQueue({ connected, refresh }: {
       </div>
       <WikiLink title={item.wikiTitle} url={item.wikiUrl} />
       <div className="gallery-parts-chips" data-testid="submission-badges">
-        <span>{item.submissionType === 'update' ? '기존 모델 수정' : '신규'}</span>
-        <span>{item.sourceChannel === 'gpt_plugin' ? 'GPT 플러그인' : '직접 업로드'}</span>
-        {item.wikiPageMissing && <span className="warn">문서 미생성</span>}
+        <span>{item.submissionType === 'update' ? t('sandbox.queue.typeUpdate') : t('sandbox.queue.typeNew')}</span>
+        <span>{item.sourceChannel === 'gpt_plugin' ? t('sandbox.queue.channelGpt') : t('sandbox.queue.channelWeb')}</span>
+        {item.wikiPageMissing && <span className="warn">{t('sandbox.queue.pageMissing')}</span>}
       </div>
-      <div>{item.author || '익명'}{item.verifiedAuthor && ' (인증 계정)'} · {new Date(item.createdAt).toLocaleString('ko-KR')} · {item.validation.metrics.triangles.toLocaleString()} tris · {fmtBytes(item.fileSizeBytes)}</div>
-      {item.reviewNote && <div>검수 메모 · {item.reviewNote}</div>}
+      <div>{item.author || t('sandbox.queue.anonymous')}{item.verifiedAuthor && t('sandbox.queue.verifiedSuffix')} · {new Date(item.createdAt).toLocaleString(locale === 'en' ? 'en-US' : 'ko-KR')} · {item.validation.metrics.triangles.toLocaleString()} tris · {fmtBytes(item.fileSizeBytes)}</div>
+      {item.reviewNote && <div>{t('sandbox.queue.reviewNote', { note: item.reviewNote })}</div>}
       {admin && item.status === 'pending' && <div className="sandbox-row">
-        <button className="top-btn primary" disabled={!token || busy} onClick={() => review(item.id, 'approve')}>승인</button>
-        <button className="top-btn" disabled={!token || busy} onClick={() => review(item.id, 'reject')}>반려</button>
+        <button className="top-btn primary" disabled={!token || busy} onClick={() => review(item.id, 'approve')}>{t('sandbox.queue.approve')}</button>
+        <button className="top-btn" disabled={!token || busy} onClick={() => review(item.id, 'reject')}>{t('sandbox.queue.reject')}</button>
       </div>}
     </article>)}
     {total > limit && <div className="sandbox-row">
-      <button className="top-btn" disabled={!offset} onClick={() => setOffset(offset - limit)}>이전</button>
-      <button className="top-btn" disabled={offset + limit >= total} onClick={() => setOffset(offset + limit)}>다음</button>
+      <button className="top-btn" disabled={!offset} onClick={() => setOffset(offset - limit)}>{t('common.previous')}</button>
+      <button className="top-btn" disabled={offset + limit >= total} onClick={() => setOffset(offset + limit)}>{t('common.next')}</button>
     </div>}
   </div>;
 }

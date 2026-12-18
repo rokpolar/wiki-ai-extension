@@ -1,6 +1,16 @@
 import * as THREE from 'three';
 import { isAioCooler } from '../assembly/aioBuilder';
+import {
+  computeEffectiveFanRail,
+  computeSafeRangeForMountedFan,
+  getFanSizeMm,
+  isFanSocket,
+  patchFanSlot,
+  resolveFanSlotOffsetMm,
+  type EffectiveFanRail,
+} from '../assembly/fanSlotLayout';
 import { InteractionOverlayManager } from '../assembly/interactionOverlay';
+import type { SocketFrame } from '../assembly/matingSystem';
 import {
   computeNextRotateSpec,
   computePullOutVector,
@@ -107,8 +117,14 @@ interface PendingDrag {
   anchorOffset: THREE.Vector3;
   startRailOffsetMm: number;
   railOffsetMm: number;
+  /** Rail the drag slides along (explicit `rail_*` datum or a rail inferred from a fan bracket row). */
+  effectiveRail: EffectiveFanRail | null;
+  /** Rail travel after neighbour-fan collision clamping, frozen at drag start. */
+  safeRailRange: [number, number] | null;
   snapTargets: SnapTargetCandidate[];
   snappedTarget: SnapTargetCandidate | null;
+  /** Snapped target's rotation in socket-root space (preview pose), or null when not snapped. */
+  snappedLocalQuat: THREE.Quaternion | null;
   startPullOutRatio: number;
   pullOutRatio: number;
 }
@@ -247,12 +263,39 @@ export class InteractiveManipulationController implements Disposable {
       getCatalogItem(meta.partId),
       this.host.getCaseDef().id,
       this.host.getMountOptions(),
+      this.selectedSocketId,
     );
     if (!spec) return false;
     this.host.commitMountOptions(spec.patch);
     this.host.markLayoutDirty();
     this.host.invalidate();
     this.emit();
+    return true;
+  }
+
+  /** Slides the selected fan to `offsetMm` on its rail (clamped against mounted neighbours) and commits it per slot. */
+  public setSelectedFanOffsetMm(offsetMm: number): boolean {
+    const socketId = this.selectedSocketId;
+    if (this.disposed || !socketId || !isFanSocket(socketId) || !Number.isFinite(offsetMm)) return false;
+    const rail = this.getEffectiveRail(socketId);
+    if (!rail) return false;
+    const [safeMin, safeMax] = this.getSafeFanRange(socketId, rail);
+    const clamped = THREE.MathUtils.clamp(Math.round(offsetMm), safeMin, safeMax);
+    this.host.commitMountOptions(patchFanSlot(this.host.getMountOptions(), socketId, { railOffsetMm: clamped }));
+    this.host.markLayoutDirty();
+    this.host.invalidate();
+    this.emit();
+    return true;
+  }
+
+  /** Removes the selected fan from its slot (`fanSlots[id].partId = null`). Other parts are not detachable here. */
+  public detachSelectedPart(): boolean {
+    const socketId = this.selectedSocketId;
+    if (this.disposed || !socketId || !isFanSocket(socketId)) return false;
+    this.host.commitMountOptions(patchFanSlot(this.host.getMountOptions(), socketId, { partId: null }));
+    this.selectPart(null);
+    this.host.markLayoutDirty();
+    this.host.invalidate();
     return true;
   }
 
@@ -387,6 +430,13 @@ export class InteractiveManipulationController implements Disposable {
     this.emit();
   }
 
+  /** Mount options changed outside a drag (e.g. rail offsets relaid out): refresh targets and the snapshot. */
+  public onMountOptionsChanged(): void {
+    if (this.disposed) return;
+    this.overlay.refreshTargets();
+    this.emit(true);
+  }
+
   // ── Per-frame ──────────────────────────────────────────────────────────
 
   /** Eases panel detach + part pull-out. Returns true while anything is still moving. */
@@ -426,8 +476,11 @@ export class InteractiveManipulationController implements Disposable {
       if (ratio > OFFSET_EPSILON) add(socketId, entry.vector, ratio);
     }
     if (drag?.kind === 'snap') add(drag.socketId, drag.anchorOffset);
-    if (drag?.kind === 'rail') {
-      // fanRailOffsetMm is shared by every rail socket: preview the slide on all of them, like the commit will.
+    if (drag?.kind === 'rail' && (drag.snappedTarget || isFanSocket(drag.socketId))) {
+      // Fans commit a per-slot offset (or move to another slot): preview only the dragged socket.
+      add(drag.socketId, drag.anchorOffset);
+    } else if (drag?.kind === 'rail') {
+      // fanRailOffsetMm is shared by every non-fan rail socket: preview the slide on all of them, like the commit will.
       for (const [socketId, sock] of this.host.getSockets()) {
         const rail = sock.frame.rail;
         if (!rail) continue;
@@ -445,6 +498,10 @@ export class InteractiveManipulationController implements Disposable {
         if (own) sock.anchor.position.add(own);
         if (inherited) sock.anchor.position.add(inherited);
       }
+    }
+    if (drag && drag.snappedTarget && drag.snappedLocalQuat) {
+      // Preview the target slot's orientation; the next layoutSocketAnchors restores frame.quaternion.
+      this.host.getSockets().get(drag.socketId)?.anchor.quaternion.copy(drag.snappedLocalQuat);
     }
     this.overlay.refreshTargets();
   }
@@ -501,8 +558,11 @@ export class InteractiveManipulationController implements Disposable {
         anchorOffset: new THREE.Vector3(),
         startRailOffsetMm: 0,
         railOffsetMm: 0,
+        effectiveRail: null,
+        safeRailRange: null,
         snapTargets: [],
         snappedTarget: null,
+        snappedLocalQuat: null,
         startPullOutRatio: 0,
         pullOutRatio: 0,
       };
@@ -616,22 +676,31 @@ export class InteractiveManipulationController implements Disposable {
     const sock = this.host.getSockets().get(drag.socketId);
     const meta = this.host.getMountMeta().get(drag.socketId);
     if (!sock) return false;
-    const rail = sock.frame.rail;
+    const rail = this.getEffectiveRail(drag.socketId);
+    const snapTargets = meta ? this.computeSnapTargets(drag.socketId, meta) : [];
     drag.active = true;
     if (rail) {
+      // Hybrid: slide along the rail, or hover another empty fan slot to move there.
       drag.kind = 'rail';
-      const start = THREE.MathUtils.clamp(this.host.getMountOptions().fanRailOffsetMm, rail.min, rail.max);
+      drag.effectiveRail = rail;
+      drag.snapTargets = snapTargets;
+      const safeRange = this.getSafeFanRange(drag.socketId, rail);
+      drag.safeRailRange = safeRange;
+      const mountOptions = this.host.getMountOptions();
+      const start = isFanSocket(drag.socketId)
+        ? resolveFanSlotOffsetMm(drag.socketId, rail, mountOptions)
+        : THREE.MathUtils.clamp(mountOptions.fanRailOffsetMm, rail.min, rail.max);
       drag.startRailOffsetMm = start;
       drag.railOffsetMm = start;
       const origin = drag.anchorStartLocal.clone().addScaledVector(rail.axis, -start / 1000);
       const root = this.host.socketRoot;
       root.updateWorldMatrix(true, false);
-      const from = root.localToWorld(origin.clone().addScaledVector(rail.axis, rail.min / 1000));
-      const to = root.localToWorld(origin.clone().addScaledVector(rail.axis, rail.max / 1000));
+      const from = root.localToWorld(origin.clone().addScaledVector(rail.axis, safeRange[0] / 1000));
+      const to = root.localToWorld(origin.clone().addScaledVector(rail.axis, safeRange[1] / 1000));
       this.overlay.setRailGuide(from, to);
+      if (snapTargets.length > 0) this.overlay.setSnapTargets(snapTargets, null);
       return true;
     }
-    const snapTargets = meta ? this.computeSnapTargets(drag.socketId, meta) : [];
     if (snapTargets.length > 0) {
       drag.kind = 'snap';
       drag.snapTargets = snapTargets;
@@ -660,33 +729,22 @@ export class InteractiveManipulationController implements Disposable {
       .sub(socketRoot.worldToLocal(drag.startWorld.clone()));
 
     if (drag.kind === 'rail') {
-      const rail = this.host.getSockets().get(drag.socketId)?.frame.rail;
+      const rail = drag.effectiveRail;
       if (!rail) return;
-      socketRoot.getWorldQuaternion(this.scratchQuat);
-      drag.railOffsetMm = projectDragToRailOffsetMm(drag.startWorld, current, drag.startRailOffsetMm, rail, this.scratchQuat);
-      drag.anchorOffset.copy(rail.axis).multiplyScalar((drag.railOffsetMm - drag.startRailOffsetMm) / 1000);
-    } else if (drag.kind === 'snap') {
-      const rect = domElement.getBoundingClientRect();
-      let snapped: SnapTargetCandidate | null;
-      if (rect.width > 0 && rect.height > 0) {
-        // Screen-space: sockets at a different camera depth than the drag plane still snap when hovered.
-        snapped = findNearestSnapTargetScreen({
-          pointerPx: { x: event.clientX - rect.left, y: event.clientY - rect.top },
-          anchorScreenOffsetPx: drag.anchorScreenOffsetPx,
-          camera,
-          viewportWidth: rect.width,
-          viewportHeight: rect.height,
-          candidates: drag.snapTargets,
-        });
+      const snapped = drag.snapTargets.length > 0 ? this.updateSnappedTarget(drag, event, current) : null;
+      if (snapped) {
+        // Magnetic preview onto another empty fan slot.
+        const targetLocal = socketRoot.worldToLocal(new THREE.Vector3().fromArray(snapped.position));
+        drag.anchorOffset.copy(targetLocal).sub(drag.anchorStartLocal);
       } else {
-        const worldDelta = this.scratchA.copy(current).sub(drag.startWorld);
-        const probe = this.scratchB.copy(drag.anchorStartWorld).add(worldDelta);
-        snapped = findNearestSnapTarget(probe, drag.snapTargets);
+        socketRoot.getWorldQuaternion(this.scratchQuat);
+        const projected = projectDragToRailOffsetMm(drag.startWorld, current, drag.startRailOffsetMm, rail, this.scratchQuat);
+        const [safeMin, safeMax] = drag.safeRailRange ?? [rail.min, rail.max];
+        drag.railOffsetMm = THREE.MathUtils.clamp(projected, safeMin, safeMax);
+        drag.anchorOffset.copy(rail.axis).multiplyScalar((drag.railOffsetMm - drag.startRailOffsetMm) / 1000);
       }
-      if (snapped?.socketId !== drag.snappedTarget?.socketId) {
-        this.overlay.setSnapTargets(drag.snapTargets, snapped?.socketId ?? null);
-      }
-      drag.snappedTarget = snapped;
+    } else if (drag.kind === 'snap') {
+      const snapped = this.updateSnappedTarget(drag, event, current);
       if (snapped) {
         // Magnetic preview: park the anchor exactly on the candidate socket.
         const targetLocal = socketRoot.worldToLocal(new THREE.Vector3().fromArray(snapped.position));
@@ -705,11 +763,54 @@ export class InteractiveManipulationController implements Disposable {
     this.emit();
   }
 
+  /** Screen-space (or world-space fallback) snap probe; keeps the overlay highlight in sync. */
+  private updateSnappedTarget(drag: PendingDrag, event: PointerLike, current: THREE.Vector3): SnapTargetCandidate | null {
+    const { domElement, camera } = this.host;
+    const rect = domElement.getBoundingClientRect();
+    let snapped: SnapTargetCandidate | null;
+    if (rect.width > 0 && rect.height > 0) {
+      // Screen-space: sockets at a different camera depth than the drag plane still snap when hovered.
+      snapped = findNearestSnapTargetScreen({
+        pointerPx: { x: event.clientX - rect.left, y: event.clientY - rect.top },
+        anchorScreenOffsetPx: drag.anchorScreenOffsetPx,
+        camera,
+        viewportWidth: rect.width,
+        viewportHeight: rect.height,
+        candidates: drag.snapTargets,
+      });
+    } else {
+      const worldDelta = this.scratchA.copy(current).sub(drag.startWorld);
+      const probe = this.scratchB.copy(drag.anchorStartWorld).add(worldDelta);
+      snapped = findNearestSnapTarget(probe, drag.snapTargets);
+    }
+    if (snapped?.socketId !== drag.snappedTarget?.socketId) {
+      this.overlay.setSnapTargets(drag.snapTargets, snapped?.socketId ?? null);
+    }
+    drag.snappedTarget = snapped;
+    if (snapped?.quaternion) {
+      const { socketRoot } = this.host;
+      socketRoot.updateWorldMatrix(true, false);
+      const rootInv = socketRoot.getWorldQuaternion(new THREE.Quaternion()).invert();
+      drag.snappedLocalQuat = rootInv.multiply(new THREE.Quaternion().fromArray(snapped.quaternion));
+    } else {
+      drag.snappedLocalQuat = null;
+    }
+    return snapped;
+  }
+
   private finishDrag(drag: PendingDrag): void {
     switch (drag.kind) {
       case 'rail':
-        if (drag.railOffsetMm !== drag.startRailOffsetMm) {
-          this.host.commitMountOptions({ fanRailOffsetMm: drag.railOffsetMm });
+        if (drag.snappedTarget) {
+          this.host.commitMountOptions(drag.snappedTarget.mountOptionPatch);
+        } else if (drag.railOffsetMm !== drag.startRailOffsetMm) {
+          if (isFanSocket(drag.socketId)) {
+            this.host.commitMountOptions(
+              patchFanSlot(this.host.getMountOptions(), drag.socketId, { railOffsetMm: drag.railOffsetMm }),
+            );
+          } else {
+            this.host.commitMountOptions({ fanRailOffsetMm: drag.railOffsetMm });
+          }
         }
         break;
       case 'snap':
@@ -932,6 +1033,13 @@ export class InteractiveManipulationController implements Disposable {
   }
 
   private computeSnapTargets(socketId: SocketId, meta: MountMeta): SnapTargetCandidate[] {
+    const sockets = this.host.getSockets();
+    const claimedExclusiveGroups = new Set<string>();
+    for (const id of this.host.getMountedHardware().keys()) {
+      if (id === socketId) continue;
+      const group = sockets.get(id)?.frame.exclusiveGroup;
+      if (group) claimedExclusiveGroups.add(group);
+    }
     return findSnapTargetsForSocket({
       currentSocketId: socketId,
       category: meta.category,
@@ -940,7 +1048,48 @@ export class InteractiveManipulationController implements Disposable {
       sockets: this.host.getSockets(),
       mountOptions: this.host.getMountOptions(),
       aioActive: isAioCooler(getCatalogItem(this.host.getSelection().cooler)),
+      occupiedSocketIds: new Set(this.host.getMountedHardware().keys()),
+      mountedFanSizes: this.buildMountedFanSizes(),
+      claimedExclusiveGroups,
     });
+  }
+
+  /** Frame size (mm) of every fan currently mounted on a fan socket. */
+  private buildMountedFanSizes(): Map<SocketId, number> {
+    const sizes = new Map<SocketId, number>();
+    const meta = this.host.getMountMeta();
+    for (const id of this.host.getMountedHardware().keys()) {
+      if (!isFanSocket(id)) continue;
+      const partId = meta.get(id)?.partId;
+      if (partId) sizes.set(id, getFanSizeMm(getCatalogItem(partId)));
+    }
+    return sizes;
+  }
+
+  /** Case-socket frames (board sockets excluded) for bracket-row rail inference. */
+  private caseSocketFrames(): Map<SocketId, SocketFrame> {
+    const frames = new Map<SocketId, SocketFrame>();
+    for (const [id, s] of this.host.getSockets()) if (!s.parentSocket) frames.set(id, s.frame);
+    return frames;
+  }
+
+  /** Fans: explicit or bracket-inferred rail. Other sockets: their authored `rail_*` datum, if any. */
+  private getEffectiveRail(socketId: SocketId): EffectiveFanRail | null {
+    if (isFanSocket(socketId)) return computeEffectiveFanRail(socketId, this.caseSocketFrames());
+    const rail = this.host.getSockets().get(socketId)?.frame.rail;
+    if (!rail) return null;
+    return { axis: rail.axis.clone().normalize(), min: rail.min, max: rail.max, explicit: true, peerSocketIds: [] };
+  }
+
+  /** Rail travel the socket's part can use without overlapping mounted neighbour fans on the same rail. */
+  private getSafeFanRange(socketId: SocketId, rail: EffectiveFanRail): [number, number] {
+    if (!isFanSocket(socketId) || !this.host.getSockets().has(socketId)) return [rail.min, rail.max];
+    return computeSafeRangeForMountedFan({
+      socketId,
+      frames: this.caseSocketFrames(),
+      mountedFanSizes: this.buildMountedFanSizes(),
+      options: this.host.getMountOptions(),
+    }) ?? [rail.min, rail.max];
   }
 
   private buildSelectedInfo(): SelectedHardwareInfo | null {
@@ -951,8 +1100,8 @@ export class InteractiveManipulationController implements Disposable {
     if (!meta) return null;
     const caseId = this.host.getCaseDef().id;
     const mountOptions = this.host.getMountOptions();
-    const rotate = computeNextRotateSpec(meta.category, getCatalogItem(meta.partId), caseId, mountOptions);
-    const rail = sock?.frame.rail;
+    const rotate = computeNextRotateSpec(meta.category, getCatalogItem(meta.partId), caseId, mountOptions, socketId);
+    const rail = this.getEffectiveRail(socketId);
     const drag = this.pendingDrag?.active && this.pendingDrag.socketId === socketId ? this.pendingDrag : null;
     const info: SelectedHardwareInfo = {
       socketId,
@@ -964,13 +1113,23 @@ export class InteractiveManipulationController implements Disposable {
       canRotate: rotate !== null,
       rotateLabel: rotate?.label ?? null,
       hasRail: Boolean(rail),
-      snapTargets: drag?.kind === 'snap' ? drag.snapTargets : sock ? this.computeSnapTargets(socketId, meta) : [],
+      canDetach: isFanSocket(socketId),
+      canSlideRail: Boolean(rail && isFanSocket(socketId)),
+      snapTargets:
+        drag?.kind === 'snap' || drag?.kind === 'rail'
+          ? drag.snapTargets
+          : sock
+            ? this.computeSnapTargets(socketId, meta)
+            : [],
     };
     if (rail) {
       info.railRange = [rail.min, rail.max];
-      info.railOffsetMm = drag?.kind === 'rail'
+      info.railSafeRange = this.getSafeFanRange(socketId, rail);
+      info.railOffsetMm = drag?.kind === 'rail' && !drag.snappedTarget
         ? drag.railOffsetMm
-        : THREE.MathUtils.clamp(mountOptions.fanRailOffsetMm, rail.min, rail.max);
+        : isFanSocket(socketId)
+          ? resolveFanSlotOffsetMm(socketId, rail, mountOptions)
+          : THREE.MathUtils.clamp(mountOptions.fanRailOffsetMm, rail.min, rail.max);
     }
     return info;
   }
@@ -978,12 +1137,22 @@ export class InteractiveManipulationController implements Disposable {
   private buildActiveDragInfo(): ActiveDragInfo | null {
     const drag = this.pendingDrag;
     if (!drag?.active || !drag.kind) return null;
-    const info: ActiveDragInfo = {
-      kind: drag.kind,
-      socketId: drag.socketId,
-      partName: this.host.getMountMeta().get(drag.socketId)?.partName ?? '',
-    };
-    if (drag.kind === 'rail') info.railOffsetMm = drag.railOffsetMm;
+    const partName = this.host.getMountMeta().get(drag.socketId)?.partName ?? '';
+    if (drag.kind === 'rail' && drag.snappedTarget) {
+      // Hovering another empty fan slot: present it as a snap so the UI shows the move hint.
+      return {
+        kind: 'snap',
+        socketId: drag.socketId,
+        partName,
+        snappedSocketId: drag.snappedTarget.socketId,
+        snappedLabel: drag.snappedTarget.label,
+      };
+    }
+    const info: ActiveDragInfo = { kind: drag.kind, socketId: drag.socketId, partName };
+    if (drag.kind === 'rail') {
+      info.railOffsetMm = drag.railOffsetMm;
+      info.railRange = drag.safeRailRange ?? undefined;
+    }
     if (drag.kind === 'snap') {
       info.snappedSocketId = drag.snappedTarget?.socketId ?? null;
       info.snappedLabel = drag.snappedTarget?.label ?? null;

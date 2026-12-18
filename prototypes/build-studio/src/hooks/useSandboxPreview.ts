@@ -3,6 +3,7 @@ import { parts as seedParts } from '../../backend/data/sffwiki_seed.json';
 import type { StudioEngine } from '../engine/StudioEngine';
 import type { GlbValidationReport } from '../engine/domain/glbValidator';
 import type { HardwareCatalogItem, PartCategory, StudioConfig } from '../engine/domain/types';
+import { useI18n } from '../i18n';
 
 export type Vec3 = [number, number, number];
 
@@ -39,6 +40,7 @@ export function useSandboxPreview({
   patchConfig,
   showToast,
 }: SandboxPreviewOptions): SandboxPreview {
+  const { t } = useI18n();
   const sandboxParts = useMemo(() => catalogParts.map(part => {
     if (part.wikiTitle) return part;
     const seed = seedParts.find(item => item.id === part.id);
@@ -77,19 +79,19 @@ export function useSandboxPreview({
       offsetMm: sandboxOffsetMm,
     });
     if (!ok) {
-      showToast(`${activeCaseName}에는 해당 소켓이 없어 임시 장착할 수 없습니다.`);
+      showToast(t('toast.sandboxNoSocket', { caseName: activeCaseName }));
       return;
     }
     setSandboxPreviewActive(true);
     patchConfig({ sidePanelOpen: true });
     engine.setCameraAngle('interior', true);
-    showToast(`${report.metrics.fileName} 임시 장착 프리뷰 활성화 (회전·오프셋 미세조정 가능)`);
+    showToast(t('toast.sandboxMounted', { fileName: report.metrics.fileName }));
   };
 
   const handleClearSandboxPreview = () => {
     engineRef.current?.clearSandboxPreview();
     setSandboxPreviewActive(false);
-    showToast('샌드박스 임시 장착 프리뷰를 해제했습니다.');
+    showToast(t('toast.sandboxCleared'));
   };
 
   const nudgeSandboxRot = (axis: 0 | 1 | 2) => {

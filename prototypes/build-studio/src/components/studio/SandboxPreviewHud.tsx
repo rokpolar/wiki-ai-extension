@@ -1,5 +1,6 @@
 import { Box } from 'lucide-react';
 import type { GlbValidationReport } from '../../engine/domain/glbValidator';
+import { useI18n } from '../../i18n';
 
 type Axis = 0 | 1 | 2;
 
@@ -24,54 +25,55 @@ export function SandboxPreviewHud({
   onOpenReport,
   onClear,
 }: SandboxPreviewHudProps) {
+  const { t } = useI18n();
   return (
     <div className="sandbox-preview-hud">
       <div className="sandbox-hud-title">
         <Box size={13} />
         <strong title={report.metrics.fileName}>
-          임시 장착: {report.metrics.fileName}
+          {t('sandboxHud.mounted', { fileName: report.metrics.fileName })}
         </strong>
       </div>
       <div className="sandbox-hud-controls">
-        <button type="button" title="X축 +90° 회전" onClick={() => onNudgeRot(0)}>
-          회전X {rotDeg[0]}°
+        <button type="button" title={t('sandboxHud.rotXTitle')} onClick={() => onNudgeRot(0)}>
+          {t('sandboxHud.rotX', { deg: rotDeg[0] })}
         </button>
-        <button type="button" title="Y축 +90° 회전" onClick={() => onNudgeRot(1)}>
-          회전Y {rotDeg[1]}°
+        <button type="button" title={t('sandboxHud.rotYTitle')} onClick={() => onNudgeRot(1)}>
+          {t('sandboxHud.rotY', { deg: rotDeg[1] })}
         </button>
-        <button type="button" title="Z축 +90° 회전" onClick={() => onNudgeRot(2)}>
-          회전Z {rotDeg[2]}°
+        <button type="button" title={t('sandboxHud.rotZTitle')} onClick={() => onNudgeRot(2)}>
+          {t('sandboxHud.rotZ', { deg: rotDeg[2] })}
         </button>
-        <button type="button" title="X축 -5mm 이동" onClick={() => onNudgeOffset(0, -5)}>
+        <button type="button" title={t('sandboxHud.moveAxisTitle', { axis: 'X', delta: '-5' })} onClick={() => onNudgeOffset(0, -5)}>
           X-5mm
         </button>
-        <button type="button" title="X축 +5mm 이동" onClick={() => onNudgeOffset(0, 5)}>
+        <button type="button" title={t('sandboxHud.moveAxisTitle', { axis: 'X', delta: '+5' })} onClick={() => onNudgeOffset(0, 5)}>
           X+5mm
         </button>
-        <button type="button" title="Y축 -5mm 이동" onClick={() => onNudgeOffset(1, -5)}>
+        <button type="button" title={t('sandboxHud.moveAxisTitle', { axis: 'Y', delta: '-5' })} onClick={() => onNudgeOffset(1, -5)}>
           Y-5mm
         </button>
-        <button type="button" title="Y축 +5mm 이동" onClick={() => onNudgeOffset(1, 5)}>
+        <button type="button" title={t('sandboxHud.moveAxisTitle', { axis: 'Y', delta: '+5' })} onClick={() => onNudgeOffset(1, 5)}>
           Y+5mm
         </button>
-        <button type="button" title="Z축 -5mm 이동" onClick={() => onNudgeOffset(2, -5)}>
+        <button type="button" title={t('sandboxHud.moveAxisTitle', { axis: 'Z', delta: '-5' })} onClick={() => onNudgeOffset(2, -5)}>
           Z-5mm
         </button>
-        <button type="button" title="Z축 +5mm 이동" onClick={() => onNudgeOffset(2, 5)}>
+        <button type="button" title={t('sandboxHud.moveAxisTitle', { axis: 'Z', delta: '+5' })} onClick={() => onNudgeOffset(2, 5)}>
           Z+5mm
         </button>
         <button type="button" onClick={onReset}>
-          초기화
+          {t('common.reset')}
         </button>
         <button type="button" disabled={comparing} onClick={onOpenReport}>
-          리포트
+          {t('sandboxHud.report')}
         </button>
         <button
           type="button"
           className="danger"
           onClick={onClear}
         >
-          해제
+          {t('common.clear')}
         </button>
       </div>
     </div>

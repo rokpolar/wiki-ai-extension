@@ -2,9 +2,17 @@ import * as THREE from 'three';
 import { BOARD_SOCKET_DEFAULTS } from '../domain/datumDefaults';
 import { isAioCooler } from './aioBuilder';
 import { getCatalogItem } from '../domain/hardwareCatalog';
-import { RAD_SOCKET_PREFIX, categoryOfSocket, composeChildFrame, extractSocketFrames, type SocketFrame } from './matingSystem';
+import { RAD_SOCKET_PREFIX, categoryOfSocket, composeChildFrame, extractSocketFrames, useBoardPcieSlot, type SocketFrame } from './matingSystem';
 import { formatSocketLabel, type SocketOverlayManager, type SocketPinState } from './socketOverlay';
 import { applyRailOffset } from './variableMounting';
+import {
+  computeEffectiveFanRail,
+  computeSafeRangeForMountedFan,
+  getFanSizeMm,
+  isFanSocket,
+  resolveAllFanSlotOffsets,
+  resolveFanSlotOffsetMm,
+} from './fanSlotLayout';
 import type { MountMeta, SocketAnchor, TrackedNode } from '../core/engineInternals';
 import type { CaseId, MountOptions, PartCategory, SocketId, SocketMarkerInfo } from '../domain/types';
 
@@ -31,6 +39,10 @@ export interface SocketAnchorHost {
   caseSocketFrames: Map<SocketId, SocketFrame>;
   boardSocketFrames: Map<SocketId, SocketFrame>;
   layoutDirty: boolean;
+  /** Mounted part per socket; with it, fan offsets are clamped against mounted rail neighbours. */
+  readonly mountMeta?: ReadonlyMap<SocketId, MountMeta>;
+  /** Sockets with a seated part (a socket counts as mounted only when listed here, if provided). */
+  readonly mountedHardware?: ReadonlyMap<SocketId, unknown>;
   refreshSocketOverlay(): void;
 }
 
@@ -85,7 +97,9 @@ export function syncSocketAnchors(host: SocketAnchorHost): void {
   for (const [name, frame] of host.caseSocketFrames) wanted.set(name, { frame });
   const hasBoardAnchor = host.caseSocketFrames.has('socket_mobo_itx');
   for (const [name, frame] of host.boardSocketFrames) {
-    if (!wanted.has(name) && hasBoardAnchor) wanted.set(name, { frame, parentSocket: 'socket_mobo_itx' });
+    if (hasBoardAnchor && (!wanted.has(name) || useBoardPcieSlot(host.caseSocketFrames, frame))) {
+      wanted.set(name, { frame, parentSocket: 'socket_mobo_itx' });
+    }
   }
   for (const [id, sock] of [...sockets]) {
     if (wanted.has(id)) continue;
@@ -109,17 +123,54 @@ export function syncSocketAnchors(host: SocketAnchorHost): void {
   layoutSocketAnchors(host, 0);
 }
 
+/** Case-level socket frames (board sockets excluded), the input of fan rail inference. */
+function caseSocketFrameMap(sockets: ReadonlyMap<SocketId, SocketAnchor> | undefined): Map<SocketId, SocketFrame> {
+  const allFrames = new Map<SocketId, SocketFrame>();
+  for (const [id, s] of sockets ?? []) if (!s.parentSocket) allFrames.set(id, s.frame);
+  return allFrames;
+}
+
+/** Frame size (mm) of every fan currently mounted on a fan socket, keyed by socket id. */
+export function buildMountedFanSizes(
+  sockets: ReadonlyMap<SocketId, SocketAnchor> | undefined,
+  mountMeta?: ReadonlyMap<SocketId, MountMeta>,
+  mountedHardware?: ReadonlyMap<SocketId, unknown>,
+): Map<SocketId, number> {
+  const sizes = new Map<SocketId, number>();
+  if (!mountMeta) return sizes;
+  for (const id of sockets?.keys() ?? []) {
+    if (!isFanSocket(id)) continue;
+    if (mountedHardware && !mountedHardware.has(id)) continue;
+    const meta = mountMeta.get(id);
+    if (!meta?.partId) continue;
+    sizes.set(id, getFanSizeMm(getCatalogItem(meta.partId)));
+  }
+  return sizes;
+}
+
 /**
  * Poses every socket anchor in `socketRoot` space: case sockets = authored pose + spine slide + explode travel;
  * board sockets = the mobo anchor's pose composed with their board-local frame (+ board-local explode travel).
  */
 export function layoutSocketAnchors(host: SocketAnchorHost, explode: number): void {
   const { sockets, caseNodes } = host;
+  const allFrames = caseSocketFrameMap(sockets);
+  const mountedFanSizes = buildMountedFanSizes(sockets, host.mountMeta, host.mountedHardware);
+  // Final rail offsets, neighbour-clamped: however an offset came in, mounted fans never overlap on a rail.
+  const resolvedOffsets = resolveAllFanSlotOffsets({ frames: allFrames, mountedFanSizes, options: host.mountOptions });
   for (const sock of sockets.values()) {
     if (sock.parentSocket) continue;
     const { frame, anchor } = sock;
     anchor.position.copy(sock.basePosition);
-    applyRailOffset(anchor.position, frame, host.mountOptions.fanRailOffsetMm);
+    if (isFanSocket(sock.id)) {
+      const rail = computeEffectiveFanRail(sock.id, allFrames);
+      if (rail) {
+        const offsetMm = resolvedOffsets.get(sock.id) ?? resolveFanSlotOffsetMm(sock.id, rail, host.mountOptions);
+        anchor.position.addScaledVector(rail.axis, offsetMm / 1000);
+      }
+    } else {
+      applyRailOffset(anchor.position, frame, host.mountOptions.fanRailOffsetMm);
+    }
     anchor.quaternion.copy(frame.quaternion);
     if (frame.spineFactor) anchor.position.x += host.currentSpineDeltaX * frame.spineFactor;
     if (explode > 0) {
@@ -160,6 +211,8 @@ export interface SocketPinHost {
   readonly sockets: ReadonlyMap<SocketId, SocketAnchor> | undefined;
   readonly mountedSocketIds: ReadonlySet<SocketId> | ReadonlyMap<SocketId, unknown> | undefined;
   readonly mountMeta: ReadonlyMap<SocketId, MountMeta>;
+  /** Mount options for fan rail offsets; without them `railOffsetMm` / `railSafeRange` are left unset. */
+  readonly mountOptions?: MountOptions;
   readonly coolerId: string | null;
   readonly caseId: CaseId;
   readonly caseRoot: THREE.Object3D;
@@ -183,7 +236,8 @@ export function pinnableSockets(host: SocketPinHost): PinnableSocket[] {
     const category = categoryOfSocket(id);
     if (!category || (sock.parentSocket && !hasBoard)) continue;
     // Standalone top fan sockets are superseded by the radiator while an AIO is mounted.
-    if (category === 'fan_top' && aioActive && hasRadSocket) continue;
+    // Front / bottom / side fan sockets stay pinnable alongside the radiator.
+    if (id.startsWith('socket_fan_top_') && aioActive && hasRadSocket) continue;
     out.push({ id, sock, category });
   }
   return out;
@@ -238,8 +292,31 @@ export function emitSocketAnchorMove(host: SocketPinHost): void {
 
 export function getSocketInfos(host: SocketPinHost): SocketMarkerInfo[] {
   const infos: SocketMarkerInfo[] = [];
+  const allFrames = caseSocketFrameMap(host.sockets);
+  const options = host.mountOptions;
+  const mountedFanSizes = options
+    ? buildMountedFanSizes(
+        host.sockets,
+        host.mountMeta,
+        host.mountedSocketIds instanceof Map ? host.mountedSocketIds : undefined,
+      )
+    : new Map<SocketId, number>();
+  if (options && host.mountedSocketIds && !(host.mountedSocketIds instanceof Map)) {
+    for (const id of [...mountedFanSizes.keys()]) if (!host.mountedSocketIds.has(id)) mountedFanSizes.delete(id);
+  }
+  const resolvedOffsets = options
+    ? resolveAllFanSlotOffsets({ frames: allFrames, mountedFanSizes, options })
+    : new Map<SocketId, number>();
   for (const { id, sock, category } of pinnableSockets(host)) {
     const meta = host.mountMeta.get(id);
+    const fanRail = isFanSocket(id) ? computeEffectiveFanRail(id, allFrames) : null;
+    const rail = isFanSocket(id) ? fanRail : sock.frame.rail ?? null;
+    const railSafeRange = fanRail && options
+      ? computeSafeRangeForMountedFan({ socketId: id, frames: allFrames, mountedFanSizes, options, resolvedOffsets }) ?? undefined
+      : undefined;
+    const railOffsetMm = fanRail && options
+      ? resolvedOffsets.get(id) ?? resolveFanSlotOffsetMm(id, fanRail, options)
+      : undefined;
     infos.push({
       socketId: id,
       category,
@@ -250,8 +327,10 @@ export function getSocketInfos(host: SocketPinHost): SocketMarkerInfo[] {
       mountedPartId: meta?.partId ?? null,
       mountedPartName: meta?.partName ?? null,
       isRadiatorSocket: id.startsWith(RAD_SOCKET_PREFIX),
-      hasRail: Boolean(sock.frame.rail),
-      railRange: sock.frame.rail ? [sock.frame.rail.min, sock.frame.rail.max] : undefined,
+      hasRail: Boolean(rail),
+      railRange: rail ? [rail.min, rail.max] : undefined,
+      railSafeRange,
+      railOffsetMm,
       screenPos: projectSocketToScreen(host, id) ?? { x: 0, y: 0 },
     });
   }

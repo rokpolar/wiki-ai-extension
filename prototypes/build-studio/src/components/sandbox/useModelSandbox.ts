@@ -15,18 +15,20 @@ import {
   validateGlbBuffer,
 } from '../../engine/domain/glbValidator';
 import { buildModelingPrompt } from '../../engine/domain/modelingPrompts';
+import { translateSandboxCategory, useI18n } from '../../i18n';
 import { MAX_CONVERT_BYTES, wikiLink } from './sandboxUtils';
 import type { ModelSandboxModalProps } from './types';
 
-export type SandboxTab = '검수 · 직접 업로드' | '표준 모델링 프롬프트' | '부품 호환성 규칙' | '제출 현황';
+export type SandboxTab = 'upload' | 'prompt' | 'rules' | 'queue';
 
 /** All state, effects and handlers of the model sandbox modal. */
 export function useModelSandbox({
   open, apiConnected, cases, catalogParts, report, previewActive, sandboxRotDeg, sandboxOffsetMm,
   getKtx2Loader, onReportChange, onMountPreview, onCopyToast, onClose,
 }: ModelSandboxModalProps) {
+  const { locale, t } = useI18n();
   const [category, setCategory] = useState<SandboxAssetCategory>('cooler');
-  const [tab, setTab] = useState<SandboxTab>('검수 · 직접 업로드');
+  const [tab, setTab] = useState<SandboxTab>('upload');
   const [title, setTitle] = useState('');
   const [suggestions, setSuggestions] = useState<WikiSearchItem[]>([]);
   const [page, setPage] = useState<WikiPageVerification | null>(null);
@@ -102,7 +104,7 @@ export function useModelSandbox({
 
   useEffect(() => {
     setSuggestions([]);
-    if (!open || tab !== '검수 · 직접 업로드' || !title.trim() || page || verifying) return;
+    if (!open || tab !== 'upload' || !title.trim() || page || verifying) return;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
@@ -111,11 +113,11 @@ export function useModelSandbox({
           : localItems.filter(i => i.wikiTitle.toLowerCase().includes(title.trim().toLowerCase()));
         if (!controller.signal.aborted) setSuggestions(items);
       } catch {
-        if (!controller.signal.aborted) setWikiError('문서 검색 실패 · 제목으로 직접 확인해 주세요.');
+        if (!controller.signal.aborted) setWikiError(t('sandbox.hook.searchFailed'));
       }
     }, 220);
     return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [open, title, category, page, verifying, apiConnected, localItems, tab]);
+  }, [open, title, category, page, verifying, apiConnected, localItems, tab, t]);
 
   function resetPage(value: string) {
     verification.current?.abort();
@@ -181,7 +183,7 @@ export function useModelSandbox({
     } catch (err) {
       if (controller.signal.aborted) return;
       setAuth(null);
-      setAuthError('SFFWiki 로그인 상태를 확인하지 못했습니다.');
+      setAuthError(t('sandbox.auth.checkFailed'));
     } finally {
       if (!controller.signal.aborted) setAuthLoading(false);
     }
@@ -233,7 +235,10 @@ export function useModelSandbox({
     if ((ext !== '.glb' && !convertible) || file.size > (convertible ? MAX_CONVERT_BYTES : MAX_SANDBOX_GLB_BYTES)) {
       setSelectedFile(null);
       setValidating(false);
-      setError(`${convertible ? 30 : MAX_SANDBOX_GLB_BYTES / 1024 ** 2}MB 이하 ${ACCEPTED_MODEL_EXTENSIONS.join(' · ')} 파일만 검수할 수 있습니다.`);
+      setError(t('sandbox.hook.fileLimitError', {
+        maxMb: convertible ? 30 : MAX_SANDBOX_GLB_BYTES / 1024 ** 2,
+        exts: ACCEPTED_MODEL_EXTENSIONS.join(' · '),
+      }));
       return;
     }
     if (!convertible) {
@@ -242,7 +247,7 @@ export function useModelSandbox({
     }
     if (!apiConnected) {
       setSelectedFile(null);
-      setError(`${ext} 파일은 SFFWiki 서버 연결 시 .glb로 자동 변환됩니다. 오프라인에서는 .glb만 검수할 수 있습니다.`);
+      setError(t('sandbox.hook.offlineConvertError', { ext }));
       return;
     }
     const controller = new AbortController();
@@ -260,7 +265,7 @@ export function useModelSandbox({
       if (err instanceof StudioApiError && err.isAuthError) void refreshAuth();
       setError(err instanceof StudioApiError && err.code === 'converter_unavailable'
         ? `${err.message}`
-        : `자동 변환 실패: ${err instanceof Error ? err.message : String(err)}`);
+        : t('sandbox.hook.convertFailed', { message: err instanceof Error ? err.message : String(err) }));
     } finally {
       if (!controller.signal.aborted) setConverting(false);
     }
@@ -306,27 +311,27 @@ export function useModelSandbox({
   const canPublish = !!auth?.canPublishImmediately;
   const pendingUploader = verifiedUploader && !canPublish && !!auth?.pending;
   const pageUnavailable = !!page && !page.exists && !!page.reason?.includes('확인할 수 없습니다');
-  const modeConflict = page && mode === 'new' && page.hasExistingModel ? '기존 모델 수정 모드로 전환 필요'
-    : page && mode === 'update' && !page.hasExistingModel ? '신규 모델 제출 모드로 전환 필요' : '';
-  const submitLabel = canPublish ? (mode === 'update' ? '수정 모델 즉시 게시하기' : '즉시 게시하기')
-    : pendingUploader ? '검수 제출하기' : 'SFFWiki에 3D 모델 제출';
-  const authHint = !apiConnected ? '' : authLoading && !auth ? '로그인 상태 확인 중'
-    : !auth ? 'SFFWiki 로그인 상태 확인 필요'
+  const modeConflict = page && mode === 'new' && page.hasExistingModel ? t('sandbox.hook.switchToUpdateHint')
+    : page && mode === 'update' && !page.hasExistingModel ? t('sandbox.hook.switchToNewHint') : '';
+  const submitLabel = canPublish ? (mode === 'update' ? t('sandbox.hook.submitPublishUpdate') : t('sandbox.hook.submitPublishNew'))
+    : pendingUploader ? t('sandbox.hook.submitPending') : t('sandbox.hook.submitDefault');
+  const authHint = !apiConnected ? '' : authLoading && !auth ? t('sandbox.hook.authChecking')
+    : !auth ? t('sandbox.hook.authNeedCheck')
     : auth.canUpload ? ''
-    : auth.authUnavailable ? 'SFFWiki 로그인 확인 불가'
-    : !auth.authenticated ? 'SFFWiki 로그인 필요'
-    : auth.blocked ? '차단된 SFFWiki 계정'
-    : auth.pending ? 'SFFWiki 가입 승인 대기' : 'SFFWiki 로그인 필요';
+    : auth.authUnavailable ? t('sandbox.hook.authUnavailable')
+    : !auth.authenticated ? t('sandbox.hook.authLoginNeeded')
+    : auth.blocked ? t('sandbox.hook.authBlocked')
+    : auth.pending ? t('sandbox.hook.authPending') : t('sandbox.hook.authLoginNeeded');
 
   // A missing wiki page no longer blocks: approved members get an auto-created draft page and
   // pending accounts reach the review queue. Only an unreachable wiki (or no lookup yet) blocks.
-  const hint = !apiConnected ? 'API 연결 필요' : authHint ? authHint
-    : !page ? 'SFFWiki 문서 확인 필요' : pageUnavailable ? 'SFFWiki 문서 존재 확인 필요'
-    : !page.exists && !authRequired ? 'SFFWiki 문서 존재 확인 필요'
+  const hint = !apiConnected ? t('sandbox.queue.apiRequired') : authHint ? authHint
+    : !page ? t('sandbox.hook.needWikiVerify') : pageUnavailable ? t('sandbox.hook.needWikiExists')
+    : !page.exists && !authRequired ? t('sandbox.hook.needWikiExists')
     : modeConflict ? modeConflict
-    : converting ? '.glb 변환 중' : validating ? '검수 중' : !lastFileRef.current || !report ? 'GLB 파일 선택 필요'
-    : !report.eligibleForSubmission || report.category !== category ? '검수 FAIL 항목 수정 필요'
-    : submitting ? '제출 중' : '';
+    : converting ? t('sandbox.hook.convertingHint') : validating ? t('sandbox.hook.validatingHint') : !lastFileRef.current || !report ? t('sandbox.hook.needGlb')
+    : !report.eligibleForSubmission || report.category !== category ? t('sandbox.hook.fixFails')
+    : submitting ? t('sandbox.hook.submittingHint') : '';
 
   async function submit() {
     const file = lastFileRef.current;
@@ -347,8 +352,8 @@ export function useModelSandbox({
     } catch (err) {
       if (err instanceof StudioApiError && err.isAuthError) {
         setSubmitError(
-          err.code === 'login_required' ? '로그인 세션이 만료되었거나 로그인되어 있지 않습니다. SFFWiki에 다시 로그인한 뒤 "로그인 상태 다시 확인"을 눌러 주세요.'
-            : err.code === 'csrf_failed' ? `${err.message} (페이지를 새로고침한 뒤 다시 시도해 주세요.)`
+          err.code === 'login_required' ? t('sandbox.hook.sessionExpired')
+            : err.code === 'csrf_failed' ? t('sandbox.hook.csrfReload', { message: err.message })
               : err.message,
         );
         void refreshAuth();
@@ -371,9 +376,9 @@ export function useModelSandbox({
     const md = formatReportMarkdown(report);
     try {
       await navigator.clipboard.writeText(md);
-      onCopyToast('검수 리포트(Markdown)를 클립보드에 복사했습니다.');
+      onCopyToast(t('sandbox.hook.reportCopied'));
     } catch {
-      onCopyToast('클립보드 복사에 실패했습니다.');
+      onCopyToast(t('common.clipboardFailed'));
     }
   };
 
@@ -381,9 +386,9 @@ export function useModelSandbox({
     const tpl = getAiPromptTemplate(category);
     try {
       await navigator.clipboard.writeText(tpl);
-      onCopyToast(`${budget.label} AI 프롬프트 템플릿을 복사했습니다.`);
+      onCopyToast(t('sandbox.hook.promptCopied', { label: translateSandboxCategory(category, locale) }));
     } catch {
-      onCopyToast('클립보드 복사에 실패했습니다.');
+      onCopyToast(t('common.clipboardFailed'));
     }
   };
 
@@ -394,7 +399,7 @@ export function useModelSandbox({
       if (promptCopiedTimer.current) window.clearTimeout(promptCopiedTimer.current);
       promptCopiedTimer.current = window.setTimeout(() => setPromptCopied(false), 1600);
     } catch {
-      onCopyToast('클립보드 복사에 실패했습니다.');
+      onCopyToast(t('common.clipboardFailed'));
     }
   };
 

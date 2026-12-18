@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import { getCaseDefinition, getCaseSpineLimits } from '../engine/domain/caseRegistry';
 import { compareIds, compareSize, dimensions, type CompareSlot } from '../engine/domain/multiCaseCompare';
+import { translateEngineWarning, useI18n } from '../i18n';
 import type { CaseId, HardwareCatalogItem } from '../engine/domain/types';
 
 interface Props {
@@ -40,6 +41,7 @@ export function CaseCompareBar({
   remove,
   close,
 }: Props) {
+  const { locale, t } = useI18n();
   const [showDetails, setShowDetails] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(slots.length < 2);
   const [query, setQuery] = useState('');
@@ -95,13 +97,14 @@ export function CaseCompareBar({
   };
 
   return (
-    <section className="compare-bar" aria-label="케이스 비교">
+    <section className="compare-bar" aria-label={t('compare.aria')}>
       <div className="compare-row">
         {slots.map(({ caseId, selection, spineSlotMode }, i) => {
           const def = getCaseDefinition(caseId);
           const size = compareSize(caseId, slots[0].caseId);
           const limits = getCaseSpineLimits(caseId, spineSlotMode);
-          const issues = warnings(i);
+          const rawIssues = warnings(i);
+          const issues = rawIssues?.map((m) => translateEngineWarning(m, locale));
           const isEditing = active === i;
           return (
             <article
@@ -119,11 +122,11 @@ export function CaseCompareBar({
                     focus(i);
                   }}
                 >
-                  {i === 0 ? '기준 1' : `비교 ${i + 1}`}
+                  {i === 0 ? t('compare.baseSlot') : t('compare.slotLabel', { num: i + 1 })}
                 </button>
                 <select
                   className="compare-case-select"
-                  aria-label={`빌드 ${i + 1} 케이스 선택`}
+                  aria-label={t('compare.selectCaseAria', { num: i + 1 })}
                   value={caseId}
                   onClick={(e) => e.stopPropagation()}
                   onChange={(e) => changeCase(i, e.target.value as CaseId)}
@@ -138,8 +141,8 @@ export function CaseCompareBar({
                   <button
                     type="button"
                     className="compare-remove-btn"
-                    aria-label={`빌드 ${i + 1} 제거`}
-                    title="비교에서 제거"
+                    aria-label={t('compare.removeSlotAria', { num: i + 1 })}
+                    title={t('compare.removeSlotTitle')}
                     onClick={(e) => {
                       e.stopPropagation();
                       remove(i);
@@ -170,21 +173,25 @@ export function CaseCompareBar({
               {showDetails && (
                 <div className="compare-card-details">
                   <div>
-                    <small>최대 호환</small> GPU {def.summary.maxGpuLengthMm} · 쿨러 {limits.maxCoolerHeightMm} mm
+                    <small>{t('compare.maxCompat')}</small> GPU {def.summary.maxGpuLengthMm} · {t('compare.coolerShort')} {limits.maxCoolerHeightMm} mm
                     {i > 0 && ` (${size.diff.map((n) => signed(n)).join('/')} mm)`}
                   </div>
                   {(['gpu', 'cooler', 'psu'] as const).map((key, j) => {
                     const id = selection[key];
-                    const rawName = catalog.find((p) => p.id === id)?.name ?? id ?? '미장착';
+                    const rawName = catalog.find((p) => p.id === id)?.name ?? id ?? t('common.none');
                     const name = rawName.replace(/^★\s*|\s*★$/g, '');
                     return (
                       <div key={key} title={name}>
-                        <small>{['GPU', '쿨러', 'PSU'][j]}</small> {name}
+                        <small>{['GPU', t('compare.coolerShort'), 'PSU'][j]}</small> {name}
                       </div>
                     );
                   })}
                   <div title={issues?.join('\n')} className={issues?.length ? 'issues' : ''}>
-                    {!issues ? '확인 중…' : issues.length ? `⚠ 호환성 경고 ${issues.length}건` : '호환성 경고 없음'}
+                    {!issues
+                      ? t('compare.checking')
+                      : issues.length
+                        ? t('compare.warningsCount', { count: issues.length })
+                        : t('compare.noWarnings')}
                   </div>
                 </div>
               )}
@@ -200,7 +207,7 @@ export function CaseCompareBar({
             onClick={() => setPickerOpen((v) => !v)}
           >
             <Plus size={15} />
-            <span>{slots.length < 2 ? '비교할 케이스 선택' : `케이스 추가 (${slots.length}/4)`}</span>
+            <span>{slots.length < 2 ? t('compare.pickCase') : t('compare.addCase', { count: slots.length })}</span>
           </button>
         )}
 
@@ -210,25 +217,25 @@ export function CaseCompareBar({
             className={`compare-util-btn ${showDetails ? 'active' : ''}`}
             aria-expanded={showDetails}
             onClick={() => setShowDetails((v) => !v)}
-            title="부품 및 호환성 상세 보기"
+            title={t('compare.detailsTitle')}
           >
             <SlidersHorizontal size={13} />
-            <span>{showDetails ? '간단히' : '부품 상세'}</span>
+            <span>{showDetails ? t('compare.compact') : t('compare.details')}</span>
           </button>
           <button
             type="button"
             className="compare-util-btn"
             onClick={close}
-            title="케이스 비교 종료"
+            title={t('compare.exitTitle')}
           >
             <X size={13} />
-            <span>종료</span>
+            <span>{t('compare.exit')}</span>
           </button>
         </div>
       </div>
 
       {pickerOpen && slots.length < 4 && (
-        <div className="compare-picker" role="region" aria-label="비교 대상 케이스 선택">
+        <div className="compare-picker" role="region" aria-label={t('compare.pickerAria')}>
           <div className="compare-picker-head">
             <label className="compare-picker-search">
               <Search size={13} />
@@ -237,23 +244,23 @@ export function CaseCompareBar({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="비교할 케이스 검색 (예: T1, Terra, Meshify, North…)"
+                placeholder={t('compare.pickerPlaceholder')}
               />
             </label>
             <button
               type="button"
               className="compare-clone-btn"
               onClick={handleDuplicate}
-              title="현재 선택된 케이스와 부품을 그대로 복제해 부품 조합 비교"
+              title={t('compare.cloneTitle')}
             >
               <Copy size={13} />
-              <span>현재 빌드 복제</span>
+              <span>{t('compare.clone')}</span>
             </button>
             {slots.length >= 2 && (
               <button
                 type="button"
                 className="compare-picker-close"
-                aria-label="선택창 닫기"
+                aria-label={t('compare.closePickerAria')}
                 onClick={() => setPickerOpen(false)}
               >
                 <X size={14} />
@@ -284,13 +291,13 @@ export function CaseCompareBar({
                         {signed(size.percent, 0)}%
                       </em>
                     )}
-                    {alreadyAdded && <em className="in-list">추가됨</em>}
+                    {alreadyAdded && <em className="in-list">{t('compare.added')}</em>}
                   </div>
                 </button>
               );
             })}
             {filteredChoices.length === 0 && (
-              <div className="compare-picker-empty">검색 결과가 없습니다.</div>
+              <div className="compare-picker-empty">{t('compare.pickerEmpty')}</div>
             )}
           </div>
         </div>

@@ -1302,3 +1302,39 @@ def test_shared_gpu_clearance(client):
     ]:
         result = compat(client, case, {**dict.fromkeys(SEL), **parts})
         assert any(expected in message for message in msgs(result, "warn"))
+
+
+def test_mount_options_fan_slots_roundtrip(client):
+    fan_slots = {
+        "socket_fan_front_1": {"partId": "nf-a12x25-brown", "direction": "intake", "railOffsetMm": 24},
+        "socket_fan_top_1": {"partId": None},
+        "socket_fan_rear_1": {"direction": "intake", "railOffsetMm": -15},
+        "__proto__": {"partId": "evil"},
+        "socket_gpu_pcie": {"partId": "rtx-5090-fe"},
+        "socket_fan_side_1": {},
+    }
+    payload = build_payload(studioConfig={"mountOptions": {"fanTopDirection": "intake", "fanSlots": fan_slots}})
+    record = client.post("/api/studio/builds", json=payload)
+    assert record.status_code == 201
+    saved = client.get(f"/api/studio/builds/{record.json()['id']}").json()
+    mount = saved["payload"]["studioConfig"]["mountOptions"]
+    assert mount["fanTopDirection"] == "intake" and mount["psuPosition"] == "front"
+    slots = mount["fanSlots"]
+    assert set(slots) == {"socket_fan_front_1", "socket_fan_top_1", "socket_fan_rear_1"}
+    assert slots["socket_fan_front_1"] == {"partId": "nf-a12x25-brown", "direction": "intake", "railOffsetMm": 24}
+    assert "partId" in slots["socket_fan_top_1"] and slots["socket_fan_top_1"]["partId"] is None
+    assert "partId" not in slots["socket_fan_rear_1"]
+    assert slots["socket_fan_rear_1"]["direction"] == "intake" and slots["socket_fan_rear_1"]["railOffsetMm"] == -15
+
+    # Only invalid/empty slots → fanSlots omitted entirely (legacy format preserved).
+    only_bad = build_payload(studioConfig={"mountOptions": {"fanSlots": {"__proto__": {"partId": "x"}}}})
+    rec = client.post("/api/studio/builds", json=only_bad).json()
+    assert "fanSlots" not in rec["payload"]["studioConfig"]["mountOptions"]
+
+    # Float offsets round to int; empty partId and out-of-range offsets are rejected.
+    rounded = build_payload(studioConfig={"mountOptions": {"fanSlots": {"socket_fan_top_2": {"railOffsetMm": 12.6}}}})
+    rec = client.post("/api/studio/builds", json=rounded).json()
+    assert rec["payload"]["studioConfig"]["mountOptions"]["fanSlots"] == {"socket_fan_top_2": {"railOffsetMm": 13}}
+    for bad in ({"partId": "   "}, {"railOffsetMm": 601}, {"direction": "sideways"}):
+        bad_payload = build_payload(studioConfig={"mountOptions": {"fanSlots": {"socket_fan_top_1": bad}}})
+        assert client.post("/api/studio/builds", json=bad_payload).status_code == 422

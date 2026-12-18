@@ -7,6 +7,14 @@ import {
   socketAcceptsInterface,
   type SocketFrame,
 } from './matingSystem';
+import {
+  canFitFanAtSocket,
+  getFanSizeMm,
+  isFanSocket,
+  moveFanBetweenSockets,
+  patchFanSlot,
+  resolveFanSlotDirection,
+} from './fanSlotLayout';
 import { formatSocketLabel, isPartCompatibleWithSocket } from './socketOverlay';
 import { getCaseDefinition, getSeedCase } from '../domain/caseRegistry';
 import type { SnapTargetCandidate } from '../domain/interactionTypes';
@@ -51,7 +59,15 @@ export function computeNextRotateSpec(
   item: HardwareCatalogItem | null,
   caseId: CaseId,
   mountOptions: MountOptions,
+  socketId?: SocketId,
 ): RotateSpec | null {
+  if (socketId && isFanSocket(socketId)) {
+    const current = resolveFanSlotDirection(socketId, mountOptions);
+    return {
+      label: directionLabel(current),
+      patch: patchFanSlot(mountOptions, socketId, { direction: flipDirection(current) }),
+    };
+  }
   switch (category) {
     case 'psu':
       return {
@@ -98,14 +114,51 @@ export function findSnapTargetsForSocket(params: {
   category: ManipulatedCategory;
   item: HardwareCatalogItem | null;
   caseId: CaseId;
-  sockets: ReadonlyMap<SocketId, { anchor: THREE.Object3D; frame: SocketFrame }>;
+  sockets: ReadonlyMap<SocketId, { anchor: THREE.Object3D; frame: SocketFrame; basePosition?: THREE.Vector3 }>;
   mountOptions: MountOptions;
   aioActive: boolean;
+  /** Sockets that already hold a part; fans never snap onto them. */
+  occupiedSocketIds?: ReadonlySet<SocketId>;
+  /** Frame size (mm) of every mounted fan; with it, fan targets a slid rail neighbour overlaps are skipped. */
+  mountedFanSizes?: ReadonlyMap<SocketId, number>;
+  /** Exclusive groups already claimed by other mounted sockets; fan targets in them are skipped. */
+  claimedExclusiveGroups?: ReadonlySet<string>;
 }): SnapTargetCandidate[] {
-  const { currentSocketId, category, item, caseId, sockets, aioActive } = params;
+  const {
+    currentSocketId, category, item, caseId, sockets, mountOptions, aioActive, occupiedSocketIds,
+    mountedFanSizes, claimedExclusiveGroups,
+  } = params;
   const wanted: [SocketId, Partial<MountOptions>][] = [];
+  const fanTargets = new Set<SocketId>();
 
-  if (category === 'psu' && isSfxPsu(item)) {
+  if (isFanSocket(currentSocketId)) {
+    if (!item) return [];
+    const itemInterface = item.mountInterface ?? deriveMountInterface(item.category, item.formFactor ?? item.specs.formFactor);
+    const radOnTop = aioActive && sockets.has('socket_rad_top');
+    const currentDir = resolveFanSlotDirection(currentSocketId, mountOptions);
+    const fanSizeMm = getFanSizeMm(item);
+    let frames: Map<SocketId, SocketFrame> | null = null;
+    for (const [id, sock] of sockets) {
+      if (id === currentSocketId || !isFanSocket(id) || occupiedSocketIds?.has(id)) continue;
+      if (radOnTop && id.startsWith('socket_fan_top_')) continue;
+      if (sock.frame.exclusiveGroup && claimedExclusiveGroups?.has(sock.frame.exclusiveGroup)) continue;
+      if (!socketAcceptsInterface(sock.frame, itemInterface)) continue;
+      if (mountedFanSizes) {
+        frames ??= new Map([...sockets].map(([sid, s]) => [sid, s.frame] as [SocketId, SocketFrame]));
+        const fits = canFitFanAtSocket({
+          targetSocketId: id,
+          fanSizeMm,
+          frames,
+          mountedFanSizes,
+          options: mountOptions,
+          excludeSocketId: currentSocketId,
+        });
+        if (!fits) continue;
+      }
+      wanted.push([id, moveFanBetweenSockets(mountOptions, currentSocketId, id, item.id, currentDir)]);
+      fanTargets.add(id);
+    }
+  } else if (category === 'psu' && isSfxPsu(item)) {
     const sfx = MOUNT_INTERFACES.psuSfx;
     const front = sockets.get('socket_psu_sfx');
     if (front && socketAcceptsInterface(front.frame, sfx)) wanted.push(['socket_psu_sfx', { psuPosition: 'front' }]);
@@ -127,16 +180,27 @@ export function findSnapTargetsForSocket(params: {
   }
 
   const world = new THREE.Vector3();
+  const quat = new THREE.Quaternion();
   return wanted
     .filter(([socketId]) => socketId !== currentSocketId)
     .map(([socketId, patch]) => {
-      const { anchor } = sockets.get(socketId)!;
+      const sock = sockets.get(socketId)!;
+      const { anchor } = sock;
       anchor.updateWorldMatrix(true, false);
-      anchor.getWorldPosition(world);
+      if (fanTargets.has(socketId) && sock.basePosition && anchor.parent) {
+        // The moved fan commits at railOffsetMm 0: aim at the rest base, not a stale slid anchor offset.
+        // (Without a basePosition the anchor pose is the best available reference.)
+        world.copy(sock.basePosition);
+        anchor.parent.localToWorld(world);
+      } else {
+        anchor.getWorldPosition(world);
+      }
+      anchor.getWorldQuaternion(quat);
       return {
         socketId,
         label: formatSocketLabel(socketId, caseId),
         position: [world.x, world.y, world.z] as [number, number, number],
+        quaternion: [quat.x, quat.y, quat.z, quat.w] as [number, number, number, number],
         mountOptionPatch: patch,
       };
     });

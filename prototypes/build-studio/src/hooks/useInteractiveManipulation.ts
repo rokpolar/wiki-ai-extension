@@ -26,6 +26,10 @@ export interface InteractiveManipulationApi {
   restorePanel: (uuid: string) => void;
   restoreAllPanels: () => void;
   resetAllManipulation: () => void;
+  /** Slide the selected fan along its rail (engine clamps against neighbours). */
+  setFanOffsetMm: (offsetMm: number) => void;
+  /** Unmount the selected part from its slot only. */
+  detachSelected: () => void;
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -121,6 +125,14 @@ export function useInteractiveManipulation({
     engineRef.current?.resetAllInteractiveManipulation?.();
   }, [engineRef]);
 
+  const setFanOffsetMm = useCallback((offsetMm: number) => {
+    engineRef.current?.setSelectedFanRailOffsetMm?.(offsetMm);
+  }, [engineRef]);
+
+  const detachSelected = useCallback(() => {
+    engineRef.current?.detachSelectedInteractivePart?.();
+  }, [engineRef]);
+
   return {
     interactiveMode,
     setInteractiveMode,
@@ -134,5 +146,7 @@ export function useInteractiveManipulation({
     restorePanel,
     restoreAllPanels,
     resetAllManipulation,
+    setFanOffsetMm,
+    detachSelected,
   };
 }

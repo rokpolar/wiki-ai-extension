@@ -1,6 +1,7 @@
 import { Box, Copy, ExternalLink, LayoutGrid, Save, Sparkles } from 'lucide-react';
 import { filterReturnHref } from '../../utils/filterDeepLink';
 import { useStudioActions, useStudioState } from '../../state/studioStore';
+import { useI18n } from '../../i18n';
 
 export interface StudioTopBarProps {
   comparing: boolean;
@@ -27,13 +28,14 @@ export function StudioTopBar({
 }: StudioTopBarProps) {
   const { loading, filterTemplate } = useStudioState();
   const { openSandbox: onOpenSandbox, openGallery: onOpenGallery } = useStudioActions();
+  const { locale, setLocale, t } = useI18n();
   return (
     <header className="studio-topbar">
       <div className="brand">
         <a
           href="https://sffwiki.org/"
           className="wiki-home-link"
-          title="SFFWiki 홈"
+          title={t('topbar.wikiHome')}
         >
           SFFWiki
         </a>
@@ -44,7 +46,7 @@ export function StudioTopBar({
 
       <div className="topbar-actions">
         <button className={`top-btn ${comparing ? 'primary' : ''}`} aria-pressed={comparing}
-          disabled={loading || sandboxPreviewActive} onClick={onToggleComparison}>케이스 비교</button>
+          disabled={loading || sandboxPreviewActive} onClick={onToggleComparison}>{t('topbar.caseCompare')}</button>
         {filterTemplate && (
           <a
             href={filterReturnHref(filterTemplate) ?? '/filter-extension/'}
@@ -52,7 +54,7 @@ export function StudioTopBar({
             target="_blank"
             rel="noopener noreferrer"
           >
-            <span>필터 ↗</span>
+            <span>{t('topbar.filterReturn')}</span>
           </a>
         )}
         <a
@@ -61,20 +63,20 @@ export function StudioTopBar({
           target="_blank"
           rel="noopener noreferrer"
         >
-          <ExternalLink size={13} /> <span>제품 비교</span>
+          <ExternalLink size={13} /> <span>{t('topbar.productCompare')}</span>
         </a>
         <button
           className={`top-btn ${sandboxPreviewActive ? 'locked' : ''}`}
           disabled={comparing} onClick={onOpenSandbox}
         >
-          <Box size={14} /> <span>3D 모델 올리기</span>
+          <Box size={14} /> <span>{t('topbar.uploadModel')}</span>
         </button>
         <button
           className="top-btn"
           disabled={!apiConnected || comparing}
           onClick={onOpenGallery}
         >
-          <LayoutGrid size={14} /> <span>갤러리</span>
+          <LayoutGrid size={14} /> <span>{t('topbar.gallery')}</span>
         </button>
         {savedBuildId && (
           <button
@@ -90,8 +92,26 @@ export function StudioTopBar({
           disabled={loading || savingBuild || !apiConnected || comparing}
           onClick={onOpenSaveModal}
         >
-          <Save size={14} /> <span>{savingBuild ? '저장 중...' : '저장 · 공유'}</span>
+          <Save size={14} /> <span>{savingBuild ? t('topbar.saving') : t('topbar.saveShare')}</span>
         </button>
+        <div className="lang-toggle" role="group" aria-label={t('common.langToggleLabel')}>
+          <button
+            type="button"
+            className={`lang-toggle-btn ${locale === 'ko' ? 'active' : ''}`}
+            aria-pressed={locale === 'ko'}
+            onClick={() => setLocale('ko')}
+          >
+            KO
+          </button>
+          <button
+            type="button"
+            className={`lang-toggle-btn ${locale === 'en' ? 'active' : ''}`}
+            aria-pressed={locale === 'en'}
+            onClick={() => setLocale('en')}
+          >
+            EN
+          </button>
+        </div>
       </div>
     </header>
   );

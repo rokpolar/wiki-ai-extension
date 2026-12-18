@@ -12,6 +12,8 @@ export function formatDimensions(dims?: number[] | null): string | null {
   if (!dims || dims.length < 3) return null;
   const [a, b, c] = dims.map((v) => Math.round(v));
   if (!a && !b && !c) return null;
+  // Motherboard specs supply the two PCB dimensions without a length field.
+  if (!a && b && c) return `${b} × ${c} mm`;
   return `${a} × ${b} × ${c} mm`;
 }
 

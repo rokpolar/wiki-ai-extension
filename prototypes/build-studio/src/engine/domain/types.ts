@@ -95,6 +95,19 @@ export interface MountOptions {
   fanRailOffsetMm: number;
   aioHoseOrientationDeg: 0 | 90 | 180 | 270;
   coolerOrientationDeg: 0 | 90;
+  /** Optional per-socket fan overrides (part, direction, rail offset), keyed by fan socket ID. */
+  fanSlots?: Record<SocketId, FanSlotOverride>;
+}
+
+export type FanZoneId = 'top' | 'bottom' | 'front' | 'rear' | 'side';
+
+export interface FanSlotOverride {
+  /** Explicit part ID mounted in this socket, or `null` to keep this slot empty even if the category has a selection. */
+  partId?: string | null;
+  /** Individual intake/exhaust direction for this fan socket. */
+  direction?: 'intake' | 'exhaust';
+  /** Individual slide offset (mm) along the socket's effective rail axis. */
+  railOffsetMm?: number;
 }
 
 export type RgbZoneId = 'case_exterior' | 'case_interior' | 'ram' | 'cooler' | 'gpu' | 'fans';
@@ -347,6 +360,10 @@ export interface SocketMarkerInfo {
   hasRail: boolean;
   /** Rail travel bounds [minMm, maxMm] when `hasRail` is true */
   railRange?: [number, number];
+  /** Neighbour-clamped safe slide range [minMm, maxMm] (no overlap with mounted rail peers) */
+  railSafeRange?: [number, number];
+  /** Rail offset (mm) actually applied to the socket in the current layout */
+  railOffsetMm?: number;
   /** Screen-space pixel coordinates relative to the viewport container */
   screenPos: { x: number; y: number };
 }

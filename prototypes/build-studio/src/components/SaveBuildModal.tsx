@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Save, X } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 export interface SaveBuildDraft {
   title: string;
@@ -26,6 +27,7 @@ export function SaveBuildModal({
   onClose,
   onSubmit,
 }: SaveBuildModalProps) {
+  const { t } = useI18n();
   const [title, setTitle] = useState(defaultTitle);
   const [author, setAuthor] = useState(() => {
     try {
@@ -78,7 +80,7 @@ export function SaveBuildModal({
       className="modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="빌드 저장 및 공유"
+      aria-label={t('save.aria')}
       onClick={() => {
         if (!saving) onClose();
       }}
@@ -87,14 +89,14 @@ export function SaveBuildModal({
         <div className="modal-header">
           <div className="modal-title-row">
             <Save size={15} />
-            <h2>빌드 저장 · 갤러리 공유</h2>
+            <h2>{t('save.title')}</h2>
           </div>
           <button
             type="button"
             className="icon-close-btn"
             disabled={saving}
             onClick={onClose}
-            aria-label="닫기"
+            aria-label={t('common.close')}
           >
             <X size={16} />
           </button>
@@ -103,13 +105,13 @@ export function SaveBuildModal({
         <form className="save-form" onSubmit={(e) => void handleSubmit(e)}>
           {thumbnail && (
             <div className="save-thumb-preview">
-              <img src={thumbnail} alt="현재 3D 뷰포트 미리보기" />
-              <span className="save-thumb-badge">갤러리 썸네일 자동 캡처</span>
+              <img src={thumbnail} alt={t('save.thumbAlt')} />
+              <span className="save-thumb-badge">{t('save.thumbBadge')}</span>
             </div>
           )}
 
           <label className="field-group">
-            <span>빌드 제목</span>
+            <span>{t('save.buildTitle')}</span>
             <input
               type="text"
               className="text-input"
@@ -123,41 +125,41 @@ export function SaveBuildModal({
           </label>
 
           <label className="field-group">
-            <span>작성자 닉네임 (선택)</span>
+            <span>{t('save.author')}</span>
             <input
               type="text"
               className="text-input"
               maxLength={32}
               value={author}
               disabled={saving}
-              placeholder="예: SFF빌더"
+              placeholder={t('save.authorPlaceholder')}
               onChange={(e) => setAuthor(e.target.value)}
             />
           </label>
 
           <label className="field-group">
-            <span>빌드 메모 (선택 · 최대 200자)</span>
+            <span>{t('save.note')}</span>
             <textarea
               className="text-input text-area"
               maxLength={200}
               rows={2}
               value={note}
               disabled={saving}
-              placeholder="예: 저소음 배기 세팅 / 2.5슬롯 스파인 기준"
+              placeholder={t('save.notePlaceholder')}
               onChange={(e) => setNote(e.target.value)}
             />
           </label>
 
           <p className="save-hint">
-            저장된 빌드는 고유 공유 URL(<code>?build=...</code>)이 생성되며, 사용자 빌드 갤러리에도 표시됩니다.
+            {t('save.hintPre')}<code>?build=...</code>{t('save.hintPost')}
           </p>
 
           <div className="modal-footer">
             <button type="button" className="top-btn" disabled={saving} onClick={onClose}>
-              취소
+              {t('common.cancel')}
             </button>
             <button type="submit" className="top-btn primary" disabled={saving}>
-              <Save size={14} /> {saving ? '저장 중...' : '저장하고 링크 복사'}
+              <Save size={14} /> {saving ? t('topbar.saving') : t('save.submit')}
             </button>
           </div>
         </form>

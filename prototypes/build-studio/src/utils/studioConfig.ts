@@ -1,7 +1,8 @@
 import { CASE_IDS } from '../engine/domain/types';
 import { SPINE_MODES, getCaseDefinition, getCaseFinishes } from '../engine/domain/caseRegistry';
 import { detectOsAndMobile } from '../engine/core/gpuProfile';
-import { CATEGORY_LABELS, HARDWARE_CATALOG } from '../engine/domain/hardwareCatalog';
+import { HARDWARE_CATALOG } from '../engine/domain/hardwareCatalog';
+import { createTranslator, translateCategory, type Locale } from '../i18n';
 import { CAMERA_PRESETS, cloneRgbConfig, DEFAULT_RGB_CONFIG, DEFAULT_STUDIO_CONFIG, STUDIO_PRESETS } from '../engine/domain/presets';
 import type {
   BuildSelection,
@@ -10,6 +11,7 @@ import type {
   CaseId,
   CustomCaseFinish,
   CustomFinishTextureId,
+  FanSlotOverride,
   QualityTier,
   RgbConfig,
   RgbEffectId,
@@ -55,7 +57,13 @@ export function parseInitialStateFromUrl(
 } {
   const params = new URLSearchParams(search);
   const caseParam = params.get('case');
-  const caseId = CASE_IDS.find(id => id === caseParam) ?? 'lp-p8';
+  const partParam = params.get('part')?.trim() || null;
+  const matchedPart = partParam
+    ? catalogParts.find((p) => p.id === partParam && Boolean(p.glbUrl))
+    : undefined;
+  const defaultCase = matchedPart?.category === 'mobo' && matchedPart.specs.formFactor === 'ATX'
+    ? 'hyte-x50' : 'lp-p8';
+  const caseId = CASE_IDS.find(id => id === caseParam) ?? defaultCase;
   const caseDef = getCaseDefinition(caseId);
 
   const spineRaw = Number(params.get('spine'));
@@ -105,10 +113,6 @@ export function parseInitialStateFromUrl(
   if (paintFinish) config.customFinish = paintFinish;
 
   const coolerParam = params.get('cooler')?.trim() || null;
-  const partParam = params.get('part')?.trim() || null;
-  const matchedPart = partParam
-    ? catalogParts.find((p) => p.id === partParam && Boolean(p.glbUrl))
-    : undefined;
   const matchedCooler = catalogParts.find(
     (p) => p.id === coolerParam && p.category === 'cooler' && Boolean(p.glbUrl)
   );
@@ -147,7 +151,46 @@ export function sanitizeMountOptions(raw: unknown): StudioConfig['mountOptions']
   const angle = v.aioHoseOrientationDeg;
   if (angle === 90 || angle === 180 || angle === 270) out.aioHoseOrientationDeg = angle;
   if (v.coolerOrientationDeg === 90) out.coolerOrientationDeg = 90;
+  const fanSlots = sanitizeFanSlots(v.fanSlots);
+  if (fanSlots) out.fanSlots = fanSlots;
   return out;
+}
+
+const FAN_SLOT_KEY = /^socket_fan_(top|bottom|front|rear|side)_[a-z0-9_]+$/;
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function sanitizeFanSlots(raw: unknown): Record<string, FanSlotOverride> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const sanitizedSlots: Record<string, FanSlotOverride> = {};
+  let count = 0;
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (key.length > 64 || FORBIDDEN_KEYS.has(key) || !FAN_SLOT_KEY.test(key)) continue;
+    if (!val || typeof val !== 'object' || Array.isArray(val)) continue;
+    const slot = val as Record<string, unknown>;
+    const entry: FanSlotOverride = {};
+    let valid = false;
+    if (slot.partId === null) {
+      entry.partId = null;
+      valid = true;
+    } else if (typeof slot.partId === 'string' && slot.partId.length >= 1 && slot.partId.length <= 80) {
+      entry.partId = slot.partId;
+      valid = true;
+    }
+    if (slot.direction === 'intake' || slot.direction === 'exhaust') {
+      entry.direction = slot.direction;
+      valid = true;
+    }
+    if (typeof slot.railOffsetMm === 'number' && Number.isFinite(slot.railOffsetMm)) {
+      // Loose bound only — the real clamp is the case's rail range applied after the case loads.
+      entry.railOffsetMm = Math.round(Math.max(-600, Math.min(600, slot.railOffsetMm)));
+      valid = true;
+    }
+    if (valid) {
+      sanitizedSlots[key] = entry;
+      count++;
+    }
+  }
+  return count > 0 ? sanitizedSlots : undefined;
 }
 
 export function sanitizeRestoredStudioConfig(
@@ -320,8 +363,9 @@ export function sanitizeRestoredSelection(
   return { selection, missing };
 }
 
-export function formatMissingParts(missing: readonly MissingRestoredPart[]): string | null {
+export function formatMissingParts(missing: readonly MissingRestoredPart[], locale: Locale = 'ko'): string | null {
   if (!missing.length) return null;
-  const rows = missing.map(({ category, id }) => `${CATEGORY_LABELS[category]} (${id})`);
-  return `카탈로그에 없는 부품 ${missing.length}개를 제외하고 '미장착'으로 복원했습니다 · ${rows.join(', ')}`;
+  const t = createTranslator(locale);
+  const rows = missing.map(({ category, id }) => `${translateCategory(category, locale)} (${id})`);
+  return t('notice.missingParts', { count: missing.length, rows: rows.join(', ') });
 }

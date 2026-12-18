@@ -9,6 +9,7 @@ import {
 } from '../engine/domain/caseRegistry';
 import { HARDWARE_CATALOG } from '../engine/domain/hardwareCatalog';
 import { formatMissingParts, sanitizeRestoredSelection, sanitizeRestoredStudioConfig } from '../utils/studioConfig';
+import { useI18n } from '../i18n';
 import type { StudioEngine } from '../engine/StudioEngine';
 import {
   type RemoteCaseSpec,
@@ -33,9 +34,12 @@ export function buildShareUrl(id: string): string {
 }
 
 function updateBuildLocation(id: string) {
+  const current = new URLSearchParams(window.location.search);
   const query = new URLSearchParams({ build: id });
-  const override = new URLSearchParams(window.location.search).get('tier');
+  const override = current.get('tier');
   if (override) query.set('tier', override);
+  const lang = current.get('lang');
+  if (lang) query.set('lang', lang);
   window.history.replaceState(null, '', '?' + query);
 }
 
@@ -104,6 +108,7 @@ export function useBuildPersistence({
   addRestoreNotices,
   closeSocketPopover,
 }: BuildPersistenceOptions): BuildPersistence {
+  const { locale, t } = useI18n();
   const [catalogParts, setCatalogParts] = useState<HardwareCatalogItem[]>(HARDWARE_CATALOG);
   const [remoteCases, setRemoteCases] = useState<RemoteCaseSpec[] | null>(null);
   const [apiConnected, setApiConnected] = useState(false);
@@ -160,8 +165,8 @@ export function useBuildPersistence({
       } else {
         engine.setCameraAngle('hero', false);
       }
-      showToast(`빌드 "${p.title || `#${rec.id}`}" 불러옴`);
-      addRestoreNotices(formatMissingParts(missingParts));
+      showToast(t('toast.buildLoaded', { title: p.title || `#${rec.id}` }));
+      addRestoreNotices(formatMissingParts(missingParts, locale));
     } finally {
       if (!opts?.isCancelled?.() && seq === loadSeqRef.current) {
         setLoading(false);
@@ -222,11 +227,13 @@ export function useBuildPersistence({
         copied = false;
       }
       showToast(
-        copied ? `빌드 #${rec.id} 저장 & 링크 복사 완료` : `빌드 #${rec.id} 저장됨 (주소창 URL 공유 가능)`
+        copied
+          ? t('toast.buildSavedCopied', { id: rec.id })
+          : t('toast.buildSaved', { id: rec.id })
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      showToast(`빌드 저장 실패: ${msg}`);
+      showToast(t('toast.buildSaveFailed', { message: msg }));
     } finally {
       setSavingBuild(false);
     }
@@ -240,7 +247,7 @@ export function useBuildPersistence({
       await applySavedBuildRecord(engine, rec);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      showToast(`빌드 불러오기 실패: ${msg}`);
+      showToast(t('toast.buildLoadFailed', { message: msg }));
       throw err;
     }
   };
@@ -249,9 +256,9 @@ export function useBuildPersistence({
     const url = buildShareUrl(buildId);
     try {
       await navigator.clipboard.writeText(url);
-      showToast(`공유 링크 복사됨 (?build=${buildId})`);
+      showToast(t('toast.shareCopied', { id: buildId }));
     } catch {
-      showToast(`공유 URL: ${url}`);
+      showToast(t('toast.shareUrlFallback', { url }));
     }
   };
 
@@ -259,9 +266,9 @@ export function useBuildPersistence({
     if (!shareUrl) return;
     try {
       await navigator.clipboard.writeText(shareUrl);
-      showToast(`공유 링크 복사됨 (?build=${savedBuildId})`);
+      showToast(t('toast.shareCopied', { id: savedBuildId ?? '' }));
     } catch {
-      showToast(`주소창 URL을 복사해 주세요: ?build=${savedBuildId}`);
+      showToast(t('toast.shareCopyPrompt', { id: savedBuildId ?? '' }));
     }
   };
 

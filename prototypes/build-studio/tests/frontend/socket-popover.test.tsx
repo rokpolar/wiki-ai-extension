@@ -115,36 +115,98 @@ describe('SocketPopover', () => {
     expect(onChangeMountOptions).toHaveBeenCalledWith({ gpuMountMode: 'horizontal' });
   });
 
-  it('changes inline mount options (fan direction, rail bounds from socket, PSU flip)', () => {
-    render({
-      socket: socket({
-        socketId: 'socket_fan_top_1', category: 'fan_top', mountInterface: 'fan.120.v1', label: '상단 팬 #1',
-        hasRail: true, railRange: [-25, 25], occupied: true, mountedPartId: 'fan-a',
-      }),
-      selection: { ...emptySelection, fan_top: 'fan-a' },
+  it('routes socket_fan_top_* through per-slot patchFanSlot (direction, rail bounds, detach, pick)', () => {
+    const top1 = socket({
+      socketId: 'socket_fan_top_1', category: 'fan_top', mountInterface: 'fan.120.v1', label: '상단 팬 #1',
+      hasRail: true, railRange: [-25, 25], occupied: true, mountedPartId: 'fan-a',
     });
-    expect(button('미장착 (전체 탈착)')).toBeDefined();
-    const select = host.querySelector<HTMLSelectElement>('select[aria-label="상단 팬"]')!;
+    render({ socket: top1, selection: { ...emptySelection, fan_top: 'fan-a' },
+      mountOptions: { fanSlots: { socket_fan_top_2: { partId: 'fan-a', direction: 'exhaust' } } } });
+    // Unified per-slot detach label (no "remove all" for fan zones any more).
+    expect(button('미장착 (전체 탈착)')).toBeUndefined();
+    expect(button('이 자리 미장착')).toBeDefined();
+
+    const select = host.querySelector<HTMLSelectElement>('select[aria-label="상단 팬 #1"]')!;
+    expect(select.value).toBe('exhaust'); // inherits fanTopDirection until overridden
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'intake');
       select.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    expect(onChangeMountOptions).toHaveBeenCalledWith({ fanTopDirection: 'intake' });
+    expect(onChangeMountOptions).toHaveBeenLastCalledWith({
+      fanSlots: { socket_fan_top_2: { partId: 'fan-a', direction: 'exhaust' }, socket_fan_top_1: { direction: 'intake' } },
+    });
+    expect(onChangeMountOptions).not.toHaveBeenCalledWith({ fanTopDirection: 'intake' });
+
     const rail = host.querySelector<HTMLInputElement>('input[type="range"]')!;
     expect(rail).not.toBeNull();
     expect(rail.min).toBe('-25');
     expect(rail.max).toBe('25');
-
-    // A fan socket without `hasRail` must not display the rail slider even on M2.
-    render({
-      socket: socket({ socketId: 'socket_fan_rear_1', category: 'fan_rear', mountInterface: 'fan.120.v1', label: '후면 팬 #1', hasRail: false }),
-      selection: { ...emptySelection, fan_rear: 'fan-a' },
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(rail, '12');
+      rail.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    expect(host.querySelector('input[type="range"]')).toBeNull();
+    expect(onChangeMountOptions).toHaveBeenLastCalledWith({
+      fanSlots: { socket_fan_top_2: { partId: 'fan-a', direction: 'exhaust' }, socket_fan_top_1: { railOffsetMm: 12 } },
+    });
 
+    act(() => button('이 자리 미장착')!.click());
+    expect(onChangeMountOptions).toHaveBeenLastCalledWith({
+      fanSlots: { socket_fan_top_2: { partId: 'fan-a', direction: 'exhaust' }, socket_fan_top_1: { partId: null } },
+    });
+    act(() => button('Noctua NF-A12x25')!.click());
+    expect(onChangeMountOptions).toHaveBeenLastCalledWith({
+      fanSlots: { socket_fan_top_2: { partId: 'fan-a', direction: 'exhaust' }, socket_fan_top_1: { partId: 'fan-a' } },
+    });
+    expect(onSelectPart).not.toHaveBeenCalled();
+  });
+
+  it('routes socket_fan_rear_* through per-slot patchFanSlot and hides the rail without hasRail', () => {
+    render({
+      socket: socket({ socketId: 'socket_fan_rear_1', category: 'fan_rear', mountInterface: 'fan.120.v1', label: '후면 팬 #1',
+        hasRail: false, occupied: true, mountedPartId: 'fan-a' }),
+      selection: { ...emptySelection, fan_rear: 'fan-a' },
+      mountOptions: { fanSlots: { socket_fan_rear_1: { direction: 'intake' } } },
+    });
+    // A fan socket without `hasRail` must not display the rail slider even on M2.
+    expect(host.querySelector('input[type="range"]')).toBeNull();
+    const select = host.querySelector<HTMLSelectElement>('select[aria-label="후면 팬 #1"]')!;
+    expect(select.value).toBe('intake'); // per-slot override wins over fanRearDirection
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'exhaust');
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(onChangeMountOptions).toHaveBeenLastCalledWith({ fanSlots: { socket_fan_rear_1: { direction: 'exhaust' } } });
+    act(() => button('이 자리 미장착')!.click());
+    expect(onChangeMountOptions).toHaveBeenLastCalledWith({ fanSlots: { socket_fan_rear_1: { direction: 'intake', partId: null } } });
+    expect(onSelectPart).not.toHaveBeenCalled();
+  });
+
+  it('keeps the PSU flip inline option on non-fan sockets', () => {
     render({ socket: socket({}), selection: { ...emptySelection, psu: 'sfx-a' } });
     act(() => host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
     expect(onChangeMountOptions).toHaveBeenCalledWith({ psuFlip: true });
+  });
+
+  it('keeps RAM "remove all" and cooler orientation options on non-fan sockets', () => {
+    render({
+      socket: socket({ socketId: 'socket_ram_1', category: 'ram', mountInterface: 'dimm.ddr5.v1', label: '램 #1', occupied: true, mountedPartId: 'ram-a' }),
+      selection: { ...emptySelection, ram: 'ram-a' },
+    });
+    act(() => button('미장착 (전체 탈착)')!.click());
+    expect(onSelectPart).toHaveBeenCalledWith('ram', null);
+    expect(onChangeMountOptions).not.toHaveBeenCalled();
+
+    render({
+      socket: socket({ socketId: 'socket_cpu', category: 'cooler', mountInterface: 'cpu.am5.v1', label: 'CPU 쿨러', occupied: true, mountedPartId: 'aio-a' }),
+      selection: { ...emptySelection, cooler: 'aio-a' },
+    });
+    const hose = host.querySelector<HTMLSelectElement>('.socket-options select')!;
+    expect(hose).not.toBeNull();
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(hose, '90');
+      hose.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(onChangeMountOptions).toHaveBeenLastCalledWith({ aioHoseOrientationDeg: 90 });
   });
 
   it('disables standalone fan_top picking when an AIO cooler is active', () => {

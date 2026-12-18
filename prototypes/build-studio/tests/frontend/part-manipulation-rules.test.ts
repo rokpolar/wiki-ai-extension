@@ -8,7 +8,8 @@ import {
   findSnapTargetsForSocket,
   projectDragToRailOffsetMm,
 } from '../../src/engine/assembly/partManipulationRules';
-import { formatSocketLabel } from '../../src/engine/assembly/socketOverlay';
+import { formatSocketLabel, isPartCompatibleWithSocket } from '../../src/engine/assembly/socketOverlay';
+import { canFitFanAtSocket } from '../../src/engine/assembly/fanSlotLayout';
 import { boardLocalExplodeDelta } from '../../src/engine/assembly/socketManager';
 import type { SocketFrame } from '../../src/engine/assembly/matingSystem';
 import type { SnapTargetCandidate } from '../../src/engine/domain/interactionTypes';
@@ -333,5 +334,169 @@ describe('findNearestSnapTargetScreen', () => {
     const far = cand('far', [0, 0, -0.2]);
     const hit = findNearestSnapTargetScreen({ camera, viewportWidth: W, viewportHeight: H, pointerPx: { x: W / 2, y: H / 2 }, candidates: [far, near] });
     expect(hit?.socketId).toBe('near');
+  });
+});
+
+describe('Fan-2B — every fan zone', () => {
+  const fan120 = part({ id: 'fan-120', category: 'fan_top', mountInterface: 'fan.120.v1', specs: { fanSizeMm: 120 } } as Partial<HardwareCatalogItem> & Pick<HardwareCatalogItem, 'category'>);
+  const fan140 = part({ id: 'fan-140', category: 'fan_rear', mountInterface: 'fan.140.v1' });
+
+  it('labels front, bottom and side fan sockets', () => {
+    expect(formatSocketLabel('socket_fan_front_1', 'lp-p8')).toBe('전면 팬 #1');
+    expect(formatSocketLabel('socket_fan_bottom_2', 'lp-p8')).toBe('하단 팬 #2');
+    expect(formatSocketLabel('socket_fan_side_3', 'lp-p8')).toBe('측면 팬 #3');
+  });
+
+  it('accepts top/rear fan items on every fan zone, still gated by fan size', () => {
+    for (const socketId of ['socket_fan_front_1', 'socket_fan_bottom_1', 'socket_fan_side_1']) {
+      const socket = { socketId, category: 'fan_top' as const, mountInterface: 'fan.120.v1', compatibleInterfaces: [], isRadiatorSocket: false };
+      expect(isPartCompatibleWithSocket(fan120, socket)).toBe(true);
+      expect(isPartCompatibleWithSocket(fan140, socket)).toBe(false);
+      expect(isPartCompatibleWithSocket(part({ ...fan120, category: 'fan_rear' }), socket)).toBe(true);
+      expect(isPartCompatibleWithSocket(gpu, socket)).toBe(false);
+    }
+  });
+
+  it('flips a single fan slot when a fan socket is given', () => {
+    const spec = computeNextRotateSpec('fan_top', fan120, 'lp-p8', opts(), 'socket_fan_front_1');
+    expect(spec).toEqual({ label: '배기로 반전', patch: { fanSlots: { socket_fan_front_1: { direction: 'exhaust' } } } });
+    expect(spec?.patch).not.toHaveProperty('fanTopDirection');
+
+    const back = computeNextRotateSpec('fan_top', fan120, 'lp-p8', opts({ fanSlots: { socket_fan_front_1: { direction: 'exhaust', railOffsetMm: 4 } } }), 'socket_fan_front_1');
+    expect(back).toEqual({ label: '흡기로 반전', patch: { fanSlots: { socket_fan_front_1: { direction: 'intake', railOffsetMm: 4 } } } });
+
+    // Top slots inherit the zone default before the first per-slot flip.
+    expect(computeNextRotateSpec('fan_top', fan120, 'lp-p8', opts(), 'socket_fan_top_2'))
+      .toEqual({ label: '흡기로 반전', patch: { fanSlots: { socket_fan_top_2: { direction: 'intake' } } } });
+  });
+
+  const fanSockets = () => socketMap([
+    ['socket_fan_top_1', { mountInterface: 'fan.120.v1' }, [0, 0.3, 0]],
+    ['socket_fan_top_2', { mountInterface: 'fan.120.v1' }, [0.12, 0.3, 0]],
+    ['socket_fan_front_1', { mountInterface: 'fan.120.v1' }, [0, 0.1, 0.2]],
+    ['socket_fan_front_2', { mountInterface: 'fan.120.v1' }, [0, 0.22, 0.2]],
+    ['socket_fan_bottom_1', { mountInterface: 'fan.120.v1' }, [0, -0.1, 0]],
+    ['socket_fan_side_1', { mountInterface: 'fan.140.v1', compatibleInterfaces: ['fan.120.v1'] }, [0.2, 0, 0]],
+    ['socket_fan_side_2', { mountInterface: 'fan.92.v1' }, [0.2, 0.1, 0]],
+    ['socket_rad_top', { mountInterface: 'rad.240.v1' }, [0, 0.35, 0]],
+    ['socket_psu_sfx', { mountInterface: 'psu.sfx.v1' }, [0.1, 0, 0]],
+  ], new THREE.Vector3(1, 0, 0));
+  const fanBase = { caseId: 'lp-p8' as const, category: 'fan_top' as const, item: fan120 };
+
+  it('offers only empty, size-compatible fan sockets and excludes AIO-claimed top slots', () => {
+    const mountOptions = opts({ fanSlots: { socket_fan_front_1: { direction: 'exhaust' } } });
+    const targets = findSnapTargetsForSocket({
+      ...fanBase, mountOptions, currentSocketId: 'socket_fan_front_1', sockets: fanSockets(), aioActive: true,
+      occupiedSocketIds: new Set(['socket_fan_front_1', 'socket_fan_front_2']),
+    });
+    expect(targets.map((t) => t.socketId)).toEqual(['socket_fan_bottom_1', 'socket_fan_side_1']);
+    expect(targets[0].label).toBe('하단 팬 #1');
+    expect(targets[0].position[0]).toBeCloseTo(1);
+    expect(targets[0].position[1]).toBeCloseTo(-0.1);
+    expect(targets[1].mountOptionPatch).toEqual({
+      fanSlots: {
+        socket_fan_front_1: { partId: null },
+        socket_fan_side_1: { partId: 'fan-120', direction: 'exhaust', railOffsetMm: 0 },
+      },
+    });
+
+    const noAio = findSnapTargetsForSocket({
+      ...fanBase, mountOptions: opts(), currentSocketId: 'socket_fan_front_1', sockets: fanSockets(), aioActive: false,
+    });
+    expect(noAio.map((t) => t.socketId)).toEqual([
+      'socket_fan_top_1', 'socket_fan_top_2', 'socket_fan_front_2', 'socket_fan_bottom_1', 'socket_fan_side_1',
+    ]);
+    expect(noAio[0].mountOptionPatch).toEqual({
+      fanSlots: {
+        socket_fan_front_1: { partId: null },
+        socket_fan_top_1: { partId: 'fan-120', direction: 'intake', railOffsetMm: 0 },
+      },
+    });
+  });
+
+  /** Sockets whose frame position matches the anchor (the rail layout reads frame positions). */
+  const framedSockets = (specs: [string, Partial<SocketFrame>, [number, number, number]][]) =>
+    socketMap(specs.map(([id, over, pos]) => [id, { position: new THREE.Vector3(...pos), ...over }, pos]));
+
+  it('P1-2: skips an empty fan socket a slid neighbour already covers (canFitFanAtSocket === false)', () => {
+    // A 3-slot front bracket along +X (120mm pitch); the fan on front_1 has slid +120mm onto front_2.
+    const sockets = framedSockets([
+      ['socket_fan_front_1', { mountInterface: 'fan.120.v1' }, [0, 0, 0.2]],
+      ['socket_fan_front_2', { mountInterface: 'fan.120.v1' }, [0.12, 0, 0.2]],
+      ['socket_fan_front_3', { mountInterface: 'fan.120.v1' }, [0.24, 0, 0.2]],
+      ['socket_fan_bottom_1', { mountInterface: 'fan.120.v1' }, [0, -0.2, 0]],
+    ]);
+    const mountOptions = opts({ fanSlots: { socket_fan_front_1: { partId: 'fan-x', railOffsetMm: 120 } } });
+    const mountedFanSizes = new Map([['socket_fan_front_1', 120], ['socket_fan_bottom_1', 120]]);
+    const frames = new Map([...sockets].map(([id, s]) => [id, s.frame] as [string, SocketFrame]));
+
+    expect(canFitFanAtSocket({ targetSocketId: 'socket_fan_front_2', fanSizeMm: 120, frames, mountedFanSizes, options: mountOptions, excludeSocketId: 'socket_fan_bottom_1' })).toBe(false);
+    expect(canFitFanAtSocket({ targetSocketId: 'socket_fan_front_3', fanSizeMm: 120, frames, mountedFanSizes, options: mountOptions, excludeSocketId: 'socket_fan_bottom_1' })).toBe(true);
+
+    const params = {
+      ...fanBase, mountOptions, currentSocketId: 'socket_fan_bottom_1', sockets, aioActive: false,
+      occupiedSocketIds: new Set(['socket_fan_front_1', 'socket_fan_bottom_1']),
+    };
+    const withFit = findSnapTargetsForSocket({ ...params, mountedFanSizes });
+    expect(withFit.map((t) => t.socketId)).toEqual(['socket_fan_front_3']);
+    // Without size info the slid-over socket would still (wrongly) be offered.
+    expect(findSnapTargetsForSocket(params).map((t) => t.socketId)).toEqual(['socket_fan_front_2', 'socket_fan_front_3']);
+  });
+
+  it('P1-3: skips empty fan sockets whose exclusiveGroup is already claimed', () => {
+    const sockets = socketMap([
+      ['socket_fan_side_1', { mountInterface: 'fan.120.v1', exclusiveGroup: 'side_fan_mount' }, [0.2, 0, 0]],
+      ['socket_fan_side_2', { mountInterface: 'fan.140.v1', compatibleInterfaces: ['fan.120.v1'], exclusiveGroup: 'side_fan_mount' }, [0.2, 0.01, 0]],
+      ['socket_fan_bottom_1', { mountInterface: 'fan.120.v1' }, [0, -0.1, 0]],
+      ['socket_fan_front_1', { mountInterface: 'fan.120.v1' }, [0, 0.1, 0.2]],
+    ]);
+    const params = { ...fanBase, mountOptions: opts(), currentSocketId: 'socket_fan_front_1', sockets, aioActive: false };
+    expect(findSnapTargetsForSocket(params).map((t) => t.socketId))
+      .toEqual(['socket_fan_side_1', 'socket_fan_side_2', 'socket_fan_bottom_1']);
+    expect(findSnapTargetsForSocket({ ...params, claimedExclusiveGroups: new Set(['side_fan_mount']) }).map((t) => t.socketId))
+      .toEqual(['socket_fan_bottom_1']);
+    expect(findSnapTargetsForSocket({ ...params, claimedExclusiveGroups: new Set(['other_group']) })).toHaveLength(3);
+  });
+
+  it('P1-7: candidates carry the anchor world quaternion and aim at basePosition, not a stale slid anchor', () => {
+    const sockets = socketMap([
+      ['socket_fan_front_1', { mountInterface: 'fan.120.v1' }, [0, 0.1, 0.2]],
+      ['socket_fan_side_1', { mountInterface: 'fan.120.v1' }, [0.2, 0.05, 0]],
+    ], new THREE.Vector3(1, 0, 0));
+    const side = sockets.get('socket_fan_side_1')!;
+    side.anchor.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
+    const expectedQuat = new THREE.Quaternion();
+    side.anchor.updateWorldMatrix(true, false);
+    side.anchor.getWorldQuaternion(expectedQuat);
+
+    const params = { ...fanBase, mountOptions: opts(), currentSocketId: 'socket_fan_front_1', aioActive: false };
+    const [plain] = findSnapTargetsForSocket({ ...params, sockets });
+    expect(plain.socketId).toBe('socket_fan_side_1');
+    expect(plain.quaternion).toBeDefined();
+    const [qx, qy, qz, qw] = plain.quaternion!;
+    expect(qx).toBeCloseTo(expectedQuat.x);
+    expect(qy).toBeCloseTo(expectedQuat.y);
+    expect(qz).toBeCloseTo(expectedQuat.z);
+    expect(qw).toBeCloseTo(expectedQuat.w);
+    // Without basePosition the live anchor pose is used.
+    expect(plain.position).toEqual([expect.closeTo(1.2), expect.closeTo(0.05), expect.closeTo(0)]);
+
+    // The anchor still sits at a stale +40mm slide; the rest base is the authored position.
+    side.anchor.position.set(0.24, 0.05, 0);
+    const withBase = new Map(sockets);
+    withBase.set('socket_fan_side_1', { ...side, basePosition: new THREE.Vector3(0.2, 0.05, 0) } as typeof side);
+    const [based] = findSnapTargetsForSocket({ ...params, sockets: withBase });
+    expect(based.position[0]).toBeCloseTo(1.2);
+    expect(based.position[1]).toBeCloseTo(0.05);
+    expect(based.position[2]).toBeCloseTo(0);
+    expect(based.mountOptionPatch).toEqual({
+      fanSlots: { socket_fan_front_1: { partId: null }, socket_fan_side_1: { partId: 'fan-120', direction: 'intake', railOffsetMm: 0 } },
+    });
+  });
+
+  it('returns no fan targets without an item', () => {
+    expect(findSnapTargetsForSocket({
+      ...fanBase, item: null, mountOptions: opts(), currentSocketId: 'socket_fan_front_1', sockets: fanSockets(), aioActive: false,
+    })).toEqual([]);
   });
 });

@@ -298,13 +298,15 @@ describe('InteractiveManipulationController', () => {
 
     f.ctrl.selectPart('socket_fan_top_1');
     expect(f.ctrl.rotateSelectedPart()).toBe(true);
-    expect(f.commitMountOptions).toHaveBeenLastCalledWith({ fanTopDirection: 'intake' });
+    // Fans flip per slot: only this socket's direction override changes.
+    expect(f.commitMountOptions).toHaveBeenLastCalledWith({ fanSlots: { socket_fan_top_1: { direction: 'intake' } } });
+    expect(f.ctrl.getSnapshot().selectedPart?.rotateLabel).toBe('배기로 반전');
 
     f.ctrl.selectPart('socket_dimm_a1');
     expect(f.ctrl.rotateSelectedPart()).toBe(false);
   });
 
-  it('drags a rail-mounted fan, previews the anchor offset and commits fanRailOffsetMm on release', () => {
+  it('drags a rail-mounted fan, previews the anchor offset and commits its per-slot railOffsetMm on release', () => {
     const f = makeFixture({ panelVisible: false });
     expect(f.ctrl.onPointerDown(ev(f, POS.fan))).toBe(true);
     expect(f.setControlsEnabled).toHaveBeenLastCalledWith(false);
@@ -321,7 +323,7 @@ describe('InteractiveManipulationController', () => {
 
     expect(f.ctrl.onPointerUp(ev(f, POS.fan, [0, 0.012, 0]))).toBe(true);
     expect(f.setControlsEnabled).toHaveBeenLastCalledWith(true);
-    expect(f.commitMountOptions).toHaveBeenCalledWith({ fanRailOffsetMm: 12 });
+    expect(f.commitMountOptions).toHaveBeenCalledWith({ fanSlots: { socket_fan_top_1: { railOffsetMm: 12 } } });
     expect(f.ctrl.getSnapshot().activeDrag).toBeNull();
     expect(f.ctrl.overlay.railGuide.visible).toBe(false);
     expect(f.markLayoutDirty).toHaveBeenCalled();
@@ -695,7 +697,7 @@ describe('InteractiveManipulationController', () => {
     expect(f.ctrl.getSnapshot().selectedPart?.socketId).toBe('socket_psu_sfx');
   });
 
-  it('P2-5: a rail drag previews the shared offset on every rail socket (clamped per rail)', () => {
+  it('P2-5: a fan rail drag previews only the dragged fan (per-slot offsets, clamped to its own rail)', () => {
     const f = makeFixture({ panelVisible: false });
     const fan2Base: [number, number, number] = [-0.2, -0.15, 0];
     f.addSocket('socket_fan_top_2', frame('socket_fan_top_2', fan2Base, {
@@ -708,12 +710,129 @@ describe('InteractiveManipulationController', () => {
     expect(f.ctrl.getSnapshot().activeDrag?.railOffsetMm).toBe(12);
     f.relayout();
     expect(f.sockets.get('socket_fan_top_1')!.anchor.position.y).toBeCloseTo(0.012, 6);
-    expect(f.sockets.get('socket_fan_top_2')!.anchor.position.y).toBeCloseTo(fan2Base[1] + 0.012, 6);
+    expect(f.sockets.get('socket_fan_top_2')!.anchor.position.y).toBeCloseTo(fan2Base[1], 6);
 
     f.ctrl.onPointerMove(ev(f, POS.fan, [0, 0.05, 0]));
     expect(f.ctrl.getSnapshot().activeDrag?.railOffsetMm).toBe(30);
     f.relayout();
     expect(f.sockets.get('socket_fan_top_1')!.anchor.position.y).toBeCloseTo(0.03, 6);
-    expect(f.sockets.get('socket_fan_top_2')!.anchor.position.y).toBeCloseTo(fan2Base[1] + 0.02, 6);
+    expect(f.sockets.get('socket_fan_top_2')!.anchor.position.y).toBeCloseTo(fan2Base[1], 6);
+  });
+
+  describe('Fan-3A: per-slot fan offsets, hybrid drag and detach', () => {
+    const FAN_ID = 'nf-a12x25-brown'; // 120mm catalog fan (fan.120.v1)
+    const ROW_Y = 0.2;
+    /** 3-fan front bracket, 130mm pitch along X, no authored `rail_*` datum. */
+    const FRONT: Record<'f1' | 'f2' | 'f3', [number, number, number]> = {
+      f1: [-0.13, ROW_Y, 0],
+      f2: [0, ROW_Y, 0],
+      f3: [0.13, ROW_Y, 0],
+    };
+    const BOTTOM: [number, number, number] = [0, 0.34, 0];
+    const fanMeta = (label: string): MountMeta => ({ category: 'fan_top', label, partId: FAN_ID, partName: 'NF-A12x25' });
+
+    function bracketFixture({ mountF1 = true, withBottom = false } = {}): Fixture {
+      const f = makeFixture({ panelVisible: false });
+      f.addSocket('socket_fan_front_1', frame('socket_fan_front_1', FRONT.f1, { mountInterface: 'fan.120.v1' }));
+      f.addSocket('socket_fan_front_2', frame('socket_fan_front_2', FRONT.f2, { mountInterface: 'fan.120.v1' }));
+      f.addSocket('socket_fan_front_3', frame('socket_fan_front_3', FRONT.f3, { mountInterface: 'fan.120.v1' }));
+      if (withBottom) f.addSocket('socket_fan_bottom_1', frame('socket_fan_bottom_1', BOTTOM, { mountInterface: 'fan.120.v1' }));
+      if (mountF1) f.mount('socket_fan_front_1', fanMeta('전면 팬 1'));
+      f.mount('socket_fan_front_2', fanMeta('전면 팬 2'));
+      return f;
+    }
+
+    it('slides the middle fan on an inferred bracket rail, clamped so it never overlaps a mounted neighbour', () => {
+      const f = bracketFixture();
+      f.ctrl.onPointerDown(ev(f, FRONT.f2));
+      // 50mm left: the mounted 120mm fan 130mm away leaves only 10mm of travel.
+      f.ctrl.onPointerMove(ev(f, FRONT.f2, [-0.05, 0, 0]));
+      expect(f.ctrl.getSnapshot().activeDrag).toMatchObject({
+        kind: 'rail',
+        socketId: 'socket_fan_front_2',
+        railOffsetMm: -10,
+        railRange: [-10, 130],
+      });
+      f.relayout();
+      expect(f.sockets.get('socket_fan_front_2')!.anchor.position.x).toBeCloseTo(-0.01, 6);
+      // The neighbour stays put (per-slot preview).
+      expect(f.sockets.get('socket_fan_front_1')!.anchor.position.x).toBeCloseTo(FRONT.f1[0], 6);
+
+      f.ctrl.onPointerUp(ev(f, FRONT.f2, [-0.05, 0, 0]));
+      expect(f.commitMountOptions).toHaveBeenLastCalledWith({ fanSlots: { socket_fan_front_2: { railOffsetMm: -10 } } });
+      expect(f.state.mountOptions.fanRailOffsetMm).toBe(0); // the shared legacy offset is untouched
+    });
+
+    it('hybrid drag: a small slide commits an offset, dropping on an empty fan slot moves the fan there', () => {
+      const f = bracketFixture({ withBottom: true });
+      f.ctrl.onPointerDown(ev(f, FRONT.f2));
+      f.ctrl.onPointerMove(ev(f, FRONT.f2, [0.02, 0, 0]));
+      expect(f.ctrl.getSnapshot().activeDrag).toMatchObject({ kind: 'rail', railOffsetMm: 20 });
+      // Empty fan slots are offered as snap targets; the occupied front_1 / top_1 are not.
+      expect(f.ctrl.overlay.snapTargetCount).toBe(2);
+      f.ctrl.onPointerUp(ev(f, FRONT.f2, [0.02, 0, 0]));
+      expect(f.commitMountOptions).toHaveBeenLastCalledWith({ fanSlots: { socket_fan_front_2: { railOffsetMm: 20 } } });
+
+      f.relayout();
+      f.ctrl.onPointerDown(ev(f, FRONT.f2));
+      const toBottom: [number, number, number] = [BOTTOM[0] - FRONT.f2[0], BOTTOM[1] - FRONT.f2[1], 0];
+      f.ctrl.onPointerMove(ev(f, FRONT.f2, toBottom));
+      expect(f.ctrl.getSnapshot().activeDrag).toMatchObject({
+        kind: 'snap',
+        socketId: 'socket_fan_front_2',
+        snappedSocketId: 'socket_fan_bottom_1',
+      });
+      expect(f.ctrl.getSnapshot().selectedPart).toBeNull();
+      f.relayout();
+      const pos = f.sockets.get('socket_fan_front_2')!.anchor.position;
+      expect(pos.x).toBeCloseTo(BOTTOM[0], 6);
+      expect(pos.y).toBeCloseTo(BOTTOM[1], 6);
+
+      f.ctrl.onPointerUp(ev(f, FRONT.f2, toBottom));
+      expect(f.commitMountOptions).toHaveBeenLastCalledWith({
+        fanSlots: {
+          socket_fan_front_2: { partId: null },
+          socket_fan_bottom_1: { partId: FAN_ID, direction: 'intake', railOffsetMm: 0 },
+        },
+      });
+      expect(f.ctrl.overlay.snapTargetCount).toBe(0);
+    });
+
+    it('setSelectedFanOffsetMm clamps against mounted neighbours and commits a per-slot offset', () => {
+      const f = bracketFixture();
+      f.ctrl.selectPart('socket_fan_front_2');
+      expect(f.ctrl.getSnapshot().selectedPart).toMatchObject({
+        hasRail: true,
+        canDetach: true,
+        railRange: [-130, 130],
+        railSafeRange: [-10, 130],
+        railOffsetMm: 0,
+      });
+
+      expect(f.ctrl.setSelectedFanOffsetMm(-80.4)).toBe(true);
+      expect(f.commitMountOptions).toHaveBeenLastCalledWith({ fanSlots: { socket_fan_front_2: { railOffsetMm: -10 } } });
+      expect(f.ctrl.getSnapshot().selectedPart).toMatchObject({ railOffsetMm: -10, railSafeRange: [-10, 130] });
+
+      expect(f.ctrl.setSelectedFanOffsetMm(45.6)).toBe(true);
+      expect(f.state.mountOptions.fanSlots?.socket_fan_front_2).toEqual({ railOffsetMm: 46 });
+
+      f.ctrl.selectPart('socket_psu_sfx');
+      expect(f.ctrl.setSelectedFanOffsetMm(10)).toBe(false);
+      expect(f.ctrl.getSnapshot().selectedPart).toMatchObject({ hasRail: false, canDetach: false });
+    });
+
+    it('detachSelectedPart clears a fan slot and the selection; non-fan parts are refused', () => {
+      const f = bracketFixture();
+      f.ctrl.selectPart('socket_psu_sfx');
+      expect(f.ctrl.detachSelectedPart()).toBe(false);
+      expect(f.commitMountOptions).not.toHaveBeenCalled();
+
+      f.ctrl.selectPart('socket_fan_front_2');
+      expect(f.ctrl.detachSelectedPart()).toBe(true);
+      expect(f.commitMountOptions).toHaveBeenLastCalledWith({ fanSlots: { socket_fan_front_2: { partId: null } } });
+      expect(f.ctrl.getSnapshot().selectedPart).toBeNull();
+      expect(f.markLayoutDirty).toHaveBeenCalled();
+      expect(f.ctrl.detachSelectedPart()).toBe(false); // nothing selected anymore
+    });
   });
 });

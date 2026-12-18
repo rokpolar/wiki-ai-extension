@@ -6,7 +6,7 @@ import { MountControls } from '../MountControls';
 import { SheetHandle } from './SheetHandle';
 import { createCustomFinishFromBase } from '../../engine/rendering/caseMaterials';
 import { getCaseFinishes, resolveCaseFinish } from '../../engine/domain/caseRegistry';
-import { CATEGORY_LABELS } from '../../engine/domain/hardwareCatalog';
+import { translateCategory, translateEngineWarning, useI18n } from '../../i18n';
 import type {
   BuildSelection,
   CaseId,
@@ -67,31 +67,32 @@ export function PartsSidebar({
   onPartChange,
   patchConfig,
 }: PartsSidebarProps) {
+  const { locale, t } = useI18n();
   return (
     <aside
       id="parts-sheet"
       className={`studio-sidebar left ${mobileOpen ? 'mobile-open' : ''} ${collapsed ? 'collapsed' : ''}`}
     >
-      <SheetHandle label="조립 · 설정" close={onCloseMobile} />
+      <SheetHandle label={t('mobile.parts')} close={onCloseMobile} />
       <div className="panel-section">
         <h3 className="case-picker-heading sidebar-heading">
-          케이스 & 마감
+          {t('sidebar.leftTitle')}
           <button
             type="button"
             className="sidebar-collapse-btn"
-            title="케이스 & 마감 사이드바 접기"
-            aria-label="케이스 & 마감 사이드바 접기"
+            title={t('sidebar.collapseLeft')}
+            aria-label={t('sidebar.collapseLeft')}
             onClick={onCollapse}
           >
             <PanelLeftClose size={14} />
           </button>
         </h3>
         <SearchableSelect
-          ariaLabel="케이스"
+          ariaLabel={t('parts.caseLabel')}
           value={config.caseId}
           options={caseOptions}
-          searchPlaceholder="케이스 검색"
-          emptyStateText="등록된 3D 모델 없음"
+          searchPlaceholder={t('parts.caseSearchPlaceholder')}
+          emptyStateText={t('parts.noModels')}
           disabled={loading}
           onChange={(id) => onCaseSwitch(id as CaseId)}
         />
@@ -99,7 +100,7 @@ export function PartsSidebar({
         {spineModes.length > 0 && (
           <div className="spine-box">
             <div className="spine-header">
-              <span>스파인 슬롯</span>
+              <span>{t('parts.spineSlot')}</span>
             </div>
             <div className="spine-pills">
               {spineModes.map((m) => (
@@ -135,7 +136,7 @@ export function PartsSidebar({
                 }}
               />
               <span>
-                {finish.isTwoTone ? '투톤' : finish.label.split(' ').pop()}
+                {finish.isTwoTone ? t('parts.twoTone') : finish.label.split(' ').pop()}
               </span>
             </button>
           ))}
@@ -153,17 +154,18 @@ export function PartsSidebar({
 
       <div className="panel-section">
         <h3>
-          부품
+          {t('parts.sectionParts')}
         </h3>
 
         {visibleCategories.map((category) => {
           const allCatItems = modeledParts.filter((item) => item.category === category);
+          const categoryLabel = translateCategory(category, locale);
           const label =
             category === 'fan_top' && isAioSelected
-              ? '라디에이터 팬'
+              ? t('parts.radiatorFan')
               : config.caseId === 'formd-t1' && category === 'fan_top'
-                ? '하단 팬'
-                : CATEGORY_LABELS[category];
+                ? t('parts.bottomFan')
+                : categoryLabel;
 
           return (
             <div key={category} className="field-group">
@@ -179,11 +181,11 @@ export function PartsSidebar({
                   brand: item.brand,
                   searchText: [item.subtitle, item.wikiTitle, ...(item.wikiAliases ?? [])].join(' '),
                 }))}
-                searchPlaceholder="부품 검색"
+                searchPlaceholder={t('parts.partSearchPlaceholder')}
                 allowEmpty
                 disabled={loading || (allCatItems.length === 0 && !selection[category])}
                 onChange={(id) => onPartChange(category, id)}
-                emptyStateText={`등록된 ${CATEGORY_LABELS[category]} 3D 모델 없음`}
+                emptyStateText={t('parts.noCategoryModels', { category: categoryLabel })}
               />
             </div>
           );
@@ -192,11 +194,15 @@ export function PartsSidebar({
       {restoreNotices.map(message => (
         <div role="status" key={message} className="mount-warning">
           {message}{' '}
-          <button type="button" aria-label="안내 닫기"
-            onClick={() => onDismissNotice(message)}>닫기</button>
+          <button type="button" aria-label={t('parts.dismissNotice')}
+            onClick={() => onDismissNotice(message)}>{t('common.close')}</button>
         </div>
       ))}
-      {mountWarnings.map(message => <div role="status" key={message} className="mount-warning">{message}</div>)}
+      {mountWarnings.map(message => (
+        <div role="status" key={message} className="mount-warning">
+          {translateEngineWarning(message, locale)}
+        </div>
+      ))}
       <MountControls showParticles={showParticles} onParticlesChange={onParticlesChange}
         caseId={config.caseId} selection={selection} aio={isAioSelected}
         sfx={catalogParts.some(p => p.id === selection.psu && p.mountInterface === 'psu.sfx.v1')}

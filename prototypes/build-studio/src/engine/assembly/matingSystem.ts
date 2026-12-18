@@ -44,8 +44,23 @@ const INTERFACE_BY_CATEGORY: Record<Exclude<PartCategory, 'psu'>, string> = {
   fan_rear: MOUNT_INTERFACES.fan,
 };
 
-/** Default `mountInterface` of a part that does not state one (PSUs depend on their form factor). */
-export function deriveMountInterface(category: PartCategory, formFactor?: string): string {
+/** Fan interface inferred from the fan's frame size (mm). */
+function fanInterfaceForSize(fanSizeMm: number): string {
+  if (fanSizeMm >= 170) return 'fan.180.v1';
+  if (fanSizeMm >= 135) return 'fan.140.v1';
+  if (fanSizeMm <= 85) return 'fan.80.v1';
+  if (fanSizeMm <= 96) return 'fan.92.v1';
+  return MOUNT_INTERFACES.fan;
+}
+
+/**
+ * Default `mountInterface` of a part that does not state one (PSUs depend on their form factor, fans on their
+ * frame size when `fanSizeMm` is given).
+ */
+export function deriveMountInterface(category: PartCategory, formFactor?: string, fanSizeMm?: number): string {
+  if ((category === 'fan_top' || category === 'fan_rear') && typeof fanSizeMm === 'number' && Number.isFinite(fanSizeMm)) {
+    return fanInterfaceForSize(fanSizeMm);
+  }
   if (category === 'mobo' && formFactor === 'Micro-ATX') return 'mobo.matx.v1';
   if (category === 'mobo' && formFactor === 'ATX') return 'mobo.atx.v1';
   if (category === 'psu') return PSU_INTERFACE_BY_FORM_FACTOR[formFactor ?? 'SFX'] ?? MOUNT_INTERFACES.psuSfx;
@@ -70,10 +85,13 @@ export function categoryOfSocket(socketName: string): PartCategory | null {
   for (const [category, prefix] of Object.entries(CATEGORY_SOCKET_PREFIX)) {
     if (socketName.startsWith(prefix)) return category as PartCategory;
   }
+  // Front / bottom / side fan zones reuse the catalogue's standalone fan category.
+  if (socketName.startsWith('socket_fan_')) return 'fan_top';
   return null;
 }
 
 export interface SocketFrame {
+  preferBoardSlot?: boolean;
   name: string;
   mountInterface: string;
   /** Extra interfaces accepted on top of `mountInterface` (e.g. Flex ATX on an SFX bracket) */
@@ -120,6 +138,7 @@ export function extractSocketFrames(root: THREE.Object3D): Map<string, SocketFra
       name: node.name,
       mountInterface: typeof extras.mountInterface === 'string' ? extras.mountInterface : '',
       compatibleInterfaces: compatible,
+      preferBoardSlot: extras.preferBoardSlot === true,
       rearFanDepthMm: extras.rearFanDepthMm,
       rail: Array.isArray(extras.rail_axis) && Number.isFinite(extras.rail_min_mm) && Number.isFinite(extras.rail_max_mm)
         ? { axis: new THREE.Vector3(...asVec3(extras.rail_axis)).normalize(), min: extras.rail_min_mm, max: extras.rail_max_mm }
@@ -198,4 +217,17 @@ export function composeChildFrame(
     position: child.position.clone().applyQuaternion(parentQuaternion).add(parentPosition),
     quaternion: parentQuaternion.clone().multiply(child.quaternion),
   };
+}
+
+
+/** An opt-in board can replace the standard 159 mm ATX placeholder, never a displaced riser. */
+export function useBoardPcieSlot(frames: ReadonlyMap<string, SocketFrame>, frame: SocketFrame): boolean {
+  if (frame.name !== 'socket_gpu_pcie' || !frame.preferBoardSlot) return false;
+  const board = frames.get('socket_mobo_itx');
+  const gpu = frames.get(frame.name);
+  if (!gpu || !board || !socketAcceptsInterface(board, 'mobo.atx.v1')) return false;
+  const local = gpu.position.clone().sub(board.position).applyQuaternion(board.quaternion.clone().invert());
+  const direct = board.quaternion.clone().multiply(frame.quaternion);
+  return direct.angleTo(gpu.quaternion) < .001 &&
+    local.distanceTo(new THREE.Vector3(.0885, .00864, .159)) < .0001;
 }

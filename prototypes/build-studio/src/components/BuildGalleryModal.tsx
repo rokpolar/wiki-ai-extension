@@ -20,6 +20,7 @@ import {
 } from '../api/studioApi';
 import { CASE_REGISTRY } from '../engine/domain/caseRegistry';
 import type { CaseId, HardwareCatalogItem } from '../engine/domain/types';
+import { useI18n, type Locale, type Translator } from '../i18n';
 
 interface BuildGalleryModalProps {
   open: boolean;
@@ -56,15 +57,15 @@ function writeLikedIds(ids: Set<string>): void {
   }
 }
 
-function formatRelativeTime(iso: string): string {
+function formatRelativeTime(iso: string, locale: Locale, t: Translator): string {
   const ts = Date.parse(iso);
   if (!Number.isFinite(ts)) return iso.slice(0, 10);
   const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (diffSec < 60) return '방금 전';
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}분 전`;
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}시간 전`;
-  if (diffSec < 86400 * 30) return `${Math.floor(diffSec / 86400)}일 전`;
-  return new Date(ts).toLocaleDateString('ko-KR');
+  if (diffSec < 60) return t('gallery.time.justNow');
+  if (diffSec < 3600) return t('gallery.time.minutesAgo', { n: Math.floor(diffSec / 60) });
+  if (diffSec < 86400) return t('gallery.time.hoursAgo', { n: Math.floor(diffSec / 3600) });
+  if (diffSec < 86400 * 30) return t('gallery.time.daysAgo', { n: Math.floor(diffSec / 86400) });
+  return new Date(ts).toLocaleDateString(locale === 'en' ? 'en-US' : 'ko-KR');
 }
 
 export function BuildGalleryModal({
@@ -76,6 +77,7 @@ export function BuildGalleryModal({
   onCopyBuildLink,
   onOpenSaveModal,
 }: BuildGalleryModalProps) {
+  const { locale, t } = useI18n();
   const [caseFilter, setCaseFilter] = useState<CaseId | 'all'>('all');
   const [sort, setSort] = useState<GallerySort>('latest');
   const [searchInput, setSearchInput] = useState('');
@@ -214,7 +216,7 @@ export function BuildGalleryModal({
       className="modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="사용자 빌드 갤러리"
+      aria-label={t('gallery.title')}
       onClick={() => {
         if (!openingId) onClose();
       }}
@@ -223,8 +225,8 @@ export function BuildGalleryModal({
         <div className="modal-header">
           <div className="modal-title-row">
             <LayoutGrid size={16} />
-            <h2>사용자 빌드 갤러리</h2>
-            <span className="gallery-count">{total.toLocaleString()}개</span>
+            <h2>{t('gallery.title')}</h2>
+            <span className="gallery-count">{t('gallery.count', { count: total.toLocaleString() })}</span>
           </div>
           <div className="gallery-header-actions">
             <button
@@ -232,16 +234,16 @@ export function BuildGalleryModal({
               className="top-btn"
               disabled={loading || !apiConnected}
               onClick={() => void fetchPage(0, false)}
-              title="새로고침"
+              title={t('common.refresh')}
             >
-              <RefreshCw size={13} /> 새로고침
+              <RefreshCw size={13} /> {t('common.refresh')}
             </button>
             <button
               type="button"
               className="icon-close-btn"
               disabled={Boolean(openingId)}
               onClick={onClose}
-              aria-label="닫기"
+              aria-label={t('common.close')}
             >
               <X size={16} />
             </button>
@@ -257,7 +259,7 @@ export function BuildGalleryModal({
                 className={caseFilter === cid ? 'active' : ''}
                 onClick={() => setCaseFilter(cid)}
               >
-                {cid === 'all' ? '전체 케이스' : CASE_REGISTRY[cid].name}
+                {cid === 'all' ? t('gallery.allCases') : CASE_REGISTRY[cid].name}
               </button>
             ))}
           </div>
@@ -267,7 +269,7 @@ export function BuildGalleryModal({
             <input
               type="search"
               value={searchInput}
-              placeholder="제목·작성자·부품 검색 (예: 5090, T1)"
+              placeholder={t('gallery.searchPlaceholder')}
               onChange={(e) => setSearchInput(e.target.value)}
             />
             {searchInput && (
@@ -275,7 +277,7 @@ export function BuildGalleryModal({
                 type="button"
                 className="search-clear"
                 onClick={() => setSearchInput('')}
-                aria-label="검색어 지우기"
+                aria-label={t('gallery.clearSearchAria')}
               >
                 <X size={12} />
               </button>
@@ -288,14 +290,14 @@ export function BuildGalleryModal({
               className={sort === 'latest' ? 'active' : ''}
               onClick={() => setSort('latest')}
             >
-              최신순
+              {t('gallery.sortLatest')}
             </button>
             <button
               type="button"
               className={sort === 'popular' ? 'active' : ''}
               onClick={() => setSort('popular')}
             >
-              <Flame size={12} /> 인기순
+              <Flame size={12} /> {t('gallery.sortPopular')}
             </button>
           </div>
         </div>
@@ -303,16 +305,16 @@ export function BuildGalleryModal({
         <div className="gallery-body">
           {!apiConnected ? (
             <div className="gallery-empty">
-              <p>오프라인 모드에서는 빌드 갤러리를 불러올 수 없습니다.</p>
+              <p>{t('gallery.offline')}</p>
             </div>
           ) : loading ? (
-            <div className="gallery-empty">빌드 목록을 불러오는 중...</div>
+            <div className="gallery-empty">{t('gallery.loading')}</div>
           ) : error ? (
-            <div className="gallery-empty error">갤러리 로드 오류: {error}</div>
+            <div className="gallery-empty error">{t('gallery.loadError', { error })}</div>
           ) : items.length === 0 ? (
             <div className="gallery-empty">
               <Sparkles size={22} />
-              <p>아직 등록된 빌드가 없습니다. 현재 구성을 첫 번째 빌드로 공유해 보세요!</p>
+              <p>{t('gallery.empty')}</p>
               <button
                 type="button"
                 className="top-btn primary"
@@ -321,7 +323,7 @@ export function BuildGalleryModal({
                   onOpenSaveModal();
                 }}
               >
-                현재 빌드 저장하기
+                {t('gallery.saveCurrent')}
               </button>
             </div>
           ) : (
@@ -353,7 +355,7 @@ export function BuildGalleryModal({
                         <span className="gallery-case-badge">
                           {caseDef?.name ?? item.caseId}
                           {item.caseId === 'formd-t1' && item.spineSlotMode
-                            ? ` · ${item.spineSlotMode}슬롯`
+                            ? t('gallery.slotSuffix', { mode: item.spineSlotMode })
                             : ''}
                         </span>
                       </button>
@@ -363,9 +365,9 @@ export function BuildGalleryModal({
                           {item.title}
                         </div>
                         <div className="gallery-card-meta">
-                          <span>{item.author || '익명 빌더'}</span>
+                          <span>{item.author || t('gallery.anonymous')}</span>
                           <span>·</span>
-                          <span>{formatRelativeTime(item.createdAt)}</span>
+                          <span>{formatRelativeTime(item.createdAt, locale, t)}</span>
                         </div>
                         {item.note && (
                           <p className="gallery-card-note" title={item.note}>
@@ -374,7 +376,7 @@ export function BuildGalleryModal({
                         )}
                         <div className="gallery-parts-chips">
                           {gpuName && <span title={gpuName}>GPU {gpuName}</span>}
-                          {coolerName && <span title={coolerName}>쿨러 {coolerName}</span>}
+                          {coolerName && <span title={coolerName}>{t('compare.coolerShort')} {coolerName}</span>}
                           {psuName && <span title={psuName}>PSU {psuName}</span>}
                         </div>
                       </div>
@@ -385,13 +387,13 @@ export function BuildGalleryModal({
                             type="button"
                             className={`gallery-like-btn ${isLiked ? 'liked' : ''}`}
                             disabled={isLiked}
-                            title={isLiked ? '이미 좋아요를 눌렀습니다' : '좋아요'}
+                            title={isLiked ? t('gallery.likedTitle') : t('gallery.likeTitle')}
                             onClick={() => void handleLike(item.id)}
                           >
                             <Heart size={12} fill={isLiked ? 'currentColor' : 'none'} />
                             <span>{item.likes}</span>
                           </button>
-                          <span className="gallery-views" title="조회수">
+                          <span className="gallery-views" title={t('gallery.viewsTitle')}>
                             <Eye size={12} /> {item.views}
                           </span>
                         </div>
@@ -400,7 +402,7 @@ export function BuildGalleryModal({
                           <button
                             type="button"
                             className="gallery-mini-btn"
-                            title="공유 링크 복사"
+                            title={t('gallery.copyLinkTitle')}
                             onClick={() => void onCopyBuildLink(item.id)}
                           >
                             <Copy size={12} />
@@ -412,7 +414,7 @@ export function BuildGalleryModal({
                             onClick={() => void handleOpenBuild(item.id)}
                           >
                             <Play size={11} />
-                            {openingId === item.id ? '로딩...' : '불러오기'}
+                            {openingId === item.id ? t('gallery.loadingBtn') : t('gallery.loadBtn')}
                           </button>
                         </div>
                       </div>
@@ -430,8 +432,8 @@ export function BuildGalleryModal({
                     onClick={() => void fetchPage(items.length, true)}
                   >
                     {loadingMore
-                      ? '불러오는 중...'
-                      : `더 보기 (${items.length} / ${total})`}
+                      ? t('gallery.loadingMore')
+                      : t('gallery.loadMore', { shown: items.length, total })}
                   </button>
                 </div>
               )}

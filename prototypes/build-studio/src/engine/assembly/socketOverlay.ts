@@ -3,6 +3,7 @@ import { adapters } from '../../../backend/data/sffwiki_seed.json';
 import { isAioCooler } from './aioBuilder';
 import { getCaseProfile } from '../domain/caseProfiles';
 import { getSeedCase } from '../domain/caseRegistry';
+import { isFanSocket } from './fanSlotLayout';
 import { canonicalMountInterface, categoryOfSocket, deriveMountInterface, MOUNT_INTERFACES } from './matingSystem';
 import type { CaseId, HardwareCatalogItem, PartCategory, SocketId, SocketMarkerInfo } from '../domain/types';
 
@@ -42,6 +43,9 @@ export function formatSocketLabel(socketId: SocketId, caseId: CaseId): string {
   if (socketId.startsWith('socket_dimm_')) return numbered('RAM 슬롯');
   if (socketId.startsWith('socket_fan_top_')) return numbered(getCaseProfile(caseId).getTopFanLabel());
   if (socketId.startsWith('socket_fan_rear_')) return numbered('후면 팬');
+  if (socketId.startsWith('socket_fan_front_')) return numbered('전면 팬');
+  if (socketId.startsWith('socket_fan_bottom_')) return numbered('하단 팬');
+  if (socketId.startsWith('socket_fan_side_')) return numbered('측면 팬');
   const fallback: Record<PartCategory, string> = {
     mobo: '메인보드', ram: 'RAM 슬롯', gpu: '그래픽카드', psu: '파워', cooler: 'CPU 쿨러', fan_top: '상단 팬', fan_rear: '후면 팬',
   };
@@ -54,7 +58,10 @@ type SocketCompatInput = Pick<SocketMarkerInfo,
 
 /** True when `item` can be mounted on `socket`, directly or through an official adapter plate. */
 export function isPartCompatibleWithSocket(item: HardwareCatalogItem, socket: SocketCompatInput): boolean {
-  if (item.category !== socket.category) return false;
+  const categoryMatches = isFanSocket(socket.socketId)
+    ? item.category === 'fan_top' || item.category === 'fan_rear'
+    : item.category === socket.category;
+  if (!categoryMatches) return false;
   if (socket.isRadiatorSocket) return isAioCooler(item);
   const itemInterface = canonicalMountInterface(
     item.mountInterface ?? deriveMountInterface(item.category, item.formFactor ?? item.specs.formFactor),

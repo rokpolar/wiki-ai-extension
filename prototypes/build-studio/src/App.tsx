@@ -11,6 +11,7 @@ import {
   getCaseSpineModes,
 } from './engine/domain/caseRegistry';
 import { isAioCooler } from './engine/assembly/aioBuilder';
+import { fanZoneOfSocket, patchFanSlot } from './engine/assembly/fanSlotLayout';
 import { parseInitialStateFromUrl, serializeCustomFinishParam } from './utils/studioConfig';
 import { StudioEngine } from './engine/StudioEngine';
 import { SaveBuildModal } from './components/SaveBuildModal';
@@ -37,6 +38,7 @@ import { MobileDrawerBar, type MobileDrawer } from './components/studio/MobileDr
 import { SidebarEdgeToggles } from './components/studio/SidebarEdgeToggles';
 import { LegalNoticeModal } from './components/studio/LegalNoticeModal';
 import { StudioProvider, createStudioState, useStudioActions, useStudioState } from './state/studioStore';
+import { I18nProvider, useI18n } from './i18n';
 import type {
   BuildSelection,
   MountOptions,
@@ -68,13 +70,16 @@ export default function App() {
     sandboxOpen: boot.initialUrl.openSandbox,
   }));
   return (
-    <StudioProvider initialState={initialState}>
-      <StudioShell boot={boot} />
-    </StudioProvider>
+    <I18nProvider>
+      <StudioProvider initialState={initialState}>
+        <StudioShell boot={boot} />
+      </StudioProvider>
+    </I18nProvider>
   );
 }
 
 function StudioShell({ boot }: { boot: StudioBoot }) {
+  const { t } = useI18n();
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [legalOpen, setLegalOpen] = useState(false);
   const closeLegal = useCallback(() => setLegalOpen(false), []);
@@ -246,6 +251,17 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
     setSavedBuildId(null);
     setShareUrl(null);
     if (!comparing) engineRef.current?.setBuildSelection(next);
+    if (category === 'fan_top' || category === 'fan_rear') {
+      // A sidebar pick for the zone wins over per-slot part overrides in that zone only
+      // (front/bottom/side slots and per-slot direction/offset are preserved).
+      const zone = category === 'fan_top' ? 'top' : 'rear';
+      let mountOptions: MountOptions = config.mountOptions;
+      for (const [socketId, slot] of Object.entries(config.mountOptions.fanSlots ?? {})) {
+        if (slot.partId === undefined || fanZoneOfSocket(socketId) !== zone) continue;
+        mountOptions = { ...mountOptions, ...patchFanSlot(mountOptions, socketId, { partId: undefined }) };
+      }
+      if (mountOptions !== config.mountOptions) patchConfig({ mountOptions });
+    }
   };
 
   const toggleMobileDrawer = (drawer: Exclude<MobileDrawer, 'none'>) => {
@@ -325,7 +341,7 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
             <div className="part-pill">
               <strong>{selectedPart.label}</strong>
               <button onClick={() => engineRef.current?.resetAllPartVisibility()}>
-                <RotateCcw size={12} /> 전체 보기
+                <RotateCcw size={12} /> {t('common.viewAll')}
               </button>
             </div>
           )}
@@ -358,6 +374,8 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
                 onOpenReplace={openReplaceForSocket}
                 onClearSelection={interactive.clearSelection}
                 onResetAll={interactive.resetAllManipulation}
+                onSetFanOffsetMm={interactive.setFanOffsetMm}
+                onDetachSelected={interactive.detachSelected}
               />
             </>
           )}
@@ -387,7 +405,7 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
           />
           <SidebarEdgeToggles />
           <button type="button" className="legal-notice-trigger" onClick={() => { closeSocketPopover(); setLegalOpen(true); }}>
-            비공식 참고 모델 · 법적 고지
+            {t('viewport.legalTrigger')}
           </button>
         </section>
 

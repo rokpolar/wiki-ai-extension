@@ -168,6 +168,39 @@ body,
   cursor: not-allowed;
 }
 
+.lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.lang-toggle-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  padding: 3px 7px;
+  border-radius: 6px;
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+.lang-toggle-btn:hover {
+  color: var(--text-strong);
+}
+
+.lang-toggle-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+
 .studio-main {
   flex: 1;
   display: flex;

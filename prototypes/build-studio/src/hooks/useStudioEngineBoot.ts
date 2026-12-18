@@ -17,6 +17,7 @@ import type {
   StudioConfig,
 } from '../engine/domain/types';
 import type { BuildPersistence } from './useBuildPersistence';
+import { useI18n } from '../i18n';
 
 export interface StudioEngineBootOptions {
   viewportRef: RefObject<HTMLDivElement | null>;
@@ -60,6 +61,7 @@ export function useStudioEngineBoot({
   setSavedBuildId, setShareUrl, refreshCatalog, applySavedBuildRecord, showToast, addRestoreNotices,
   setInteractiveSnapshot, onInteractiveMountOptionsPatch,
 }: StudioEngineBootOptions): void {
+  const { locale, t } = useI18n();
   // Boot 3D engine + fetch remote catalog + optionally restore shared `?build=<id>`
   useEffect(() => {
     const container = viewportRef.current;
@@ -174,7 +176,7 @@ export function useStudioEngineBoot({
               window.history.replaceState(window.history.state, '', cleanUrl);
             }
             const msg = err instanceof Error ? err.message : String(err);
-            showToast(`빌드 #${init.buildId} 로드 실패 (${msg}) · 기본 구성 사용`);
+            showToast(t('toast.buildBootFailed', { id: init.buildId, message: msg }));
           }
         }
       }
@@ -208,9 +210,13 @@ export function useStudioEngineBoot({
       if (cancelled) return;
       const initialSelection = resolved.selection;
       addRestoreNotices(
-        formatCategoryConflicts(resolved.categoryConflicts),
-        resolved.unresolvedTitles.length ? `찾지 못한 위키 문서: ${resolved.unresolvedTitles.join(', ')}` : null,
-        resolved.unresolvedPartIds.length ? `카탈로그에 없는 부품 ID: ${resolved.unresolvedPartIds.join(', ')}` : null,
+        formatCategoryConflicts(resolved.categoryConflicts, locale),
+        resolved.unresolvedTitles.length
+          ? t('notice.unresolvedTitles', { titles: resolved.unresolvedTitles.join(', ') })
+          : null,
+        resolved.unresolvedPartIds.length
+          ? t('notice.unresolvedPartIds', { ids: resolved.unresolvedPartIds.join(', ') })
+          : null,
       );
       if (resolved.filterTemplate) setFilterTemplate(resolved.filterTemplate);
       setSelection(initialSelection);

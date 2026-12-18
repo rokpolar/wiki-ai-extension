@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { adapters } from '../../../backend/data/sffwiki_seed.json';
 import { mountToSocket, socketAcceptsInterface, type SocketFrame } from './matingSystem';
-import type { HardwareCatalogItem, MountOptions } from '../domain/types';
+import { isFanSocket, resolveFanSlotDirection } from './fanSlotLayout';
+import type { HardwareCatalogItem, MountOptions, SocketId } from '../domain/types';
 
 export type Adapter = typeof adapters[number];
 
@@ -21,7 +22,7 @@ export function chooseMount(frames: ReadonlyMap<string, SocketFrame>, item: Hard
 }
 
 export function seatPart(anchor: THREE.Object3D, part: THREE.Group, item: HardwareCatalogItem,
-  options: MountOptions, aio: boolean, adapter?: Adapter, plate?: THREE.Group) {
+  options: MountOptions, aio: boolean, adapter?: Adapter, plate?: THREE.Group, socketId?: SocketId) {
   if (adapter) {
     const child = plate?.getObjectByName(adapter.childSocket);
     if (!plate || !child) throw new Error('Missing adapter socket ' + adapter.childSocket);
@@ -32,7 +33,9 @@ export function seatPart(anchor: THREE.Object3D, part: THREE.Group, item: Hardwa
   if (item.category === 'psu' && options.psuFlip) part.rotateZ(Math.PI);
   if (item.category === 'cooler')
     part.rotateY(THREE.MathUtils.degToRad(aio ? options.aioHoseOrientationDeg : options.coolerOrientationDeg));
-  const intake = item.category === 'fan_top' ? options.fanTopDirection === 'intake'
+  const intake = socketId && isFanSocket(socketId)
+    ? resolveFanSlotDirection(socketId, options) === 'intake'
+    : item.category === 'fan_top' ? options.fanTopDirection === 'intake'
     : item.category === 'fan_rear' && options.fanRearDirection === 'intake';
   if (intake) {
     // The datum is the screw face. Keep both faces inside the chassis after reversal.

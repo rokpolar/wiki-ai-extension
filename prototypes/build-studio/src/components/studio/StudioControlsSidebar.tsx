@@ -4,11 +4,16 @@ import { SheetHandle } from './SheetHandle';
 import { useStudioActions, useStudioState } from '../../state/studioStore';
 import { STUDIO_PRESETS } from '../../engine/domain/presets';
 import { CABLE_STYLES } from '../../engine/assembly/powerCables';
+import {
+  translateCableStyle,
+  translateSidePanelLabel,
+  translateStudioPreset,
+  useI18n,
+} from '../../i18n';
 import type { getCaseDefinition } from '../../engine/domain/caseRegistry';
 import type { CableStyleId, FocalLengthMm, QualityTier, StudioConfig, StudioPresetId } from '../../engine/domain/types';
 
 const FOCAL_LENGTHS: FocalLengthMm[] = [35, 50, 85, 135];
-const tierLabels = { high: '고품질', standard: '표준', mobile: '모바일 최적화' };
 
 export interface StudioControlsSidebarProps {
   activeCaseDef: ReturnType<typeof getCaseDefinition>;
@@ -23,22 +28,28 @@ export function StudioControlsSidebar({
 }: StudioControlsSidebarProps) {
   const { config, mobileDrawer, rightSidebarCollapsed: collapsed } = useStudioState();
   const { closeMobileDrawer: onCloseMobile, collapseSidebar } = useStudioActions();
+  const { locale, t } = useI18n();
   const mobileOpen = mobileDrawer === 'studio';
   const onCollapse = () => collapseSidebar('right');
+  const tierLabels: Record<QualityTier, string> = {
+    high: t('studio.tier.high'),
+    standard: t('studio.tier.standard'),
+    mobile: t('studio.tier.mobile'),
+  };
   return (
     <aside
       id="studio-sheet"
       className={`studio-sidebar right ${mobileOpen ? 'mobile-open' : ''} ${collapsed ? 'collapsed' : ''}`}
     >
-      <SheetHandle label="스튜디오" close={onCloseMobile} />
+      <SheetHandle label={t('mobile.studio')} close={onCloseMobile} />
       <div className="panel-section">
         <h3 className="sidebar-heading">
-          스튜디오 환경 & 광원
+          {t('sidebar.rightTitle')}
           <button
             type="button"
             className="sidebar-collapse-btn"
-            title="스튜디오 환경 & 광원 사이드바 접기"
-            aria-label="스튜디오 환경 & 광원 사이드바 접기"
+            title={t('sidebar.collapseRight')}
+            aria-label={t('sidebar.collapseRight')}
             onClick={onCollapse}
           >
             <PanelRightClose size={14} />
@@ -50,16 +61,16 @@ export function StudioControlsSidebar({
         >
           {(Object.keys(STUDIO_PRESETS) as StudioPresetId[]).map((id) => (
             <option key={id} value={id}>
-              {STUDIO_PRESETS[id].label}
+              {translateStudioPreset(id, locale)}
             </option>
           ))}
         </select>
 
         <details className="power-rgb-panel">
-          <summary>노출 · 색온도</summary>
+          <summary>{t('studio.exposureColorTemp')}</summary>
           <div className="power-rgb-body">
             <label className="slider-row">
-              <span>노출 ({config.exposure.toFixed(2)})</span>
+              <span>{t('studio.exposure', { value: config.exposure.toFixed(2) })}</span>
               <input
                 type="range"
                 min={0.6}
@@ -71,7 +82,7 @@ export function StudioControlsSidebar({
             </label>
 
             <label className="slider-row">
-              <span>색온도 ({config.colorTempK}K)</span>
+              <span>{t('studio.colorTemp', { value: config.colorTempK })}</span>
               <input
                 type="range"
                 min={3200}
@@ -87,7 +98,7 @@ export function StudioControlsSidebar({
 
       <div className="panel-section">
         <h3>
-          렌즈 & 품질
+          {t('studio.lensQuality')}
         </h3>
         <div className="segmented">
           {(['high', 'standard', 'mobile'] as QualityTier[]).map((tier) => (
@@ -131,7 +142,7 @@ export function StudioControlsSidebar({
 
       <div className="panel-section">
         <h3>
-          케이스 제어
+          {t('studio.caseControls')}
         </h3>
         <button
           className={`action-btn ${config.sidePanelOpen ? 'active' : ''}`}
@@ -139,15 +150,18 @@ export function StudioControlsSidebar({
         >
           {config.sidePanelOpen ? <Eye size={14} /> : <EyeOff size={14} />}
           {(() => {
-            const panelLabel =
+            const rawPanelLabel =
               activeCaseDef.sidePanelLabel ??
               (activeCaseDef.sidePanelGroups.length === 2 ? '양측 메쉬' : '창 측판');
-            return config.sidePanelOpen ? `${panelLabel} 닫기` : `${panelLabel} 열기`;
+            const panel = translateSidePanelLabel(rawPanelLabel, locale);
+            return config.sidePanelOpen
+              ? t('studio.panelClose', { panel })
+              : t('studio.panelOpen', { panel });
           })()}
         </button>
 
         <label className="slider-row">
-          <span>불투명도 ({Math.round(config.caseOpacity * 100)}%)</span>
+          <span>{t('studio.opacity', { value: Math.round(config.caseOpacity * 100) })}</span>
           <input
             type="range"
             min={0.18}
@@ -159,7 +173,7 @@ export function StudioControlsSidebar({
         </label>
 
         <label className="slider-row">
-          <span>분해도 ({Math.round(config.explodeAmount * 100)}%)</span>
+          <span>{t('studio.explode', { value: Math.round(config.explodeAmount * 100) })}</span>
           <input
             type="range"
             min={0}
@@ -173,7 +187,7 @@ export function StudioControlsSidebar({
         {activeCaseDef.supportsPowerCables !== false && (
           <>
             <label className="toggle-row">
-              <span>전원 케이블</span>
+              <span>{t('studio.powerCables')}</span>
               <input
                 type="checkbox"
                 checked={config.showPowerCables}
@@ -189,7 +203,7 @@ export function StudioControlsSidebar({
                     className={config.cableStyle === id ? 'active' : ''}
                     onClick={() => patchConfig({ cableStyle: id })}
                   >
-                    {CABLE_STYLES[id].label}
+                    {translateCableStyle(id, locale)}
                   </button>
                 ))}
               </div>

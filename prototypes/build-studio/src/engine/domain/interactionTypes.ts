@@ -22,6 +22,8 @@ export interface SnapTargetCandidate {
   socketId: SocketId;
   label: string;
   position: [number, number, number];
+  /** World-space rotation of the target socket (x, y, z, w), for a rotated snap preview. */
+  quaternion?: [number, number, number, number];
   mountOptionPatch: Partial<MountOptions>;
 }
 
@@ -37,6 +39,12 @@ export interface SelectedHardwareInfo {
   hasRail: boolean;
   railRange?: [number, number];
   railOffsetMm?: number;
+  /** Rail range after neighbour-fan collision clamping; falls back to `railRange` when absent. */
+  railSafeRange?: [number, number];
+  /** Whether the selected fan/part can be detached directly from the action bar. */
+  canDetach?: boolean;
+  /** True only for fan sockets with a usable rail (the part can slide along it). */
+  canSlideRail?: boolean;
   snapTargets: SnapTargetCandidate[];
 }
 
@@ -48,6 +56,8 @@ export interface ActiveDragInfo {
   snappedSocketId?: SocketId | null;
   snappedLabel?: string | null;
   pullOutRatio?: number;
+  /** Rail travel range (mm) for UI display during a rail drag. */
+  railRange?: [number, number];
 }
 
 export interface InteractiveSnapshot {

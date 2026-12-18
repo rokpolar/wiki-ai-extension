@@ -103,7 +103,12 @@
 - **내부 부품 직접 선택 · 비파괴 3D 오버레이**: 장착된 내부 부품 호버·클릭 선택 및 하이라이트/스냅 링/레일 가이드 오버레이 (`interactionOverlay.ts`, `interactiveController.ts`)
 - **스냅·조립 중심 드래그 조작 (`partManipulationRules.ts`)**: 레일 소켓 드래그 슬라이드(`fanRailOffsetMm`), 호환 대체 소켓 자석 스냅 이동(SFX PSU 전면/측면/ATX 어댑터, GPU 수평/수직), 단일 소켓 부품 당겨 꺼내기(Pull-out Inspect) 및 원위치 복귀
 - **선택 부품 미니 액션바 · 키보드 단축키**: `PartManipulationBar.tsx` + `R`(회전/반전)·`I`(꺼내기 토글)·`Esc`(선택 해제), `교체` 버튼으로 기존 `SocketPopover` 연계
-- **검증 결과 (GPT-6.3-Astra 교차 리뷰 P1 8건 · P2 5건 수정 완료)**: Build Studio `npm run typecheck` · `npm run build` 0오류 통과 · Vitest **51파일 599 passed** (신규 6파일 103개 테스트 포함; 로컬 구현 완료·커밋/운영 반영 대기)
+- **전 존 개별 팬 배치 · 개별 offset 슬라이드(충돌 방지) · 하이브리드 드래그 (Fan-1A~4B + GPT-6.3-Astra 교차 리뷰 P0 1건·P1 9건·P2 4건 수정 완료)**:
+  - `fanSlotLayout.ts` · `matingSystem.ts` · `hardwareMounter.ts` · `socketManager.ts`: `socket_fan_(top|bottom|front|rear|side)_<n>` 5개 존 판별, 슬롯별 `mountOptions.fanSlots[socketId] = { partId, direction, railOffsetMm }` 불변 패치(`patchFanSlot`·`moveFanBetweenSockets`), `planMounts` 공용 `exclusiveGroup` 점유 관리 및 후면 팬 이동/제거 시 복제 방지, 공용 2-패스 충돌 해결(`resolveAllFanSlotOffsets`, `canFitFanAtSocket`, 반대 방향 명시 레일 축 투영, 2×2 대각선 추론 차단, 140mm 인터페이스 추론)
+  - 백엔드 영속화 (`backend/app/domain/models.py`): `FanSlotOverride` 및 `MountOptions.fanSlots` 추가, `to_storage()`로 `partId` 미지정(상속) vs 명시적 `null`(슬롯 비우기) 구분 저장 및 POST→GET 왕복 테스트 검증
+  - `SocketPopover` · `PartManipulationBar`: 5개 전 존 결착점 팝오버 개별 슬롯 제어(`patchFanSlot`, `railSafeRange` 경계 적용, AIO 장착 시에도 전면/하단/측면 정상 선택), 하단 액션바 실시간 offset 슬라이더(`canSlideRail` 가드, `0` 초기화, 잠금 배지) 및 `빼기` 버튼
+  - 하이브리드 드래그 · 에어플로우 · 성능: 레일 팬은 드래그로 안전 범위 내 슬라이드하거나 빈 호환 팬 슬롯(충돌/그룹 검사 통과, 대상 회전/기준 위치 미리보기)으로 스냅 이동; `StudioEngine` offset-only 고속 레이아웃 갱신 + 핀/스냅샷 동기화; `AirflowAndMotionController`·`analyzeAirflow`에 실제 장착 팬/개별 방향 반영
+- **검증 결과 (GPT-6.3-Astra 2차 교차 리뷰 수정 완료)**: `make studio-lint` (`ruff` · `lint-imports` 3/3 · `mypy` 56파일 0오류) · Build Studio `npm run typecheck` · `npm run build` 0오류 · 프론트 Vitest **55파일 695 passed** · 백엔드 pytest **213 passed** · `make studio-contracts` (17 routes · 14 schemas) 통과
 
 ---
 

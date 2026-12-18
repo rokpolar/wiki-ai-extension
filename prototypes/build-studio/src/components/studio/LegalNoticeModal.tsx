@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { Scale, X } from 'lucide-react';
+import { useI18n } from '../../i18n';
 
 /** SFFWiki 사이트 (권리자 문의 안내 경로). */
 export const LEGAL_CONTACT_URL = 'https://sffwiki.org/';
@@ -14,6 +15,7 @@ interface LegalNoticeModalProps {
 }
 
 export function LegalNoticeModal({ open, onClose }: LegalNoticeModalProps) {
+  const { t } = useI18n();
   const titleId = useId();
   const cardRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -74,38 +76,33 @@ export function LegalNoticeModal({ open, onClose }: LegalNoticeModalProps) {
         <div className="modal-header">
           <div className="modal-title-row">
             <Scale size={15} />
-            <h2 id={titleId}>비공식 참고 모델 · 법적 고지</h2>
+            <h2 id={titleId}>{t('legal.title')}</h2>
           </div>
-          <button ref={closeRef} type="button" className="icon-close-btn" onClick={onClose} aria-label="닫기">
+          <button ref={closeRef} type="button" className="icon-close-btn" onClick={onClose} aria-label={t('common.close')}>
             <X size={16} />
           </button>
         </div>
 
         <div className="legal-body">
           <section>
-            <h3>비공식 시뮬레이터 · 면책 고지</h3>
+            <h3>{t('legal.disclaimerHeading')}</h3>
             <ul>
               <li>
-                표시되는 3D 모델은 공개 사양을 바탕으로 제작된 <strong>단순화 근사 모델(참고용)</strong>이며,
-                실제 조립 호환성·열/소음 성능·제조사 공식 스펙을 보장하지 않습니다.
+                {t('legal.disclaimer1Pre')}<strong>{t('legal.disclaimer1Strong')}</strong>{t('legal.disclaimer1Post')}
               </li>
               <li>
-                SFFWiki Build Studio는 <strong>비공식 커뮤니티 도구</strong>이며, 표시되는 모든 제품명·로고·상표의
-                권리는 각 제조사 및 원권리자에게 귀속됩니다.
+                {t('legal.disclaimer2Pre')}<strong>{t('legal.disclaimer2Strong')}</strong>{t('legal.disclaimer2Post')}
               </li>
             </ul>
           </section>
 
           <section>
-            <h3>권리자 수정·삭제 요청</h3>
-            <p>
-              제조사 또는 권리자가 특정 3D 모델·이미지·표기의 수정 또는 삭제를 원하실 경우, 대상 모델명과 요청
-              사유를 기재해 아래 창구로 연락해 주세요. 검토 후 신속히 반영하거나 비공개 처리합니다.
-            </p>
+            <h3>{t('legal.takedownHeading')}</h3>
+            <p>{t('legal.takedownBody')}</p>
             <dl className="legal-contact">
-              <dt>이메일</dt>
+              <dt>{t('legal.email')}</dt>
               <dd><a href={`mailto:${LEGAL_CONTACT_EMAIL}`}>{LEGAL_CONTACT_EMAIL}</a></dd>
-              <dt>사이트</dt>
+              <dt>{t('legal.site')}</dt>
               <dd><a href={LEGAL_CONTACT_URL} target="_blank" rel="noopener noreferrer">sffwiki.org</a></dd>
             </dl>
           </section>

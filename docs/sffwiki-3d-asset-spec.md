@@ -36,11 +36,35 @@ Mechanical Datum Contract v2에서 부품 원점은 곧 `mate_primary`입니다.
 | **파워 (`psu`)** | AC 인렛 나사면 중심 (`Z = 0`) | 본체 `+Z`, 상단 `+Y`, 팬 그릴 `-Y` | `mate_primary` | `psu.sfx.v1` / `psu.atx.v1` / `psu.flex_atx.v1` |
 | **시스템 팬 (`fan_top`, `fan_rear`)** | 장착 나사면 중심 (`Y = 0`) | 본체 `+Y` `0..27mm`, 배기 `+Y` | `mate_primary` | `fan.120.v1` |
 
-`mate_primary` extras는 `role: "mate"`, `mountInterface`, `assetSpecVersion: "2.0"` 입니다. `socket_*` / `port_*` 는 위치만이 아니라 회전을 가진 6-DoF Empty이며, extras에 `role`, `mountInterface`, `exclusiveGroup`, `extraTravel`(분해도, 미터), `followPartPrefix`, `spineFactor`를 둘 수 있습니다. 케이스의 선택 소켓은 `socket_psu_sfx`, `socket_psu_atx`, `socket_gpu_pcie`, `socket_fan_top_1`, `socket_fan_rear_1`, `socket_rad_top` 입니다. 메인보드 선택 노드는 `socket_dimm_2`, `port_atx24` 입니다. GPU 전원은 `port_12v2x6` 또는 `port_pcie8`, 파워 모듈러는 `port_atx24` / `port_gpu_pwr`, AIO 라디에이터는 `port_rad_1` / `port_rad_2`(`rad.240.v1`)입니다. **튜브·라디에이터 본체는 워터블록 GLB에 넣지 않습니다.** 엔진이 포트를 동적 튜브로 잇습니다.
+`mate_primary` extras는 `role: "mate"`, `mountInterface`, `assetSpecVersion: "2.0"` 입니다. `socket_*` / `port_*` 는 위치만이 아니라 회전을 가진 6-DoF Empty이며, extras에 `role`, `mountInterface`, `exclusiveGroup`, `extraTravel`(분해도, 미터), `followPartPrefix`, `spineFactor`를 둘 수 있습니다. 케이스의 선택 소켓은 `socket_psu_sfx`, `socket_psu_atx`, `socket_gpu_pcie`, 팬 소켓 `socket_fan_top_<n>` / `socket_fan_bottom_<n>` / `socket_fan_front_<n>` / `socket_fan_rear_<n>` / `socket_fan_side_<n>`(아래 2.1 참고), `socket_rad_top` 입니다. 메인보드 선택 노드는 `socket_dimm_2`, `port_atx24` 입니다. GPU 전원은 `port_12v2x6` 또는 `port_pcie8`, 파워 모듈러는 `port_atx24` / `port_gpu_pwr`, AIO 라디에이터는 `port_rad_1` / `port_rad_2`(`rad.240.v1`)입니다. **튜브·라디에이터 본체는 워터블록 GLB에 넣지 않습니다.** 엔진이 포트를 동적 튜브로 잇습니다.
 
 ### 2.1 케이스 팬·라디에이터 소켓(`socket_fan_*`) 메타데이터 규약
 
 케이스 `.glb` 안에 팬 장착면 중심으로 Empty를 둡니다. `extras`를 넣을 경우 `zone`, `sizes_mm`(80, 92, 120, 140 중 하나 이상), 양수인 `max_thickness_mm`, `default_dir`를 함께 지정하세요.
+
+**명명 규칙 (5개 존).** 팬 소켓 이름은 `socket_fan_<zone>_<n>` 형식이며 `<zone>`은 다음 다섯 개 중 하나입니다. `<n>`은 1부터 시작하는 슬롯 번호입니다. 엔진은 `^socket_fan_(top|bottom|front|rear|side)_` 패턴으로 존을 판별합니다.
+
+| 존 | 소켓 이름 | 결착점 팝오버 동작 |
+|---|---|---|
+| 상단 | `socket_fan_top_<n>` | 슬롯별 팬·방향·offset (`fanSlots`, 안전 범위 적용). AIO 장착 시 단독 팬 슬롯 비활성 |
+| 후면 | `socket_fan_rear_<n>` | 슬롯별 팬·방향·offset (`fanSlots`, 안전 범위 적용) |
+| 하단 | `socket_fan_bottom_<n>` | 슬롯별 팬·방향·offset (`fanSlots`, 안전 범위 적용), AIO와 무관 |
+| 전면 | `socket_fan_front_<n>` | 슬롯별 팬·방향·offset (`fanSlots`, 안전 범위 적용), AIO와 무관 |
+| 측면 | `socket_fan_side_<n>` | 슬롯별 팬·방향·offset (`fanSlots`, 안전 범위 적용), AIO와 무관 |
+
+`직접 조작` 모드에서는 다섯 존 모두 장착된 팬을 슬롯 단위로 선택해 offset 슬라이드·`빼기`·빈 슬롯으로 드래그 이동할 수 있습니다.
+
+팬 장착 구역(소켓의 개수·위치·장착면)은 **케이스 모델링 단계에서 미리 정의**합니다. 사용자는 정의된 슬롯마다 팬을 넣거나 빼고, 흡기/배기 방향과 레일 위 offset만 바꿀 수 있습니다. 장착 구역을 새로 만들거나 옮길 수는 없습니다. 슬롯별 선택은 빌드의 `mountOptions.fanSlots[socketId] = { partId, direction, railOffsetMm }`에 저장됩니다. `partId: null`은 해당 슬롯만 비운다는 뜻입니다. 방향을 지정하지 않으면 상단·후면 슬롯은 존 전역 방향을, 나머지 슬롯은 `intake`를 씁니다.
+
+**레일 슬라이드 메타데이터 (선택).** 실물 케이스에 팬 슬라이드 레일(장공 브래킷)이 있으면 소켓 `extras`에 아래 세 값을 **모두** 지정하세요. 하나라도 빠지거나 숫자가 아니면 명시적 레일로 인식하지 않습니다.
+
+| extras 키 | 형식 | 의미 |
+|---|---|---|
+| `rail_axis` | `[x, y, z]` | 슬라이드 방향. **케이스(부모) 공간 기준 단위 벡터**이며, 엔진이 다시 정규화합니다 |
+| `rail_min_mm` | number | 저작 위치 기준 최소 이동량(mm, 보통 0 이하) |
+| `rail_max_mm` | number | 저작 위치 기준 최대 이동량(mm, 보통 0 이상) |
+
+**레일 자동 추론.** 명시적 레일이 없어도 같은 존·같은 장착면(법선 차이 약 16° 이내, 면 간 거리 15mm 이내)에 **2칸 이상 일직선(선 이탈 20mm 이내)으로 나란히 놓인 브래킷**이면, 엔진이 배열 축과 범위를 자동으로 추론합니다. 이동 범위는 해당 열의 양 끝 소켓 사이로 제한됩니다. 명시적 레일이든 추론된 레일이든 엔진은 슬롯마다 offset 슬라이드를 따로 지원하고, 이웃 팬과 겹치지 않도록 범위를 `(내 팬 크기 + 이웃 팬 크기) / 2` 간격으로 자동 제한합니다. 이웃 팬 때문에 움직일 여유가 없으면 해당 슬롯의 offset은 현재 값에 고정됩니다. 따라서 여러 칸짜리 브래킷은 칸마다 소켓을 같은 평면·같은 직선 위에 두는 것만으로 슬라이드가 지원됩니다. 실물 이동 범위가 열 양 끝과 다를 때만 `rail_*`를 명시하세요.
 
 ```python
 empty = bpy.data.objects.new("socket_fan_top_1", None)
@@ -52,6 +76,9 @@ empty["default_dir"] = "exhaust"    # intake | exhaust
 empty["follow_part"] = "S04"        # 분해도 시 따라갈 레일/패널
 empty["rad_support_mm"] = 240       # 선택: 라디에이터 지원 시 120 | 140 | 240 | 280 | 360
 empty["rad_max_stack_mm"] = 46      # 선택: 라디에이터 + 팬 총 허용 두께(mm)
+empty["rail_axis"] = [0, 0, 1]      # 선택: 슬라이드 레일 방향(케이스 공간 단위 벡터)
+empty["rail_min_mm"] = -25          # 선택: rail_axis 지정 시 함께 필수
+empty["rail_max_mm"] = 25           # 선택: rail_axis 지정 시 함께 필수
 ```
 
 ---
@@ -159,9 +186,11 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 - mountInterface: "case.chassis.v1"
 - mate_primary = 발바닥 접지면 중심, min Y = 0. 전면 +Z, 창/좌측 -X, 후면 -Z.
 - 필수 Empty: mate_primary, socket_mobo_itx (mountInterface "mobo.atx_family.v1").
-- 선택 6-DoF 소켓: socket_psu_sfx ("psu.sfx.v1"), socket_psu_atx ("psu.atx.v1"), socket_gpu_pcie ("pcie.x16.v1"), socket_fan_top_1, socket_fan_rear_1 ("fan.120.v1"), socket_rad_top ("rad.240.v1").
+- 선택 6-DoF 소켓: socket_psu_sfx ("psu.sfx.v1"), socket_psu_atx ("psu.atx.v1"), socket_gpu_pcie ("pcie.x16.v1"), socket_rad_top ("rad.240.v1").
+- 선택 팬 소켓 ("fan.120.v1"): 실물 장착 위치마다 socket_fan_top_<n>, socket_fan_bottom_<n>, socket_fan_front_<n>, socket_fan_rear_<n>, socket_fan_side_<n> (n = 1부터). 사용자는 정의된 슬롯에만 팬을 넣고 뺄 수 있으므로 실물에 있는 장착 구역은 빠짐없이 정의.
 - 소켓 extras: role, mountInterface, assetSpecVersion "2.0", exclusiveGroup, extraTravel [x,y,z] 미터, followPartPrefix, spineFactor.
 - 팬 소켓 extras: zone, sizes_mm, max_thickness_mm, default_dir, rad_support_mm, rad_max_stack_mm.
+- 선택 레일 extras (실물 슬라이드 레일이 있을 때 세 값 모두): rail_axis [x,y,z] (케이스 공간 단위 벡터), rail_min_mm, rail_max_mm. 생략해도 같은 존·같은 장착면에 2칸 이상 일직선으로 놓인 브래킷은 엔진이 축·범위를 추론.
 - 패널은 label / part / travel(mm) 로 분해도에 참여. 타공은 SFF_Perf_Mesh 2트라이 평면.
 - 삼각형 상한 180000. GLB 목표 1572864 bytes.
 ```

@@ -19,10 +19,20 @@ import {
   EmbedLoadingOverlay,
   EmbedStudioLink,
 } from './embed/EmbedOverlays';
+import { I18nProvider, useI18n } from '../i18n';
 
 export { isAllowedParentOrigin } from './embed/embedUtils';
 
 export default function EmbedViewer() {
+  return (
+    <I18nProvider syncUrl={false} syncDocumentTitle={false}>
+      <EmbedViewerInner />
+    </I18nProvider>
+  );
+}
+
+function EmbedViewerInner() {
+  const { locale, t } = useI18n();
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   const embedKind = params.get('embed'); // 'part' | 'case'
   // `?embed=part&part=<SKU ID>` (backend embedUrl) must resolve that exact colour SKU, so an explicit
@@ -58,7 +68,7 @@ export default function EmbedViewer() {
   // 1. Fetch asset metadata by wikiTitle / caseId / partId
   useEffect(() => {
     if (!queryKey) {
-      setLookupError('표시할 3D 모델 식별자(title 또는 case)가 지정되지 않았습니다.');
+      setLookupError(t('embed.missingKey'));
       return;
     }
     const ctrl = new AbortController();
@@ -66,7 +76,7 @@ export default function EmbedViewer() {
     lookupAssetByPage(queryKey, ctrl.signal)
       .then((res) => {
         if (!res.found || !res.glbUrl) {
-          setLookupError(`'${queryKey}'에 연결된 3D 모델이 아직 등록되지 않았습니다.`);
+          setLookupError(t('embed.notFound', { key: queryKey }));
           return;
         }
         setAsset(res);
@@ -77,10 +87,10 @@ export default function EmbedViewer() {
       })
       .catch((err) => {
         if (ctrl.signal.aborted) return;
-        setLookupError(err instanceof Error ? err.message : '3D 모델 정보를 불러오지 못했습니다.');
+        setLookupError(err instanceof Error ? err.message : t('embed.lookupFailed'));
       });
     return () => ctrl.abort();
-  }, [queryKey, finishParam]);
+  }, [queryKey, finishParam, t]);
 
   // 2. Track IntersectionObserver + document.visibilitychange + parent iframe postMessage
   useEffect(() => {
@@ -163,7 +173,7 @@ export default function EmbedViewer() {
       );
     } catch (err) {
       setModelError(
-        err instanceof Error ? `WebGL 초기화 실패: ${err.message}` : 'WebGL을 사용할 수 없습니다.'
+        err instanceof Error ? t('embed.webglInitFailed', { message: err.message }) : t('embed.webglUnavailable')
       );
       return;
     }
@@ -188,7 +198,7 @@ export default function EmbedViewer() {
       .catch((err) => {
         if (!cancelled) {
           setModelError(
-            err instanceof Error ? err.message : '3D 모델을 불러오는 중 오류가 발생했습니다.'
+            err instanceof Error ? err.message : t('embed.loadError')
           );
         }
       });
@@ -228,11 +238,14 @@ export default function EmbedViewer() {
   const isLight = theme === 'light';
   const dimsText = formatDimensions(asset?.dimensionsMm);
   const sizeText = formatBytes(asset?.fileSizeBytes);
-  const studioHref = asset?.studioUrl
+  const baseStudioHref = asset?.studioUrl
     ? asset.studioUrl
     : asset?.kind === 'case' && asset.id
       ? `/build-studio/?case=${encodeURIComponent(asset.id)}`
       : '/build-studio/';
+  const studioHref = locale === 'en'
+    ? `${baseStudioHref}${baseStudioHref.includes('?') ? '&' : '?'}lang=en`
+    : baseStudioHref;
 
   return (
     <div

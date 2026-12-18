@@ -1,5 +1,6 @@
 import { LayoutGrid } from 'lucide-react';
 import { useStudioActions, useStudioState } from '../../state/studioStore';
+import { useI18n } from '../../i18n';
 
 export type MobileDrawer = 'none' | 'parts' | 'studio';
 
@@ -18,42 +19,49 @@ export function MobileDrawerBar({
 }: MobileDrawerBarProps) {
   const { mobileDrawer } = useStudioState();
   const { closeMobileDrawer, openGallery } = useStudioActions();
+  const { t } = useI18n();
   const onOpenGallery = () => {
     closeMobileDrawer();
     openGallery();
   };
+  const partsLabel = t('mobile.parts');
+  const studioLabel = t('mobile.studio');
   return (
     <div className="mobile-drawer-bar">
       <button
         type="button"
         aria-controls="parts-sheet"
         aria-expanded={mobileDrawer === 'parts'}
-        aria-label={mobileDrawer === 'parts' ? '조립 · 설정 접기' : '조립 · 설정 열기'}
+        aria-label={mobileDrawer === 'parts'
+          ? t('mobile.collapseLabel', { label: partsLabel })
+          : t('mobile.expandLabel', { label: partsLabel })}
         className={mobileDrawer === 'parts' ? 'active' : ''}
         onClick={() => onToggle('parts')}
       >
-        조립 · 설정
+        {partsLabel}
         <span className="case-chip">{caseName}</span>
         {warningCount > 0 && (
-          <span className="warning-count" aria-label={`경고 ${warningCount}개`}>⚠ {warningCount}</span>
+          <span className="warning-count" aria-label={t('mobile.warningCount', { count: warningCount })}>⚠ {warningCount}</span>
         )}
       </button>
       <button
         type="button"
         aria-controls="studio-sheet"
         aria-expanded={mobileDrawer === 'studio'}
-        aria-label={mobileDrawer === 'studio' ? '스튜디오 접기' : '스튜디오 열기'}
+        aria-label={mobileDrawer === 'studio'
+          ? t('mobile.collapseLabel', { label: studioLabel })
+          : t('mobile.expandLabel', { label: studioLabel })}
         className={mobileDrawer === 'studio' ? 'active' : ''}
         onClick={() => onToggle('studio')}
       >
-        스튜디오
+        {studioLabel}
       </button>
       <button
         type="button"
         disabled={galleryDisabled}
         onClick={onOpenGallery}
       >
-        <LayoutGrid size={14} /> 갤러리
+        <LayoutGrid size={14} /> {t('mobile.gallery')}
       </button>
     </div>
   );

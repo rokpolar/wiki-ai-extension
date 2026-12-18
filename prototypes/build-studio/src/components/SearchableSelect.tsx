@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 interface SelectOption {
   value: string;
@@ -29,14 +30,19 @@ export function SearchableSelect({
   ariaLabel,
   value,
   options,
-  placeholder = '선택',
-  searchPlaceholder = '검색',
+  placeholder,
+  searchPlaceholder,
   allowEmpty = false,
-  emptyLabel = '미장착',
-  emptyStateText = '검색 결과 없음',
+  emptyLabel,
+  emptyStateText,
   disabled = false,
   onChange,
 }: SearchableSelectProps) {
+  const { t } = useI18n();
+  const resolvedPlaceholder = placeholder ?? t('common.select');
+  const resolvedSearchPlaceholder = searchPlaceholder ?? t('common.search');
+  const resolvedEmptyLabel = emptyLabel ?? t('common.none');
+  const resolvedEmptyStateText = emptyStateText ?? t('common.noResults');
   const listId = useId();
   const valueId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -57,7 +63,7 @@ export function SearchableSelect({
     return tokens.every((token) => searchable.includes(token));
   };
   const filtered = expanded ? options.filter(matches) : [];
-  const emptyOption: SelectOption = { value: '', label: emptyLabel };
+  const emptyOption: SelectOption = { value: '', label: resolvedEmptyLabel };
   const choices = allowEmpty && matches(emptyOption) ? [emptyOption, ...filtered] : filtered;
   const activeOption = choices[activeIndex];
 
@@ -143,7 +149,7 @@ export function SearchableSelect({
         }}
       >
         <span id={valueId} className="searchable-select-value">
-          {selected?.label ?? (allowEmpty ? emptyLabel : placeholder)}
+          {selected?.label ?? (allowEmpty ? resolvedEmptyLabel : resolvedPlaceholder)}
         </span>
         <span className="searchable-select-count" aria-hidden="true">{options.length}</span>
         <ChevronDown size={14} aria-hidden="true" />
@@ -156,12 +162,12 @@ export function SearchableSelect({
               ref={searchRef}
               type="search"
               role="combobox"
-              aria-label={`${ariaLabel} 검색`}
+              aria-label={t('select.searchAriaLabel', { label: ariaLabel })}
               aria-autocomplete="list"
               aria-expanded="true"
               aria-controls={listId}
               aria-activedescendant={activeOption ? `${listId}-${activeIndex}` : undefined}
-              placeholder={searchPlaceholder}
+              placeholder={resolvedSearchPlaceholder}
               value={query}
               onChange={(event) => {
                 setQuery(event.target.value);
@@ -195,7 +201,7 @@ export function SearchableSelect({
           </div>
           {filtered.length === 0 && (
             <div className="searchable-select-empty" role="status">
-              {options.length === 0 ? emptyStateText : '검색 결과 없음'}
+              {options.length === 0 ? resolvedEmptyStateText : t('common.noResults')}
             </div>
           )}
         </div>

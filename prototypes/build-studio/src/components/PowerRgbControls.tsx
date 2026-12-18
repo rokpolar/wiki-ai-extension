@@ -1,6 +1,7 @@
 import { cloneRgbConfig } from '../engine/domain/presets';
 import type { RgbConfig, RgbEffectId, RgbZoneId, StudioConfig } from '../engine/domain/types';
 import { RGB_ZONE_IDS } from '../engine/domain/types';
+import { useI18n, type TranslationKey } from '../i18n';
 
 export const RGB_SWATCHES: ReadonlyArray<{ id: string; label: string; hex: string }> = [
   { id: 'ice', label: 'Ice Cyan', hex: '#7ee7ff' },
@@ -12,20 +13,20 @@ export const RGB_SWATCHES: ReadonlyArray<{ id: string; label: string; hex: strin
   { id: 'sunset', label: 'Sunset Orange', hex: '#ff7a3c' },
 ];
 
-const ZONE_LABELS: Record<RgbZoneId, string> = {
-  case_exterior: '케이스 외부',
-  case_interior: '케이스 내부',
-  ram: 'RAM',
-  cooler: '쿨러/AIO',
-  gpu: 'GPU',
-  fans: '시스템 팬',
+const ZONE_LABEL_KEYS: Record<RgbZoneId, TranslationKey> = {
+  case_exterior: 'rgb.zone.case_exterior',
+  case_interior: 'rgb.zone.case_interior',
+  ram: 'rgb.zone.ram',
+  cooler: 'rgb.zone.cooler',
+  gpu: 'rgb.zone.gpu',
+  fans: 'rgb.zone.fans',
 };
 
-const EFFECTS: ReadonlyArray<{ id: RgbEffectId; label: string }> = [
-  { id: 'static', label: '고정' },
-  { id: 'breathing', label: '숨쉬기' },
-  { id: 'rainbow', label: '레인보우' },
-  { id: 'off', label: '꺼짐' },
+const EFFECTS: ReadonlyArray<{ id: RgbEffectId; labelKey: TranslationKey }> = [
+  { id: 'static', labelKey: 'rgb.effect.static' },
+  { id: 'breathing', labelKey: 'rgb.effect.breathing' },
+  { id: 'rainbow', labelKey: 'rgb.effect.rainbow' },
+  { id: 'off', labelKey: 'rgb.effect.off' },
 ];
 
 function withRgb(current: RgbConfig, patch: Partial<RgbConfig>): RgbConfig {
@@ -51,6 +52,7 @@ export function PowerRgbControls({
   onInteriorLighting: (enabled: boolean) => void;
   onRgb: (rgb: RgbConfig) => void;
 }) {
+  const { t } = useI18n();
   const setSyncColor = (hex: string) => onRgb(withRgb(rgb, { syncColor: hex }));
   const setZone = (zone: RgbZoneId, patch: Partial<RgbConfig['zones'][RgbZoneId]>) => {
     const next = cloneRgbConfig(rgb);
@@ -60,7 +62,7 @@ export function PowerRgbControls({
 
   return (
     <details className="power-rgb-panel">
-      <summary>전원 · RGB 조명</summary>
+      <summary>{t('rgb.summary')}</summary>
       <div className="power-rgb-body">
         <button
           type="button"
@@ -69,11 +71,11 @@ export function PowerRgbControls({
           onClick={() => onPower(!powerOn)}
         >
           <span className={`power-led-dot ${powerOn ? 'on' : ''}`} />
-          시스템 전원 {powerOn ? 'ON' : 'OFF'}
+          {t('rgb.systemPower', { state: powerOn ? 'ON' : 'OFF' })}
         </button>
 
         <label className="toggle-row">
-          <span>내부 RGB / LED</span>
+          <span>{t('rgb.internalRgb')}</span>
           <input
             type="checkbox"
             checked={rgbEnabled}
@@ -82,7 +84,7 @@ export function PowerRgbControls({
         </label>
 
         <label className="toggle-row">
-          <span>내부 조명</span>
+          <span>{t('rgb.interiorLighting')}</span>
           <input
             type="checkbox"
             checked={interiorLighting}
@@ -90,24 +92,24 @@ export function PowerRgbControls({
           />
         </label>
 
-        <div className="segmented" role="group" aria-label="RGB 모드">
+        <div className="segmented" role="group" aria-label={t('rgb.modeAria')}>
           <button
             type="button"
             className={rgb.mode === 'sync' ? 'active' : ''}
             onClick={() => onRgb(withRgb(rgb, { mode: 'sync' }))}
           >
-            통합 동기화
+            {t('rgb.mode.sync')}
           </button>
           <button
             type="button"
             className={rgb.mode === 'individual' ? 'active' : ''}
             onClick={() => onRgb(withRgb(rgb, { mode: 'individual' }))}
           >
-            부품별 개별 제어
+            {t('rgb.mode.individual')}
           </button>
         </div>
 
-        <div className="segmented rgb-effects" role="group" aria-label="RGB 효과">
+        <div className="segmented rgb-effects" role="group" aria-label={t('rgb.effectAria')}>
           {EFFECTS.map((effect) => (
             <button
               key={effect.id}
@@ -115,15 +117,15 @@ export function PowerRgbControls({
               className={rgb.effect === effect.id ? 'active' : ''}
               onClick={() => onRgb(withRgb(rgb, { effect: effect.id }))}
             >
-              {effect.label}
+              {t(effect.labelKey)}
             </button>
           ))}
         </div>
 
         <label className="slider-row">
-          <span>밝기 ({rgb.brightness.toFixed(2)})</span>
+          <span>{t('rgb.brightness', { value: rgb.brightness.toFixed(2) })}</span>
           <input
-            aria-label="RGB 밝기"
+            aria-label={t('rgb.brightnessAria')}
             type="range"
             min={0.2}
             max={2}
@@ -133,7 +135,7 @@ export function PowerRgbControls({
           />
         </label>
 
-        <div className="rgb-swatches" role="list" aria-label="RGB 색상">
+        <div className="rgb-swatches" role="list" aria-label={t('rgb.colorsAria')}>
           {RGB_SWATCHES.map((swatch) => (
             <button
               key={swatch.id}
@@ -147,7 +149,7 @@ export function PowerRgbControls({
             />
           ))}
           <input
-            aria-label="RGB 색상 선택"
+            aria-label={t('rgb.colorPickerAria')}
             type="color"
             value={toColorInput(rgb.syncColor)}
             onChange={(event) => setSyncColor(event.target.value)}
@@ -156,23 +158,26 @@ export function PowerRgbControls({
 
         {rgb.mode === 'individual' && (
           <div className="rgb-zones">
-            {RGB_ZONE_IDS.map((zone) => (
-              <label key={zone} className="rgb-zone-row">
-                <input
-                  type="checkbox"
-                  checked={rgb.zones[zone].enabled}
-                  aria-label={`${ZONE_LABELS[zone]} 사용`}
-                  onChange={(event) => setZone(zone, { enabled: event.target.checked })}
-                />
-                <span>{ZONE_LABELS[zone]}</span>
-                <input
-                  type="color"
-                  aria-label={`${ZONE_LABELS[zone]} 색`}
-                  value={toColorInput(rgb.zones[zone].color)}
-                  onChange={(event) => setZone(zone, { color: event.target.value })}
-                />
-              </label>
-            ))}
+            {RGB_ZONE_IDS.map((zone) => {
+              const zoneLabel = t(ZONE_LABEL_KEYS[zone]);
+              return (
+                <label key={zone} className="rgb-zone-row">
+                  <input
+                    type="checkbox"
+                    checked={rgb.zones[zone].enabled}
+                    aria-label={t('rgb.zoneEnableAria', { zone: zoneLabel })}
+                    onChange={(event) => setZone(zone, { enabled: event.target.checked })}
+                  />
+                  <span>{zoneLabel}</span>
+                  <input
+                    type="color"
+                    aria-label={t('rgb.zoneColorAria', { zone: zoneLabel })}
+                    value={toColorInput(rgb.zones[zone].color)}
+                    onChange={(event) => setZone(zone, { color: event.target.value })}
+                  />
+                </label>
+              );
+            })}
           </div>
         )}
       </div>

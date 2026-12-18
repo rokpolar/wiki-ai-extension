@@ -1,7 +1,14 @@
 import { getCaseProfile } from '../domain/caseProfiles';
 import { getSeedCase } from '../domain/caseRegistry';
 import { getCatalogItem } from '../domain/hardwareCatalog';
-import type { AirflowConfig, BuildSelection, CaseId, HardwareCatalogItem } from '../domain/types';
+import type {
+  AirflowConfig,
+  BuildSelection,
+  CaseId,
+  FanZoneId,
+  HardwareCatalogItem,
+  SocketId,
+} from '../domain/types';
 
 export type GpuThermalRole = 'flow-through' | 'open-air' | 'none';
 export type CoolerThermalRole = 'tower' | 'top-down' | 'aio' | 'none';
@@ -34,6 +41,39 @@ export interface AirflowAnalysis {
   hasShortCircuit: boolean;
   roles: FanRoleSummary[];
   diagnostics: AirflowDiagnostic[];
+}
+
+/** A fan actually mounted on a specific case socket, with its resolved per-slot direction. */
+export interface ResolvedFanMount {
+  socketId: SocketId;
+  zone: FanZoneId;
+  partId: string;
+  direction: 'intake' | 'exhaust';
+}
+
+const FAN_ZONE_ORDER: readonly FanZoneId[] = ['front', 'bottom', 'side', 'top', 'rear'];
+const FAN_ZONE_LABEL: Readonly<Record<FanZoneId, string>> = {
+  front: '전면',
+  bottom: '하단',
+  side: '측면',
+  top: '상단',
+  rear: '후면',
+};
+
+/** e.g. "팬 5개 · 전면 흡기 2 · 상단 배기 2 · 후면 배기 1" */
+function describeMountedFans(fans: readonly ResolvedFanMount[]): string {
+  const parts: string[] = [];
+  for (const zone of FAN_ZONE_ORDER) {
+    const inZone = fans.filter((fan) => fan.zone === zone);
+    if (inZone.length === 0) continue;
+    const intake = inZone.filter((fan) => fan.direction === 'intake').length;
+    const exhaust = inZone.length - intake;
+    const dirs: string[] = [];
+    if (intake > 0) dirs.push(`흡기 ${intake}`);
+    if (exhaust > 0) dirs.push(`배기 ${exhaust}`);
+    parts.push(`${FAN_ZONE_LABEL[zone]} ${dirs.join('/')}`);
+  }
+  return [`팬 ${fans.length}개`, ...parts].join(' · ');
 }
 
 /**
@@ -89,7 +129,12 @@ function classifyCoolerRole(cooler: HardwareCatalogItem | null): CoolerThermalRo
 export function analyzeAirflow(
   selection: BuildSelection,
   airflow: AirflowConfig,
-  caseId: CaseId
+  caseId: CaseId,
+  /**
+   * Optional per-socket fan mounts. When given, CFM and top/rear interaction checks use the actually
+   * mounted fans and their individual directions instead of the `fan_top`/`fan_rear` selection.
+   */
+  resolvedFans?: readonly ResolvedFanMount[]
 ): AirflowAnalysis {
   const gpu = getCatalogItem(selection.gpu);
   const cooler = getCatalogItem(selection.cooler);
@@ -108,7 +153,10 @@ export function analyzeAirflow(
   const aioFanCount = isAio ? (aioRadSize >= 360 ? 3 : aioRadSize >= 240 ? 2 : 1) : undefined;
   const hasPsuLoop = Boolean(psu);
 
-  let topCfm = estimateFanCfm(topFan, airflow.fanRpm, caseId, aioFanCount);
+  const useResolved = resolvedFans !== undefined;
+  // In resolved mode the AIO radiator keeps its own (built-in or selected) fans; standalone top fans are
+  // counted per socket below, so the selection-level top fan is only used for the radiator itself.
+  let topCfm = estimateFanCfm(useResolved && !isAio ? null : topFan, airflow.fanRpm, caseId, aioFanCount);
   if (isAio) {
     // When no separate top fan is chosen, use built-in AIO fans (15mm slim default on T1, 25mm on LP-P8).
     // Radiator fin core applies ~24% static-pressure impedance to all radiator-mounted fans (both chosen & built-in).
@@ -119,7 +167,7 @@ export function analyzeAirflow(
     }
     topCfm = Math.round(topCfm * 0.76);
   }
-  const rearCfm = estimateFanCfm(rearFan, airflow.fanRpm, caseId);
+  const rearCfm = useResolved ? 0 : estimateFanCfm(rearFan, airflow.fanRpm, caseId);
 
   let intakeCfm = 0;
   let exhaustCfm = 0;
@@ -132,6 +180,25 @@ export function analyzeAirflow(
     if (airflow.rear === 'intake') intakeCfm += rearCfm;
     else exhaustCfm += rearCfm;
   }
+
+  if (resolvedFans) {
+    for (const fan of resolvedFans) {
+      const cfm = estimateFanCfm(getCatalogItem(fan.partId), airflow.fanRpm, caseId, 1);
+      if (fan.direction === 'intake') intakeCfm += cfm;
+      else exhaustCfm += cfm;
+    }
+  }
+
+  // Top/rear presence and direction: per-socket mounts when resolved, otherwise the zone-level selection.
+  const hasMounted = (zone: FanZoneId, dir: 'intake' | 'exhaust'): boolean =>
+    Boolean(resolvedFans?.some((fan) => fan.zone === zone && fan.direction === dir));
+  const hasTopIntake = useResolved ? hasMounted('top', 'intake') : Boolean(topFan) && airflow.top === 'intake';
+  const hasTopExhaust = useResolved ? hasMounted('top', 'exhaust') : Boolean(topFan) && airflow.top === 'exhaust';
+  const hasRearIntake = useResolved ? hasMounted('rear', 'intake') : Boolean(rearFan) && airflow.rear === 'intake';
+  const hasRearExhaust = useResolved ? hasMounted('rear', 'exhaust') : Boolean(rearFan) && airflow.rear === 'exhaust';
+  const hasTopFan = useResolved ? Boolean(resolvedFans?.some((fan) => fan.zone === 'top')) : Boolean(topFan);
+  const aioTopIntake = isAio && airflow.top === 'intake';
+  const aioTopExhaust = isAio && airflow.top === 'exhaust';
 
   let pressureState: PressureState = 'passive';
   let pressureLabel = '팬 미장착 (자연 대류)';
@@ -152,18 +219,9 @@ export function analyzeAirflow(
     }
   }
 
-  const hasTowerRearCollision =
-    rearFacingTower &&
-    coolerRole === 'tower' &&
-    Boolean(rearFan) &&
-    airflow.rear === 'intake';
+  const hasTowerRearCollision = rearFacingTower && coolerRole === 'tower' && hasRearIntake;
 
-  const hasShortCircuit =
-    rearFacingTower &&
-    Boolean(topFan || isAio) &&
-    Boolean(rearFan) &&
-    airflow.top === 'intake' &&
-    airflow.rear === 'exhaust';
+  const hasShortCircuit = rearFacingTower && (hasTopIntake || aioTopIntake) && hasRearExhaust;
 
   const diagnostics: AirflowDiagnostic[] = [];
 
@@ -206,7 +264,7 @@ export function analyzeAirflow(
   }
 
   const caseDiagnostics = profile.getCaseSpecificAirflowDiagnostics({
-    hasTopFan: Boolean(topFan),
+    hasTopFan,
     isAio,
     airflowTop: airflow.top,
     gpuRole,
@@ -233,7 +291,7 @@ export function analyzeAirflow(
       });
     }
     if (gpuRole === 'flow-through') {
-      if ((topFan || isAio) && airflow.top === 'exhaust') {
+      if (hasTopExhaust || aioTopExhaust) {
         diagnostics.push({
           level: 'ok',
           title: 'RTX 5090 FE 플로우스루 연계 양호',
@@ -256,7 +314,7 @@ export function analyzeAirflow(
         detail:
           '메인보드·VRM 방향으로 수직 분사 후 사방으로 퍼지므로 상단·후면 배기 조합과 궁합이 좋습니다.',
       });
-    } else if (coolerRole === 'tower' && rearFan && airflow.rear === 'exhaust') {
+    } else if (coolerRole === 'tower' && hasRearExhaust) {
       diagnostics.push({
         level: 'ok',
         title: '타워 쿨러 → 후면 배기 직결',
@@ -269,10 +327,11 @@ export function analyzeAirflow(
     {
       key: 'system',
       label: '시스템 팬',
-      roleText:
-        totalCfm === 0
-          ? '미장착'
-          : `${pressureLabel} (${intakeCfm}/${exhaustCfm} CFM)`,
+      roleText: (() => {
+        const base = totalCfm === 0 ? '미장착' : `${pressureLabel} (${intakeCfm}/${exhaustCfm} CFM)`;
+        if (!resolvedFans || resolvedFans.length === 0) return base;
+        return `${base} · ${describeMountedFans(resolvedFans)}`;
+      })(),
       badgeTone:
         totalCfm === 0 || exhaustCfm === 0
           ? 'warn'

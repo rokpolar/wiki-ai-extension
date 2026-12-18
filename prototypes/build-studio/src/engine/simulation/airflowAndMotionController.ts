@@ -9,7 +9,8 @@ import { buildAirflowArrows } from '../assembly/proceduralHardware';
 import { disposeChildren } from '../assembly/cableAssembly';
 import type { CaseMaterials } from '../rendering/caseMaterials';
 import { InteriorRgbLighting } from '../rendering/interiorLighting';
-import { analyzeAirflow, type AirflowAnalysis } from './airflowAnalyzer';
+import { fanZoneOfSocket, isFanSocket, resolveFanSlotDirection } from '../assembly/fanSlotLayout';
+import { analyzeAirflow, type AirflowAnalysis, type ResolvedFanMount } from './airflowAnalyzer';
 import { AirflowParticleSystem } from './airflowParticles';
 import { FanAnimator, fanHostKindFromSocket, type FanScanHost } from './fanAnimator';
 import { RgbController, type RgbDriveState, type RgbHost } from './rgbController';
@@ -27,6 +28,8 @@ export interface MotionSystemHost {
   readonly sockets: ReadonlyMap<SocketId, SocketAnchor>;
   readonly mountedHardware: ReadonlyMap<SocketId, MountedHardwareEntry>;
   readonly sharedEngineTextures: ReadonlySet<THREE.Texture>;
+  /** Optional: part ids per mounted socket. Enables per-fan airflow analysis (placement + direction). */
+  readonly mountMeta?: ReadonlyMap<SocketId, { partId: string }>;
   getCaseId(): CaseId;
   getCaseDef(): CaseDefinition;
   getCaseMaterials(): CaseMaterials | null;
@@ -210,10 +213,28 @@ export class AirflowAndMotionController implements Disposable {
     const selection = this.host.getSelection();
     const caseId = this.host.getCaseDef().id;
     const { top, rear, fanRpm } = this.airflow;
-    const key = JSON.stringify([caseId, top, rear, fanRpm, selection]);
+    const resolvedFans = this.resolveMountedFans();
+    const fanKey = resolvedFans?.map((fan) => [fan.socketId, fan.partId, fan.direction]) ?? null;
+    const key = JSON.stringify([caseId, top, rear, fanRpm, selection, fanKey]);
     if (key === this.lastAnalysisKey) return;
     this.lastAnalysisKey = key;
-    this.host.onAirflowAnalysis(analyzeAirflow(selection, this.airflow, caseId));
+    this.host.onAirflowAnalysis(analyzeAirflow(selection, this.airflow, caseId, resolvedFans));
+  }
+
+  /** Mounted case fans with per-slot direction, sorted by socket id; `undefined` when the host has no mount meta. */
+  private resolveMountedFans(): ResolvedFanMount[] | undefined {
+    const meta = this.host.mountMeta;
+    if (!meta) return undefined;
+    const { mountOptions } = this.host.getConfig();
+    const fans: ResolvedFanMount[] = [];
+    for (const socketId of this.host.mountedHardware.keys()) {
+      if (!isFanSocket(socketId)) continue;
+      const zone = fanZoneOfSocket(socketId);
+      const partId = meta.get(socketId)?.partId;
+      if (!zone || !partId) continue;
+      fans.push({ socketId, zone, partId, direction: resolveFanSlotDirection(socketId, mountOptions) });
+    }
+    return fans.sort((a, b) => (a.socketId < b.socketId ? -1 : a.socketId > b.socketId ? 1 : 0));
   }
 
   applyRgbToggle(enabled: boolean): void {

@@ -1,6 +1,7 @@
 import { ExternalLink, Pause, Play, RotateCcw, Box } from 'lucide-react';
 import type { AssetLookupResponse } from '../../api/studioApi';
 import type { CaseFinishSpec } from '../../engine/domain/types';
+import { useI18n } from '../../i18n';
 
 /** Top-left minimal metadata HUD. */
 export function EmbedInfoHud({ asset, isLight, sizeText, dimsText }: {
@@ -74,6 +75,7 @@ export function EmbedInfoHud({ asset, isLight, sizeText, dimsText }: {
 export function EmbedCameraControls({ isLight, autoRotate, onToggleRotate, onResetCamera }: {
   isLight: boolean; autoRotate: boolean; onToggleRotate: () => void; onResetCamera: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div
       style={{
@@ -88,7 +90,7 @@ export function EmbedCameraControls({ isLight, autoRotate, onToggleRotate, onRes
       <button
         type="button"
         onClick={onToggleRotate}
-        title={autoRotate ? '자동 회전 일시정지' : '자동 회전 재생'}
+        title={autoRotate ? t('embed.pauseRotate') : t('embed.playRotate')}
         style={{
           width: 32,
           height: 32,
@@ -110,7 +112,7 @@ export function EmbedCameraControls({ isLight, autoRotate, onToggleRotate, onRes
       <button
         type="button"
         onClick={onResetCamera}
-        title="시점 초기화"
+        title={t('embed.resetCamera')}
         style={{
           width: 32,
           height: 32,
@@ -187,6 +189,7 @@ export function EmbedFinishSwitcher({ finishes, selectedFinishId, isLight, onSel
 
 /** Bottom-right Build Studio deep-link CTA. */
 export function EmbedStudioLink({ href, isLight }: { href: string; isLight: boolean }) {
+  const { t } = useI18n();
   return (
     <a
       href={href}
@@ -210,7 +213,7 @@ export function EmbedStudioLink({ href, isLight }: { href: string; isLight: bool
         boxShadow: '0 4px 14px rgba(0,0,0,0.28)',
       }}
     >
-      <span>3D 빌드 스튜디오에서 조립해보기</span>
+      <span>{t('embed.openStudio')}</span>
       <ExternalLink size={13} />
     </a>
   );
@@ -221,6 +224,7 @@ export function EmbedLoadGate({ reason, previewUrl, isLight, sizeText, onApprove
   reason: 'save-data' | 'mobile-large' | null; previewUrl: string | null; isLight: boolean;
   sizeText: string | null; onApprove: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div
       style={{
@@ -244,8 +248,8 @@ export function EmbedLoadGate({ reason, previewUrl, isLight, sizeText, onApprove
       <Box size={28} style={{ opacity: 0.85 }} />
       <div style={{ fontSize: 13, fontWeight: 600 }}>
         {reason === 'save-data'
-          ? '데이터 절약 모드가 켜져 있습니다'
-          : '모바일 데이터 보호를 위해 3D 로드가 대기 중입니다'}
+          ? t('embed.saveDataGate')
+          : t('embed.mobileLargeGate')}
       </div>
       <button
         type="button"
@@ -262,7 +266,7 @@ export function EmbedLoadGate({ reason, previewUrl, isLight, sizeText, onApprove
           boxShadow: '0 6px 18px rgba(37,99,235,0.35)',
         }}
       >
-        3D 모델 보기{sizeText ? ` · ${sizeText}` : ''}
+        {t('embed.viewModel')}{sizeText ? ` · ${sizeText}` : ''}
       </button>
     </div>
   );
@@ -272,6 +276,7 @@ export function EmbedLoadGate({ reason, previewUrl, isLight, sizeText, onApprove
 export function EmbedLoadingOverlay({ previewUrl, isLight, loadProgress }: {
   previewUrl: string | null; isLight: boolean; loadProgress: number;
 }) {
+  const { t } = useI18n();
   return (
     <div
       style={{
@@ -308,7 +313,7 @@ export function EmbedLoadingOverlay({ previewUrl, isLight, loadProgress }: {
         />
       </div>
       <span style={{ fontSize: 11, opacity: 0.75 }}>
-        3D 모델 불러오는 중 ({Math.round(loadProgress * 100)}%)
+        {t('embed.loadingProgress', { pct: Math.round(loadProgress * 100) })}
       </span>
     </div>
   );

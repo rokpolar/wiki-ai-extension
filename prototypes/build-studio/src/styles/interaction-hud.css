@@ -109,6 +109,63 @@
   border-style: dashed;
 }
 
+/* Fan rail offset slider (selected fan) */
+.pmb-rail-slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 2px 4px 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pmb-rail-slider > span {
+  min-width: 62px;
+}
+
+.pmb-rail-slider input[type="range"] {
+  width: 110px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.pmb-rail-zero {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.pmb-rail-zero:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.chip-btn.pmb-btn.danger {
+  color: #e5484d;
+}
+
+.chip-btn.pmb-btn.danger:hover {
+  background: rgba(229, 72, 77, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(229, 72, 77, 0.55);
+}
+
 /* Hover / mode hints and live drag badge — top center, non-interactive */
 .interactive-hint-pill,
 .interactive-drag-badge {
@@ -242,6 +299,19 @@
 
   .pmb-badge.hint {
     display: none;
+  }
+
+  .pmb-rail-slider > span {
+    min-width: 0;
+  }
+
+  .pmb-rail-slider input[type="range"] {
+    width: 84px;
+  }
+
+  .pmb-rail-zero {
+    min-width: 24px;
+    height: 24px;
   }
 
   .interactive-hint-pill,

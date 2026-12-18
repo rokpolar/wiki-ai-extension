@@ -1,6 +1,6 @@
 import { CASE_IDS } from '../engine/domain/types';
 import { getCaseDefinition } from '../engine/domain/caseRegistry';
-import { CATEGORY_LABELS } from '../engine/domain/hardwareCatalog';
+import { createTranslator, translateCategory, type Locale } from '../i18n';
 import type { BuildSelection, CaseId, HardwareCatalogItem, PartCategory } from '../engine/domain/types';
 import { parseInitialStateFromUrl } from './studioConfig';
 
@@ -65,11 +65,16 @@ function requestPart(
   requested[part.category] = part;
 }
 
-export function formatCategoryConflicts(conflicts: readonly CategoryConflict[]): string | null {
+export function formatCategoryConflicts(conflicts: readonly CategoryConflict[], locale: Locale = 'ko'): string | null {
   if (!conflicts.length) return null;
+  const t = createTranslator(locale);
   const rows = conflicts.map((c) =>
-    `${CATEGORY_LABELS[c.category]}: ${cleanName(c.droppedName)} 대신 ${cleanName(c.keptName)} 적용`);
-  return `같은 카테고리 부품이 여러 개 지정되어 마지막 항목만 적용했습니다 · ${rows.join(' / ')}`;
+    t('notice.categoryConflictItem', {
+      category: translateCategory(c.category, locale),
+      dropped: cleanName(c.droppedName),
+      kept: cleanName(c.keptName),
+    }));
+  return t('notice.categoryConflicts', { rows: rows.join(' / ') });
 }
 
 function cleanName(name: string): string {

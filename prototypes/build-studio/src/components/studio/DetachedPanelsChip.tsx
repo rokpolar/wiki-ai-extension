@@ -1,5 +1,6 @@
 import { Layers, PanelRightOpen, X } from 'lucide-react';
 import type { DetachedPanelInfo } from '../../engine/domain/interactionTypes';
+import { translateSidePanelLabel, useI18n } from '../../i18n';
 
 export interface DetachedPanelsChipProps {
   panels: readonly DetachedPanelInfo[];
@@ -8,25 +9,26 @@ export interface DetachedPanelsChipProps {
 }
 
 export function DetachedPanelsChip({ panels, onRestorePanel, onRestoreAll }: DetachedPanelsChipProps) {
+  const { locale, t } = useI18n();
   if (panels.length === 0) return null;
   return (
-    <div className="detached-panels-chip" data-testid="detached-panels-chip" role="group" aria-label="탈거된 패널">
+    <div className="detached-panels-chip" data-testid="detached-panels-chip" role="group" aria-label={t('detached.aria')}>
       <span className="dpc-label">
-        <Layers size={12} aria-hidden="true" /> 탈거 {panels.length}
+        <Layers size={12} aria-hidden="true" /> {t('detached.count', { count: panels.length })}
       </span>
       {panels.map(panel => (
         <button
           key={panel.uuid}
           type="button"
           className="dpc-panel"
-          title="클릭해 다시 장착"
+          title={t('detached.restoreOneTitle')}
           onClick={() => onRestorePanel(panel.uuid)}
         >
-          <PanelRightOpen size={11} aria-hidden="true" /> {panel.label}
+          <PanelRightOpen size={11} aria-hidden="true" /> {translateSidePanelLabel(panel.label, locale)}
         </button>
       ))}
-      <button type="button" className="dpc-restore-all" title="탈거한 패널을 모두 다시 장착" onClick={onRestoreAll}>
-        <X size={11} aria-hidden="true" /> 모두 닫기
+      <button type="button" className="dpc-restore-all" title={t('detached.restoreAllTitle')} onClick={onRestoreAll}>
+        <X size={11} aria-hidden="true" /> {t('detached.restoreAll')}
       </button>
     </div>
   );

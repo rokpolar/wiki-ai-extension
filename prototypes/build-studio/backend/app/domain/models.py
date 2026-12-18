@@ -294,6 +294,42 @@ _STUDIO_BOOL_KEYS = frozenset({
 })
 
 
+_FAN_SLOT_KEY_RE = re.compile(r"^socket_fan_(top|bottom|front|rear|side)_[a-z0-9_]+$")
+MAX_FAN_SLOT_KEY_LEN = 64
+MAX_FAN_SLOTS = 24
+
+
+class FanSlotOverride(BaseModel):
+    """Per-socket fan override. Unset fields inherit category defaults; ``partId: None`` empties the slot."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    partId: Optional[str] = None
+    direction: Optional[Literal["intake", "exhaust"]] = None
+    railOffsetMm: Optional[int] = Field(default=None, ge=-600, le=600)
+
+    @field_validator("partId")
+    @classmethod
+    def _validate_part_id(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        v = v.strip()
+        if not (1 <= len(v) <= 80):
+            raise ValueError("fan slot partId must be 1..80 chars")
+        return v
+
+    @field_validator("railOffsetMm", mode="before")
+    @classmethod
+    def _round_rail_offset(cls, v: Any) -> Any:
+        if isinstance(v, bool):
+            raise ValueError("railOffsetMm must be a number")
+        if isinstance(v, float):
+            if not math.isfinite(v):
+                raise ValueError("railOffsetMm must be finite")
+            return round(v)
+        return v
+
+
 class MountOptions(BaseModel):
     psuPosition: Literal["front", "side", "atx-adapter"] = "front"
     psuFlip: bool = False
@@ -303,6 +339,35 @@ class MountOptions(BaseModel):
     fanRailOffsetMm: float = Field(default=0, ge=-30, le=30)
     aioHoseOrientationDeg: Literal[0, 90, 180, 270] = 0
     coolerOrientationDeg: Literal[0, 90] = 0
+    fanSlots: Optional[dict[str, FanSlotOverride]] = None
+
+    @field_validator("fanSlots", mode="before")
+    @classmethod
+    def _filter_fan_slot_keys(cls, v: Any) -> Any:
+        if v is None or not isinstance(v, dict):
+            return v
+        kept: dict[str, Any] = {}
+        for key, value in v.items():
+            if len(kept) >= MAX_FAN_SLOTS:
+                break
+            if isinstance(key, str) and len(key) <= MAX_FAN_SLOT_KEY_LEN and _FAN_SLOT_KEY_RE.fullmatch(key):
+                kept[key] = value
+        return kept
+
+    @field_validator("fanSlots")
+    @classmethod
+    def _drop_empty_fan_slots(cls, v: Optional[dict[str, FanSlotOverride]]) -> Optional[dict[str, FanSlotOverride]]:
+        if v is None:
+            return None
+        kept = {k: slot for k, slot in v.items() if slot.model_fields_set}
+        return kept or None
+
+    def to_storage(self) -> dict[str, Any]:
+        """Serialize for persistence: omit ``fanSlots`` when absent; keep unset-vs-null distinction per slot."""
+        data = self.model_dump(exclude={"fanSlots"})
+        if self.fanSlots:
+            data["fanSlots"] = {k: slot.model_dump(exclude_unset=True) for k, slot in self.fanSlots.items()}
+        return data
 
 
 class SavedBuildPayload(BaseModel):
@@ -328,7 +393,7 @@ class SavedBuildPayload(BaseModel):
             raise ValueError("studioConfig must be an object")
         cleaned = dict(v)
         if "mountOptions" in cleaned:
-            cleaned["mountOptions"] = MountOptions.model_validate(cleaned["mountOptions"]).model_dump()
+            cleaned["mountOptions"] = MountOptions.model_validate(cleaned["mountOptions"]).to_storage()
         if "preset" in cleaned:
             if not isinstance(cleaned["preset"], str) or cleaned["preset"] not in _ALLOWED_PRESETS:
                 raise ValueError(f"invalid studioConfig.preset: {cleaned['preset']!r}")

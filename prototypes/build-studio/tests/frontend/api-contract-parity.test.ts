@@ -5,9 +5,12 @@ import { describe, expect, it } from 'vitest';
 import * as contracts from '../../scripts/ops/check-api-contracts.mjs';
 
 const python: string = contracts.resolvePython();
-const pythonAvailable = (() => {
+// Live parity needs an interpreter that can import the backend stack. A clean Node-only CI
+// runner (build-studio-frontend) has system python3 without FastAPI, so skip there;
+// build-studio-backend enforces live parity via `make studio-contracts`.
+const backendPythonAvailable = (() => {
   try {
-    execFileSync(python, ['--version'], { stdio: 'ignore' });
+    execFileSync(python, ['-c', 'import fastapi, pydantic'], { stdio: 'ignore' });
     return true;
   } catch {
     return false;
@@ -60,7 +63,22 @@ describe('src/api route extraction', () => {
   });
 });
 
-describe.skipIf(!pythonAvailable)('OpenAPI SSOT parity (live backend export)', () => {
+describe('domain client call-site guard', () => {
+  it('current src/api domain clients have no unrecognized fetch calls', () => {
+    expect(contracts.findUnrecognizedCalls(contracts.readApiSources())).toEqual([]);
+  });
+
+  it('flags fetchJson/fetch calls with a variable URL', () => {
+    const problems: string[] = contracts.findUnrecognizedCalls([
+      { file: 'buildsApi.ts', text: "const u = x;\nfetchJson<A<B>>(u);\nfetch(assetUrl('/api/ok'));\nfetch(url);" },
+    ]);
+    expect(problems).toHaveLength(2);
+    expect(problems[0]).toMatch(/buildsApi\.ts:2/);
+    expect(problems[1]).toMatch(/fetch\(\) call in buildsApi\.ts:4/);
+  });
+});
+
+describe.skipIf(!backendPythonAvailable)('OpenAPI SSOT parity (live backend export)', () => {
   it('every frontend route and key schema matches the backend OpenAPI', () => {
     const result = contracts.runContractCheck();
     expect(result.errors).toEqual([]);

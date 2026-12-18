@@ -36,11 +36,11 @@ Oracle 송신량을 가장 확실하게 줄이는 방법은 **GLB와 Basis를 R2
 prototypes/build-studio에서 실행한다. 프로젝트 의존성과 cwebp(libwebp)가 필요하다. 이번 로컬 원본은 Git에서 제외한 .original-models에 보관했다. 다른 환경에서는 원본 GLB를 별도로 확보해야 한다. 일괄 변환 입력은 최초 Meshopt GLB 5종이며 이미 변환한 WebP 파일을 다시 입력하지 않는다.
 
 ```sh
-node scripts/optimize-hardware.mjs .original-models public/models
-node scripts/verify-models.mjs .original-models public/models
+node scripts/ops/optimize-hardware.mjs .original-models public/models
+node scripts/ops/verify-models.mjs .original-models public/models
 npm run typecheck
 VITE_BASE=/build-studio/ npm run build
-node scripts/precompress-assets.mjs
+node scripts/ops/precompress-assets.mjs
 ```
 
 검증 스크립트는 Node에서 Three.js GLTFLoader로 두 폴더의 씬, 월드 행렬, 경계, 인덱스 수와 재질을 비교한다. 이미지 디코딩은 모의 처리하므로 배포 전 브라우저에서 라벨, 반사, 발광과 부품 장착 상태도 확인한다. 마지막 명령은 빌드가 지우는 dist 아래에 .gz와 .br을 생성하므로 매 빌드 후 실행한다.

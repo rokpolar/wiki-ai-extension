@@ -131,7 +131,7 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 - SFF_LED_Fixed_* 는 출고 단색. SFF_LED_ARGB / SFF_LED_RGB_* 는 0이 아닌 emissive.
 
 [검수]
-- node scripts/normalize-datum.mjs --audit
+- node scripts/ops/normalize-datum.mjs --audit
 - Build Studio 브라우저 검증기에서 필수 Empty 누락·음수 스케일은 FAIL.
 ```
 

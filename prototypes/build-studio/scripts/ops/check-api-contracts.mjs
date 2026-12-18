@@ -104,6 +104,45 @@ export function extractRoutes(sources) {
   return routes;
 }
 
+/** Domain client files whose every fetch call must use a statically checkable route. */
+export const DOMAIN_CLIENT_FILES = ['catalogApi.ts', 'buildsApi.ts', 'submissionsApi.ts'];
+
+const RECOGNIZED_FIRST_ARG = /^(?:(['`])\/api\/|assetUrl\(\s*(['`])\/api\/)/;
+
+/**
+ * Find `fetchJson(...)` / `fetchJson<T>(...)` / `fetch(...)` calls in domain client files
+ * whose first argument is not a literal/template `/api/...` route (or `assetUrl('/api/...')`).
+ * Such calls would otherwise be silently skipped by `extractRoutes`.
+ */
+export function findUnrecognizedCalls(sources, files = DOMAIN_CLIENT_FILES) {
+  const problems = [];
+  for (const { file, text } of sources) {
+    if (!files.includes(file)) continue;
+    for (const m of text.matchAll(/(?<![\w$.])(fetchJson|fetch)\s*(?=[<(])/g)) {
+      let i = m.index + m[0].length;
+      if (text[i] === '<') {
+        let depth = 0;
+        for (; i < text.length; i++) {
+          if (text[i] === '<') depth++;
+          else if (text[i] === '>' && text[i - 1] !== '=' && --depth === 0) { i++; break; }
+        }
+        while (/\s/.test(text[i] ?? '')) i++;
+        if (text[i] !== '(') continue; // not a call (e.g. a type expression)
+      }
+      const before = text.slice(Math.max(0, m.index - 20), m.index);
+      if (/function\s+$/.test(before)) continue; // local definition, not a call
+      const arg = text.slice(i + 1).trimStart();
+      if (RECOGNIZED_FIRST_ARG.test(arg)) continue;
+      const line = text.slice(0, m.index).split('\n').length;
+      problems.push(
+        `unrecognized ${m[1]}() call in ${file}:${line}: first argument \`${arg.split('\n')[0].slice(0, 60)}\` ` +
+          `is not a literal '/api/...' route; use a literal/template URL so the contract check can verify it`
+      );
+    }
+  }
+  return problems;
+}
+
 function templateToRegex(p) {
   return new RegExp('^' + p.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\\?\{[^}]+\\?\}/g, '[^/]+') + '$');
 }
@@ -214,7 +253,7 @@ export function runContractCheck(openapi = exportOpenApi(), sources = readApiSou
   const routes = extractRoutes(sources);
   const routeResult = checkRoutes(routes, openapi);
   const schemaResult = checkSchemas(parseInterfaces(sources), openapi);
-  const errors = [...routeResult.errors, ...schemaResult.errors];
+  const errors = [...findUnrecognizedCalls(sources), ...routeResult.errors, ...schemaResult.errors];
   if (routes.length === 0) errors.push('no frontend API routes extracted from src/api (parser drift?)');
   return {
     ok: errors.length === 0,

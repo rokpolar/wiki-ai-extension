@@ -19,7 +19,7 @@
     "react-dom": "^19.1.0",
     "three": "^0.176.0",
     "three-gpu-pathtracer": "^0.0.23",
-    "three-mesh-bvh": "^0.8.3"
+    "three-mesh-bvh": "^0.10.1"
   },
   "devDependencies": {
     "@types/react": "^19.1.0",

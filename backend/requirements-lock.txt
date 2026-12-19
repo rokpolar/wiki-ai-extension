@@ -73,5 +73,5 @@ tomli==2.5.0
 truststore==0.10.5
 typing-extensions==4.16.0
 typing-inspection==0.4.5
-urllib3==2.8.0
+urllib3==2.8.1
 uvicorn==0.54.0

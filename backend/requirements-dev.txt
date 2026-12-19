@@ -1,7 +1,7 @@
 -r requirements.txt
 pytest==9.0.3
 httpx==0.28.1
-fakeredis==2.21.0
+fakeredis==2.41.0
 ruff==0.6.9
 pip-audit==2.10.1
 pytest-cov==7.1.0

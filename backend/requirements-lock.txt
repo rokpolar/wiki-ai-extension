@@ -45,7 +45,7 @@ pip-requirements-parser==32.0.1
 pip==26.2.2
 platformdirs==4.13.5
 pluggy==1.7.0
-py-serializable==2.1.0
+py-serializable==2.2.0
 pycparser==3.12
 pydantic-core==2.50.1
 pydantic-settings==2.1.0

@@ -17,14 +17,14 @@
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "three": "^0.176.0",
+    "three": "^0.187.0",
     "three-gpu-pathtracer": "^0.0.23",
     "three-mesh-bvh": "^0.8.3"
   },
   "devDependencies": {
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
-    "@types/three": "^0.176.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^4.4.1",
     "jsdom": "^31.3.0",
     "meshoptimizer": "0.18.1",

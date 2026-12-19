@@ -10,7 +10,7 @@ mwclient==0.10.1
 mwparserfromhell==0.6.6
 pydantic-settings==2.1.0
 mcp==2.2.0
-pydantic==2.14.1
+pydantic==2.14.4
 beautifulsoup4==4.12.3
 
 jsonschema==4.26.0

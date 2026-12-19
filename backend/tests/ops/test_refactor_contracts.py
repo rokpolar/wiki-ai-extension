@@ -114,7 +114,7 @@ def test_initialized_database_is_not_migrated_on_each_read(monkeypatch):
 def test_actual_product_tools_reject_empty_danawa_but_keep_partial_data(monkeypatch):
     _stub_tool_auth(monkeypatch)
     mcp = MCPServer("actual-product-path")
-    _deps_mcp_server_tools.register_tools(mcp)
+    _deps_mcp_server_tools.register_legacy_tools(mcp)
 
     def fetch(url):
         html = (
@@ -183,7 +183,7 @@ def test_mcp_and_browser_details_share_the_same_contract(monkeypatch, user_clien
 
     _, draft = prepared(monkeypatch)
     mcp = MCPServer("detail-parity")
-    _deps_mcp_server_tools.register_tools(mcp)
+    _deps_mcp_server_tools.register_legacy_tools(mcp)
     app.dependency_overrides[mcp_drafts._caller] = lambda: mcp_drafts.Caller(PRINCIPAL, {})
     browser = user_client.get(f"/api/mcp-drafts/{draft['draft_id']}")
     assert browser.status_code == 200

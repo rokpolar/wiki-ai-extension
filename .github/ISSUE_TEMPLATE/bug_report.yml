@@ -1,0 +1,37 @@
+name: Bug Report
+description: Report a bug in Wiki AI Extension or Build Studio
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Wiki MCP / Backend
+        - Draft Workspace Frontend
+        - Build Studio (3D Frontend)
+        - Build Studio (Backend / 3D Submissions)
+        - Docs / CI
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / Environment
+      description: Relevant error output, browser/OS, or commit SHA (do not paste secrets or tokens).

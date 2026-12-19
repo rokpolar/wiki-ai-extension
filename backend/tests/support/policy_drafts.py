@@ -5,9 +5,9 @@ from __future__ import annotations
 import app.mcp_server.tools.wiki_read as _deps_mcp_server_tools_wiki_read
 from app.drafts import service as drafts
 from app.integrations.mediawiki.revisions import PageSnapshot
-from app.mcp_server.main import mcp
 from tests.draft_helpers import save_private_draft
 from tests.support.fake_wiki import make_support_policy_drafts_wiki
+from tests.support.legacy_mcp import mcp
 from tests.support.mcp_tools import tool_definition
 from tests.support.plugin import _stub_tool_auth
 from tests.support.tool_dependencies import patch_tool_dependency

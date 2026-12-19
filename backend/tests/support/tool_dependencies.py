@@ -16,10 +16,15 @@ OWNERS = {
     "candidate_payload": ["app.mcp_server.tools.images"],
     "create_page": ["app.integrations.mediawiki.revisions"],
     "find_product_pages": ["app.mcp_server.tools.wiki_read"],
-    "get_access_token": ["app.mcp_server.context", "app.mcp_server.tools.profile"],
+    "get_access_token": [
+        "app.mcp_server.context",
+        "app.mcp_server.tools.profile",
+        "app.mcp_server.tools.utility",
+    ],
     "get_page_snapshot": [
         "app.mcp_server.tools.wiki_read",
         "app.documents.direct",
+        "app.wiki.pages",
     ],
     "get_template_data": ["app.mcp_server.tools.wiki_read", "app.documents.direct"],
     "live_wiki_groups": ["app.mcp_server.context"],

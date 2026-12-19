@@ -55,11 +55,14 @@ def test_anonymous_groups_are_not_approved():
     assert is_approved([]) is False
 
 
-def test_fetch_user_groups_caches_result(wiki):
-    wiki.responses = [_userinfo(groups=("*", "user"))]
+def test_fetch_user_groups_rechecks_block_status(wiki):
+    member = _userinfo(groups=("*", "user"))
+    wiki.responses = [member, {**member, "blockreason": ""}]
     assert fetch_user_groups("NewUser", {"s": "1"}) == ["*", "user"]
-    assert fetch_user_groups("NewUser", {"s": "1"}) == ["*", "user"]
-    assert len(wiki.calls) == 1
+    with pytest.raises(ApiError) as exc_info:
+        fetch_user_groups("NewUser", {"s": "1"})
+    assert exc_info.value.status_code == 403
+    assert wiki.calls == [("groups", "blockinfo")] * 2
 
 
 def test_fetch_user_groups_fails_closed_when_wiki_down(wiki):

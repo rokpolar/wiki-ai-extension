@@ -69,6 +69,7 @@ PROVENANCE_ERRORS = {
     "failed": "provenance_write_failed",
     "review_required": "provenance_review_required",
 }
+UPLOADABLE_RIGHTS_STATUSES = frozenset({"verified", "attributed"})
 
 
 class UploadRejected(Exception):
@@ -79,6 +80,22 @@ class ProvenanceConflict(Exception):
     """Existing file provenance has different rights evidence; do not overwrite or append
     automatically.
     """
+
+
+def template_image_param(templatedata: dict | None) -> str | None:
+    """Return the template's representative image parameter, or None when TemplateData defines
+    params without any image parameter. Falls back to DEFAULT_IMAGE_PARAM only when TemplateData
+    is missing."""
+    params = (templatedata or {}).get("params") or {}
+    if not params:
+        return DEFAULT_IMAGE_PARAM
+    for name in REPRESENTATIVE_IMAGE_PARAM_CANDIDATES:
+        if name in params:
+            return name
+    for name in params:
+        if "사진" in name or name.casefold() in {"image", "photo", "thumbnail"}:
+            return name
+    return None
 
 
 def find_representative_image_param(templatedata: dict | None) -> str:
@@ -302,6 +319,10 @@ def _ensure_provenance(
     return provenance_state(description, saved.wikitext) == "present"
 
 
+def _name_tokens(text: str) -> set[str]:
+    return {t for t in re.findall(r"[a-z0-9가-힣]+", (text or "").casefold()) if len(t) >= 2}
+
+
 def upload_representative_image(
     image: dict,
     *,
@@ -321,8 +342,18 @@ def upload_representative_image(
     original = image.get("filename")
     if provenance is not None:
         model = _safe_filename_part(page_title)
-        if not original or model.casefold() not in _safe_filename_part(original).casefold():
-            original = f"{model}_{original or 'image'}"
+        if not original:
+            original = model
+        else:
+            orig_stem = original.rsplit("/", 1)[-1].rsplit("\\", 1)[-1].rsplit(".", 1)[0]
+            model_tokens = _name_tokens(page_title)
+            orig_tokens = _name_tokens(orig_stem)
+            if model.casefold() in _safe_filename_part(orig_stem).casefold():
+                pass
+            elif model_tokens and len(model_tokens & orig_tokens) * 2 >= len(model_tokens):
+                original = model
+            else:
+                original = f"{model}_{original}"
     filename = sanitize_upload_filename(
         page_title,
         image.get("mime", "image/jpeg"),
@@ -333,7 +364,7 @@ def upload_representative_image(
     comment = f"AI extension 대표 이미지 [{wiki_username or '?'}] (task={task_id})"
     description = None
     if provenance is not None:
-        if provenance.get("rights_status") != "verified" or any(
+        if provenance.get("rights_status") not in UPLOADABLE_RIGHTS_STATUSES or any(
             not provenance.get(key)
             for key in (
                 "source_page_url",
@@ -343,7 +374,7 @@ def upload_representative_image(
                 "reuse_basis_type",
             )
         ):
-            raise WikiPermissionError("외부 이미지 재사용 권리가 확인되지 않았습니다.")
+            raise WikiPermissionError("외부 이미지 출처 또는 권리 정보가 부족합니다.")
         description = provenance_wikitext(page_title, provenance, content)
     try:
         upload_state = {}

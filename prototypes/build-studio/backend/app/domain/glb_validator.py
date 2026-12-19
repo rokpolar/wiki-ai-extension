@@ -1,0 +1,425 @@
+"""Read glTF metadata without fetching resources or decoding mesh buffers."""
+
+from __future__ import annotations
+
+import base64
+import json
+import math
+import struct
+from itertools import permutations, product
+from pathlib import Path
+
+from .models import GlbValidationCheck, GlbValidationMetrics, GlbValidationResult
+
+RULES_PATH = Path(__file__).resolve().parents[2] / "data" / "asset_compat_rules.json"
+RULES = json.loads(RULES_PATH.read_text(encoding="utf-8"))
+MAX_BYTES = 15 * 1024 * 1024
+NORMALIZED_UNIT = {5120: 127, 5121: 255, 5122: 32767, 5123: 65535}
+MIME = {
+    "images": {"image/png", "image/jpeg", "image/webp", "image/ktx2", "image/avif"},
+    "buffers": {"application/octet-stream", "application/gltf-buffer"},
+}
+
+
+class GlbParseError(ValueError):
+    pass
+
+
+def _require(condition, message):
+    if not condition:
+        raise GlbParseError(message)
+
+
+def _document(data, max_bytes):
+    _require(20 <= len(data) <= max_bytes, "Invalid GLB size")
+    magic, version, length, size, kind = struct.unpack_from("<4sIIII", data)
+    _require(
+        magic == b"glTF" and version == 2 and 20 + size <= length <= len(data), "Invalid GLB header"
+    )
+    _require(kind == 0x4E4F534A, "Expected JSON chunk")
+    end = 20 + size
+    if end < length:
+        _require(end + 8 <= length, "Truncated BIN header")
+        binary, kind = struct.unpack_from("<II", data, end)
+        _require(kind == 0x004E4942 and end + 8 + binary == length, "Invalid BIN chunk")
+    doc = json.loads(data[20:end].decode("utf-8"))
+    _require(doc["asset"]["version"] == "2.0", "Expected glTF 2.0")
+    for key in ("meshes", "nodes", "accessors", "scenes", "images", "buffers", "materials", "textures"):
+        _require(
+            isinstance(doc.get(key, []), list) and all(isinstance(x, dict) for x in doc.get(key, [])),
+            f"Invalid {key}",
+        )
+    for key, allowed in MIME.items():
+        for resource in doc.get(key, []):
+            if "uri" not in resource:
+                continue
+            header, _, payload = resource["uri"].partition(",")
+            _require(
+                header.lower() in {f"data:{m};base64" for m in allowed} and payload,
+                "External or invalid URI",
+            )
+            _require(
+                len(base64.b64decode(payload, validate=True)) <= max_bytes,
+                "Oversized embedded resource",
+            )
+    total = 0
+    for acc in doc.get("accessors", []):
+        count = acc["count"]
+        _require(type(count) is int and count > 0, "Invalid accessor count")
+        total += count
+    _require(total <= 5_000_000, "Accessor count exceeds limit")
+    return doc
+
+
+def _vector(values, n=3):
+    _require(
+        isinstance(values, list)
+        and len(values) == n
+        and all(type(x) in (float, int) and math.isfinite(x) for x in values),
+        "Invalid vector",
+    )
+    return values
+
+
+def _at(array, index):
+    _require(type(index) is int and 0 <= index < len(array), "Invalid glTF index")
+    return array[index]
+
+
+# Column-major glTF matrices, applied to column vectors.
+IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+
+
+def _multiply(a, b):
+    return _vector(
+        [sum(a[4 * k + i] * b[4 * j + k] for k in range(4)) for j in range(4) for i in range(4)], 16
+    )
+
+
+def _local(node):
+    if "matrix" in node:
+        m = _vector(node["matrix"], 16)
+        _require(m[3::4] == [0, 0, 0, 1], "Invalid affine transform")
+        return m
+    x, y, z, w = _vector(node.get("rotation", [0, 0, 0, 1]), 4)
+    sx, sy, sz = _vector(node.get("scale", [1, 1, 1]))
+    return [
+        (1 - 2 * (y * y + z * z)) * sx,
+        2 * (x * y + w * z) * sx,
+        2 * (x * z - w * y) * sx,
+        0,
+        2 * (x * y - w * z) * sy,
+        (1 - 2 * (x * x + z * z)) * sy,
+        2 * (y * z + w * x) * sy,
+        0,
+        2 * (x * z + w * y) * sz,
+        2 * (y * z - w * x) * sz,
+        (1 - 2 * (x * x + y * y)) * sz,
+        0,
+        *_vector(node.get("translation", [0, 0, 0])),
+        1,
+    ]
+
+
+def _det(m):
+    a, b, c, _, d, e, f, _, g, h, i = m[:11]
+    return a * (e * i - f * h) - d * (b * i - c * h) + g * (b * f - c * e)
+
+
+def _scene(doc):
+    nodes = doc["nodes"]
+    accessors = doc["accessors"]
+    roots = _at(doc["scenes"], doc.get("scene", 0))["nodes"]
+    seen = set()
+    positions = {}
+    extras = {}
+    worlds = {}
+    low = [math.inf] * 3
+    high = [-math.inf] * 3
+    negative = False
+    scaled = triangles = meshes = primitives = 0
+
+    def visit(index, parent, depth):
+        nonlocal negative, scaled, triangles, meshes, primitives
+        node = _at(nodes, index)
+        _require(index not in seen and depth <= 64, "Repeated or deeply nested scene node")
+        seen.add(index)
+        local = _local(node)
+        world = _multiply(parent, local)
+        negative |= min(_vector(node.get("scale", [1] * 3))) < 0 or _det(local) < 0 or _det(world) < 0
+        scaled += any(abs(math.hypot(*local[i : i + 3]) - 1) > 1e-4 for i in (0, 4, 8))
+        name = node.get("name", "")
+        _require(isinstance(name, str), "Invalid node name")
+        name.encode("utf-8")
+        if name:
+            positions[name] = _vector([v * 1000 for v in world[12:15]])
+            worlds[name] = world
+        if "extras" in node:
+            extras[name or index] = node["extras"]
+        if "mesh" in node:
+            meshes += 1
+            mesh = _at(doc["meshes"], node["mesh"])
+            for prim in mesh["primitives"]:
+                primitives += 1
+                _require(primitives <= 100_000, "Too many primitive instances")
+                pos = prim["attributes"]["POSITION"]
+                acc = _at(accessors, pos)
+                triangles += _at(accessors, prim.get("indices", pos))["count"] // 3
+                # KHR_mesh_quantization: normalized integer POSITIONs store min/max in integer units
+                unit = NORMALIZED_UNIT.get(acc.get("componentType")) if acc.get("normalized") else None
+                bounds = [
+                    (a / unit, b / unit) if unit else (a, b)
+                    for a, b in zip(_vector(acc["min"]), _vector(acc["max"]))
+                ]
+                _require(all(a <= b for a, b in bounds), "Invalid POSITION bounds")
+                for x, y, z in product(*bounds):
+                    for i in range(3):
+                        v = 1000 * (world[i] * x + world[i + 4] * y + world[i + 8] * z + world[i + 12])
+                        _require(math.isfinite(v), "Invalid world bounds")
+                        low[i] = min(low[i], v)
+                        high[i] = max(high[i], v)
+        for child in node.get("children", []):
+            visit(child, world, depth + 1)
+
+    for index in roots:
+        visit(index, IDENTITY, 1)
+    _require(primitives, "No active mesh primitives")
+    return (
+        dict(
+            meshes=meshes,
+            triangles=triangles,
+            hasNegativeScale=negative,
+            nonUnitScaleNodes=scaled,
+            bboxMinMm=low,
+            bboxMaxMm=high,
+            dimensionsMm=[b - a for a, b in zip(low, high)],
+            detectedNodes=list(positions),
+        ),
+        positions,
+        extras,
+        worlds,
+    )
+
+
+def _materials(doc):
+    names = []
+    issues = []
+    for mat in doc.get("materials", []):
+        name = mat.get("name", "")
+        name.encode("utf-8")
+        names.append(name)
+        pbr = mat.get("pbrMetallicRoughness", {})
+        if pbr.get("baseColorFactor", [1] * 4)[:3] == [0, 0, 0]:
+            issues.append("pure-black")
+        if pbr.get("roughnessFactor", 1) < 0.04 and "glass" not in name.lower():
+            issues.append("mirror")
+        if mat.get("doubleSided"):
+            issues.append("DoubleSide")
+    standard = sum(n.startswith(tuple(RULES["standardMaterialPrefixes"])) for n in names)
+    return dict(
+        materialNames=names,
+        materialIssues=issues,
+        standardMaterialCount=standard,
+        materialCount=len(names),
+        textureCount=len(doc.get("textures", [])),
+    )
+
+
+def _inside(point, m, margin):
+    return all(a - margin <= v <= b + margin for a, v, b in zip(m.bboxMinMm, point, m.bboxMaxMm))
+
+
+def _axis_value(m, axis, bound):
+    i = "xyz".index(axis)
+    low, high = m.bboxMinMm[i], m.bboxMaxMm[i]
+    return {"min": low, "max": high, "center": (low + high) / 2, "size": high - low}[bound]
+
+
+def _origin(rule, m):
+    """Mechanical Datum Contract v2: every check is a [lo, hi] window (None = open) on the datum-frame AABB."""
+    if rule["type"] != "datumBounds":
+        raise GlbParseError(f"Unknown originCheck type {rule['type']}")
+    for check in rule["checks"]:
+        lo, hi = check["rangeMm"]
+        value = _axis_value(m, check["axis"], check["bound"])
+        if (lo is not None and value < lo) or (hi is not None and value > hi):
+            return False
+    return True
+
+
+MATE = RULES["datumNodes"]["mate"]
+INTERFACES = set(RULES["mountInterfaces"].values())
+
+
+def _datum(rule, positions, extras, worlds):
+    """(severity, detail) for the `mate_primary` identity + `mountInterface` contract."""
+    if MATE not in worlds:
+        return "fail", f"{MATE} 누락"
+    w = worlds[MATE]
+    identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+    problems = []
+    if any(abs(a - b) > 1e-6 for a, b in zip(w[:3] + w[4:7] + w[8:11], [1, 0, 0, 0, 1, 0, 0, 0, 1])):
+        problems.append("회전/스케일이 단위가 아님")
+    if any(abs(v) > 1e-6 for v in w[12:15]):
+        problems.append("원점 (0,0,0)이 아님")
+    del identity
+    mate = extras.get(MATE) if isinstance(extras.get(MATE), dict) else {}
+    accepted = rule.get("mountInterfaces") or [rule["mountInterface"]]
+    if mate.get("mountInterface") not in accepted:
+        problems.append(f"mountInterface {mate.get('mountInterface')!r} ∉ {accepted}")
+    if mate.get("assetSpecVersion") != RULES["datumNodes"]["assetSpecVersion"]:
+        problems.append("assetSpecVersion != 2.0")
+    unknown = [
+        n
+        for n, e in extras.items()
+        if isinstance(n, str)
+        and n.startswith("socket_")
+        and (not isinstance(e, dict) or e.get("mountInterface") not in INTERFACES)
+    ]
+    if problems:
+        return "fail", "; ".join(problems)
+    if unknown:
+        return "warn", "소켓 extras.mountInterface 누락/미등록: " + ", ".join(unknown)
+    return "pass", f"{MATE} 원점 일치 · {mate['mountInterface']}"
+
+
+def _fan(e):
+    s = RULES["socketFanExtrasSchema"]
+    if not isinstance(e, dict):
+        return False
+    if e.get("mountInterface") == RULES["mountInterfaces"]["fan"] and "zone" not in e:
+        return True  # datum v2 socket (legacy zone/size metadata is optional)
+    sizes = e.get("sizes_mm")
+    thickness = e.get("max_thickness_mm")
+    return (
+        e.get("zone") in s["zones"]
+        and e.get("default_dir") in s["defaultDirs"]
+        and isinstance(sizes, list)
+        and sizes
+        and all(v in s["sizesMm"] for v in sizes)
+        and type(thickness) in (int, float)
+        and math.isfinite(thickness)
+        and thickness > 0
+        and ("rad_support_mm" not in e or e["rad_support_mm"] in s["radSupportMm"])
+    )
+
+
+def _budget(value, target, maximum):
+    return "pass" if value <= target else "warn" if value <= maximum else "fail"
+
+
+def _validate(data, category, target_dims, max_bytes, file_name):
+    rule = RULES["categories"][category]
+    budget = rule["budgets"]
+    doc = _document(data, min(max_bytes, budget["maxUploadBytes"]))
+    scene, positions, extras, worlds = _scene(doc)
+    mate = extras.get(MATE)
+    interface = mate.get("mountInterface") if isinstance(mate, dict) else None
+    accepted = rule.get("mountInterfaces") or [rule["mountInterface"]]
+    m = GlbValidationMetrics(
+        fileName=file_name, fileBytes=len(data), **scene, **_materials(doc),
+        mountInterface=interface if interface in accepted else None,
+    )
+    checks = []
+
+    def add(key, label, severity, detail):
+        checks.append(GlbValidationCheck(id=key, label=label, severity=severity, detail=detail))
+
+    dims = m.dimensionsMm
+    units = 5 <= max(dims) <= 2000 and min(dims) > 0
+    add("units", "단위", "pass" if units else "fail", " × ".join(f"{v:g}" for v in dims) + " mm")
+    if target_dims:
+        targets = list(target_dims.values()) if isinstance(target_dims, dict) else target_dims
+        _require(1 <= len(targets) <= 3, "Expected one to three dimensions")
+        error = min(
+            max(abs(a - b) for a, b in zip(axes, targets)) for axes in permutations(dims, len(targets))
+        )
+        add("db-dims", "DB 치수", _budget(error, 5, 15), f"최대 오차 {error:g} mm")
+    add(
+        "scale",
+        "스케일",
+        "fail" if m.hasNegativeScale else "warn" if m.nonUnitScaleNodes else "pass",
+        f"음수 {m.hasNegativeScale}, 비단위 노드 {m.nonUnitScaleNodes}개",
+    )
+    add(
+        "origin",
+        "원점",
+        "pass" if _origin(rule["originCheck"], m) else "warn",
+        rule["originSummary"] + ", " + rule["orientationSummary"],
+    )
+    severity, detail = _datum(rule, positions, extras, worlds)
+    add("datum", "메카니컬 데이텀 v2", severity, detail)
+    missing = [n for n in rule["requiredNodes"] if n not in positions]
+    stray = [
+        n
+        for n, p in positions.items()
+        if n.startswith(("socket_", "mate_", "port_")) and not _inside(p, m, 80)
+    ]
+    notes = []
+    if missing:
+        notes.append("누락: " + ", ".join(missing))
+    if stray:
+        notes.append("범위 밖: " + ", ".join(stray))
+    if (
+        category == "aio"
+        and not missing
+        and math.dist(positions["port_tube_1"], positions["port_tube_2"]) < 2
+    ):
+        notes.append("튜브 포트 간격 2mm 미만")
+    add(
+        "nodes",
+        "결착 노드",
+        "fail" if missing else "warn" if notes else "pass",
+        ", ".join(notes) or "정상",
+    )
+    if category == "case":
+        fans = [n for n in extras if isinstance(n, str) and n.startswith("socket_fan_")]
+        if fans:
+            bad = [n for n in fans if not _fan(extras[n])]
+            add("fan-sockets", "팬 소켓", "warn" if bad else "pass", ", ".join(bad) or "정상")
+        complete = any(
+            isinstance(e, dict) and {"label", "part", "travel"} <= e.keys() for e in extras.values()
+        )
+        add("case-extras", "분해도", "pass" if complete else "info", "label, part, travel")
+    add("tris", "삼각형", _budget(m.triangles, budget["recTris"], budget["maxTris"]), str(m.triangles))
+    add(
+        "size",
+        "용량",
+        _budget(len(data), budget["targetBytes"], budget["warnBytes"]),
+        f"{len(data)} bytes",
+    )
+    standard = m.standardMaterialCount == m.materialCount
+    add(
+        "materials",
+        "재질",
+        "info" if not m.materialCount else "pass" if standard and not m.materialIssues else "warn",
+        f"SFF {m.standardMaterialCount}/{m.materialCount} " + ", ".join(sorted(set(m.materialIssues))),
+    )
+    levels = {c.severity for c in checks}
+    verdict = "fail" if "fail" in levels else "warn" if "warn" in levels else "pass"
+    return GlbValidationResult(
+        category=category,
+        metrics=m,
+        checks=checks,
+        verdict=verdict,
+        eligibleForSubmission=verdict != "fail",
+    )
+
+
+def validate_glb_bytes(
+    data: bytes, category: str, target_dims=None, max_bytes=MAX_BYTES, file_name="model.glb"
+) -> GlbValidationResult:
+    try:
+        return _validate(data, category, target_dims, max_bytes, file_name)
+    except GlbParseError:
+        raise
+    except (
+        ValueError,
+        TypeError,
+        KeyError,
+        IndexError,
+        AttributeError,
+        ArithmeticError,
+        RecursionError,
+    ) as exc:
+        raise GlbParseError("Malformed glTF metadata") from exc

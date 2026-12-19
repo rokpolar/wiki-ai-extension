@@ -1,0 +1,575 @@
+[
+  {
+    "id": "fractal-design-meshify-2",
+    "name": "Fractal Design Meshify 2",
+    "brand": "Fractal Design",
+    "wikiTitle": "Fractal Design Meshify 2",
+    "wikiAliases": [
+      "Fractal Design Meshify 2 Dark 강화유리 (블랙)"
+    ],
+    "subtitle": "ATX · Faceted mesh · 61.658L",
+    "glbUrl": "/models/Meshify-2.glb",
+    "layout": "direct",
+    "volumeL": 61.658,
+    "dimensionsMm": [
+      240,
+      542,
+      474
+    ],
+    "maxGpuLengthMm": 450,
+    "maxAtxPsuLengthMm": 250,
+    "maxCoolerHeightMm": 185,
+    "maxGpuSlots": 7,
+    "maxGpuThicknessMm": 140,
+    "maxRadiatorStackMm": 52,
+    "specs": {
+      "dimensionsMm": [
+        240,
+        542,
+        474
+      ],
+      "maxGpuLengthMm": 450,
+      "maxAtxPsuLengthMm": 250,
+      "maxCoolerHeightMm": 185,
+      "maxGpuSlots": 7,
+      "maxGpuThicknessMm": 140,
+      "maxRadiatorStackMm": 52
+    },
+    "fanSupport": {
+      "top": [
+        120,
+        120
+      ],
+      "rear": [
+        120
+      ]
+    },
+    "radSupportMm": [
+      240
+    ],
+    "conditions": "Open layout. SFX/SFX-L via adapter. Studio models the top 240 mm bay.",
+    "supportedMotherboards": [
+      "Mini-ITX",
+      "Micro-ATX",
+      "ATX"
+    ],
+    "supportedPsuFormFactors": [
+      "ATX",
+      "SFX",
+      "SFX-L"
+    ],
+    "supportedPsuInterfaces": [
+      "psu.atx.v1",
+      "psu.sfx.v1"
+    ],
+    "mountInterface": "case.chassis.v1",
+    "supportedCategories": [
+      "mobo",
+      "ram",
+      "gpu",
+      "psu",
+      "cooler",
+      "fan_top",
+      "fan_rear"
+    ],
+    "defaultSelection": {
+      "mobo": "atx-x870e",
+      "ram": "trident-z5-rgb",
+      "gpu": "rtx-5090-fe",
+      "psu": "seasonic-focus-gx-1000",
+      "cooler": "nh-u12a-chromax-black",
+      "fan_top": "nf-a12x25-brown",
+      "fan_rear": null
+    },
+    "defaultFinish": "obsidian",
+    "fixedParts": [
+      {
+        "role": "chassis",
+        "label": "Internal chassis",
+        "hex": "#393b40",
+        "materialMatch": [
+          "SFF_Case_Fixed_Chassis"
+        ]
+      },
+      {
+        "role": "rubber",
+        "label": "Feet and seals",
+        "hex": "#131417",
+        "materialMatch": [
+          "SFF_Case_Fixed_Rubber"
+        ]
+      },
+      {
+        "role": "trim",
+        "label": "Metal trim",
+        "hex": "#a2a5aa",
+        "materialMatch": [
+          "SFF_Case_Fixed_Trim"
+        ]
+      }
+    ],
+    "isGeneric": false,
+    "finishes": [
+      {
+        "id": "obsidian",
+        "label": "Black",
+        "swatchHex": "#303136",
+        "albedoHex": "#303136",
+        "secondaryHex": "#212225",
+        "railHex": "#212225",
+        "metalness": 0.66,
+        "roughness": 0.38,
+        "isTwoTone": false
+      }
+    ],
+    "source": {
+      "pcode": 12673874,
+      "url": "https://prod.danawa.com/info/?pcode=12673874",
+      "detailImages": [
+        "https://img.danuri.io/catalog-image/874/673/012/c49b36ee458c4880a4598f2149bc486b.jpg?shrink=500:500",
+        "https://img.danuri.io/catalog-image/874/673/012/251a1f63fd134cb0be2604b1d5078f20.jpg?shrink=500:500",
+        "https://img.danuri.io/catalog-image/874/673/012/f74cea0120d34081aa52315be171864c.jpg?shrink=500:500",
+        "https://img.danuri.io/catalog-image/874/673/012/b8f4ea987e8747d7ba0336bbbc3f96b4.jpg?shrink=500:500"
+      ],
+      "official": "https://assets.fractal-design.com/files/uxzbxy2o/production/1b5e72d86317371ecfa754c2f99957b7ae3ce173.pdf"
+    }
+  },
+  {
+    "id": "fractal-design-define-7",
+    "name": "Fractal Design Define 7",
+    "brand": "Fractal Design",
+    "wikiTitle": "Fractal Design Define 7",
+    "wikiAliases": [
+      "Fractal Design Define 7 Dark 강화유리 (블랙)"
+    ],
+    "subtitle": "ATX · Brushed aluminium · 62.358L",
+    "glbUrl": "/models/Define-7.glb",
+    "layout": "direct",
+    "volumeL": 62.358,
+    "dimensionsMm": [
+      240,
+      547,
+      475
+    ],
+    "maxGpuLengthMm": 470,
+    "maxAtxPsuLengthMm": 250,
+    "maxCoolerHeightMm": 185,
+    "maxGpuSlots": 7,
+    "maxGpuThicknessMm": 140,
+    "maxRadiatorStackMm": 52,
+    "specs": {
+      "dimensionsMm": [
+        240,
+        547,
+        475
+      ],
+      "maxGpuLengthMm": 470,
+      "maxAtxPsuLengthMm": 250,
+      "maxCoolerHeightMm": 185,
+      "maxGpuSlots": 7,
+      "maxGpuThicknessMm": 140,
+      "maxRadiatorStackMm": 52
+    },
+    "fanSupport": {
+      "top": [
+        120,
+        120
+      ],
+      "rear": [
+        120
+      ]
+    },
+    "radSupportMm": [
+      240
+    ],
+    "conditions": "Open layout. SFX/SFX-L via adapter. Studio models the top 240 mm bay.",
+    "supportedMotherboards": [
+      "Mini-ITX",
+      "Micro-ATX",
+      "ATX"
+    ],
+    "supportedPsuFormFactors": [
+      "ATX",
+      "SFX",
+      "SFX-L"
+    ],
+    "supportedPsuInterfaces": [
+      "psu.atx.v1",
+      "psu.sfx.v1"
+    ],
+    "mountInterface": "case.chassis.v1",
+    "supportedCategories": [
+      "mobo",
+      "ram",
+      "gpu",
+      "psu",
+      "cooler",
+      "fan_top",
+      "fan_rear"
+    ],
+    "defaultSelection": {
+      "mobo": "atx-x870e",
+      "ram": "trident-z5-rgb",
+      "gpu": "rtx-5090-fe",
+      "psu": "seasonic-focus-gx-1000",
+      "cooler": "nh-u12a-chromax-black",
+      "fan_top": "nf-a12x25-brown",
+      "fan_rear": null
+    },
+    "defaultFinish": "obsidian",
+    "fixedParts": [
+      {
+        "role": "chassis",
+        "label": "Internal chassis",
+        "hex": "#393b40",
+        "materialMatch": [
+          "SFF_Case_Fixed_Chassis"
+        ]
+      },
+      {
+        "role": "rubber",
+        "label": "Feet and seals",
+        "hex": "#131417",
+        "materialMatch": [
+          "SFF_Case_Fixed_Rubber"
+        ]
+      },
+      {
+        "role": "door",
+        "label": "Brushed aluminium",
+        "hex": "#48494c",
+        "materialMatch": [
+          "SFF_Case_Fixed_Door"
+        ]
+      },
+      {
+        "role": "trim",
+        "label": "Metal trim",
+        "hex": "#a2a5aa",
+        "materialMatch": [
+          "SFF_Case_Fixed_Trim"
+        ]
+      }
+    ],
+    "isGeneric": false,
+    "finishes": [
+      {
+        "id": "obsidian",
+        "label": "Black",
+        "swatchHex": "#303136",
+        "albedoHex": "#303136",
+        "secondaryHex": "#212225",
+        "railHex": "#212225",
+        "metalness": 0.66,
+        "roughness": 0.38,
+        "isTwoTone": false
+      }
+    ],
+    "source": {
+      "pcode": 10910196,
+      "url": "https://prod.danawa.com/info/?pcode=10910196",
+      "detailImages": [
+        "https://img.danuri.io/catalog-image/196/910/010/f828c311f9914bf488ca583da03963f6.jpg?shrink=500:500",
+        "https://img.danuri.io/catalog-image/196/910/010/e04dc40b40674be4bf08fcbb71f0c540.jpg?shrink=500:500",
+        "https://img.danuri.io/catalog-image/196/910/010/2c8b4e2312b54c148cfa6b6d34091423.jpg?shrink=500:500",
+        "https://img.danuri.io/catalog-image/196/910/010/bec6af7bdd084ebe9d4d2e18b387edc8.jpg?shrink=500:500"
+      ],
+      "official": "https://www.fractal-design.com/products/cases/define-series/define-7/define-7-black-dark-tg/"
+    }
+  },
+  {
+    "id": "fractal-design-north",
+    "name": "Fractal Design North",
+    "brand": "Fractal Design",
+    "wikiTitle": "Fractal Design North",
+    "wikiAliases": [
+      "Fractal Design North TG Dark Tint (차콜 블랙)"
+    ],
+    "subtitle": "ATX · Walnut / Oak · 45.073L",
+    "glbUrl": "/models/North.glb",
+    "layout": "direct",
+    "volumeL": 45.073,
+    "dimensionsMm": [
+      215,
+      447,
+      469
+    ],
+    "maxGpuLengthMm": 355,
+    "maxAtxPsuLengthMm": 255,
+    "maxCoolerHeightMm": 170,
+    "maxGpuSlots": 7,
+    "maxGpuThicknessMm": 140,
+    "maxRadiatorStackMm": 52,
+    "specs": {
+      "dimensionsMm": [
+        215,
+        447,
+        469
+      ],
+      "maxGpuLengthMm": 355,
+      "maxAtxPsuLengthMm": 255,
+      "maxCoolerHeightMm": 170,
+      "maxGpuSlots": 7,
+      "maxGpuThicknessMm": 140,
+      "maxRadiatorStackMm": 52
+    },
+    "fanSupport": {
+      "top": [
+        120,
+        120
+      ],
+      "rear": [
+        120
+      ]
+    },
+    "radSupportMm": [
+      240
+    ],
+    "conditions": "Open layout. SFX/SFX-L via adapter. Studio models the top 240 mm bay.",
+    "supportedMotherboards": [
+      "Mini-ITX",
+      "Micro-ATX",
+      "ATX"
+    ],
+    "supportedPsuFormFactors": [
+      "ATX",
+      "SFX",
+      "SFX-L"
+    ],
+    "supportedPsuInterfaces": [
+      "psu.atx.v1",
+      "psu.sfx.v1"
+    ],
+    "mountInterface": "case.chassis.v1",
+    "supportedCategories": [
+      "mobo",
+      "ram",
+      "gpu",
+      "psu",
+      "cooler",
+      "fan_top",
+      "fan_rear"
+    ],
+    "defaultSelection": {
+      "mobo": "atx-x870e",
+      "ram": "trident-z5-rgb",
+      "gpu": "rtx-5090-fe",
+      "psu": "seasonic-focus-gx-1000",
+      "cooler": "nh-u12a-chromax-black",
+      "fan_top": "nf-a12x25-brown",
+      "fan_rear": null
+    },
+    "defaultFinish": "obsidian",
+    "fixedParts": [
+      {
+        "role": "rubber",
+        "label": "Feet and seals",
+        "hex": "#131417",
+        "materialMatch": [
+          "SFF_Case_Fixed_Rubber"
+        ]
+      }
+    ],
+    "isGeneric": false,
+    "finishes": [
+      {
+        "id": "obsidian",
+        "label": "Charcoal Black TG Light",
+        "swatchHex": "#343537",
+        "albedoHex": "#343537",
+        "secondaryHex": "#995d39",
+        "railHex": "#c89b61",
+        "metalness": 0.48,
+        "roughness": 0.44,
+        "isTwoTone": false
+      },
+      {
+        "id": "snow",
+        "label": "Chalk White TG Clear",
+        "swatchHex": "#edece8",
+        "albedoHex": "#edece8",
+        "secondaryHex": "#ebc28b",
+        "railHex": "#bec1c5",
+        "metalness": 0.48,
+        "roughness": 0.44,
+        "isTwoTone": false
+      },
+      {
+        "id": "obsidian-mesh",
+        "label": "Charcoal Black Mesh",
+        "swatchHex": "#343537",
+        "albedoHex": "#343537",
+        "secondaryHex": "#995d39",
+        "railHex": "#c89b61",
+        "metalness": 0.48,
+        "roughness": 0.44,
+        "isTwoTone": false
+      },
+      {
+        "id": "snow-mesh",
+        "label": "Chalk White Mesh",
+        "swatchHex": "#edece8",
+        "albedoHex": "#edece8",
+        "secondaryHex": "#ebc28b",
+        "railHex": "#bec1c5",
+        "metalness": 0.48,
+        "roughness": 0.44,
+        "isTwoTone": false
+      }
+    ],
+    "source": {
+      "pcode": 18448748,
+      "url": "https://prod.danawa.com/info/?pcode=18448748",
+      "detailImages": [
+        "https://img.danuri.io/catalog-image/748/448/018/764193658450431aad1b77d46a2a1ffa.jpg",
+        "https://img.danuri.io/catalog-image/748/448/018/1bc2e455afd046d6aa8484ea8c2cb947.jpg",
+        "https://img.danuri.io/catalog-image/748/448/018/bb84a8d74a26465f986b08dbf690afbc.jpg",
+        "https://img.danuri.io/catalog-image/748/448/018/4b8cffc6645344dab1efa6c8b03a1e33.jpg"
+      ],
+      "official": "https://assets.fractal-design.com/files/uxzbxy2o/production/23a01a08f4b1cecd7b3efda20f85d8dcee09d891.pdf"
+    }
+  },
+  {
+    "id": "fractal-design-north-xl",
+    "name": "Fractal Design North XL",
+    "brand": "Fractal Design",
+    "wikiTitle": "Fractal Design North XL",
+    "wikiAliases": [
+      "Fractal Design North XL Clear 강화유리 (초크 화이트)"
+    ],
+    "subtitle": "ATX · Oak · 61.446L",
+    "glbUrl": "/models/North-XL.glb",
+    "layout": "direct",
+    "volumeL": 61.446,
+    "dimensionsMm": [
+      240,
+      503,
+      509
+    ],
+    "maxGpuLengthMm": 413,
+    "maxAtxPsuLengthMm": 290,
+    "maxCoolerHeightMm": 185,
+    "maxGpuSlots": 7,
+    "maxGpuThicknessMm": 140,
+    "maxRadiatorStackMm": 52,
+    "specs": {
+      "dimensionsMm": [
+        240,
+        503,
+        509
+      ],
+      "maxGpuLengthMm": 413,
+      "maxAtxPsuLengthMm": 290,
+      "maxCoolerHeightMm": 185,
+      "maxGpuSlots": 7,
+      "maxGpuThicknessMm": 140,
+      "maxRadiatorStackMm": 52
+    },
+    "fanSupport": {
+      "top": [
+        120,
+        120
+      ],
+      "rear": [
+        120
+      ]
+    },
+    "radSupportMm": [
+      240
+    ],
+    "conditions": "Open layout. SFX/SFX-L via adapter. Studio models the top 240 mm bay.",
+    "supportedMotherboards": [
+      "Mini-ITX",
+      "Micro-ATX",
+      "ATX"
+    ],
+    "supportedPsuFormFactors": [
+      "ATX",
+      "SFX",
+      "SFX-L"
+    ],
+    "supportedPsuInterfaces": [
+      "psu.atx.v1",
+      "psu.sfx.v1"
+    ],
+    "mountInterface": "case.chassis.v1",
+    "supportedCategories": [
+      "mobo",
+      "ram",
+      "gpu",
+      "psu",
+      "cooler",
+      "fan_top",
+      "fan_rear"
+    ],
+    "defaultSelection": {
+      "mobo": "atx-x870e",
+      "ram": "trident-z5-rgb",
+      "gpu": "rtx-5090-fe",
+      "psu": "seasonic-focus-gx-1000",
+      "cooler": "nh-u12a-chromax-black",
+      "fan_top": "nf-a12x25-brown",
+      "fan_rear": null
+    },
+    "defaultFinish": "snow",
+    "fixedParts": [
+      {
+        "role": "chassis",
+        "label": "Internal chassis",
+        "hex": "#d5d6d8",
+        "materialMatch": [
+          "SFF_Case_Fixed_Chassis"
+        ]
+      },
+      {
+        "role": "rubber",
+        "label": "Feet and seals",
+        "hex": "#131417",
+        "materialMatch": [
+          "SFF_Case_Fixed_Rubber"
+        ]
+      },
+      {
+        "role": "timber",
+        "label": "Oak",
+        "hex": "#e1c08e",
+        "materialMatch": [
+          "SFF_Case_Fixed_Timber"
+        ]
+      },
+      {
+        "role": "trim",
+        "label": "Metal trim",
+        "hex": "#a2a5aa",
+        "materialMatch": [
+          "SFF_Case_Fixed_Trim"
+        ]
+      }
+    ],
+    "isGeneric": false,
+    "finishes": [
+      {
+        "id": "snow",
+        "label": "Chalk White",
+        "swatchHex": "#e7e6e1",
+        "albedoHex": "#e7e6e1",
+        "secondaryHex": "#babbb9",
+        "railHex": "#babbb9",
+        "metalness": 0.66,
+        "roughness": 0.38,
+        "isTwoTone": false
+      }
+    ],
+    "source": {
+      "pcode": 40016330,
+      "url": "https://prod.danawa.com/info/?pcode=40016330",
+      "detailImages": [
+        "https://img.danuri.io/catalog-image/330/016/040/65a7e3346b75469f91ea6714e9adaebf.jpg?shrink=500:500",
+        "https://img.danuri.io/catalog-image/330/016/040/ae7b6f06fdd8483ca46d310f9c41a285.jpg?shrink=500:500",
+        "https://img.danuri.io/catalog-image/330/016/040/d26cdcb8c94142b6bef80dfd6282d35e.jpg?shrink=500:500",
+        "https://img.danuri.io/catalog-image/330/016/040/d784cc0dc2fc498abfccc24b6cca6094.jpg?shrink=500:500"
+      ],
+      "official": "https://assets.fractal-design.com/files/uxzbxy2o/production/b37905543999e978d5829a0baf766a6e086de742.pdf"
+    }
+  }
+]

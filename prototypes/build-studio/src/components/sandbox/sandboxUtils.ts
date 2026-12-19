@@ -1,0 +1,22 @@
+import type { SandboxAssetCategory } from '../../engine/domain/glbValidator';
+export const MAX_CONVERT_BYTES = 30 * 1024 * 1024;
+export const CATEGORIES: SandboxAssetCategory[] = [
+  'gpu',
+  'cooler',
+  'aio',
+  'psu',
+  'mobo',
+  'ram',
+  'fan_top',
+  'fan_rear',
+  'case',
+];
+
+export function fmtBytes(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
+  return `${Math.round(bytes / 1024)} KB`;
+}
+
+export function wikiLink(title: string) {
+  return 'https://sffwiki.org/index.php/' + encodeURIComponent(title.replaceAll(' ', '_'));
+}

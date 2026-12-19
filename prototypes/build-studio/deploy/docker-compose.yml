@@ -1,0 +1,70 @@
+services:
+  studio_api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: studio_extension_api
+    # Loopback only; public access goes through nginx /build-studio/
+    ports:
+      - "127.0.0.1:49221:8000"
+    volumes:
+      - ./data:/data
+      - studio_jobs:/jobs
+    environment:
+      - STUDIO_JOBS_DIR=/jobs
+      - STUDIO_SUBMISSIONS_DIR=/data/submissions
+      - SFFWIKI_MEDIAWIKI_API_URL=${SFFWIKI_MEDIAWIKI_API_URL:-https://sffwiki.org/api.php}
+      - STUDIO_ADMIN_TOKEN
+      # Community GLB uploads require an approved SFFWiki login (non-pending, not blocked).
+      - STUDIO_REQUIRE_AUTH=${STUDIO_REQUIRE_AUTH:-true}
+      # 공개 HTTPS가 기본 안전 경로입니다. 내부 HTTP(http://sffwiki/api.php)는 Studio 대역이
+      # MediaWiki $wgCdnServersNoPurge에 신뢰 프록시로 등록된 경우에만 사용하세요.
+      - SFFWIKI_SITE_URL=${SFFWIKI_SITE_URL:-https://sffwiki.org}
+      - SFFWIKI_AUTH_API_URL=${SFFWIKI_AUTH_API_URL:-https://sffwiki.org/api.php}
+      # Shared with the MCP server so member uploads can be made on behalf of a wiki account.
+      - STUDIO_SERVICE_TOKEN
+      - STUDIO_R2_ACCOUNT
+      - STUDIO_R2_BUCKET
+      - STUDIO_R2_PUBLIC_URL
+      - AWS_ACCESS_KEY_ID
+      - AWS_SECRET_ACCESS_KEY
+      - STUDIO_STORAGE_BACKEND=sqlite
+      - STUDIO_CORS_ORIGINS=https://sffwiki.org
+      - STUDIO_BUILD_RATE_LIMIT_PER_MIN=20
+      - STUDIO_LIKE_RATE_LIMIT_PER_MIN=40
+      - STUDIO_MAX_PAYLOAD_BYTES=65536
+      - SFFWIKI_FILTER_API_URL=http://filter_extension_api:8000
+      - SFFWIKI_CACHE_TTL_SEC=300
+    networks:
+      - default
+      - sffwiki_docker_default
+    mem_limit: 512m
+    restart: unless-stopped
+
+  studio_renderer:
+    profiles: ["render"]
+    build:
+      context: .
+      dockerfile: Dockerfile.renderer
+    environment:
+      STUDIO_JOBS_DIR: /jobs
+      HOME: /tmp
+      TMPDIR: /tmp
+      STUDIO_RENDER_THREADS: "2"
+    volumes:
+      - studio_jobs:/jobs
+    network_mode: none
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 3g
+    cpus: 2
+    restart: unless-stopped
+
+volumes:
+  studio_jobs:
+
+networks:
+  sffwiki_docker_default:
+    external: true

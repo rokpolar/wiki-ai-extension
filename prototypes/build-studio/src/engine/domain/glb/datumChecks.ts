@@ -1,0 +1,100 @@
+import type * as THREE from 'three';
+import { ASSET_COMPAT_RULES, SANDBOX_CATEGORY_BUDGETS, validFanExtras } from './rules';
+import type { SceneInspection } from './sceneInspection';
+import type { DatumBoundsCheck, GlbValidationCheck, SandboxAssetCategory } from './types';
+
+/** Mechanical Datum Contract v2: origin window, mate_primary, required nodes, fan sockets, case extras. */
+export function datumChecks(
+  category: SandboxAssetCategory,
+  scene: Pick<SceneInspection, 'minMm' | 'maxMm' | 'mateNode' | 'socketNodes' | 'positions' | 'bbox' | 'fanSockets' | 'extraLabelCount'>
+): GlbValidationCheck[] {
+  const budget = SANDBOX_CATEGORY_BUDGETS[category];
+  const { minMm, maxMm, socketNodes, positions, bbox, fanSockets, extraLabelCount } = scene;
+  const mateNode: THREE.Object3D | undefined = scene.mateNode;
+  const checks: GlbValidationCheck[] = [];
+  // Mechanical Datum Contract v2: windows on the datum-frame AABB (millimetres, parts are already in their datum)
+  const axisValue = (check: DatumBoundsCheck) => {
+    const i = 'xyz'.indexOf(check.axis);
+    const lo = minMm[i];
+    const hi = maxMm[i];
+    return check.bound === 'min' ? lo : check.bound === 'max' ? hi : check.bound === 'center' ? (lo + hi) / 2 : hi - lo;
+  };
+  const violated = budget.originCheck.checks.filter((check) => {
+    const [lo, hi] = check.rangeMm;
+    const value = axisValue(check);
+    return (lo !== null && value < lo) || (hi !== null && value > hi);
+  });
+  checks.push({
+    id: 'origin', label: '원점 및 방향', severity: violated.length === 0 ? 'pass' : 'warn',
+    detail: `${budget.originSummary} · ${budget.orientationSummary} · 범위 [${minMm}] ~ [${maxMm}] mm` +
+      (violated.length ? ` · 벗어남: ${violated.map((c) => `${c.axis}.${c.bound}=${Number(axisValue(c).toFixed(1))}`).join(', ')}` : ''),
+  });
+
+  // mate_primary == local origin, identity rotation, unit scale, matching mountInterface (datum v2)
+  const datum = ASSET_COMPAT_RULES.datumNodes;
+  const mateProblems: string[] = [];
+  if (!mateNode) {
+    mateProblems.push(`${datum.mate} 누락`);
+  } else {
+    const world = mateNode.matrixWorld.elements;
+    const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    if (world.some((v, i) => Math.abs(v - identity[i]) > 1e-6)) {
+      mateProblems.push(`${datum.mate}가 원점/단위 회전이 아닙니다 (모델 원점이 곧 결착점이어야 합니다)`);
+    }
+    const accepted = budget.mountInterfaces ?? (budget.mountInterface ? [budget.mountInterface] : []);
+    if (!accepted.includes(mateNode.userData.mountInterface)) {
+      mateProblems.push(`mountInterface ${JSON.stringify(mateNode.userData.mountInterface)} ∉ [${accepted.join(', ')}]`);
+    }
+    if (mateNode.userData.assetSpecVersion !== datum.assetSpecVersion) {
+      mateProblems.push(`assetSpecVersion ≠ ${datum.assetSpecVersion}`);
+    }
+  }
+  const knownInterfaces = new Set(Object.values(ASSET_COMPAT_RULES.mountInterfaces));
+  const unknownSockets = socketNodes.filter((obj) => !knownInterfaces.has(obj.userData.mountInterface)).map((obj) => obj.name);
+  checks.push({
+    id: 'datum',
+    label: '메카니컬 데이텀 v2 (mate_primary)',
+    severity: mateProblems.length ? 'fail' : unknownSockets.length ? 'warn' : 'pass',
+    detail: mateProblems.join(' / ') || (unknownSockets.length
+      ? `소켓 extras.mountInterface 누락/미등록: ${unknownSockets.join(', ')}`
+      : `${datum.mate} 원점 일치 · ${mateNode?.userData.mountInterface}`),
+  });
+
+  const missing = budget.requiredNodes.filter(name => !positions.has(name));
+  const expanded = bbox.clone().expandByScalar(0.08);
+  const stray = [...positions].filter(([, pos]) => !expanded.containsPoint(pos)).map(([name]) => name);
+  const notes: string[] = [];
+  if (missing.length) notes.push(`제출 불가 · Blender에서 필수 Empty를 추가하고 다시 내보내세요 (${missing.join(', ')})`);
+  if (stray.length) notes.push(`모델 범위에서 80mm 초과 이탈 · ${stray.join(', ')}`);
+  const first = positions.get('port_tube_1');
+  const second = positions.get('port_tube_2');
+  if (category === 'aio' && first && second && first.distanceTo(second) < 0.002) {
+    notes.push('튜브 포트 간격을 2mm 이상으로 조정하세요.');
+  }
+  checks.push({
+    id: 'nodes', label: '결착 Empty 노드',
+    severity: missing.length ? 'fail' : notes.length ? 'warn' : 'pass',
+    detail: notes.join(' / ') || budget.requiredNodes.join(', ') || '필수 노드 없음',
+  });
+
+  if (category === 'case' && fanSockets.length) {
+    const invalid = fanSockets.filter(obj => !validFanExtras(obj.userData));
+    checks.push({
+      id: 'fan-sockets', label: '팬 소켓 extras', severity: invalid.length ? 'warn' : 'pass',
+      detail: invalid.length ? `부품 호환성 규칙의 팬 메타데이터를 확인하세요 · ${invalid.map(o => o.name).join(', ')}` : '정상',
+    });
+  }
+
+  if (category === 'case') {
+    checks.push({
+      id: 'case-extras',
+      label: '케이스 분해도 메타데이터 (extras)',
+      severity: extraLabelCount > 0 ? 'pass' : 'info',
+      detail:
+        extraLabelCount > 0
+          ? `extras(label/part/travel) 포함 노드 ${extraLabelCount}개 확인`
+          : 'extras 미포함 — 분해도/패널 개폐를 위해 label·part·travel 지정 권장',
+    });
+  }
+  return checks;
+}

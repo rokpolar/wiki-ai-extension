@@ -1,0 +1,624 @@
+"""The served V2 MCP surface: registered tools, their annotations, and each tool's
+boundary behaviour through the registered functions.
+"""
+
+import asyncio
+
+import pytest
+
+from app.core.versions import SERVER_VERSION
+from app.integrations.mediawiki.revisions import PageSnapshot
+from app.mcp_server.instructions import INSTRUCTIONS
+from app.mcp_server.main import mcp
+from app.mcp_server.tools import V2_TOOLS, utility, wiki_pages
+from tests import contract_snapshots
+from tests.support.mcp_tools import tool_definition, tool_registry
+from tests.support.plugin import _stub_tool_auth
+from tests.support.tool_dependencies import patch_tool_dependency
+from tests.support.v2_wiki import ACCESSORY_TEMPLATEDATA, CASE_TEMPLATEDATA, install
+
+
+def call(name, **kwargs):
+    return asyncio.run(tool_definition(mcp, name).fn(**kwargs))
+
+
+def test_exact_v2_tools_are_served():
+    from tests.ops.test_retired_tool_references import RETIRED_TOOLS
+
+    served = set(tool_registry(mcp))
+    assert len(V2_TOOLS) == 13 and served == set(V2_TOOLS)
+    assert not RETIRED_TOOLS & served
+    for legacy in (
+        "prepare_document",
+        "submit_document",
+        "upload_user_image",
+        "get_connected_profile",
+    ):
+        assert legacy not in served
+
+
+@pytest.mark.parametrize(
+    "name,read_only,destructive,open_world",
+    [
+        ("search_wiki", True, None, False),
+        ("get_wiki_page", True, None, False),
+        ("get_wiki_template", True, None, False),
+        ("get_profile", True, None, False),
+        ("fetch_source_url", True, None, True),
+        ("find_page_images", True, None, True),
+        ("save_wiki_page", False, True, True),
+        ("submit_review", False, False, True),
+        ("move_wiki_page", False, True, False),
+        ("delete_wiki_page", False, True, False),
+        ("upload_wiki_image", False, False, True),
+    ],
+)
+def test_annotations(name, read_only, destructive, open_world):
+    annotations = tool_definition(mcp, name).annotations
+    assert annotations.read_only_hint is read_only
+    assert annotations.open_world_hint is open_world
+    if destructive is not None:
+        assert annotations.destructive_hint is destructive
+
+
+def test_parameters_and_file_params():
+    props = {name: set(tool_definition(mcp, name).parameters["properties"]) for name in V2_TOOLS}
+    assert props["save_wiki_page"] == {
+        "page_title",
+        "wikitext",
+        "summary",
+        "base_revision_id",
+        "section_title",
+        "append_section",
+        "photo_filename",
+        "gallery_filenames",
+        "allow_section_delete",
+        "dry_run",
+    }
+    assert props["upload_wiki_image"] == {
+        "page_title",
+        "image_url",
+        "image_urls",
+        "source_page_url",
+        "extract_from_source_page",
+        "photo",
+        "description",
+    }
+    assert props["submit_review"] == {
+        "product_title",
+        "review_text",
+        "setup",
+        "photos",
+        "photo_urls",
+        "source_url",
+        "extract_source_photos",
+        "dry_run",
+    }
+    assert props["get_wiki_page"] == {"page_title"} and props["get_profile"] == set()
+    assert props["find_page_images"] == {"urls", "product_name", "limit"}
+    assert props["fetch_source_url"] == {"url", "max_chars"}
+    assert tool_definition(mcp, "upload_wiki_image").meta == {"openai/fileParams": ["photo"]}
+    assert tool_definition(mcp, "submit_review").meta == {"openai/fileParams": ["photos"]}
+    for name in ("move_wiki_page", "delete_wiki_page"):
+        assert tool_definition(mcp, name).parameters["properties"]["dry_run"]["default"] is True
+
+
+def test_contract_snapshots_cover_exactly_the_v2_tools():
+    for filename in contract_snapshots.SNAPSHOTS:
+        assert contract_snapshots.compute(filename) == contract_snapshots.stored(filename)
+        assert set(contract_snapshots.stored(filename)) == set(V2_TOOLS)
+
+
+def test_instructions_are_short_and_name_only_served_tools():
+    assert len(INSTRUCTIONS.splitlines()) <= 40
+    assert "save_wiki_page" in INSTRUCTIONS and "get_profile" not in INSTRUCTIONS
+    assert SERVER_VERSION == "2.2.0"
+
+
+# Reads.
+
+
+def test_search_wiki_plain_query_lists_titles(monkeypatch):
+    _stub_tool_auth(monkeypatch)
+    seen = []
+    monkeypatch.setattr(
+        wiki_pages, "list_page_titles", lambda q, n: seen.append((q, n)) or ["Fractal Design Terra"]
+    )
+    monkeypatch.setattr(wiki_pages, "product_catalog", lambda: pytest.fail("no catalog read"))
+    assert call("search_wiki", query=" Terra ", limit=500) == {"pages": ["Fractal Design Terra"]}
+    assert seen == [("Terra", 50)]
+
+
+def test_search_wiki_stats_only_counts_categories(monkeypatch):
+    _stub_tool_auth(monkeypatch)
+    monkeypatch.setattr(wiki_pages, "product_catalog", lambda: ([], 1_765_000_000.0))
+    monkeypatch.setattr(wiki_pages, "list_page_titles", lambda *a: pytest.fail("no title search"))
+    result = call("search_wiki", stats_only=True, recent_days=365)
+    assert result["recent_days"] == 90
+    assert {row["category"] for row in result["categories"]} >= {"case", "psu"}
+
+
+def test_search_wiki_filters_use_the_product_catalog(monkeypatch):
+    _stub_tool_auth(monkeypatch)
+    calls = []
+
+    def search(pages, **kwargs):
+        calls.append(kwargs)
+        return {"results": [{"title": "SilverStone SG13"}], "total": 1, "next_cursor": None}
+
+    monkeypatch.setattr(wiki_pages, "product_catalog", lambda: ([], 0.0))
+    monkeypatch.setattr(wiki_pages, "catalog_search", search)
+    result = call("search_wiki", category="case", manufacturer="SilverStone")
+    assert result["pages"] == ["SilverStone SG13"] and result["total"] == 1
+    assert calls[0]["category"] == "case" and calls[0]["sort"] == "title"
+
+
+def test_get_wiki_page_leaves_out_hidden_fields(monkeypatch):
+    _stub_tool_auth(monkeypatch)
+    text = "{{Case\n|이름=X\n|부피=1 L\n|정규화 사양=<nowiki>{}</nowiki>\n}}\n== 개요 ==\n본문\n"
+    patch_tool_dependency(
+        monkeypatch,
+        "get_page_snapshot",
+        lambda title, **kw: PageSnapshot(title, True, 9, "t", text, "u", 3, 0),
+    )
+    result = call("get_wiki_page", page_title="X")
+    assert result["revision_id"] == 9 and result["page_id"] == 3
+    assert result["wikitext"] == "{{Case\n|이름=X\n|부피=1 L\n}}\n== 개요 ==\n본문\n"
+    assert result["hidden_params_omitted"] == ["정규화 사양"]
+    assert result["sections"][0]["heading"] == "개요" and not result["has_photo"]
+
+
+def test_get_wiki_page_reports_an_unreadable_revision(monkeypatch):
+    from app.integrations.mediawiki.errors import WikiApiError
+
+    _stub_tool_auth(monkeypatch)
+
+    def unreadable(title, **kw):
+        raise WikiApiError("읽지 못함", code="incomplete_revision", transient=True)
+
+    patch_tool_dependency(monkeypatch, "get_page_snapshot", unreadable)
+    result = call("get_wiki_page", page_title="X")
+    assert result["error_code"] == "incomplete_revision" and result["transient"]
+
+
+def test_get_wiki_template_lists_product_infoboxes(monkeypatch):
+    _stub_tool_auth(monkeypatch)
+    monkeypatch.setattr(
+        wiki_pages,
+        "get_templates_data",
+        lambda names: {"Case": CASE_TEMPLATEDATA, "잡템": ACCESSORY_TEMPLATEDATA},
+    )
+    rows = {row["category"]: row for row in call("get_wiki_template")["templates"]}
+    assert len(rows) == 16
+    assert rows["case"] == {"category": "case", "template_name": "Case", "has_photo_param": True}
+    assert rows["accessory"]["has_photo_param"] is False
+    # Without TemplateData the template is assumed to use 사진.
+    assert rows["psu"]["has_photo_param"] is True
+
+
+def test_get_wiki_template_detail_hides_generated_fields(monkeypatch):
+    _stub_tool_auth(monkeypatch)
+    data = {"Case": CASE_TEMPLATEDATA, "잡템": ACCESSORY_TEMPLATEDATA}
+    monkeypatch.setattr(wiki_pages, "get_template_data", lambda name: data.get(name))
+    case = call("get_wiki_template", template_name="틀:Case")
+    assert case["template_name"] == "Case" and case["photo_param"] == "사진"
+    assert "정규화 사양" not in case["params"] and "정규화 사양" not in case["param_order"]
+    assert case["params"]["이름"] == {"label": "이름", "required": True}
+    accessory = call("get_wiki_template", template_name="잡템")
+    assert accessory["photo_param"] is None and "섬네일" in accessory["photo_note"]
+
+
+# Support tools.
+
+
+def test_get_profile_reports_account_and_contract(monkeypatch):
+    _stub_tool_auth(monkeypatch, groups=["*", "user", "editor"])
+    result = call("get_profile")
+    assert result["username"] == "alice"
+    assert result["groups"] == ["*", "user", "editor"]
+    assert result["can_write"] is True and result["is_admin"] is False
+    assert result["server_version"] == "2.2.0"
+    assert result["tools"] == sorted(V2_TOOLS)
+    assert len(result["tool_contract_hash"]) == 64
+
+
+def test_fetch_source_url_reads_without_snapshots(monkeypatch):
+    _stub_tool_auth(monkeypatch)
+    calls = []
+    monkeypatch.setattr(
+        utility, "fetch_page_text", lambda url, n: calls.append((url, n)) or {"success": True}
+    )
+    assert call("fetch_source_url", url="https://maker.test/p") == {"success": True}
+    call("fetch_source_url", url="https://maker.test/p", max_chars=10)
+    assert calls == [("https://maker.test/p", 12000), ("https://maker.test/p", 1000)]
+
+
+# Writes through the tools.
+
+
+def test_save_wiki_page_tool_saves_as_the_connected_account(monkeypatch):
+    _stub_tool_auth(monkeypatch)
+    wiki = install(monkeypatch)
+    text = "{{Case\n|이름=SilverStone SG13\n|제조사=SilverStone\n}}\n== 개요 ==\n작다.\n"
+    result = call("save_wiki_page", page_title="SilverStone SG13", wikitext=text)
+    assert result["saved"] and result["published"]
+    assert wiki.edits()[0]["assertuser"] == "alice"
+    saved = wiki.text("SilverStone SG13")
+    assert "|이름=SilverStone SG13\n|제조사=SilverStone\n|정규화 사양=<nowiki>" in saved
+    assert "== 개요 ==\n작다.\n" in saved
+
+
+def test_write_tools_need_the_write_scope(monkeypatch):
+    _stub_tool_auth(monkeypatch)
+    wiki = install(monkeypatch)
+    from app.mcp_server import context
+
+    context.get_access_token().scopes[:] = ["wiki:read"]
+    saved = call("save_wiki_page", page_title="SilverStone SG13", wikitext="본문")
+    assert saved["saved"] is False and saved["error_code"] == "permission_denied"
+    uploaded = call("upload_wiki_image", page_title="X", image_url="https://a.test/x.jpg")
+    assert uploaded["status"] == "failed" and uploaded["error_code"] == "permission_denied"
+    assert not wiki.posts
+
+
+def test_find_page_images_tool_runs_the_media_search(monkeypatch):
+    from app.wiki import media
+
+    _stub_tool_auth(monkeypatch)
+    monkeypatch.setattr(
+        media,
+        "find_page_images",
+        lambda urls, **kw: {"candidates": [], "failures": [], "partial": False, "args": [urls, kw]},
+    )
+    result = call("find_page_images", urls=["https://a.test/p"], product_name="X")
+    assert result["args"] == [["https://a.test/p"], {"product_name": "X", "limit": 5}]
+
+
+def _studio_session(monkeypatch, studio, **kw):
+    session = studio.context.WikiSession(
+        username=kw.pop("username", "member"), wiki_cookies={"s": "1"}, **kw
+    )
+    monkeypatch.setattr(studio.context, "_write_session", lambda: session)
+    for name in ("STUDIO_ADMIN_TOKEN", "STUDIO_SERVICE_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    return session
+
+
+SHAPES = [{"kind": "box", "name": "body", "center": [0, 0, 0], "size": [100, 40, 200]}]
+
+
+def test_studio_minimal_tools(monkeypatch):
+    import json
+
+    from app.mcp_server.tools import studio
+
+    session = _studio_session(monkeypatch, studio, groups=["user"])
+    monkeypatch.setenv("STUDIO_ADMIN_TOKEN", "test")
+
+    # Members need the internal service token; the admin token alone is not enough.
+    blocks = call("generate_3d_model", page_title="RTX 5090", category="gpu", shapes=SHAPES)
+    assert json.loads(blocks[0].text) == {"error": "studio_service_unconfigured"}
+
+    session.is_admin = True
+
+    def fake_request(path, method="GET", **kwargs):
+        if path == "/render":
+            assert method == "POST" and kwargs["headers"]["X-Studio-Admin-Token"] == "test"
+            assert kwargs["headers"]["X-Studio-On-Behalf-Of"] == "member"
+            assert kwargs["json"]["mount_interface"] == "pcie.x16.v1"
+            return {
+                "job_id": "a" * 24,
+                "status": "ready",
+                "preview": "UklGRg==",
+                "inspection_sheet": "UklGRhAA",
+                "metrics": {"dimensions_mm": [100.0, 40.0, 200.0], "triangle_count": 1200},
+                "validation": {"verdict": "pass", "eligible": True, "issues": []},
+            }
+        if path == "/wiki/verify":
+            return {"exists": True, "source": "mediawiki", "wikiTitle": "RTX 5090"}
+        assert path == f"/render/{'a' * 24}/register" and kwargs["json"]["publish"] is True
+        return {"id": "sub12345", "status": "approved", "previewThumbnail": "omit"}
+
+    monkeypatch.setattr(studio, "request", fake_request)
+    blocks = call(
+        "generate_3d_model",
+        page_title="RTX 5090",
+        category="gpu",
+        shapes=SHAPES,
+        mount_interface="pcie.x16.v1",
+    )
+    payload = json.loads(blocks[0].text)
+    assert payload["status"] == "ready"
+    assert "preview" not in payload and "inspection_sheet" not in payload
+    assert payload["metrics"]["dimensions_mm"] == [100.0, 40.0, 200.0]
+    assert payload["validation"]["verdict"] == "pass"
+    assert blocks[1].type == "image" and blocks[1].mime_type == "image/webp"
+    assert blocks[1].data == "UklGRhAA"
+
+    reg = call(
+        "register_3d_model", page_title="RTX 5090", category="gpu", job_id="a" * 24, publish=True
+    )
+    assert reg == {"id": "sub12345", "status": "approved"}
+
+
+def test_studio_member_generate_and_register_job(monkeypatch):
+    import json
+
+    from app.mcp_server.tools import studio
+
+    _studio_session(monkeypatch, studio, username="홍길동", groups=["user"])
+    monkeypatch.setenv("STUDIO_SERVICE_TOKEN", "svc")
+    encoded = "%ED%99%8D%EA%B8%B8%EB%8F%99"
+    sent = []
+
+    def fake_request(path, method="GET", **kwargs):
+        sent.append((path, kwargs))
+        assert kwargs["headers"] == {
+            "X-Studio-Service-Token": "svc",
+            "X-Studio-On-Behalf-Of": encoded,
+        }
+        if path == "/render":
+            return {"job_id": "b" * 24, "status": "ready", "existing_model": {"exists": True}}
+        if path == "/wiki/verify":
+            return {"exists": True, "source": "mediawiki", "wikiTitle": "RTX 5090"}
+        return {"id": "sub1", "status": "pending" if not kwargs["json"]["publish"] else "approved"}
+
+    monkeypatch.setattr(studio, "request", fake_request)
+    blocks = call("generate_3d_model", page_title="RTX 5090", category="gpu", shapes=SHAPES)
+    assert json.loads(blocks[0].text)["existing_model"] == {"exists": True}
+    assert sent[-1][1]["json"]["publish"] is False
+
+    reg = call(
+        "register_3d_model",
+        page_title="RTX 5090",
+        category="gpu",
+        job_id="b" * 24,
+        submission_type="update",
+    )
+    assert reg == {"id": "sub1", "status": "pending"}
+    assert sent[-1][0] == f"/render/{'b' * 24}/register"
+    assert sent[-1][1]["json"] == {
+        "page_title": "RTX 5090",
+        "category": "gpu",
+        "publish": False,
+        "license": "CC-BY-4.0",
+        "submission_type": "update",
+    }
+    # Approved members may publish immediately (page existence checked first).
+    reg = call(
+        "register_3d_model", page_title="RTX 5090", category="gpu", job_id="b" * 24, publish=True
+    )
+    assert reg["status"] == "approved"
+    assert [path for path, _ in sent[-2:]] == ["/wiki/verify", f"/render/{'b' * 24}/register"]
+    assert call("register_3d_model", page_title="RTX 5090", category="gpu", job_id="bad id") == {
+        "error": "invalid_job_id"
+    }
+
+
+def test_studio_rejects_pending_even_if_oauth_gate_is_bypassed(monkeypatch):
+    import json
+
+    from app.mcp_server.tools import studio
+
+    _studio_session(monkeypatch, studio, groups=["user", "pending"])
+    monkeypatch.setenv("STUDIO_SERVICE_TOKEN", "svc")
+    sent = []
+    monkeypatch.setattr(
+        studio, "request", lambda path, method="GET", **kw: sent.append(path) or {"id": "x"}
+    )
+
+    blocks = call(
+        "generate_3d_model", page_title="RTX 5090", category="gpu", shapes=SHAPES, publish=True
+    )
+    assert json.loads(blocks[0].text)["error"] == "approval_pending"
+    reg = call(
+        "register_3d_model", page_title="RTX 5090", category="gpu", job_id="c" * 24, publish=True
+    )
+    assert reg["error"] == "approval_pending" and sent == []
+    assert (
+        call("register_3d_model", page_title="RTX 5090", category="gpu", job_id="c" * 24)["error"]
+        == "approval_pending"
+    )
+
+
+def test_studio_publish_creates_missing_wiki_page(monkeypatch):
+    from app.integrations.mediawiki import WikiApiError
+    from app.mcp_server.tools import studio
+
+    session = _studio_session(monkeypatch, studio, groups=["user"])
+    monkeypatch.setenv("STUDIO_SERVICE_TOKEN", "svc")
+    edits = []
+
+    class FakeApi:
+        def __init__(self, cookies=None, **kw):
+            assert cookies == session.wiki_cookies
+
+        def token(self, kind):
+            assert kind == "csrf"
+            return "tok"
+
+        def post(self, **params):
+            edits.append(params)
+            if params["title"] == "Existing":
+                raise WikiApiError("exists", code="articleexists")
+            return {"edit": {"result": "Success"}}
+
+    monkeypatch.setattr(studio, "WikiApi", FakeApi)
+    pages = {
+        "New Part": {
+            "exists": False,
+            "source": "mediawiki",
+            "wikiTitle": "New Part",
+            "reason": "모델을 제출하려면 먼저 SFFWiki 문서를 작성해야 합니다.",
+        },
+        "Existing": {"exists": False, "source": "mediawiki", "wikiTitle": "Existing"},
+        "Down": {
+            "exists": False,
+            "source": "mediawiki",
+            "wikiTitle": "Down",
+            "reason": "SFFWiki 문서 존재 여부를 확인할 수 없습니다.",
+        },
+    }
+
+    def fake_request(path, method="GET", **kwargs):
+        if path == "/wiki/verify":
+            title = kwargs["params"]["title"]
+            return {**pages[title], "exists": any(edit["title"] == title for edit in edits)}
+        if not any(edit["title"] == kwargs["json"]["page_title"] for edit in edits):
+            return {"status": 422, "detail": {"code": "wiki_page_required"}}
+        return {"id": "sub", "status": "approved"}
+
+    monkeypatch.setattr(studio, "request", fake_request)
+    assert (
+        call(
+            "register_3d_model",
+            page_title="New Part",
+            category="cooler",
+            job_id="d" * 24,
+            publish=True,
+        )["status"]
+        == "approved"
+    )
+    edit = edits[-1]
+    assert edit["action"] == "edit" and edit["createonly"] == 1 and edit["token"] == "tok"
+    assert edit["summary"] == "Build Studio 3D 모델 업로드 시 문서 자동 생성"
+    assert edit["text"].startswith(
+        "'''New Part'''은(는) SFFWiki 3D Build Studio에 3D 모델이 등록된 제품 문서입니다."
+    )
+    # articleexists → never overwritten, registration continues.
+    assert (
+        call(
+            "register_3d_model",
+            page_title="Existing",
+            category="cooler",
+            job_id="d" * 24,
+            publish=True,
+        )["status"]
+        == "approved"
+    )
+    assert call(
+        "register_3d_model", page_title="Down", category="cooler", job_id="d" * 24, publish=True
+    ) == {"error": "wiki_unavailable"}
+    # Queue submissions never create pages.
+    count = len(edits)
+    call("register_3d_model", page_title="New Part", category="cooler", job_id="d" * 24)
+    assert len(edits) == count
+
+
+def test_studio_register_upload_headers(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.mcp_server.tools import studio
+
+    session = _studio_session(monkeypatch, studio, username="홍길동", groups=["user"])
+    monkeypatch.setattr(
+        studio,
+        "fetch",
+        lambda url, **kw: SimpleNamespace(
+            status=200,
+            content=b"glTF" + (2).to_bytes(4, "little") + (20).to_bytes(4, "little") + bytes(8),
+        ),
+    )
+    sent = []
+
+    def fake_request(path, method="GET", **kwargs):
+        if path == "/wiki/verify":
+            return {"exists": True, "source": "mediawiki"}
+        assert path == "/submissions" and method == "POST"
+        assert kwargs["data"]["author"] == "홍길동"
+        sent.append((kwargs["headers"], kwargs["data"]))
+        return {"id": "sub12345", "status": "pending", "previewThumbnail": "omit"}
+
+    monkeypatch.setattr(studio, "request", fake_request)
+    model = studio.context.ChatGPTFile(download_url="https://files.test/m.glb", file_id="f1")
+    encoded = "%ED%99%8D%EA%B8%B8%EB%8F%99"
+
+    assert call("register_3d_model", page_title="RTX 5090", category="gpu", model=model) == {
+        "error": "studio_service_unconfigured"
+    }
+
+    monkeypatch.setenv("STUDIO_SERVICE_TOKEN", "svc")
+    assert call(
+        "register_3d_model",
+        page_title="RTX 5090",
+        category="gpu",
+        model=model,
+        submission_type="update",
+        license="CC0-1.0",
+    ) == {"id": "sub12345", "status": "pending"}
+    headers, data = sent.pop()
+    assert headers == {"X-Studio-Service-Token": "svc", "X-Studio-On-Behalf-Of": encoded}
+    assert data["autoApprove"] == "false" and data["sourceChannel"] == "gpt_plugin"
+    assert data["submissionType"] == "update" and data["license"] == "CC0-1.0"
+
+    # Approved members may publish an uploaded GLB immediately through the service token.
+    call("register_3d_model", page_title="RTX 5090", category="gpu", model=model, publish=True)
+    headers, data = sent.pop()
+    assert headers["X-Studio-Service-Token"] == "svc" and data["autoApprove"] == "true"
+    assert "submissionType" not in data
+    assert call(
+        "register_3d_model",
+        page_title="RTX 5090",
+        category="gpu",
+        model=model,
+        submission_type="replace",
+    ) == {"error": "invalid_submission_type"}
+
+    # Admins with the admin token use it (validation bypass stays admin-only on the server).
+    session.is_admin = True
+    monkeypatch.setenv("STUDIO_ADMIN_TOKEN", "adm")
+    for publish in (False, True):
+        call(
+            "register_3d_model", page_title="RTX 5090", category="gpu", model=model, publish=publish
+        )
+        headers, data = sent.pop()
+        assert headers == {"X-Studio-Admin-Token": "adm", "X-Studio-On-Behalf-Of": encoded}
+        assert data["autoApprove"] == str(publish).lower()
+
+
+def test_mcp_publish_requires_live_verification(monkeypatch):
+    from app.mcp_server.tools import studio
+
+    session = _studio_session(monkeypatch, studio, groups=["user"])
+    monkeypatch.setenv("STUDIO_SERVICE_TOKEN", "svc")
+    for page in ({"error": "studio_unavailable"}, {"source": "seed", "exists": True}):
+
+        def request(path, *, _page=page, **kwargs):
+            assert path == "/wiki/verify"
+            return _page
+
+        monkeypatch.setattr(studio, "request", request)
+        assert studio._register(session, "Part", "gpu", None, None, "a" * 24, True) == {
+            "error": "wiki_unavailable"
+        }
+        assert studio._render(session, "File__talk:Part", "gpu", [], True) == {
+            "error": "invalid_page_title"
+        }
+
+
+def test_generate_3d_model_accepts_null_optional_shape_fields():
+    tool = tool_definition(mcp, "generate_3d_model")
+    parsed = tool.fn_metadata.arg_model.model_validate(
+        {
+            "page_title": "RTX 5090",
+            "category": "gpu",
+            "shapes": [
+                {
+                    "kind": "box",
+                    "name": "body",
+                    "center": [0, 0, 0],
+                    "size": [100, 40, 200],
+                    "tube_mm": None,
+                    "top_ratio": None,
+                    "profile": None,
+                    "target": None,
+                    "metallic": None,
+                    "roughness": None,
+                    "opacity": None,
+                    "emissive_strength": None,
+                }
+            ],
+        }
+    )
+    assert parsed.shapes[0]["tube_mm"] is None
+    assert parsed.shapes[0]["target"] is None

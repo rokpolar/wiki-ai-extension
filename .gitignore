@@ -38,3 +38,12 @@ frontend/node_modules/
 
 # 수집 산출물·모델 실행 로그·배포 검증 기록은 로컬에 보관
 /outputs/
+
+/prototypes/build-studio/backend/data/studio_builds.db*
+/prototypes/build-studio/backend/data/jobs/
+/prototypes/build-studio/backend/data/submissions/
+/prototypes/build-studio/backend/.import_linter_cache/
+/prototypes/build-studio/dist/
+
+# 로컬 에디터/에이전트 작업 설정
+.claude/

@@ -590,7 +590,7 @@ def test_wiki_outage_is_blocked_and_confirmed_is_not_an_input(wiki, monkeypatch)
         raise WikiApiError("down", code="maxlag")
 
     monkeypatch.setattr(pipeline, "get_page_snapshot", down)
-    from app.mcp_server.main import mcp
+    from tests.support.legacy_mcp import mcp
 
     result = asyncio.run(
         tool_definition(mcp, "prepare_document").run(
@@ -646,7 +646,7 @@ def test_submission_ledger_is_absent_from_draft_listing(wiki):
 
 
 def test_all_web_probes_and_annotations_use_real_registered_tools(wiki):
-    from app.mcp_server.main import mcp
+    from tests.support.legacy_mcp import mcp
 
     calls = {
         "prepare_document": dict(page_title="", run_key="", publication_intent="publish"),

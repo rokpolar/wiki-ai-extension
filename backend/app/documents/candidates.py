@@ -19,8 +19,9 @@ from app.core.titles import same_title
 from app.core.versions import EDITORIAL_POLICY_VERSION, PRODUCT_SCHEMA_VERSION
 from app.documents.evidence import verify as verify_evidence
 from app.images.photo_field import reflect_empty_photo
-from app.integrations.mediawiki import find_representative_image_param, get_template_data
+from app.integrations.mediawiki import get_template_data
 from app.integrations.mediawiki.fileinfo import verify_wiki_file
+from app.integrations.mediawiki.uploads import template_image_param
 from app.policy.validate import removed_sections, validate_draft
 from app.products import page_identity
 from app.products.applicability import coverage
@@ -100,7 +101,7 @@ def product_boxes(code):
 
 
 def _sources(inputs, product, evidence_date=None):
-    sources, errors = [], []
+    sources, errors, warnings = [], [], []
     seen = set()
     for raw in inputs:
         if not isinstance(raw, dict):
@@ -117,20 +118,10 @@ def _sources(inputs, product, evidence_date=None):
             errors.append(issue("invalid_source", "고유 source_id와 지원되는 kind가 필요합니다."))
             continue
         seen.add(sid)
-        if not isinstance(source.get("evidence"), str) or not source["evidence"].strip():
-            errors.append(
-                issue(
-                    "missing_evidence",
-                    "실제로 읽은 근거 또는 사용자 제공 내용을 연결하세요.",
-                    source_ids=[sid],
-                )
-            )
-        targets = source.get("targets", [])
-        if (
-            not isinstance(targets, list)
-            or not targets
-            or any(not isinstance(t, str) or not t for t in targets)
-        ):
+        targets = source.get("targets")
+        if targets is None or targets == []:
+            source["targets"] = ["document"]
+        elif not isinstance(targets, list) or any(not isinstance(t, str) or not t for t in targets):
             errors.append(
                 issue(
                     "source_targets_required",
@@ -139,6 +130,7 @@ def _sources(inputs, product, evidence_date=None):
                 )
             )
             source["targets"] = []
+        source.setdefault("read_status", "client_reported")
         if kind not in {"user_provided", "user_decision"}:
             try:
                 url = urlsplit(source.get("url", ""))
@@ -158,6 +150,17 @@ def _sources(inputs, product, evidence_date=None):
                         source_ids=[sid],
                     )
                 )
+        if not isinstance(source.get("evidence"), str) or not source["evidence"].strip():
+            if kind in {"user_provided", "user_decision"}:
+                errors.append(
+                    issue(
+                        "missing_evidence",
+                        "실제로 읽은 근거 또는 사용자 제공 내용을 연결하세요.",
+                        source_ids=[sid],
+                    )
+                )
+            else:
+                source["evidence"] = str(source.get("locator") or source.get("url") or "출처 참조")
         if product and kind == "user_decision":
             errors.append(
                 issue(
@@ -172,19 +175,18 @@ def _sources(inputs, product, evidence_date=None):
         elif kind == "user_decision":
             source.setdefault("locator", "사용자 결정")
         elif str(source.get("locator") or "").strip() in PLACEHOLDER_LOCATORS:
-            errors.append(
+            warnings.append(
                 issue(
-                    "source_locator_required",
-                    "출처의 어느 표·절·문단이 근거인지 locator에 적으세요. 예: Specifications 표",
+                    "source_locator_recommended",
+                    "가능하면 출처의 어느 표·절·문단인지 locator에 적어 두면 좋습니다.",
                     source_ids=[sid],
                 )
             )
             source["locator"] = "본문 근거"
-        source.setdefault("read_status", "client_reported")
         if product:
             source.setdefault("applies_to", {"model": product["model"]})
         sources.append(source)
-    return sources, errors
+    return sources, errors, warnings
 
 
 def _reach(source, boxes):
@@ -559,6 +561,39 @@ def _keep_retained(category, params, fields, retained_fields):
     return kept
 
 
+def _normalize_infobox_name(
+    nodes, params_list, identity, questions, warnings, *, key_fn=identity_key
+):
+    """Auto-prefix manufacturer when `이름` gives the exact model alone; ask only on real mismatch."""
+    title_name = page_identity.full_name(identity)
+    model_only = page_identity.full_name(identity, with_manufacturer=False)
+    actual = plain(params_list[0].get("이름", ""))
+    if key_fn(actual) == key_fn(title_name):
+        return
+    maker = plain(params_list[0].get("제조사", ""))
+    same_maker = not maker or identity_key(maker) == identity_key(identity.get("manufacturer", ""))
+    if actual and same_maker and key_fn(actual) == key_fn(model_only):
+        for node, params in zip(nodes, params_list, strict=True):
+            node.add("이름", title_name)
+            params["이름"] = title_name
+        warnings.append(
+            issue(
+                "infobox_name_normalized",
+                f"인포박스 이름 '{actual}'을 '{title_name}'으로 자동 정규화했습니다.",
+                field="이름",
+            )
+        )
+        return
+    questions.append(
+        ask(
+            "product_identity_conflict",
+            "인포박스 이름과 대상 모델이 다릅니다.",
+            "어느 모델이 실제 작성 대상인지 확인해 주세요.",
+            field="이름",
+        )
+    )
+
+
 def _product(code, node, category, identity, sources, conflicts, baseline=None, old_params=None):
     errors: list[dict[str, Any]] = []
     questions: list[dict[str, Any]] = []
@@ -597,16 +632,7 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None, 
         )
         return None, errors, questions, warnings
     preserved_id = _preserved_product_id(baseline, identity, errors)
-    title_name = page_identity.full_name(identity)
-    if identity_key(plain(params.get("이름", ""))) != identity_key(title_name):
-        questions.append(
-            ask(
-                "product_identity_conflict",
-                "인포박스 이름과 대상 모델이 다릅니다.",
-                "어느 모델이 실제 작성 대상인지 확인해 주세요.",
-                field="이름",
-            )
-        )
+    _normalize_infobox_name([node], [params], identity, questions, warnings)
     fields, configs, normalized_conflicts = read_rows(
         node, category, params, sources, conflicts, errors, questions, warnings
     )
@@ -798,17 +824,14 @@ def _revision_product(code, page, identity, sources, conflicts, baseline, stored
         )
         return None, errors, questions, warnings
     preserved_id = _preserved_product_id(baseline, identity, errors)
-    if name_key(plain(page.boxes[0].params.get("이름", ""))) != name_key(
-        page_identity.full_name(identity)
-    ):
-        questions.append(
-            ask(
-                "product_identity_conflict",
-                "인포박스 이름과 대상 모델이 다릅니다.",
-                "어느 모델이 실제 작성 대상인지 확인해 주세요.",
-                field="이름",
-            )
-        )
+    _normalize_infobox_name(
+        [box.node for box in page.boxes],
+        [box.params for box in page.boxes],
+        identity,
+        questions,
+        warnings,
+        key_fn=name_key,
+    )
     own = retained if preserve_projection else None
     compared = baseline or own
     candidate = load_projection(page.boxes[0].params.get(PARAMETER), None)
@@ -1159,10 +1182,8 @@ def _title_resolution(
     return resolution
 
 
-def _prose_evidence(text, snapshot, evidence, errors):
-    """Changed prose requires observed evidence or trusted user data. Unchanged old text is
-    not reasserted.
-    """
+def _prose_evidence(text, snapshot, evidence, warnings):
+    """Advise when changed prose has no linked or cited source; never blocks publication."""
     prose = mwparserfromhell.parse(text or "")
     for node in list(prose.filter_templates(recursive=False)):
         prose.remove(node)
@@ -1185,10 +1206,10 @@ def _prose_evidence(text, snapshot, evidence, errors):
             )
         )
         if not ids:
-            errors.append(
+            warnings.append(
                 issue(
-                    "body_evidence_required",
-                    "변경한 본문에 실제 자료 또는 사용자 제공 근거를 연결하세요.",
+                    "body_evidence_recommended",
+                    "변경한 본문에 참고 출처를 연결하면 독자가 확인하기 좋습니다.",
                     field="section:" + heading,
                 )
             )
@@ -1270,8 +1291,15 @@ def validate(
 ):
     mainspace(snapshot, title)
     text = text or ""
-    if all(_plain_names(node) for node, _ in product_boxes(mwparserfromhell.parse(text))):
-        text = reflect_empty_photo(text, image_selection)
+    initial_boxes = product_boxes(mwparserfromhell.parse(text))
+    initial_templatedata = (
+        get_template_data(CATEGORIES[initial_boxes[0][1]]["template"]) if initial_boxes else None
+    )
+    initial_image_param = template_image_param(initial_templatedata) if initial_boxes else None
+    if not initial_boxes or all(_plain_names(node) for node, _ in initial_boxes):
+        text = reflect_empty_photo(
+            text, image_selection, image_param=initial_image_param, caption=title
+        )
     code = mwparserfromhell.parse(text)
     before = mwparserfromhell.parse(snapshot.wikitext or "")
     boxes, old_boxes = product_boxes(code), product_boxes(before)
@@ -1283,10 +1311,11 @@ def validate(
     _scope_questions(code, page, old_boxes, product, errors, questions)
     is_product = bool(boxes or old_boxes or product)
     identity = product or {}
-    evidence, source_errors = _sources(
+    evidence, source_errors, source_warnings = _sources(
         sources or [], identity if is_product and identity else None, evidence_date
     )
     errors.extend(source_errors)
+    warnings.extend(source_warnings)
     source_check = _verify_sources(
         evidence, boxes, identity if is_product else {}, conflicts, snapshot_pins
     )
@@ -1297,8 +1326,12 @@ def validate(
     if page.kind in {BoxKind.SINGLE, BoxKind.REVISIONS}:
         node, category = boxes[0]
         template = CATEGORIES[category]["template"]
-        templatedata = get_template_data(template)
-        image_param = find_representative_image_param(templatedata)
+        templatedata = (
+            initial_templatedata
+            if initial_boxes and initial_boxes[0][1] == category
+            else get_template_data(template)
+        )
+        image_param = template_image_param(templatedata)
         old_usable = old_page.kind in {BoxKind.SINGLE, BoxKind.REVISIONS}
         baseline = (
             _baseline_for(
@@ -1349,7 +1382,7 @@ def validate(
         identity_resolution = _title_resolution(
             title, record, snapshot, before, category, owner, title_decision, warnings, questions
         )
-    _prose_evidence(text, snapshot, evidence, errors)
+    _prose_evidence(text, snapshot, evidence, warnings)
     if not text.strip():
         errors.append(issue("empty_document", "빈 문서는 게시할 수 없습니다."))
     structural = validate_draft(

@@ -150,22 +150,45 @@ def test_live_rights_change_requires_a_new_review(monkeypatch):
         validate_use(P, row)
 
 
-def test_new_upload_requires_admin_review_even_for_a_verified_public_license(monkeypatch):
+def test_new_upload_proceeds_without_admin_review_unless_revoked(monkeypatch):
     import asyncio
 
-    from app.mcp_server.main import mcp
-    from tests.support.image_rights_upload import _register
+    from app.images import flow as photo_flow
+    from tests.support.image_rights_upload import _register, _verified
+    from tests.support.legacy_mcp import mcp
     from tests.support.plugin import _stub_tool_auth
 
     _stub_tool_auth(monkeypatch)
     row = _register(monkeypatch)
     candidate_store.update_image_candidate(row["candidate_id"], match_status="verified")
+    _verified(monkeypatch, width=640, height=480)
+    monkeypatch.setattr(
+        photo_flow,
+        "upload_representative_image",
+        lambda *a, **kw: {
+            "filename": "T1_hash.png",
+            "upload_status": "uploaded",
+            "provenance_status": "written",
+        },
+    )
     result = asyncio.run(
         tool_definition(mcp, "upload_image_candidate").fn(
             candidate_id=row["candidate_id"], page_title="T1"
         )
     )
-    assert result["error_code"] == "image_admin_approval_required"
+    assert result["status"] == "verified"
+
+    from app.mcp_server import context
+
+    revoked = _register(monkeypatch)
+    principal = context._draft_principal(context._write_session())
+    record_review(ADMIN, principal, revoked["candidate_id"], decision="revoked", reason="Withdrawn")
+    blocked = asyncio.run(
+        tool_definition(mcp, "upload_image_candidate").fn(
+            candidate_id=revoked["candidate_id"], page_title="T1"
+        )
+    )
+    assert blocked["error_code"] == "image_admin_approval_required"
 
 
 def test_new_license_conditions_cannot_reuse_an_old_administrator_approval():

@@ -67,7 +67,7 @@ def test_other_models_and_versions_stay_distinct(other):
 
 
 def test_bad_batch_row_fails_alone(monkeypatch):
-    from app.mcp_server.main import mcp
+    from tests.support.legacy_mcp import mcp
 
     patch_tool_dependency(monkeypatch, "_session", lambda *a: SimpleNamespace(wiki_cookies={}))
     patch_tool_dependency(monkeypatch, "_draft_principal", lambda *a: PRINCIPAL)
@@ -104,7 +104,7 @@ def test_bad_batch_row_fails_alone(monkeypatch):
 
 
 def test_lookup_exception_in_one_row_does_not_end_the_batch(monkeypatch):
-    from app.mcp_server.main import mcp
+    from tests.support.legacy_mcp import mcp
 
     patch_tool_dependency(monkeypatch, "_session", lambda *a: SimpleNamespace(wiki_cookies={}))
     patch_tool_dependency(monkeypatch, "_draft_principal", lambda *a: PRINCIPAL)
@@ -282,7 +282,7 @@ def test_preserve_refuses_dropping_only_a_section(wiki):
     assert [(e["kind"], e["items"]) for e in removed] == [("section", ["옛 문단"])]
 
 
-def test_a_supplied_source_needs_a_specific_locator(monkeypatch):
+def test_a_supplied_source_recommends_a_specific_locator_without_blocking(monkeypatch):
     from tests.support.web_documents import CPU_TEXT, prepare, setup_document_wiki, validate
 
     wiki = setup_document_wiki(monkeypatch)
@@ -298,11 +298,16 @@ def test_a_supplied_source_needs_a_specific_locator(monkeypatch):
     for locator in (None, "", "본문 근거"):
         source = {**official, **({} if locator is None else {"locator": locator})}
         result = validate(p, CPU_TEXT, sources=[source])
-        assert "source_locator_required" in {e["code"] for e in result["errors"]}
+        assert result["ready"] is True
+        assert not result["errors"]
+        assert "source_locator_recommended" in {w["code"] for w in result["warnings"]}
     result = validate(p, CPU_TEXT, sources=[{**official, "locator": "Specifications 표"}])
-    assert "source_locator_required" not in {e["code"] for e in result["errors"]}
+    assert result["ready"] is True
+    assert "source_locator_recommended" not in {w["code"] for w in result["warnings"]}
     # A user's own material needs no locator.
-    assert "source_locator_required" not in {e["code"] for e in validate(p, CPU_TEXT)["errors"]}
+    assert "source_locator_recommended" not in {
+        w["code"] for w in validate(p, CPU_TEXT)["warnings"]
+    }
 
 
 def test_validation_reports_the_rows_the_audit_would_find_missing(monkeypatch):

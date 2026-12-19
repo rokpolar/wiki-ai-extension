@@ -1,0 +1,243 @@
+/* ---- 3D socket pins: toggle, tooltip, popover ---- */
+.camera-bar-divider {
+  width: 1px;
+  margin: 3px 4px;
+  background: var(--border);
+}
+
+.chip-btn.socket-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.chip-btn.socket-toggle-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.socket-tooltip {
+  position: absolute;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-width: 220px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(16, 20, 24, 0.92);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.socket-tooltip strong {
+  color: var(--text-strong);
+  font-size: 11.5px;
+}
+
+.socket-tooltip span {
+  color: var(--muted);
+}
+
+.socket-popover {
+  position: absolute;
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 12px;
+  background: rgba(24, 27, 31, 0.97);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.socket-popover-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.socket-popover-head strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-strong);
+  font-size: 12.5px;
+}
+
+.socket-pill {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 10px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.socket-pill.ok { color: #34d399; border-color: rgba(52, 211, 153, 0.5); }
+.socket-pill.empty { color: #38bdf8; border-color: rgba(56, 189, 248, 0.5); }
+
+.socket-popover-close {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.socket-popover-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-strong);
+}
+
+.socket-popover-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  overflow-y: auto;
+}
+
+.socket-info-banner {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: var(--text);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.socket-relocate {
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--text-strong);
+  font-size: 11.5px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.socket-relocate:hover { background: rgba(242, 68, 5, 0.28); }
+
+.socket-search {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.socket-part-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  max-height: 190px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.socket-part {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.socket-part:hover { border-color: var(--border); }
+.socket-part.active { border-color: var(--accent); background: var(--accent-soft); }
+.socket-part.detach { color: var(--muted); }
+
+.socket-part-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.socket-part-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.socket-part-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.socket-empty {
+  padding: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.socket-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.socket-option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+}
+
+.socket-option-row select {
+  max-width: 62%;
+  padding: 3px 5px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 11.5px;
+}
+
+.socket-option-row.slider { flex-direction: column; align-items: stretch; }
+
+@media (max-width: 768px) {
+  .socket-popover.sheet {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    max-height: 52vh;
+    z-index: 25;
+  }
+}

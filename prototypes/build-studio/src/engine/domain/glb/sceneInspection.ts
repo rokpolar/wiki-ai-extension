@@ -1,0 +1,178 @@
+import * as THREE from 'three';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { disposeThreeTree } from './dispose';
+import { ASSET_COMPAT_RULES } from './rules';
+
+export interface SceneInspection {
+  triangles: number;
+  meshes: number;
+  hasNegativeScale: boolean;
+  nonUnitScaleNodes: number;
+  pureBlackMats: number;
+  mirrorMats: number;
+  doubleSideMats: number;
+  extraLabelCount: number;
+  positions: Map<string, THREE.Vector3>;
+  fanSockets: THREE.Object3D[];
+  mateNode: THREE.Object3D | undefined;
+  socketNodes: THREE.Object3D[];
+  uniqueMats: Set<THREE.Material>;
+  uniqueTex: Set<THREE.Texture>;
+  bbox: THREE.Box3;
+  dimsMm: [number, number, number];
+  minMm: [number, number, number];
+  maxMm: [number, number, number];
+  maxTexturePx: number;
+}
+
+function getTextureSizePx(tex: THREE.Texture): number {
+  const img = tex.image as { width?: number; height?: number } | undefined;
+  if (!img) return 0;
+  return Math.max(Number(img.width) || 0, Number(img.height) || 0);
+}
+
+/**
+ * Walks the parsed scene once, collecting triangle/mesh counts, transform sanity,
+ * material/texture stats, datum nodes, and the world bbox (mm). Disposes and throws
+ * if no renderable mesh or a non-finite bbox is found.
+ */
+export function inspectScene(gltf: GLTF, sceneRoot: THREE.Group): SceneInspection {
+  let triangles = 0;
+  let meshes = 0;
+  let hasNegativeScale = false;
+  let nonUnitScaleNodes = 0;
+  let pureBlackMats = 0;
+  let mirrorMats = 0;
+  let doubleSideMats = 0;
+  let extraLabelCount = 0;
+  const positions = new Map<string, THREE.Vector3>();
+  const fanSockets: THREE.Object3D[] = [];
+  let mateNode: THREE.Object3D | undefined;
+  const socketNodes: THREE.Object3D[] = [];
+  const uniqueMats = new Set<THREE.Material>();
+  const uniqueTex = new Set<THREE.Texture>();
+  const bbox = new THREE.Box3();
+  const tempBox = new THREE.Box3();
+
+  sceneRoot.traverse((obj) => {
+    // Use the authored node name, independent of Three's renaming and extras.name.
+    const index = gltf.parser.associations.get(obj)?.nodes;
+    const node = index === undefined ? undefined : gltf.parser.json.nodes[index];
+    const name = node?.name;
+    if (typeof name === 'string' && /^(socket_|mate_|port_)/i.test(name)) {
+      positions.set(name, new THREE.Vector3().setFromMatrixPosition(obj.matrixWorld));
+      if (name.startsWith('socket_fan_') && node.extras !== undefined) fanSockets.push(obj);
+      if (name === ASSET_COMPAT_RULES.datumNodes.mate) mateNode = obj;
+      if (name.startsWith('socket_')) socketNodes.push(obj);
+    }
+    if (['label', 'part', 'travel'].every(key => Object.hasOwn(obj.userData, key))) extraLabelCount++;
+    if (obj !== sceneRoot) {
+      if (obj.scale.x < 0 || obj.scale.y < 0 || obj.scale.z < 0 || obj.matrixWorld.determinant() < 0) {
+        hasNegativeScale = true;
+      }
+      if (
+        Math.abs(Math.abs(obj.scale.x) - 1) > 1e-4 ||
+        Math.abs(Math.abs(obj.scale.y) - 1) > 1e-4 ||
+        Math.abs(Math.abs(obj.scale.z) - 1) > 1e-4
+      ) {
+        nonUnitScaleNodes++;
+      }
+    }
+
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.geometry) return;
+    meshes++;
+
+    const geo = mesh.geometry;
+    let meshTris = 0;
+    if (geo.index) {
+      meshTris = Math.floor(geo.index.count / 3);
+    } else if (geo.attributes.position) {
+      meshTris = Math.floor(geo.attributes.position.count / 3);
+    }
+
+    const inst = obj as THREE.InstancedMesh;
+    if (inst.isInstancedMesh) {
+      triangles += meshTris * Math.max(1, inst.count);
+      inst.computeBoundingBox();
+      if (inst.boundingBox) {
+        tempBox.copy(inst.boundingBox).applyMatrix4(inst.matrixWorld);
+        bbox.union(tempBox);
+      }
+    } else {
+      triangles += meshTris;
+      bbox.expandByObject(mesh);
+    }
+
+    const matList = Array.isArray(mesh.material)
+      ? mesh.material
+      : mesh.material
+        ? [mesh.material]
+        : [];
+    for (const mat of matList) {
+      if (uniqueMats.has(mat)) continue;
+      uniqueMats.add(mat);
+
+      if (mat.side === THREE.DoubleSide) doubleSideMats++;
+      const std = mat as THREE.MeshStandardMaterial;
+      const isGlass =
+        mat.name.startsWith('SFF_Glass') ||
+        (std.transparent && (std.opacity ?? 1) < 0.5) ||
+        ('transmission' in std && Number((std as THREE.MeshPhysicalMaterial).transmission) > 0.2);
+
+      if (std.color && !isGlass) {
+        const lum = std.color.r * 0.2126 + std.color.g * 0.7152 + std.color.b * 0.0722;
+        if (lum < 0.003 && !std.map) pureBlackMats++;
+      }
+      if (typeof std.roughness === 'number' && std.roughness < 0.04 && !isGlass) {
+        mirrorMats++;
+      }
+
+      const rec = mat as unknown as Record<string, unknown>;
+      for (const val of Object.values(rec)) {
+        if (val && typeof val === 'object' && (val as THREE.Texture).isTexture) {
+          uniqueTex.add(val as THREE.Texture);
+        }
+      }
+    }
+  });
+
+  if (meshes === 0 || bbox.isEmpty()) {
+    disposeThreeTree(sceneRoot);
+    throw new Error('GLB 내부에 렌더링 가능한 메시가 없습니다.');
+  }
+
+  const sizeM = new THREE.Vector3();
+  bbox.getSize(sizeM);
+  const dimsMm: [number, number, number] = [
+    Number((sizeM.x * 1000).toFixed(1)),
+    Number((sizeM.y * 1000).toFixed(1)),
+    Number((sizeM.z * 1000).toFixed(1)),
+  ];
+  const minMm: [number, number, number] = [
+    Number((bbox.min.x * 1000).toFixed(1)),
+    Number((bbox.min.y * 1000).toFixed(1)),
+    Number((bbox.min.z * 1000).toFixed(1)),
+  ];
+  const maxMm: [number, number, number] = [
+    Number((bbox.max.x * 1000).toFixed(1)),
+    Number((bbox.max.y * 1000).toFixed(1)),
+    Number((bbox.max.z * 1000).toFixed(1)),
+  ];
+
+  if (!dimsMm.every(Number.isFinite) || !minMm.every(Number.isFinite) || !maxMm.every(Number.isFinite)) {
+    disposeThreeTree(sceneRoot);
+    throw new Error('GLB 정점 좌표에 NaN 또는 Infinity가 포함되어 바운딩 박스를 계산할 수 없습니다.');
+  }
+
+  let maxTexturePx = 0;
+  for (const t of uniqueTex) {
+    maxTexturePx = Math.max(maxTexturePx, getTextureSizePx(t));
+  }
+
+  return {
+    triangles, meshes, hasNegativeScale, nonUnitScaleNodes, pureBlackMats, mirrorMats,
+    doubleSideMats, extraLabelCount, positions, fanSockets, mateNode, socketNodes,
+    uniqueMats, uniqueTex, bbox, dimsMm, minMm, maxMm, maxTexturePx,
+  };
+}

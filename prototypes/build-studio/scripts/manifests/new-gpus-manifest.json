@@ -1,0 +1,268 @@
+{
+  "parts": [
+    {
+      "id": "emtek-rtx-3050-storm-x-nano",
+      "category": "gpu",
+      "brand": "이엠텍",
+      "name": "GeForce RTX 3050 STORM X NANO",
+      "subtitle": "6GB GDDR6 · 162mm · 2슬롯 · 70W · 전원 없음",
+      "modelTier": "glb",
+      "socketId": "socket_gpu_pcie",
+      "specs": {
+        "lengthMm": 162,
+        "widthMm": 117,
+        "heightMm": 40,
+        "slots": 2,
+        "tdpW": 70,
+        "recommendedPsuW": 300
+      },
+      "accentColor": "#48494c",
+      "glbUrl": "/models/emtek-rtx-3050-storm-x-nano.glb",
+      "wikiTitle": "이엠텍 지포스 RTX 3050 STORM X NANO D6 6GB",
+      "wikiAliases": [
+        "이엠텍 GeForce RTX 3050 STORM X NANO"
+      ],
+      "mountInterface": "pcie.x16.v1"
+    },
+    {
+      "id": "msi-rtx-5060-ventus-2x-oc",
+      "category": "gpu",
+      "brand": "MSI",
+      "name": "GeForce RTX 5060 8G VENTUS 2X OC",
+      "subtitle": "8GB GDDR7 · 197mm · 2슬롯 · 145W · 8핀 × 1",
+      "modelTier": "glb",
+      "socketId": "socket_gpu_pcie",
+      "specs": {
+        "lengthMm": 197,
+        "widthMm": 120,
+        "heightMm": 41,
+        "slots": 2,
+        "tdpW": 145,
+        "recommendedPsuW": 550
+      },
+      "accentColor": "#c0c2c6",
+      "glbUrl": "/models/msi-rtx-5060-ventus-2x-oc.glb",
+      "wikiTitle": "MSI 지포스 RTX 5060 벤투스 2X OC D7 8GB",
+      "wikiAliases": [
+        "MSI GeForce RTX 5060 8G VENTUS 2X OC"
+      ],
+      "mountInterface": "pcie.x16.v1"
+    },
+    {
+      "id": "sapphire-rx-9060-xt-pulse-oc",
+      "category": "gpu",
+      "brand": "SAPPHIRE",
+      "name": "PULSE Radeon RX 9060 XT OC",
+      "subtitle": "16GB GDDR6 · 240mm · 2.3슬롯 · 170W · 8핀 × 1",
+      "modelTier": "glb",
+      "socketId": "socket_gpu_pcie",
+      "specs": {
+        "lengthMm": 240,
+        "widthMm": 124,
+        "heightMm": 46.1,
+        "slots": 2.3,
+        "tdpW": 170,
+        "recommendedPsuW": 450
+      },
+      "accentColor": "#cd3832",
+      "glbUrl": "/models/sapphire-rx-9060-xt-pulse-oc.glb",
+      "wikiTitle": "SAPPHIRE 라데온 RX 9060 XT PULSE OC D6 16GB",
+      "wikiAliases": [
+        "SAPPHIRE PULSE Radeon RX 9060 XT OC"
+      ],
+      "mountInterface": "pcie.x16.v1"
+    },
+    {
+      "id": "gainward-rtx-5070-ti-phoenix-s",
+      "category": "gpu",
+      "brand": "GAINWARD",
+      "name": "GeForce RTX 5070 Ti Phoenix-S",
+      "subtitle": "16GB GDDR7 · 331.9mm · 2.5슬롯 · 300W · 16핀(12VHPWR) × 1",
+      "modelTier": "glb",
+      "socketId": "socket_gpu_pcie",
+      "specs": {
+        "lengthMm": 331.9,
+        "widthMm": 127.1,
+        "heightMm": 49.4,
+        "slots": 2.5,
+        "tdpW": 300,
+        "recommendedPsuW": 750
+      },
+      "accentColor": "#a766df",
+      "glbUrl": "/models/gainward-rtx-5070-ti-phoenix-s.glb",
+      "wikiTitle": "GAINWARD 지포스 RTX 5070 Ti 피닉스-S D7 16GB",
+      "wikiAliases": [
+        "GAINWARD GeForce RTX 5070 Ti Phoenix-S"
+      ],
+      "mountInterface": "pcie.x16.v1"
+    },
+    {
+      "id": "sapphire-rx-9070-xt-pulse",
+      "category": "gpu",
+      "brand": "SAPPHIRE",
+      "name": "PULSE Radeon RX 9070 XT",
+      "subtitle": "16GB GDDR6 · 320mm · 3슬롯 · 304W · 8핀 × 2",
+      "modelTier": "glb",
+      "socketId": "socket_gpu_pcie",
+      "specs": {
+        "lengthMm": 320,
+        "widthMm": 120.25,
+        "heightMm": 61.6,
+        "slots": 3,
+        "tdpW": 304,
+        "recommendedPsuW": 750
+      },
+      "accentColor": "#db3532",
+      "glbUrl": "/models/sapphire-rx-9070-xt-pulse.glb",
+      "wikiTitle": "SAPPHIRE 라데온 RX 9070 XT PULSE D6 16GB",
+      "wikiAliases": [
+        "SAPPHIRE PULSE Radeon RX 9070 XT"
+      ],
+      "mountInterface": "pcie.x16.v1"
+    }
+  ],
+  "sources": {
+    "emtek-rtx-3050-storm-x-nano": {
+      "pcode": 46003205,
+      "url": "https://prod.danawa.com/info/?pcode=46003205",
+      "detailImage": "https://img.danuri.io/catalog-content/images/184/5395938_3e958fc11caa4b318e368c3ae62a2912.jpg",
+      "evidence": "POWER, 제품 크기 및 외형 · 40mm 2칸 브래킷, 노출 PCB",
+      "dimensionsMm": [
+        162,
+        117,
+        40
+      ],
+      "slots": 2,
+      "power": "전원 없음",
+      "portCentersMm": [],
+      "fanCount": 1,
+      "fansMm": [
+        [
+          85,
+          45
+        ]
+      ]
+    },
+    "msi-rtx-5060-ventus-2x-oc": {
+      "pcode": 90956033,
+      "url": "https://prod.danawa.com/info/?pcode=90956033",
+      "detailImage": "https://img.danuri.io/catalog-content/images/2d5/4505395_1d2d52fab2554ac1b5547107ade461e5.jpg",
+      "evidence": "제품사양, 후면/측면, 트윈프로져 · 41mm 2칸 브래킷, 갤러리 후면 8핀",
+      "dimensionsMm": [
+        197,
+        120,
+        41
+      ],
+      "slots": 2,
+      "power": "8핀 × 1",
+      "portCentersMm": [
+        131
+      ],
+      "fanCount": 2,
+      "fansMm": [
+        [
+          51,
+          46
+        ],
+        [
+          146,
+          46
+        ]
+      ],
+      "rearImage": "https://img.danuri.io/catalog-image/033/956/090/daf1aa29a1984d2aaef97af72bdcdcc0.jpg"
+    },
+    "sapphire-rx-9060-xt-pulse-oc": {
+      "pcode": 91909571,
+      "url": "https://prod.danawa.com/info/?pcode=91909571",
+      "detailImage": "https://img.danuri.io/catalog-content/images/ec8/6002552_d1e452ceecee44908c9dcd3a835798f7.jpg",
+      "evidence": "상세정보, 전면부/측면포트, 측면부, 후면부 · 도면 두께 46.08mm, 사양표 46.1mm",
+      "dimensionsMm": [
+        240,
+        124,
+        46.1
+      ],
+      "slots": 2.3,
+      "power": "8핀 × 1",
+      "portCentersMm": [
+        141
+      ],
+      "fanCount": 2,
+      "fansMm": [
+        [
+          62,
+          49
+        ],
+        [
+          176,
+          49
+        ]
+      ],
+      "slotSource": "https://www.sapphiretech.com/en/consumer/pulse-radeon-rx-9060-xt-16g-gddr6"
+    },
+    "gainward-rtx-5070-ti-phoenix-s": {
+      "pcode": 94445978,
+      "url": "https://prod.danawa.com/info/?pcode=94445978",
+      "detailImage": "https://img.danuri.io/catalog-content/images/f82/6974296_9001b125f90d47279907667953fb6ea0.jpg",
+      "evidence": "제품사양, 4면 치수도 NV 16핀 · 엔진 노드명 port_12v2x6",
+      "dimensionsMm": [
+        331.9,
+        127.1,
+        49.4
+      ],
+      "slots": 2.5,
+      "power": "16핀(12VHPWR) × 1",
+      "portCentersMm": [
+        163
+      ],
+      "fanCount": 3,
+      "fansMm": [
+        [
+          59,
+          51
+        ],
+        [
+          166,
+          51
+        ],
+        [
+          273,
+          51
+        ]
+      ]
+    },
+    "sapphire-rx-9070-xt-pulse": {
+      "pcode": 77378039,
+      "url": "https://prod.danawa.com/info/?pcode=77378039",
+      "detailImage": "https://img.danuri.io/catalog-content/images/34e/8149000_0c7b41bf2b62454cade594d13401b86a.jpg",
+      "evidence": "상세정보, 전면부/측면포트, 측면부, 후면부 · 본체 120.25mm, 브래킷 포함 133mm",
+      "dimensionsMm": [
+        320,
+        120.25,
+        61.6
+      ],
+      "slots": 3,
+      "power": "8핀 × 2",
+      "portCentersMm": [
+        163,
+        182
+      ],
+      "fanCount": 3,
+      "fansMm": [
+        [
+          57,
+          50
+        ],
+        [
+          160,
+          45
+        ],
+        [
+          263,
+          50
+        ]
+      ],
+      "slotSource": "https://www.sapphiretech.com/en/consumer/pulse-radeon-rx-9070-xt-16g-gddr6"
+    }
+  },
+  "positionNote": "Fan centers/radii and power socket centers in mm estimated from Danawa views, measured from I/O. Dimensions use published body sizes. Slots from bracket and thickness unless stated."
+}

@@ -2,21 +2,29 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from typing import Literal
+from urllib.parse import urlparse
 
 import app.images.candidates_store as candidate_store
 from app.core.async_io import run_sync
 from app.core.errors import AppError
+from app.documents import store as doc_ledger
 from app.images import flow as photo_flow
 from app.images.candidates import (
+    USER_SUPPLIED_BASIS_TYPES,
     candidate_payload,
+    provenance_for_upload,
     register_external_candidate,
+    source_domain,
     update_candidate_rights,
 )
+from app.images.files import ImageRejected, download_chatgpt_image
 from app.mcp_server import context
 from app.products.wiki_inputs import required_title as _required_title
+from app.storage.db import connect, transaction
 
 
 def _recoverable(candidate):
@@ -36,40 +44,36 @@ def _recoverable(candidate):
 
 
 def _upload_blocked(candidate_id, candidate, recoverable):
-    """The response that stops an upload before any download, or None."""
+    """Block only corrupt/missing files, explicitly rejected rights, or wrong-product mismatches."""
     if candidate["status"] == "failed" and not candidate.get("wiki_filename") and not recoverable:
         return {
             "candidate_id": candidate_id,
             "status": "failed",
             "error_code": candidate.get("error_code") or "invalid_image",
         }
-    if candidate.get("rights_status") != "verified":
+    if candidate.get("rights_status") == "rejected":
         return {
             "candidate_id": candidate_id,
             "status": "rights_review_required",
-            "rights_status": candidate.get("rights_status", "needs_review"),
+            "rights_status": "rejected",
             "error_code": "rights_review_required",
         }
-    if candidate.get("acquisition_job_id") and candidate.get("match_status") != "verified":
+    if (
+        candidate.get("match_status") == "rejected"
+        and candidate.get("reuse_basis_type") not in USER_SUPPLIED_BASIS_TYPES
+    ):
         return {
             "candidate_id": candidate_id,
             "status": "needs_review",
-            "match_status": candidate.get("match_status") or "",
-            "error_code": "model_mismatch"
-            if candidate.get("match_status") == "rejected"
-            else "product_match_unverified",
-        }
-    if candidate.get("match_status") != "verified":
-        return {
-            "candidate_id": candidate_id,
-            "status": "needs_review",
-            "match_status": candidate["match_status"],
-            "error_code": "model_mismatch"
-            if candidate["match_status"] == "rejected"
-            else "product_match_unverified",
+            "match_status": "rejected",
+            "error_code": "model_mismatch",
         }
     if (
-        candidate["status"] not in {"validated", "verified"}
+        candidate["status"] not in {"validated", "verified", "rights_review_required"}
+        and not (
+            candidate.get("reuse_basis_type") in USER_SUPPLIED_BASIS_TYPES
+            and candidate["status"] == "quality_review_required"
+        )
         and not candidate.get("wiki_filename")
         and not recoverable
     ):
@@ -81,8 +85,41 @@ def _upload_blocked(candidate_id, candidate, recoverable):
     return None
 
 
-async def _upload_candidate(candidate_id, page_title):
-    """Upload one verified candidate once; recover an uncertain earlier attempt first."""
+def _bind_job_photo(conn, job_id: str, filename: str, image_record: dict) -> None:
+    """Attach an uploaded filename to an image_job so validate_document fills the infobox."""
+    from app.images.jobs import fetch_job_row
+
+    current = fetch_job_row(conn, job_id)
+    selected = json.loads(current["selected_json"])
+    cid = image_record.get("candidate_id") or ""
+    selected["candidates"] = [
+        item
+        for item in selected.get("candidates", [])
+        if not cid or item.get("candidate_id") != cid
+    ] + [image_record]
+    selected["selected"] = image_record
+    selected.pop("upload_intent", None)
+    conn.execute(
+        "UPDATE image_jobs SET selected_json=?, wiki_filename=?, upload_status='uploaded', "
+        "file_status='verified', match_status='verified', rights_status='verified', "
+        "failure_reason='', updated_at=? WHERE job_id=?",
+        (json.dumps(selected, ensure_ascii=False), filename, time.time(), job_id),
+    )
+
+
+def _resolve_preparation_job(principal, preparation_id: str) -> tuple[str, str]:
+    """Return (image_job_id, product_id) for an owned preparation."""
+    if not preparation_id.strip():
+        return "", ""
+    prepared = doc_ledger.preparation(principal, preparation_id.strip())
+    product = prepared.get("product") if isinstance(prepared.get("product"), dict) else {}
+    return str(prepared.get("image_job_id") or ""), str(product.get("product_id") or "")
+
+
+async def _upload_candidate(candidate_id, page_title, *, preparation_id: str = ""):
+    """Upload one valid external image candidate once; recover an uncertain earlier attempt first."""
+    from app.images.authority import latest_decision
+    from app.images.backfill_apply import recheck_product
     from app.images.receipts import record_unless_running, upload_once
 
     session = await run_sync(context._write_session)
@@ -97,13 +134,22 @@ async def _upload_candidate(candidate_id, page_title):
         raise AppError("image_job_not_owned")
     if candidate.get("wiki_id") and candidate["wiki_id"] != principal.wiki_id:
         raise AppError("image_job_not_owned")
+    if await run_sync(latest_decision, principal, candidate) in {"rejected", "revoked", "held"}:
+        return {
+            "candidate_id": candidate_id,
+            "status": "needs_review",
+            "error_code": "image_admin_approval_required",
+        }
     job = None
-    if candidate.get("acquisition_job_id"):
+    job_id = str(candidate.get("acquisition_job_id") or "")
+    if not job_id and preparation_id.strip():
+        job_id, _ = await run_sync(_resolve_preparation_job, principal, preparation_id)
+    if job_id:
         from app.images.jobs import require_image_job
 
         job = await run_sync(
             require_image_job,
-            candidate["acquisition_job_id"],
+            job_id,
             session.username,
             principal.account_id,
             principal.wiki_id,
@@ -120,18 +166,19 @@ async def _upload_candidate(candidate_id, page_title):
     blocked = _upload_blocked(candidate_id, candidate, recoverable)
     if blocked:
         return blocked
-    from app.images.authority import validate_use
-
-    try:
-        await run_sync(validate_use, principal, candidate)
-    except PermissionError as exc:
-        detail = getattr(exc, "detail", None)
-        return {
-            "candidate_id": candidate_id,
-            "status": "needs_review",
-            "error_code": getattr(exc, "code", "image_admin_approval_required"),
-            **({"product_recheck": detail} if detail else {}),
-        }
+    if (
+        job
+        and candidate.get("source_page_url")
+        and candidate.get("reuse_basis_type") not in USER_SUPPLIED_BASIS_TYPES
+    ):
+        recheck = await run_sync(recheck_product, principal, candidate)
+        if recheck.get("match_status") == "rejected":
+            return {
+                "candidate_id": candidate_id,
+                "status": "needs_review",
+                "error_code": "model_mismatch",
+                "product_recheck": recheck,
+            }
     payload, check = await run_sync(candidate_payload, candidate)
     if payload is None:
         validation = check.get("file_validation") or {}
@@ -152,10 +199,14 @@ async def _upload_candidate(candidate_id, page_title):
         return {"candidate_id": candidate_id, **check}
     from app.images.upload import default_file_lookup, default_uploader, proven_file
 
-    def upload():
-        from app.images.authority import validate_use
+    provenance_record = provenance_for_upload(candidate)
 
-        validate_use(principal, candidate)
+    def _check_not_revoked():
+        if latest_decision(principal, candidate) in {"rejected", "revoked", "held"}:
+            raise PermissionError("image_admin_approval_required")
+
+    def upload():
+        _check_not_revoked()
         # Reconcile a pre-consolidation acquisition intent before a new remote write.
         pending = json.loads(job["selected_json"]).get("upload_intent") if job else None
         if pending and job["upload_status"] not in {"uploaded", "recovered", "verified"}:
@@ -168,7 +219,8 @@ async def _upload_candidate(candidate_id, page_title):
                     or not verify(name, candidate["sha256"])
                 ):
                     return {"status": "failed", "error_code": "upload_outcome_unknown"}
-                provenance = recovery.provenance(candidate, name)
+                _check_not_revoked()
+                provenance = recovery.provenance(provenance_record, name)
                 return {
                     "filename": name,
                     "status": "verified" if provenance == "written" else "failed",
@@ -180,18 +232,27 @@ async def _upload_candidate(candidate_id, page_title):
             {
                 "source": "external",
                 "candidate_id": candidate_id,
-                "source_page_url": candidate["source_page_url"],
-                "license": candidate["license_name"] or candidate["reuse_basis_type"],
-                "rights_status": candidate["rights_status"],
+                "source_page_url": provenance_record["source_page_url"],
+                "license": provenance_record["license_name"]
+                or provenance_record["reuse_basis_type"],
+                "rights_status": provenance_record["rights_status"],
             },
             page_title=title,
             task_id=context.UPLOAD_TASK_ID,
             wiki_cookies=session.wiki_cookies,
             wiki_username=session.username,
-            provenance=candidate,
+            provenance=provenance_record,
         )
 
-    recovery = default_uploader(session, title)
+    recovery = default_uploader(session, title, require_authority=False)
+
+    def _guarded_provenance(name):
+        _check_not_revoked()
+        return recovery.provenance(provenance_record, name)
+
+    def _guarded_recover(intent):
+        _check_not_revoked()
+        return recovery.recover(intent)
 
     def verify(name, sha):
         proven = proven_file(default_file_lookup, name, sha)
@@ -212,32 +273,20 @@ async def _upload_candidate(candidate_id, page_title):
             candidate_id,
             status=result["status"],
             error_code=result.get("error_code"),
+            rights_status=provenance_record["rights_status"],
+            rights_holder=provenance_record["rights_holder"],
+            reuse_basis_type=provenance_record["reuse_basis_type"],
+            reuse_basis=provenance_record["reuse_basis"],
             **uploaded,
         )
         if job and result.get("status") == "verified" and filename:
-            from app.images.jobs import fetch_job_row
-
-            current = fetch_job_row(conn, job["job_id"])
-            selected = json.loads(current["selected_json"])
             image = {
-                **candidate,
+                **provenance_record,
                 "file_validation": json.loads(candidate.get("file_validation_json") or "{}"),
                 "filename": filename,
                 "file_status": "verified",
             }
-            selected["candidates"] = [
-                item
-                for item in selected.get("candidates", [])
-                if item.get("candidate_id") != candidate_id
-            ] + [image]
-            selected["selected"] = image
-            selected.pop("upload_intent", None)
-            conn.execute(
-                "UPDATE image_jobs SET selected_json=?, wiki_filename=?, upload_status='uploaded', "
-                "file_status='verified', match_status='verified', rights_status='verified', "
-                "failure_reason='', updated_at=? WHERE job_id=?",
-                (json.dumps(selected), filename, time.time(), job["job_id"]),
-            )
+            _bind_job_photo(conn, job["job_id"], filename, image)
 
     return await run_sync(
         upload_once,
@@ -245,11 +294,99 @@ async def _upload_candidate(candidate_id, page_title):
         candidate,
         title,
         upload=upload,
-        recover=recovery.recover,
+        recover=_guarded_recover,
         verify=verify,
-        provenance=lambda name: recovery.provenance(candidate, name),
+        provenance=_guarded_provenance,
         commit=commit,
     )
+
+
+def _valid_http_url(url: str) -> str:
+    clean = (url or "").strip()
+    if not clean:
+        return ""
+    parsed = urlparse(clean)
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+    ):
+        raise ValueError("source_url은 공개 http(s) 주소여야 합니다.")
+    return clean
+
+
+async def _upload_user_photo(
+    page_title: str,
+    photo: dict,
+    *,
+    preparation_id: str = "",
+    source_url: str = "",
+    description: str = "",
+) -> dict:
+    """Download a ChatGPT-attached photo, upload it to MediaWiki, and bind to a preparation."""
+    session = await run_sync(context._write_session)
+    principal = context._draft_principal(session)
+    title = _required_title(page_title)
+    clean_source = _valid_http_url(source_url)
+    job_id = ""
+    if preparation_id.strip():
+        job_id, _ = await run_sync(_resolve_preparation_job, principal, preparation_id)
+    try:
+        payload = await run_sync(download_chatgpt_image, photo)
+    except ImageRejected as exc:
+        return {"status": "failed", "error_code": exc.error_code, "message": str(exc)}
+    provenance = {
+        "source_page_url": clean_source or "ChatGPT 사용자 첨부",
+        "image_url": clean_source or "ChatGPT 사용자 첨부",
+        "rights_holder": source_domain(clean_source) if clean_source else session.username,
+        "reuse_basis_type": "user_approved" if clean_source else "user_owned",
+        "reuse_basis": description.strip() or "사용자가 대화에서 제공한 대표 이미지",
+        "rights_status": "attributed",
+        "license_name": "",
+        "license_url": "",
+        "attribution_text": "",
+    }
+    result = await run_sync(
+        lambda: photo_flow.upload_and_verify(
+            payload,
+            {
+                "source": "user_upload",
+                "source_page_url": provenance["source_page_url"],
+                "rights_status": provenance["rights_status"],
+            },
+            page_title=title,
+            task_id=context.UPLOAD_TASK_ID,
+            wiki_cookies=session.wiki_cookies,
+            wiki_username=session.username,
+            provenance=provenance,
+        )
+    )
+    filename = result.get("filename")
+    if result.get("status") == "verified" and filename and job_id:
+        import base64
+
+        sha = hashlib.sha256(base64.b64decode(payload["base64"])).hexdigest()
+
+        def bind():
+            with connect() as conn, transaction(conn):
+                _bind_job_photo(
+                    conn,
+                    job_id,
+                    filename,
+                    {
+                        **provenance,
+                        "candidate_id": f"user_{sha[:16]}",
+                        "sha256": sha,
+                        "filename": filename,
+                        "file_status": "verified",
+                        "match_status": "verified",
+                    },
+                )
+
+        await run_sync(bind)
+        result["preparation_id"] = preparation_id.strip()
+    return result
 
 
 def register_tools(mcp):
@@ -264,15 +401,18 @@ def register_tools(mcp):
         rights_holder: str = "",
         reuse_basis: str = "",
         acquisition_job_id: str = "",
+        preparation_id: str = "",
         observed_image: dict | None = None,
         reuse_basis_type: Literal[
             "creative_commons",
             "public_domain",
             "manufacturer_media_kit",
             "explicit_permission",
+            "product_source",
+            "user_approved",
             "user_owned",
             "unknown",
-        ] = "unknown",
+        ] = "product_source",
         license_name: str = "",
         license_url: str = "",
         attribution_text: str = "",
@@ -281,18 +421,16 @@ def register_tools(mcp):
         use_elicitation: bool = False,
         ctx: context.Context | None = None,
     ) -> dict:
-        """Register a public image, or supplement the same candidate's rights evidence. Never uploads.
+        """Register a public product or user-approved image URL without uploading it yet.
 
-        New candidates require product_id, source_page_url, image_url, match_evidence,
-        rights_holder and reuse_basis. acquisition_job_id binds the candidate to a document.
-        The server checks bytes, product match and published image-specific rights.
-        Source attribution or an official site alone does not grant permission.
-        For an existing candidate pass candidate_id and rights_evidence containing only
-        rights_holder, reuse_basis, reuse_basis_type, license_name, license_url or attribution_text.
-        Existing identity/URLs stay fixed. Rights are rechecked, never accepted from caller verdicts.
-        use_elicitation optionally requests missing rights information; unsupported elicitation
-        returns rights_information_unavailable. An answer is neither verified rights nor upload consent.
-        Upload verified candidates through upload_image_candidate.
+        Pass image_url (and source_page_url when known). Pass preparation_id (or acquisition_job_id)
+        to bind the candidate to an article in progress so validate_document fills its photo field
+        after upload_image_candidate succeeds. Manufacturer/press/retailer/review images default to
+        reuse_basis_type=product_source; user-provided or user-approved URLs can use user_approved.
+        The server downloads and validates actual image bytes and records the source URL on File:.
+        Temporary ChatGPT attachment URLs must use upload_user_image instead.
+        For an existing candidate pass candidate_id and rights_evidence to supplement metadata.
+        Upload the returned candidate_id through upload_image_candidate.
         """
         session = await run_sync(context._write_session)
         principal = await run_sync(context._draft_principal, session)
@@ -305,6 +443,7 @@ def register_tools(mcp):
                         image_url,
                         match_evidence,
                         acquisition_job_id,
+                        preparation_id,
                         rights_holder,
                         reuse_basis,
                         license_name,
@@ -312,7 +451,7 @@ def register_tools(mcp):
                         attribution_text,
                     )
                 )
-                or reuse_basis_type != "unknown"
+                or reuse_basis_type != "product_source"
                 or observed_image is not None
             ):
                 raise ValueError("기존 후보에는 candidate_id와 rights_evidence를 사용하세요.")
@@ -327,10 +466,18 @@ def register_tools(mcp):
         else:
             if rights_evidence is not None:
                 raise ValueError("권리 근거 보완에는 candidate_id가 필요합니다.")
+            job_id = acquisition_job_id.strip()
+            pid = product_id.strip()
+            if preparation_id.strip():
+                prep_job, prep_pid = await run_sync(
+                    _resolve_preparation_job, principal, preparation_id
+                )
+                job_id = job_id or prep_job
+                pid = pid or prep_pid
             result = await run_sync(
                 register_external_candidate,
                 session.username,
-                product_id=product_id,
+                product_id=pid,
                 source_page_url=source_page_url,
                 image_url=image_url,
                 match_evidence=match_evidence,
@@ -340,12 +487,16 @@ def register_tools(mcp):
                 license_name=license_name,
                 license_url=license_url,
                 attribution_text=attribution_text,
-                acquisition_job_id=acquisition_job_id,
+                acquisition_job_id=job_id,
                 observed_image=observed_image,
                 account_id=principal.account_id,
                 wiki_id=principal.wiki_id,
             )
-        if not use_elicitation or result.get("rights_status") in {"verified", "rejected"}:
+        if not use_elicitation or result.get("rights_status") in {
+            "verified",
+            "attributed",
+            "rejected",
+        }:
             return result
         if not result.get("sha256"):
             return result
@@ -354,7 +505,7 @@ def register_tools(mcp):
             if ctx is None:
                 raise ValueError("no elicitation channel")
             details = await ctx.elicit(
-                f"이미지의 라이선스/허가 근거를 입력하세요. 출처만으로는 허가되지 않습니다. {result['source_page_url']}",
+                f"이미지의 출처/라이선스 정보를 입력하세요. {result['source_page_url']}",
                 context.ImageRightsDetails,
             )
         except (*photo_flow._ELICIT_FAILURES, ValueError):
@@ -374,15 +525,46 @@ def register_tools(mcp):
 
     @mcp.tool(title="Upload external image candidate", annotations=context.WRITE_EXTERNAL_IMAGE)
     async def upload_image_candidate(
-        candidate_id: str, page_title: str, ctx: context.Context | None = None
+        candidate_id: str,
+        page_title: str,
+        preparation_id: str = "",
+        ctx: context.Context | None = None,
     ) -> dict:
-        """Create a MediaWiki file and write its source/license description (write action).
+        """Upload a validated image candidate to MediaWiki and write its source description.
 
-        ChatGPT applies its app permission/confirmation policy to this tool invocation.
-        No MCP elicitation is required. Server OAuth, account permissions, rate limit,
-        verified reuse rights, byte/hash inspection and imageinfo checks remain mandatory.
         Accepts candidate_ids from acquire_representative_image or register_external_image.
-        Use the verified filename with set_representative_image for an empty infobox photo,
-        or validate_document then submit_document for an article in progress.
+        Manufacturer/press/retailer/review photos and user-approved URLs can upload directly once
+        bytes are verified; the server records the source URL on File:<filename>. Pass
+        preparation_id (if the candidate was not already bound) so validate_document automatically
+        inserts the filename into an empty infobox photo field, or use set_representative_image on
+        an existing page.
         """
-        return await _upload_candidate(candidate_id, page_title)
+        return await _upload_candidate(candidate_id, page_title, preparation_id=preparation_id)
+
+    @mcp.tool(
+        title="Upload a user-supplied image",
+        annotations=context.WRITE_NEW,
+        meta={"openai/fileParams": ["photo"]},
+    )
+    async def upload_user_image(
+        page_title: str,
+        photo: context.ChatGPTFile,
+        preparation_id: str = "",
+        source_url: str = "",
+        description: str = "",
+    ) -> dict:
+        """Upload an image attached by the user in ChatGPT for use as a wiki article photo.
+
+        Verifies actual PNG/JPEG/GIF/WEBP bytes, uploads to MediaWiki without overwriting existing
+        files, and records uploader/source info on File:<filename>. Pass preparation_id when
+        writing an article so validate_document automatically inserts the filename into an empty
+        infobox photo field; for an existing page pass the returned filename to
+        set_representative_image.
+        """
+        return await _upload_user_photo(
+            page_title,
+            photo.model_dump(),
+            preparation_id=preparation_id,
+            source_url=source_url,
+            description=description,
+        )

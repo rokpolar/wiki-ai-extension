@@ -38,7 +38,8 @@ def refusal(exc: Exception) -> dict:
     }
 
 
-_REFUSED = (ValueError, WikiApiError, PermissionError, ApiError)
+REFUSED = (ValueError, WikiApiError, PermissionError, ApiError)
+_REFUSED = REFUSED
 
 
 def register_tools(mcp):

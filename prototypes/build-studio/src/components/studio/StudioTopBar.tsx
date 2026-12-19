@@ -1,0 +1,118 @@
+import { Box, Copy, ExternalLink, LayoutGrid, Save, Sparkles } from 'lucide-react';
+import { filterReturnHref } from '../../utils/filterDeepLink';
+import { useStudioActions, useStudioState } from '../../state/studioStore';
+import { useI18n } from '../../i18n';
+
+export interface StudioTopBarProps {
+  comparing: boolean;
+  sandboxPreviewActive: boolean;
+  apiConnected: boolean;
+  savingBuild: boolean;
+  savedBuildId: string | null;
+  shareUrl: string | null;
+  onToggleComparison: () => void;
+  onCopyShareUrl: () => void;
+  onOpenSaveModal: () => void;
+}
+
+export function StudioTopBar({
+  comparing,
+  sandboxPreviewActive,
+  apiConnected,
+  savingBuild,
+  savedBuildId,
+  shareUrl,
+  onToggleComparison,
+  onCopyShareUrl,
+  onOpenSaveModal,
+}: StudioTopBarProps) {
+  const { loading, filterTemplate } = useStudioState();
+  const { openSandbox: onOpenSandbox, openGallery: onOpenGallery } = useStudioActions();
+  const { locale, setLocale, t } = useI18n();
+  return (
+    <header className="studio-topbar">
+      <div className="brand">
+        <a
+          href="https://sffwiki.org/"
+          className="wiki-home-link"
+          title={t('topbar.wikiHome')}
+        >
+          SFFWiki
+        </a>
+        <span className="brand-sep">/</span>
+        <Sparkles size={15} />
+        <span className="brand-title">BUILD STUDIO</span>
+      </div>
+
+      <div className="topbar-actions">
+        <button className={`top-btn ${comparing ? 'primary' : ''}`} aria-pressed={comparing}
+          disabled={loading || sandboxPreviewActive} onClick={onToggleComparison}>{t('topbar.caseCompare')}</button>
+        {filterTemplate && (
+          <a
+            href={filterReturnHref(filterTemplate) ?? '/filter-extension/'}
+            className="top-btn wiki-nav-btn"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span>{t('topbar.filterReturn')}</span>
+          </a>
+        )}
+        <a
+          href="https://sffwiki.org/filter-extension/"
+          className="top-btn wiki-nav-btn"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <ExternalLink size={13} /> <span>{t('topbar.productCompare')}</span>
+        </a>
+        <button
+          className={`top-btn ${sandboxPreviewActive ? 'locked' : ''}`}
+          disabled={comparing} onClick={onOpenSandbox}
+        >
+          <Box size={14} /> <span>{t('topbar.uploadModel')}</span>
+        </button>
+        <button
+          className="top-btn"
+          disabled={!apiConnected || comparing}
+          onClick={onOpenGallery}
+        >
+          <LayoutGrid size={14} /> <span>{t('topbar.gallery')}</span>
+        </button>
+        {savedBuildId && (
+          <button
+            className="top-btn share-chip"
+            title={shareUrl ?? ''}
+            onClick={onCopyShareUrl}
+          >
+            <Copy size={13} /> #{savedBuildId}
+          </button>
+        )}
+        <button
+          className="top-btn"
+          disabled={loading || savingBuild || !apiConnected || comparing}
+          onClick={onOpenSaveModal}
+        >
+          <Save size={14} /> <span>{savingBuild ? t('topbar.saving') : t('topbar.saveShare')}</span>
+        </button>
+        <div className="lang-toggle" role="group" aria-label={t('common.langToggleLabel')}>
+          <button
+            type="button"
+            className={`lang-toggle-btn ${locale === 'ko' ? 'active' : ''}`}
+            aria-pressed={locale === 'ko'}
+            onClick={() => setLocale('ko')}
+          >
+            KO
+          </button>
+          <button
+            type="button"
+            className={`lang-toggle-btn ${locale === 'en' ? 'active' : ''}`}
+            aria-pressed={locale === 'en'}
+            onClick={() => setLocale('en')}
+          >
+            EN
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}

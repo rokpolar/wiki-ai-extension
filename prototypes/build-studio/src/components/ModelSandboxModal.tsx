@@ -1,0 +1,319 @@
+import { isSafeHttpUrl } from '../utils/studioConfig';
+import { AlertTriangle, Box, Copy, Upload, X } from 'lucide-react';
+import { ACCEPTED_MODEL_EXTENSIONS } from '../api/studioApi';
+import { getAiPromptTemplate, type SandboxAssetCategory } from '../engine/domain/glbValidator';
+import { buildGptPluginPrompt } from '../engine/domain/modelingPrompts';
+import { AuthBanner } from './sandbox/AuthBanner';
+import { DatumGuideViewport } from './sandbox/DatumGuideViewport';
+import { ExistingModelCard, ExistingModelPicker, WikiLink } from './sandbox/ExistingModelSection';
+import { ModelingPromptPanel } from './sandbox/ModelingPromptPanel';
+import { CATEGORIES, MAX_CONVERT_BYTES, fmtBytes } from './sandbox/sandboxUtils';
+import { SpecRulesPanel } from './sandbox/SpecRulesPanel';
+import { SubmissionQueue } from './sandbox/SubmissionQueue';
+import type { ModelSandboxModalProps } from './sandbox/types';
+import { UploadMethods } from './sandbox/UploadMethods';
+import { useModelSandbox, type SandboxTab } from './sandbox/useModelSandbox';
+import { ValidationReportPanel } from './sandbox/ValidationReportPanel';
+import { translateSandboxCategory, useI18n, type TranslationKey } from '../i18n';
+
+export type { ModelSandboxModalProps } from './sandbox/types';
+
+const TABS: ReadonlyArray<{ id: SandboxTab; labelKey: TranslationKey }> = [
+  { id: 'upload', labelKey: 'sandbox.tab.upload' },
+  { id: 'prompt', labelKey: 'sandbox.tab.prompt' },
+  { id: 'rules', labelKey: 'sandbox.tab.rules' },
+  { id: 'queue', labelKey: 'sandbox.tab.queue' },
+];
+
+export function ModelSandboxModal(props: ModelSandboxModalProps) {
+  const { locale, t } = useI18n();
+  const {
+    open, apiConnected, onRefreshCatalog, caseName, report, previewActive,
+    onMountPreview, onClearPreview, onCopyToast, onClose,
+  } = props;
+  const s = useModelSandbox(props);
+  const {
+    category, setCategory, tab, setTab, title, suggestions, page, wikiError, verifying,
+    author, setAuthor, license, setLicense, mode, setMode, converting, convertInfo,
+    submitting, submitted, setSubmitted, submitError, setSubmitError,
+    auth, authLoading, authError, showAll, setShowAll,
+    manualW, setManualW, manualH, setManualH, manualD, setManualD,
+    dragOver, setDragOver, validating, error,
+    fileInputRef, budget, targetTitle, promptDims, promptIfaceValue, modelingPrompt, localItems,
+    authRequired, verifiedUploader, canPublish, pendingUploader, pageUnavailable, hint, submitLabel,
+    resetPage, verify, refreshAuth, handleFile, submit, handleCopyReport, handleCopyPrompt,
+  } = s;
+
+  if (!open) return null;
+
+  const selector = <label className="field-group">
+    <span>{t('sandbox.categoryLabel')}</span>
+    <select aria-label={t('sandbox.categoryAria')} value={category} disabled={submitting} onChange={e => {
+      setCategory(e.target.value as SandboxAssetCategory);
+      resetPage('');
+    }}>
+      {CATEGORIES.map(c => <option key={c} value={c}>{translateSandboxCategory(c, locale)}</option>)}
+    </select>
+  </label>;
+
+  return (
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('sandbox.title')}
+      onClick={onClose}
+    >
+      <div className="modal-card sandbox-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <div className="modal-title-row">
+            <Box size={16} />
+            <h2>{t('sandbox.title')}</h2>
+            <span className="gallery-count">{apiConnected ? t('sandbox.connected') : t('sandbox.offline')}</span>
+          </div>
+          <button type="button" className="icon-close-btn" onClick={onClose} aria-label={t('common.close')}>
+            <X size={16} />
+          </button>
+        </div>
+
+        <nav className="sandbox-tabs">
+          {TABS.map(({ id, labelKey }) =>
+            <button className="top-btn" aria-pressed={tab === id} key={id}
+              onClick={() => setTab(id)}>{t(labelKey)}</button>)}
+        </nav>
+        {tab === 'prompt' ? (
+          <ModelingPromptPanel
+            selector={selector}
+            category={category}
+            prompt={modelingPrompt}
+            name={s.promptName}
+            onName={s.setPromptName}
+            width={s.promptW}
+            depth={s.promptD}
+            height={s.promptH}
+            onWidth={s.setPromptW}
+            onDepth={s.setPromptD}
+            onHeight={s.setPromptH}
+            notes={s.promptNotes}
+            onNotes={s.setPromptNotes}
+            iface={s.promptIface}
+            onIface={s.setPromptIface}
+            copied={s.promptCopied}
+            onCopy={s.copyModelingPrompt}
+          />
+        ) : tab === 'queue' ? <SubmissionQueue connected={apiConnected} refresh={onRefreshCatalog} />
+          : tab === 'rules' ? (
+          <div className="sandbox-col sandbox-panel">
+            {selector}
+            <SpecRulesPanel category={category} showAll={showAll} toggle={() => setShowAll(!showAll)} />
+            <div className="sandbox-prompt-content">
+              <strong>{t('sandbox.blenderTemplate')}</strong>
+              <pre>{getAiPromptTemplate(category)}</pre>
+              <button className="top-btn" onClick={handleCopyPrompt}><Copy size={13} /> {t('sandbox.copyPrompt')}</button>
+            </div>
+          </div>
+        ) : (
+        <div className="sandbox-upload">
+        <div className="sandbox-mode-bar" role="group" aria-label={t('sandbox.modeGroupAria')}>
+          {([['new', t('sandbox.mode.new')], ['update', t('sandbox.mode.update')]] as const).map(([value, label]) =>
+            <button key={value} type="button" className="top-btn" aria-pressed={mode === value}
+              disabled={submitting} onClick={() => { setMode(value); setSubmitError(''); setSubmitted(null); }}>
+              {label}
+            </button>)}
+          <span className="sandbox-mode-hint">
+            {mode === 'new' ? t('sandbox.modeHint.new') : t('sandbox.modeHint.update')}
+          </span>
+        </div>
+        <UploadMethods
+          mode={mode}
+          canPublish={Boolean(auth?.canPublishImmediately)}
+          gptPrompt={buildGptPluginPrompt({
+            category, wikiTitle: targetTitle || undefined, mode, dimensionsMm: promptDims,
+            mountInterface: promptIfaceValue, canPublish: canPublish || !pendingUploader,
+          })}
+          codexPrompt={modelingPrompt}
+          onCopyToast={onCopyToast}
+          onOpenPromptTab={() => setTab('prompt')}
+        />
+        <div className="sandbox-body" inert={submitting}>
+          <div className="sandbox-col left">
+            <h3>{t('sandbox.step1')}</h3>
+            {selector}
+            {mode === 'update' && <ExistingModelPicker
+              items={localItems.filter(item => item.hasExistingModel)}
+              onPick={wikiTitle => void verify(wikiTitle)}
+            />}
+            <input className="text-input" aria-label={t('sandbox.wikiTitleAria')}
+              placeholder={mode === 'update' ? t('sandbox.wikiPlaceholderUpdate') : t('sandbox.wikiPlaceholderNew')}
+              maxLength={160} value={title} onChange={e => resetPage(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter' && title.trim()) void verify(title); }} />
+            {!!suggestions.length && <div className="sandbox-suggestions">
+              {suggestions.map(item => <button className="top-btn" key={item.wikiTitle + item.matchedId}
+                onClick={() => verify(item.wikiTitle)}>{item.wikiTitle}</button>)}
+            </div>}
+            <button className="top-btn" disabled={!title.trim() || verifying} onClick={() => verify(title)}>
+              {verifying ? t('sandbox.verifying') : t('sandbox.verifyPage')}
+            </button>
+            {wikiError && <span role="alert">{wikiError}</span>}
+            {page && (page.exists ? <div className="sandbox-message success">
+              <span className="verdict-pill pass">{apiConnected ? t('sandbox.verified') : t('sandbox.localMatch')}</span>
+              <WikiLink url={page.wikiUrl} title={page.wikiTitle} />
+              {page.hasExistingModel && <span className="verdict-pill warn">{t('sandbox.modelRegistered')}</span>}
+            </div> : !apiConnected || pageUnavailable || !authRequired ? <div className="sandbox-message failure" role="alert">
+              {pageUnavailable ? page.reason : t('sandbox.wikiRequired')}
+              {!apiConnected && <span>{t('sandbox.notInLocal')}</span>}
+              {isSafeHttpUrl(page.createUrl) && <a className="top-btn" target="_blank" rel="noopener noreferrer"
+                href={page.createUrl}>{t('sandbox.createWikiPage')}</a>}
+            </div> : <div className="sandbox-message warn" role="status" data-testid="missing-page-notice">
+              <strong>{page.wikiTitle}</strong>{t('sandbox.missingPagePrefix')}
+              {canPublish
+                ? t('sandbox.missingPageAutoCreate')
+                : pendingUploader
+                  ? t('sandbox.missingPagePending')
+                  : t('sandbox.missingPageLogin')}
+              {isSafeHttpUrl(page.createUrl) && <a className="top-btn" target="_blank" rel="noopener noreferrer"
+                href={page.createUrl}>{t('sandbox.createPageDirect')}</a>}
+            </div>)}
+            {page && mode === 'new' && page.hasExistingModel && <div className="sandbox-message warn" role="alert"
+              data-testid="mode-conflict">
+              {t('sandbox.conflictExists')}
+              <button type="button" className="top-btn" onClick={() => setMode('update')}>{t('sandbox.switchToUpdate')}</button>
+            </div>}
+            {page && mode === 'update' && !page.hasExistingModel && <div className="sandbox-message warn" role="alert"
+              data-testid="mode-conflict">
+              {t('sandbox.conflictMissing')}
+              <button type="button" className="top-btn" onClick={() => setMode('new')}>{t('sandbox.switchToNew')}</button>
+            </div>}
+            {page && mode === 'update' && page.hasExistingModel && <ExistingModelCard page={page}
+              dims={[manualW, manualH, manualD]} />}
+            <h3>{t('sandbox.step2')}</h3>
+            <div className="field-group">
+              <span>{t('sandbox.targetDims')}</span>
+              <div className="sandbox-dim-row">
+                <input
+                  type="number"
+                  className="text-input"
+                  placeholder="W"
+                  min={1}
+                  max={1000}
+                  value={manualW}
+                  onChange={(e) => setManualW(e.target.value)}
+                />
+                <input
+                  type="number"
+                  className="text-input"
+                  placeholder="H"
+                  min={1}
+                  max={1000}
+                  value={manualH}
+                  onChange={(e) => setManualH(e.target.value)}
+                />
+                <input
+                  type="number"
+                  className="text-input"
+                  placeholder="D"
+                  min={1}
+                  max={1000}
+                  value={manualD}
+                  onChange={(e) => setManualD(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div
+              className={`sandbox-dropzone ${dragOver ? 'drag-over' : ''}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(true);
+              }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOver(false);
+                const f = e.dataTransfer.files?.[0];
+                if (f) void handleFile(f);
+              }}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Upload size={22} />
+              <strong>{converting ? t('sandbox.converting') : t('sandbox.dropzoneTitle')}</strong>
+              <span>
+                {t('sandbox.dropzoneDesc', {
+                  exts: ACCEPTED_MODEL_EXTENSIONS.join(' · '),
+                  maxMb: MAX_CONVERT_BYTES / 1024 ** 2,
+                  recTris: budget.recTris.toLocaleString(),
+                  targetBytes: fmtBytes(budget.targetBytes),
+                })}
+              </span>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept={ACCEPTED_MODEL_EXTENSIONS.join(',')}
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void handleFile(f);
+                  e.target.value = '';
+                }}
+              />
+            </div>
+
+            {convertInfo && (
+              <div className="sandbox-message success" role="status" data-testid="convert-info">
+                {t('sandbox.convertDone', { from: convertInfo.from })}
+                {convertInfo.autoMate ? t('sandbox.convertAutoMate') : ''}
+              </div>
+            )}
+            {error && (
+              <div className="notice-item warn">
+                <AlertTriangle size={14} />
+                <span>{error}</span>
+              </div>
+            )}
+
+          </div>
+
+          {/* RIGHT COLUMN: Automated Checklist & Live Mount Preview */}
+          <div className="sandbox-col right">
+            <DatumGuideViewport
+              category={category}
+              modelRoot={previewActive ? null : report?.sceneRoot ?? null}
+            />
+            <ValidationReportPanel validating={validating} report={report} budget={budget} caseName={caseName}
+              previewActive={previewActive} onMountPreview={onMountPreview} onClearPreview={onClearPreview}
+              onClose={onClose} handleCopyReport={handleCopyReport} />
+            <h3>{canPublish ? t('sandbox.step3Publish') : t('sandbox.step3Submit')}</h3>
+            {apiConnected && <AuthBanner auth={auth} loading={authLoading} error={authError}
+              onRefresh={() => void refreshAuth()} />}
+            <div className="sandbox-row">
+              {verifiedUploader ? <div className="field-group">{t('sandbox.author')}
+                <output className="text-input" aria-label={t('sandbox.author')} data-testid="verified-author">
+                  {t('sandbox.authorVerified', { username: auth?.username ?? '' })}
+                </output>
+              </div> : !authRequired ? <label className="field-group">{t('sandbox.authorOptional')}
+                <input className="text-input" value={author} maxLength={80} onChange={e => setAuthor(e.target.value)} />
+              </label> : null}
+              <label className="field-group">{t('sandbox.license')}
+                <select value={license} onChange={e => setLicense(e.target.value)}>
+                  {['CC-BY-4.0', 'CC0-1.0', 'SFFWIKI-COMMUNITY'].map(l => <option key={l}>{l}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="sandbox-row">
+              <button className="top-btn primary" disabled={!!hint} onClick={submit}>{submitLabel}</button>
+              <span aria-live="polite">{hint}</span>
+            </div>
+            {submitError && <div className="sandbox-message failure" role="alert">{submitError}</div>}
+            {submitted && <div className="sandbox-message success" role="status">
+              {submitted.status === 'approved'
+                ? t('sandbox.publishedDone', { id: submitted.id })
+                : t('sandbox.submittedDone', { id: submitted.id })}
+              <button className="top-btn" onClick={() => setTab('queue')}>{t('sandbox.viewQueue')}</button>
+            </div>}
+          </div>
+        </div>
+        </div>)}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,43 @@
+/* Custom paint */
+.custom-paint-panel { margin-top: 8px; }
+.custom-paint-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  vertical-align: middle;
+}
+.custom-paint-reset {
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  padding: 5px 8px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.custom-paint-reset:hover { color: var(--text); border-color: var(--accent); }
+.custom-paint-swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+.custom-paint-swatch {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  padding: 0;
+  cursor: pointer;
+}
+.custom-paint-swatch:hover { outline: 2px solid var(--accent); outline-offset: 1px; }
+.custom-paint-colors { display: flex; flex-direction: column; gap: 4px; }
+.custom-paint-color {
+  display: grid;
+  grid-template-columns: 1fr 28px auto;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text);
+}
+.custom-paint-color input[type='color'] { width: 28px; height: 18px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.custom-paint-color code { color: var(--muted); font-size: 11px; }
+.custom-paint-textures { flex-wrap: wrap; }
+

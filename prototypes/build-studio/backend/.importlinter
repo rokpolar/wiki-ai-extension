@@ -1,0 +1,34 @@
+[importlinter]
+root_package = app
+include_external_packages = True
+
+[importlinter:contract:domain-pure]
+name = app.domain is framework-free and depends on no outer layer
+type = forbidden
+source_modules =
+    app.domain
+forbidden_modules =
+    app.api
+    app.services
+    app.adapters
+    fastapi
+    starlette
+
+[importlinter:contract:services-no-http]
+name = app.services does not depend on the HTTP layer
+type = forbidden
+source_modules =
+    app.services
+forbidden_modules =
+    app.api
+    fastapi
+    starlette
+
+[importlinter:contract:adapters-no-upward]
+name = app.adapters does not depend on app.api or app.services
+type = forbidden
+source_modules =
+    app.adapters
+forbidden_modules =
+    app.api
+    app.services

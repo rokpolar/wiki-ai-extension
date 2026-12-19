@@ -16,7 +16,7 @@ class WikiSessionRejected(Exception):
 
 def live_wiki_groups(username: str, cookies: dict) -> list[str] | None:
     """Return current Wiki groups, None if unreachable, or raise WikiSessionRejected for
-    expired/unapproved sessions.
+    expired, blocked or unapproved sessions.
     """
     try:
         groups = fetch_user_groups(username, cookies)

@@ -9,6 +9,7 @@ layers =
     app.main
     app.cli : app.api : app.mcp_server
     app.services
+    app.wiki
     app.audit
     app.documents
     app.drafts

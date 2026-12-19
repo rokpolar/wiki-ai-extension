@@ -194,6 +194,33 @@ def extract_readable(html, url, max_chars=30000):
     canonical = soup.find("link", rel="canonical")
     canonical_url = resolve(canonical.get("href", "")) if canonical else None
     title = _limited_text(soup.title, 1000)[0] if soup.title else ""
+    cap = max(1000, min(int(max_chars), 60000))
+
+    from app.sources.community import extract_dcinside_post, extract_post_images
+
+    dc_post = extract_dcinside_post(html, url, max_chars=cap)
+    if dc_post is not None:
+        title = dc_post["post_title"] or title
+        post_meta = {
+            "site": dc_post["site"],
+            "post_title": dc_post["post_title"],
+            "author": dc_post["author"],
+            "published_at": dc_post["published_at"],
+            "gallery": dc_post["gallery"],
+            "gallery_id": dc_post["gallery_id"],
+        }
+        post_images = [
+            {"image_url": item["image_url"], "alt": item["alt"]} for item in dc_post["images"]
+        ]
+        image_count = dc_post["image_count"]
+    else:
+        post_meta = None
+        extracted_imgs = extract_post_images(html, url)
+        post_images = [
+            {"image_url": item["image_url"], "alt": item["alt"]} for item in extracted_imgs
+        ]
+        image_count = len(post_images)
+
     download_cut, download_bytes = False, 0
     seen_downloads = set()
     for link in soup.descendants:
@@ -228,10 +255,13 @@ def extract_readable(html, url, max_chars=30000):
         node.decompose()
     for node in soup.select('[role="navigation"], [role="banner"], [role="contentinfo"]'):
         node.decompose()
-    root = soup.find("main") or soup.find("article") or soup.body or soup
-    cap = max(1000, min(int(max_chars), 60000))
-    # Table content has one representation: tables, rather than duplicated body text.
-    text, text_cut = _limited_text(root, cap, "\n", exclude_tables=True)
+    if dc_post is not None:
+        root = soup.select_one(".write_div") or soup.select_one(".thum-txtin") or soup
+        text, text_cut = dc_post["text"], dc_post["truncated"]
+    else:
+        root = soup.find("main") or soup.find("article") or soup.body or soup
+        # Table content has one representation: tables, rather than duplicated body text.
+        text, text_cut = _limited_text(root, cap, "\n", exclude_tables=True)
     if text_cut:
         cuts.append(f"text[{len(text)}:]")
     tables, tables_cut, table_bytes, exhausted = [], False, 0, False
@@ -297,6 +327,9 @@ def extract_readable(html, url, max_chars=30000):
             "tables_truncated": tables_cut,
             "downloads": downloads,
             "downloads_truncated": download_cut,
+            "images": post_images,
+            "image_count": image_count,
+            **({"post": post_meta} if post_meta else {}),
             "canonical_url": canonical_url,
             "link_errors": errors,
             "truncations": cuts[:100],

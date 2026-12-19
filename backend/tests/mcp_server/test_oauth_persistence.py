@@ -171,7 +171,7 @@ def test_profile_uses_stable_account_id_and_official_connection_schema(monkeypat
     assert first == {"id": _fn("get_profile")()["account_id"], "name": "alice"}
     assert _fn("get_connected_profile")().model_dump() == first
     server = MCPServer("profile-contract")
-    _deps_mcp_server_tools.register_tools(server)
+    _deps_mcp_server_tools.register_legacy_tools(server)
     descriptors = {t.name: t for t in asyncio.run(server.list_tools())}
     profile = descriptors["get_connected_profile"]
     assert profile.meta["openai/profile"] is True

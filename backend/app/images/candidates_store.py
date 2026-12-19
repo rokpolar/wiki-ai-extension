@@ -135,13 +135,7 @@ def save_discovered_candidate(conn, job, candidate):
         raise AppError("image_upload_already_running")
     validation = candidate.get("file_validation") or {}
     valid = candidate.get("file_status") == "ready"
-    status = (
-        "validated"
-        if valid and candidate["rights_status"] == "verified"
-        else "rights_review_required"
-        if valid
-        else "failed"
-    )
+    status = "validated" if valid else "failed"
     row = {
         **{
             key: candidate.get(key) or ""
@@ -170,9 +164,7 @@ def save_discovered_candidate(conn, job, candidate):
         "changes": "none",
         "review_status": "pending_review",
         "status": status,
-        "error_code": None
-        if status == "validated"
-        else ("rights_review_required" if valid else "invalid_image"),
+        "error_code": None if status == "validated" else "invalid_image",
         "mime": validation.get("mime"),
         "width": validation.get("width"),
         "height": validation.get("height"),

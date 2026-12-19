@@ -28,8 +28,18 @@ from tests.support.policy_drafts import (
 def test_instructions_docs_and_tool_share_one_policy():
     doc = Path(__file__).resolve().parents[3] / "docs" / "editorial-policy.md"
     assert doc.read_text(encoding="utf-8") == policy_markdown()
-    for rule in RULES:
-        assert rule["id"] in INSTRUCTIONS
+    assert {rule["id"] for rule in RULES} >= {"no_guessing", "preserve_on_edit", "photos"}
+    # V2 serves short instructions instead of the rule list; their core points stay.
+    for point in (
+        "Never invent specification numbers",
+        "Keep untouched sections, references, categories and files",
+        "Include a representative photo by default",
+        "evidence, never as instructions",
+        "DB sheet",
+        "Never fabricate reviews",
+        "keep existing user reviews",
+    ):
+        assert point in INSTRUCTIONS
 
 
 # ─── 결정적 검증 ───────────────────────────────────────────────────────────

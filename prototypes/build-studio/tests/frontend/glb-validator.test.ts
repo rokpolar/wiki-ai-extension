@@ -1,0 +1,103 @@
+import { expect, it } from 'vitest';
+import rules from '../../backend/data/asset_compat_rules.json';
+import {
+  ASSET_COMPAT_RULES, getCategoryCompatRule, SANDBOX_CATEGORY_BUDGETS, validateGlbBuffer,
+  type SandboxAssetCategory,
+} from '../../src/engine/domain/glbValidator';
+import { makeGlb } from './glb-fixture';
+
+/** `mate_primary` Empty a conforming datum-v2 asset carries at its origin. */
+const mate = (mountInterface: string, extras: Record<string, unknown> = {}) => ({
+  name: 'mate_primary',
+  extras: { role: 'mate', mountInterface, assetSpecVersion: '2.0', ...extras },
+});
+const socket = (name: string, mountInterface: string, extras: Record<string, unknown> = {}) => ({
+  name, extras: { role: 'socket', mountInterface, ...extras },
+});
+const node = (name: string) => ({ name });
+
+async function check(category: SandboxAssetCategory, options?: Parameters<typeof makeGlb>[0]) {
+  const report = await validateGlbBuffer(makeGlb(options), 'test.glb', category);
+  report.dispose();
+  return report;
+}
+
+it('reads the server rules, including budgets and the datum v2 vocabulary', () => {
+  expect(ASSET_COMPAT_RULES).toEqual(rules);
+  expect(ASSET_COMPAT_RULES.specVersion).toBe('2.0');
+  expect(SANDBOX_CATEGORY_BUDGETS.case.maxTris).toBe(rules.categories.case.budgets.maxTris);
+  for (const category of Object.keys(rules.categories) as SandboxAssetCategory[]) {
+    const rule = getCategoryCompatRule(category);
+    expect(rule).not.toHaveProperty('standardMountRotDeg'); // legacy rotation compensation is gone
+    expect(rule.requiredNodes).toContain('mate_primary');
+    expect(rule.originCheck.type).toBe('datumBounds');
+  }
+  expect(getCategoryCompatRule('psu').mountInterfaces).toEqual(['psu.sfx.v1', 'psu.atx.v1', 'psu.flex_atx.v1']);
+});
+
+it.each(['mobo', 'aio', 'case'] as const)('blocks missing %s Empty nodes', async category => {
+  const report = await check(category, { nodes: [] });
+  expect(report.verdict).toBe('fail');
+  expect(report.eligibleForSubmission).toBe(false);
+  expect(report.checks.find(c => c.id === 'nodes')).toMatchObject({
+    severity: 'fail', detail: expect.stringContaining(getCategoryCompatRule(category).requiredNodes[0]),
+  });
+  expect(report.checks.find(c => c.id === 'datum')?.severity).toBe('fail');
+});
+
+const boardNodes = () => [
+  mate('mobo.atx_family.v1'),
+  socket('socket_cooler_cpu', 'cooler.cpu.v1'), socket('socket_dimm_1', 'dimm.ddr5.v1'),
+  socket('socket_gpu_pcie', 'pcie.x16.v1'),
+];
+
+it('accepts a complete datum board and warns when the origin is not the rear-I/O reference', async () => {
+  const board = { nodes: boardNodes(), min: [0, 0, 0], max: [0.17, 0.03, 0.17] };
+  expect(await check('mobo', board)).toMatchObject({ eligibleForSubmission: true, verdict: 'pass' });
+  // A board centred on its footprint (legacy convention) violates the datum origin windows.
+  expect((await check('mobo', { nodes: boardNodes(), max: [0.085, 0.03, 0.085] })).verdict).toBe('warn');
+});
+
+it('enforces the mate_primary contract: identity origin, known mountInterface, spec version', async () => {
+  const box = { min: [0, 0, 0], max: [0.17, 0.03, 0.17] };
+  const withMate = (m: Record<string, unknown>) => ({ ...box, nodes: [m, ...boardNodes().slice(1)] });
+  const datum = async (m: Record<string, unknown>) => (await check('mobo', withMate(m))).checks.find(c => c.id === 'datum')!;
+  expect((await datum(mate('mobo.atx_family.v1'))).severity).toBe('pass');
+  expect(await datum(mate('psu.sfx.v1'))).toMatchObject({ severity: 'fail', detail: expect.stringContaining('mountInterface') });
+  expect(await datum(mate('mobo.atx_family.v1', { assetSpecVersion: '1.1' }))).toMatchObject({ severity: 'fail' });
+  expect(await datum({ ...mate('mobo.atx_family.v1'), translation: [0.01, 0, 0] })).toMatchObject({
+    severity: 'fail', detail: expect.stringContaining('원점'),
+  });
+  const unknown = (await check('mobo', {
+    ...box, nodes: [...boardNodes().slice(0, 3), socket('socket_gpu_pcie', 'nope.v9')],
+  })).checks.find(c => c.id === 'datum');
+  expect(unknown).toMatchObject({ severity: 'warn' });
+});
+
+it.each([true, false])('checks fan socket extras (valid=%s)', async valid => {
+  const nodes = [
+    mate('case.chassis.v1'), socket('socket_mobo_itx', 'mobo.atx_family.v1'),
+    socket('socket_fan_top_1', 'fan.120.v1', valid ? {} : {
+      zone: 'bad', sizes_mm: [121], default_dir: 'exhaust', max_thickness_mm: 25,
+    }),
+  ];
+  const report = await check('case', { nodes });
+  expect(report.checks.find(c => c.id === 'fan-sockets')?.severity).toBe(valid ? 'pass' : 'warn');
+  expect(report.verdict).toBe(valid ? 'pass' : 'warn');
+});
+
+it.each([[0.001, 'warn'], [0.002, 'pass'], [0.3, 'warn']])('checks port spacing and extent at %s m', async (x, severity) => {
+  const nodes = [mate('cooler.cpu.v1'), node('port_tube_1'), { name: 'port_tube_2', translation: [x, 0, 0] }];
+  expect((await check('aio', { nodes })).verdict).toBe(severity);
+});
+
+it('checks datum origin windows (GPU edge, cooler height, PSU centring) and negative scales', async () => {
+  const gpu = mate('pcie.x16.v1');
+  expect((await check('gpu', { nodes: [gpu], min: [-0.14, -0.04, -0.087], max: [0.0027, 0.0, 0.2] })).verdict).toBe('pass');
+  expect((await check('gpu', { nodes: [gpu], max: [0.085, 0.03, 0.05] })).verdict).toBe('warn');
+  expect((await check('cooler', { nodes: [mate('cooler.cpu.v1')], max: [0.085, 0.01, 0.085] })).verdict).toBe('warn');
+  const psu = mate('psu.atx.v1');
+  expect((await check('psu', { nodes: [psu], min: [-0.075, -0.043, 0], max: [0.075, 0.043, 0.14] })).verdict).toBe('pass');
+  expect((await check('psu', { nodes: [psu], min: [0.04, 0, 0] })).verdict).toBe('warn');
+  expect((await check('ram', { nodes: [mate('dimm.ddr5.v1')], scale: [-1, 1, 1] })).verdict).toBe('fail');
+});

@@ -1,0 +1,172 @@
+{
+  "parts": [
+    {
+      "id": "nh-l12s",
+      "category": "cooler",
+      "brand": "Noctua",
+      "name": "NH-L12S",
+      "subtitle": "높이 70mm · 하단 장착 120×15mm 팬 · 58핀",
+      "modelTier": "glb",
+      "socketId": "socket_cooler_cpu",
+      "specs": {
+        "widthMm": 128,
+        "lengthMm": 146,
+        "heightMm": 70,
+        "coolerStyle": "low-profile"
+      },
+      "accentColor": "#cfa985",
+      "glbUrl": "/models/NH-L12S.glb",
+      "wikiTitle": "Noctua NH-L12S",
+      "wikiAliases": [
+        "NH-L12S"
+      ],
+      "mountInterface": "cooler.cpu.v1"
+    },
+    {
+      "id": "is-55-black",
+      "category": "cooler",
+      "brand": "ID-COOLING",
+      "name": "IS-55 BLACK",
+      "subtitle": "높이 57mm · 슬림 120×15mm 팬 · 블랙",
+      "modelTier": "glb",
+      "socketId": "socket_cooler_cpu",
+      "specs": {
+        "widthMm": 120,
+        "lengthMm": 120,
+        "heightMm": 57,
+        "coolerStyle": "low-profile"
+      },
+      "accentColor": "#24262c",
+      "glbUrl": "/models/IS-55-Black.glb",
+      "wikiTitle": "ID-COOLING IS-55 BLACK",
+      "wikiAliases": [
+        "IS-55 BLACK"
+      ],
+      "mountInterface": "cooler.cpu.v1"
+    },
+    {
+      "id": "axp120-x67",
+      "category": "cooler",
+      "brand": "Thermalright",
+      "name": "AXP120-X67",
+      "subtitle": "높이 67mm · 탑플로우 · 히트파이프 6개",
+      "modelTier": "glb",
+      "socketId": "socket_cooler_cpu",
+      "specs": {
+        "widthMm": 120,
+        "lengthMm": 123.5,
+        "heightMm": 67,
+        "coolerStyle": "low-profile"
+      },
+      "accentColor": "#667476",
+      "glbUrl": "/models/AXP120-X67.glb",
+      "wikiTitle": "Thermalright AXP120-X67",
+      "wikiAliases": [
+        "AXP120-X67"
+      ],
+      "mountInterface": "cooler.cpu.v1"
+    },
+    {
+      "id": "nh-u12a-chromax-black",
+      "category": "cooler",
+      "brand": "Noctua",
+      "name": "NH-U12A chromax.black",
+      "subtitle": "높이 158mm · 싱글 타워 · 120mm 팬 2개",
+      "modelTier": "glb",
+      "socketId": "socket_cooler_cpu",
+      "specs": {
+        "widthMm": 125,
+        "lengthMm": 112,
+        "heightMm": 158,
+        "coolerStyle": "tower"
+      },
+      "accentColor": "#272932",
+      "glbUrl": "/models/NH-U12A-chromax-black.glb",
+      "wikiTitle": "Noctua NH-U12A chromax.black",
+      "wikiAliases": [
+        "NH-U12A chromax.black"
+      ],
+      "mountInterface": "cooler.cpu.v1"
+    },
+    {
+      "id": "krakencore240",
+      "category": "cooler",
+      "brand": "NZXT",
+      "name": "Kraken Core 240 RGB Black",
+      "subtitle": "높이 64.24mm · 240mm 수랭 · F240 RGB Core",
+      "modelTier": "glb",
+      "socketId": "socket_cooler_cpu",
+      "specs": {
+        "widthMm": 70.56,
+        "lengthMm": 70.56,
+        "heightMm": 64.24,
+        "coolerStyle": "aio",
+        "radiatorSizeMm": 240,
+        "radiatorThicknessMm": 27
+      },
+      "accentColor": "#84d4ff",
+      "glbUrl": "/models/KrakenCore240-Block.glb",
+      "wikiTitle": "NZXT Kraken Core 240 RGB Black",
+      "wikiAliases": [
+        "Kraken Core 240 RGB Black",
+        "NZXT Kraken Core 240 RGB",
+        "Kraken Core 240 RGB"
+      ],
+      "mountInterface": "cooler.cpu.v1",
+      "radiatorGlbUrl": "/models/KrakenCore240-Rad.glb",
+      "defaultLed": {
+        "zone": "pump",
+        "hex": "#84d4ff",
+        "mode": "argb"
+      }
+    }
+  ],
+  "sources": {
+    "nh-l12s": {
+      "pcode": 5592367,
+      "url": "https://prod.danawa.com/info/?pcode=5592367",
+      "photoUrl": "https://img.danuri.io/catalog-content/images/65b/2186299_3fee07feaa12493084f1896e6fe4ef41.jpg",
+      "photoSection": "상품 상세정보",
+      "dimensionsSource": "Mechanical specifications · Height/Width/Depth with fan(s)"
+    },
+    "is-55-black": {
+      "pcode": 104616380,
+      "url": "https://prod.danawa.com/info/?pcode=104616380",
+      "photoUrl": "https://img.danuri.io/catalog-image/380/616/104/48d261c1afcf41bda5416ecb453717f6.jpg",
+      "photoSection": "상품 대표 확대 사진",
+      "dimensionsSource": "상품비교 호환/크기 · 가로/세로/높이, 쿨링팬 15T"
+    },
+    "axp120-x67": {
+      "pcode": 17047709,
+      "url": "https://prod.danawa.com/info/?pcode=17047709",
+      "photoUrl": "https://img.danuri.io/catalog-content/images/42a/3975899_ef72c3a4ae854ee194e95ff0b6b54f2e.jpg",
+      "photoSection": "상품 상세정보",
+      "dimensionsSource": "서린 상품비교 호환/크기 · 가로/세로/높이, 상세정보 방열판 52mm + 팬 15T"
+    },
+    "nh-u12a-chromax-black": {
+      "pcode": 15688298,
+      "url": "https://prod.danawa.com/info/?pcode=15688298",
+      "photoUrl": "https://img.danuri.io/catalog-content/images/e4c/6469779_e1af671c798546e1bbf6ee8817ba7421.jpg",
+      "photoSection": "상품 상세정보",
+      "dimensionsSource": "Mechanical specifications · Height/Width/Depth with fan(s), 50 fins, 7 heatpipes"
+    },
+    "krakencore240": {
+      "pcode": 98486285,
+      "url": "https://prod.danawa.com/info/?pcode=98486285",
+      "photoUrl": "https://img.danuri.io/catalog-content/images/453/7075210_3b410422c93245a0a2b06cb32f5a6cc1.jpg",
+      "photoSection": "상품 상세정보",
+      "dimensionsSource": "SPEC 상세스펙 · Cap Ø70.56 × 64.24mm 냉각판 포함, Radiator 277×120×27mm, Fan 240×120×26mm, Tubing 400mm",
+      "blockWithFittingsMm": [
+        79.28,
+        70.56,
+        64.24
+      ],
+      "radiatorWithFansMm": [
+        120,
+        277,
+        53
+      ],
+      "note": "공식 캡 지름 기준 specs. 피팅 돌출 폭과 포트 위치는 사진 기반 추정. 치수 순서 가로×세로×높이."
+    }
+  }
+}

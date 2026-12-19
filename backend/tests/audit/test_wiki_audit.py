@@ -517,7 +517,7 @@ def test_mcp_tool_is_read_only_and_bounded(site, monkeypatch):
     _stub_tool_auth(monkeypatch)
     site({**GOOD_FILE, "Acme SF750": {"text": psu_text()}})
     mcp = MCPServer("audit")
-    _deps_mcp_server_tools.register_tools(mcp)
+    _deps_mcp_server_tools.register_legacy_tools(mcp)
     tool = tool_definition(mcp, "audit_wiki_pages")
     assert tool.annotations.read_only_hint is True
     result = tool.fn(titles=["Acme SF750"])
@@ -534,7 +534,7 @@ def test_check_wiki_file_adds_rights_evidence_without_changing_verification(site
         monkeypatch, "verify_wiki_file", lambda name: {"status": "verified", "filename": name}
     )
     mcp = MCPServer("file")
-    _deps_mcp_server_tools.register_tools(mcp)
+    _deps_mcp_server_tools.register_legacy_tools(mcp)
     check = tool_definition(mcp, "check_wiki_file").fn
     assert check("Good.jpg")["rights_evidence"]["status"] == "documented"
     site(GOOD_FILE, broken=True)

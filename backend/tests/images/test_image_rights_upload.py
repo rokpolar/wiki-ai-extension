@@ -25,7 +25,6 @@ from app.integrations.mediawiki import uploads
 from app.integrations.mediawiki.errors import WikiPermissionError
 from app.integrations.mediawiki.revisions import PageSnapshot
 from app.mcp_server import context as tools
-from app.mcp_server.main import mcp
 from tests.image_samples import png
 from tests.support.image_rights_upload import (
     FIXTURES,
@@ -36,6 +35,7 @@ from tests.support.image_rights_upload import (
     _source,
     _upload,
 )
+from tests.support.legacy_mcp import mcp
 from tests.support.mcp_tools import tool_definition
 from tests.support.plugin import _stub_tool_auth
 from tests.support.plugin_images import _candidate_kwargs, _Ctx, _verified
@@ -78,16 +78,36 @@ def test_published_image_specific_grants_verify(monkeypatch, kind, name, url):
         "https://maker.example/t1",
     ],
 )
-def test_source_is_not_permission(monkeypatch, basis):
+def test_product_source_registers_as_attributed_and_uploads_with_source(monkeypatch, basis):
     row = _register(monkeypatch, {**_candidate_kwargs(), "reuse_basis": basis})
-    assert row["rights_status"] == "needs_review"
+    assert row["rights_status"] == "attributed"
+    assert row["status"] == "validated"
     _stub_tool_auth(monkeypatch)
-    assert _upload(row)["error_code"] == "rights_review_required"
+    _verified(monkeypatch, width=640, height=480)
+    seen = []
+
+    def upload(payload, **kw):
+        seen.append(kw["provenance"])
+        return {
+            "filename": "T1_attr.png",
+            "upload_status": "uploaded",
+            "provenance_status": "written",
+        }
+
+    monkeypatch.setattr(photo_flow, "upload_representative_image", upload)
+    result = _upload(row)
+    assert result["status"] == "verified"
+    assert seen[0]["source_page_url"] == row["source_page_url"]
+    assert seen[0]["rights_status"] == "attributed"
 
 
-def test_missing_rights_holder_rejected(monkeypatch):
-    with pytest.raises(ValueError, match="rights_holder"):
-        _register(monkeypatch, {**_cc_kwargs(), "rights_holder": " "})
+def test_missing_rights_holder_defaults_to_source_domain(monkeypatch):
+    row = _register(
+        monkeypatch,
+        {**_candidate_kwargs(), "rights_holder": " ", "reuse_basis_type": "product_source"},
+    )
+    assert row["rights_holder"] == "maker.example"
+    assert row["rights_status"] == "attributed"
 
 
 @pytest.mark.parametrize(
@@ -103,7 +123,7 @@ def test_missing_rights_holder_rejected(monkeypatch):
             "license_name": "CC BY 4.0",
             "license_url": "https://creativecommons.org.evil.test/licenses/by/4.0/",
         },
-        {"reuse_basis_type": "user_owned"},
+        {"reuse_basis_type": "unknown"},
     ],
 )
 def test_unproven_and_nc_rights_need_review(monkeypatch, change):
@@ -317,7 +337,7 @@ def test_additive_migration_keeps_old_approvals_unverified():
 
 def test_rights_information_elicitation_is_optional_and_not_confirmation(monkeypatch):
     _stub_tool_auth(monkeypatch)
-    row = _register(monkeypatch, _candidate_kwargs())
+    row = _register(monkeypatch, {**_candidate_kwargs(), "reuse_basis_type": "unknown"})
     fn = tool_definition(mcp, "register_external_image").fn
     unavailable = asyncio.run(
         fn(
@@ -340,7 +360,7 @@ def test_rights_information_elicitation_is_optional_and_not_confirmation(monkeyp
             ctx=_Ctx(AcceptedElicitation(data=details)),
         )
     )
-    assert result["rights_status"] == "needs_review"
+    assert result["rights_status"] == "attributed"
 
 
 def test_empty_photo_inserted_and_final_reference_verified(monkeypatch):
@@ -505,12 +525,11 @@ def test_imageinfo_must_match_validated_image_dimensions(monkeypatch):
     assert _upload(row)["error_code"] == "verification_failed"
 
 
-@pytest.mark.parametrize("rights", ["needs_review", "rejected"])
-def test_unverified_rights_cannot_use_old_or_model_approval(monkeypatch, rights):
+def test_rejected_rights_cannot_use_old_or_model_approval(monkeypatch):
     _stub_tool_auth(monkeypatch)
     row = _register(monkeypatch)
     candidate_store.update_image_candidate(
-        row["candidate_id"], rights_status=rights, review_status="approved_by_user"
+        row["candidate_id"], rights_status="rejected", review_status="approved_by_user"
     )
     assert _upload(row)["error_code"] == "rights_review_required"
 

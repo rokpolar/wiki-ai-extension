@@ -1,0 +1,335 @@
+/* ---- Interactive manipulation HUD: toggle, action bar, hints, detached panels ---- */
+.chip-btn.interactive-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.chip-btn.interactive-toggle-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* Selected-part action bar — sits just above .camera-bar */
+.part-manipulation-bar {
+  position: absolute;
+  bottom: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 28px);
+  padding: 5px 5px 5px 10px;
+  border-radius: 10px;
+  background: rgba(16, 20, 24, 0.86);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+  color: var(--text);
+  font-size: 11.5px;
+  animation: hud-rise 140ms ease-out;
+}
+
+.pmb-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 220px;
+  line-height: 1.2;
+}
+
+.pmb-title strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-strong);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.pmb-socket {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.pmb-divider {
+  align-self: stretch;
+  width: 1px;
+  margin: 3px 4px;
+  background: var(--border);
+  flex-shrink: 0;
+}
+
+.chip-btn.pmb-btn,
+.chip-btn.pmb-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.chip-btn.pmb-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.chip-btn.pmb-close {
+  padding: 5px 6px;
+  color: var(--muted);
+}
+
+.chip-btn.pmb-close:hover {
+  color: var(--text-strong);
+}
+
+.pmb-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pmb-badge.hint {
+  color: var(--muted);
+  border-style: dashed;
+}
+
+/* Fan rail offset slider (selected fan) */
+.pmb-rail-slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 2px 4px 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pmb-rail-slider > span {
+  min-width: 62px;
+}
+
+.pmb-rail-slider input[type="range"] {
+  width: 110px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.pmb-rail-zero {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.pmb-rail-zero:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.chip-btn.pmb-btn.danger {
+  color: #e5484d;
+}
+
+.chip-btn.pmb-btn.danger:hover {
+  background: rgba(229, 72, 77, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(229, 72, 77, 0.55);
+}
+
+/* Hover / mode hints and live drag badge — top center, non-interactive */
+.interactive-hint-pill,
+.interactive-drag-badge {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 21;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 28px);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(16, 20, 24, 0.82);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.interactive-hint-pill {
+  color: var(--muted);
+}
+
+.interactive-hint-pill.hover {
+  color: var(--text-strong);
+  border-color: var(--accent-soft);
+}
+
+.interactive-drag-badge {
+  color: var(--text-strong);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border-color: var(--accent);
+  background: rgba(16, 20, 24, 0.92);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.interactive-drag-badge svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+/* Detached panels — top-left, .part-pill family */
+.detached-panels-chip {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 21;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: min(420px, calc(50% - 24px));
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(16, 20, 24, 0.86);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--text);
+}
+
+.dpc-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.detached-panels-chip button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.detached-panels-chip button:hover {
+  border-color: var(--accent);
+  color: var(--text-strong);
+}
+
+.detached-panels-chip .dpc-restore-all {
+  background: transparent;
+  color: var(--muted);
+}
+
+@keyframes hud-rise {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* Touch layout: .camera-bar buttons grow to 44px under 900px */
+@media (max-width: 900px) {
+  .part-manipulation-bar {
+    bottom: 78px;
+  }
+}
+
+/* Mobile: .camera-bar sits at 74px above .mobile-drawer-bar */
+@media (max-width: 768px) {
+  .part-manipulation-bar {
+    bottom: calc(138px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 16px);
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-left: 8px;
+  }
+
+  .part-manipulation-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .pmb-title {
+    max-width: 120px;
+    flex-shrink: 0;
+  }
+
+  .pmb-badge.hint {
+    display: none;
+  }
+
+  .pmb-rail-slider > span {
+    min-width: 0;
+  }
+
+  .pmb-rail-slider input[type="range"] {
+    width: 84px;
+  }
+
+  .pmb-rail-zero {
+    min-width: 24px;
+    height: 24px;
+  }
+
+  .interactive-hint-pill,
+  .interactive-drag-badge {
+    top: 10px;
+    max-width: calc(100vw - 24px);
+    font-size: 11px;
+  }
+
+  .detached-panels-chip {
+    top: 52px;
+    left: 10px;
+    max-width: calc(100vw - 20px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .part-manipulation-bar {
+    animation: none;
+  }
+}

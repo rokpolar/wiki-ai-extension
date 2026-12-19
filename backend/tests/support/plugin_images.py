@@ -6,8 +6,8 @@ import asyncio
 
 from app.images import flow as photo_flow
 from app.integrations.mediawiki.fileinfo import normalize_file_name
-from app.mcp_server.main import mcp
 from tests.support.fake_wiki import make_support_plugin_images_fakeapi
+from tests.support.legacy_mcp import mcp
 from tests.support.tool_dependencies import patch_tool_dependency
 
 MAX = 10 * 1024 * 1024

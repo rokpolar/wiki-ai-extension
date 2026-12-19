@@ -1,0 +1,459 @@
+import { CaseCompareBar } from './components/CaseCompareBar';
+import { addSlot, parseCompare, removeSlot, replaceSlotCase } from './engine/domain/multiCaseCompare';
+import { SocketPopover } from './components/SocketPopover';
+import { cases as seedCases } from '../backend/data/sffwiki_seed.json';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RotateCcw } from 'lucide-react';
+import {
+  CASE_REGISTRY,
+  getCaseDefinition,
+  getCaseSpineLimits,
+  getCaseSpineModes,
+} from './engine/domain/caseRegistry';
+import { isAioCooler } from './engine/assembly/aioBuilder';
+import { fanZoneOfSocket, patchFanSlot } from './engine/assembly/fanSlotLayout';
+import { parseInitialStateFromUrl, serializeCustomFinishParam } from './utils/studioConfig';
+import { StudioEngine } from './engine/StudioEngine';
+import { SaveBuildModal } from './components/SaveBuildModal';
+import { BuildGalleryModal } from './components/BuildGalleryModal';
+import { ModelSandboxModal } from './components/ModelSandboxModal';
+import { useToast } from './hooks/useToast';
+import { useStudioComparison } from './hooks/useStudioComparison';
+import { useStudioEngineBoot } from './hooks/useStudioEngineBoot';
+import { useCaseSwitch } from './hooks/useCaseSwitch';
+import { useBuildPersistence } from './hooks/useBuildPersistence';
+import { useSandboxPreview } from './hooks/useSandboxPreview';
+import { useSocketPicker, useSocketPickerEffects } from './hooks/useSocketPicker';
+import { StudioTopBar } from './components/studio/StudioTopBar';
+import { PartsSidebar } from './components/studio/PartsSidebar';
+import { StudioControlsSidebar } from './components/studio/StudioControlsSidebar';
+import { ViewportStatus } from './components/studio/ViewportStatus';
+import { SandboxPreviewHud } from './components/studio/SandboxPreviewHud';
+import { CameraBar } from './components/studio/CameraBar';
+import { DetachedPanelsChip } from './components/studio/DetachedPanelsChip';
+import { PartManipulationBar } from './components/studio/PartManipulationBar';
+import { useInteractiveManipulation } from './hooks/useInteractiveManipulation';
+import { SocketTooltip } from './components/studio/SocketTooltip';
+import { MobileDrawerBar, type MobileDrawer } from './components/studio/MobileDrawerBar';
+import { SidebarEdgeToggles } from './components/studio/SidebarEdgeToggles';
+import { LegalNoticeModal } from './components/studio/LegalNoticeModal';
+import { StudioProvider, createStudioState, useStudioActions, useStudioState } from './state/studioStore';
+import { I18nProvider, useI18n } from './i18n';
+import type {
+  BuildSelection,
+  MountOptions,
+  PartCategory,
+  QualityTier,
+  SocketId,
+  StudioConfig,
+} from './engine/domain/types';
+
+interface StudioBoot {
+  initialIds: ReturnType<typeof parseCompare>;
+  initialSearch: string;
+  initialUrl: ReturnType<typeof parseInitialStateFromUrl>;
+}
+
+export default function App() {
+  const [boot] = useState<StudioBoot>(() => {
+    const initialIds = parseCompare(window.location.search);
+    const params = new URLSearchParams(window.location.search);
+    if (initialIds.length) params.set('case', initialIds[0]);
+    const initialSearch = initialIds.length ? '?' + params.toString() : window.location.search;
+    return { initialIds, initialSearch, initialUrl: parseInitialStateFromUrl(initialSearch) };
+  });
+  const [initialState] = useState(() => createStudioState({
+    config: boot.initialUrl.config,
+    selection: boot.initialUrl.selection,
+    filterTemplate: new URLSearchParams(boot.initialSearch).get('filter')?.trim() || null,
+    galleryOpen: boot.initialUrl.openGallery,
+    sandboxOpen: boot.initialUrl.openSandbox,
+  }));
+  return (
+    <I18nProvider>
+      <StudioProvider initialState={initialState}>
+        <StudioShell boot={boot} />
+      </StudioProvider>
+    </I18nProvider>
+  );
+}
+
+function StudioShell({ boot }: { boot: StudioBoot }) {
+  const { t } = useI18n();
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const [legalOpen, setLegalOpen] = useState(false);
+  const closeLegal = useCallback(() => setLegalOpen(false), []);
+  const engineRef = useRef<StudioEngine | null>(null);
+  const { initialIds } = boot;
+  const initialSearch = useRef(boot.initialSearch);
+  const initialUrlRef = useRef(boot.initialUrl);
+  const loadSeqRef = useRef(0);
+
+  const { config, selection, primaryWarnings, showParticles, galleryOpen, sandboxOpen, mobileDrawer,
+    leftSidebarCollapsed, selectedPart, loading } = useStudioState();
+  const actions = useStudioActions();
+  const { set } = actions;
+  const { config: setConfig, filterTemplate: setFilterTemplate, primaryWarnings: setMountWarnings,
+    showParticles: setShowParticles, selection: setSelection, selectedPart: setSelectedPart,
+    loading: setLoading, contextLost: setContextLost, error: setError } = set;
+  const activeTier = useRef(config.qualityTier);
+  const airflow = useMemo(() => ({
+    top: config.mountOptions.fanTopDirection,
+    rear: config.mountOptions.fanRearDirection,
+    showArrows: false, showParticles, fanRpm: 1200,
+  }), [config.mountOptions.fanTopDirection, config.mountOptions.fanRearDirection, showParticles]);
+
+  const { toast, showToast, restoreNotices, addRestoreNotices, dismissRestoreNotice } = useToast();
+  const socketPicker = useSocketPicker(engineRef);
+  const { socketMarkersOpen, setSocketMarkersOpen, socketInfo, setSocketInfo, hoveredSocket, setHoveredSocket,
+    setSocketTick, viewportSize, closeSocketPopover } = socketPicker;
+
+  const activeCaseDef = useMemo(() => getCaseDefinition(config.caseId), [config.caseId]);
+  const spineModes = getCaseSpineModes(config.caseId);
+  const activeSpineLimits = getCaseSpineLimits(config.caseId, config.spineSlotMode);
+  const activeSpineSlot = spineModes.length ? activeSpineLimits.mode : undefined;
+
+  const persistence = useBuildPersistence({
+    engineRef, loadSeqRef, activeTier, initialBuildId: initialUrlRef.current.buildId,
+    config, setConfig, selection, setSelection, setLoading, setError, setShowParticles,
+    activeCaseName: activeCaseDef.name, activeSpineSlot, airflow,
+    showToast, addRestoreNotices, closeSocketPopover,
+  });
+  const { catalogParts, remoteCases, apiConnected, savingBuild, savedBuildId, setSavedBuildId,
+    shareUrl, setShareUrl, applySavedBuildRecord, refreshCatalog } = persistence;
+
+  const { compareOpen: comparing, slots, active, warnings, mountWarnings, editSlot, toggleComparison } =
+    useStudioComparison({
+      initialIds, engineRef, config, selection, primaryWarnings, catalogParts, loading,
+      setConfig, setSelection, setSelectedPart, setSavedBuildId, setShareUrl, setError,
+    });
+
+  const patchConfig = (patch: Partial<StudioConfig>) => {
+    if (patch.mountOptions) {
+      setSavedBuildId(null);
+      setShareUrl(null);
+    }
+    if ('customFinish' in patch && !comparing) {
+      const url = new URL(window.location.href);
+      if (!url.searchParams.has('build')) {
+        const serialized = serializeCustomFinishParam(patch.customFinish);
+        if (serialized) url.searchParams.set('paint', serialized);
+        else url.searchParams.delete('paint');
+        window.history.replaceState(window.history.state, '', url);
+      }
+    }
+    setConfig((prev) => ({ ...prev, ...patch }));
+    if (comparing) {
+      const {caseId, caseFinish, customFinish, partFinishes, mountOptions, spineSlotMode, ...visual} = patch;
+      engineRef.current?.updateConfig(visual);
+    } else engineRef.current?.updateConfig(patch);
+  };
+
+  const sandbox = useSandboxPreview({
+    engineRef, catalogParts, activeCaseName: activeCaseDef.name, patchConfig, showToast,
+  });
+  const { sandboxReport, sandboxReportRef, unmountedRef, sandboxPreviewActive, setSandboxPreviewActive } = sandbox;
+
+  const selectedCoolerItem = useMemo(
+    () => catalogParts.find((p) => p.id === selection.cooler) ?? null,
+    [catalogParts, selection.cooler]
+  );
+  const isAioSelected = isAioCooler(selectedCoolerItem);
+  const caseOptions = useMemo(() => Object.values(CASE_REGISTRY).flatMap((def) => {
+    const remote = remoteCases?.find((item) => item.id === def.id);
+    const seed = seedCases.find((item) => item.id === def.id);
+    if (!(remote?.glbUrl ?? def.glbUrl)) return [];
+    return [{
+      value: def.id,
+      label: remote?.name ?? def.name,
+      brand: remote?.brand ?? seed?.brand,
+      searchText: [remote?.subtitle || seed?.subtitle, remote?.wikiTitle || seed?.wikiTitle].filter(Boolean).join(' '),
+    }];
+  }), [remoteCases]);
+  const modeledParts = useMemo(() => catalogParts.filter((item) => item.glbUrl || item.category === 'fan_rear'), [catalogParts]);
+
+  const interactive = useInteractiveManipulation({
+    engineRef,
+    comparing,
+    loading,
+    sandboxPreviewActive,
+    onCloseSocketPopover: () => {
+      setSocketMarkersOpen(false);
+      closeSocketPopover();
+    },
+  });
+
+  const openReplaceForSocket = (socketId: SocketId) => {
+    interactive.setInteractiveMode(false);
+    setSocketMarkersOpen(true);
+    engineRef.current?.setSocketMarkersVisible?.(true);
+    engineRef.current?.setSelectedSocket?.(socketId);
+    const info = engineRef.current?.getSocketInfos?.().find((s) => s.socketId === socketId) ?? null;
+    if (info) setSocketInfo(info);
+  };
+
+  useStudioEngineBoot({
+    viewportRef, engineRef, activeTier, initialUrlRef, initialSearch, sandboxReportRef, unmountedRef,
+    setLoading, setMountWarnings, setSocketTick, setSocketInfo, setHoveredSocket, setSelectedPart,
+    setSandboxPreviewActive, setContextLost, setError, setConfig, setSelection, setFilterTemplate,
+    setSavedBuildId, setShareUrl, refreshCatalog, applySavedBuildRecord, showToast, addRestoreNotices,
+    setInteractiveSnapshot: interactive.setSnapshot,
+    onInteractiveMountOptionsPatch: (patch) => {
+      // Engine already applied the patch via commitMountOptions → updateConfig; only sync React
+      // state and invalidate the share chip here to avoid a duplicate remount.
+      setConfig((prev) => ({ ...prev, mountOptions: { ...prev.mountOptions, ...patch } }));
+      setSavedBuildId(null);
+      setShareUrl(null);
+    },
+  });
+
+  useSocketPickerEffects({
+    engineRef, viewportRef, picker: socketPicker, comparing, selection, mountOptions: config.mountOptions,
+  });
+
+  const selectPartFromSocket = (category: PartCategory, id: string | null, patch?: Partial<MountOptions>) => {
+    if (patch) patchConfig({ mountOptions: { ...config.mountOptions, ...patch } });
+    updatePart(category, id ?? '');
+  };
+
+  useEffect(() => {
+    engineRef.current?.setAirflowConfig(airflow);
+  }, [airflow]);
+
+  useEffect(() => {
+    if (activeSpineSlot === undefined || activeSpineSlot === config.spineSlotMode) return;
+    setConfig((prev) => ({ ...prev, spineSlotMode: activeSpineSlot }));
+    if (!comparing) engineRef.current?.setSpineSlotMode(activeSpineSlot);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSpineSlot, config.spineSlotMode]);
+
+  const chooseTier = (tier: QualityTier) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('tier', tier);
+    window.history.replaceState(window.history.state, '', url);
+    activeTier.current = tier;
+    patchConfig({ qualityTier: tier });
+  };
+
+  const handleCaseSwitch = useCaseSwitch({
+    engineRef, loadSeqRef, config, setConfig, selection, setSelection, comparing, slots, active, editSlot,
+    remoteCases, catalogParts, setLoading, setError, setSandboxPreviewActive, setSavedBuildId, setShareUrl,
+    closeSocketPopover,
+  });
+
+  const updatePart = (category: PartCategory, id: string) => {
+    const next: BuildSelection = {
+      ...selection,
+      [category]: id === '' ? null : id,
+    };
+    setSelection(next);
+    setSandboxPreviewActive(false);
+    setSavedBuildId(null);
+    setShareUrl(null);
+    if (!comparing) engineRef.current?.setBuildSelection(next);
+    if (category === 'fan_top' || category === 'fan_rear') {
+      // A sidebar pick for the zone wins over per-slot part overrides in that zone only
+      // (front/bottom/side slots and per-slot direction/offset are preserved).
+      const zone = category === 'fan_top' ? 'top' : 'rear';
+      let mountOptions: MountOptions = config.mountOptions;
+      for (const [socketId, slot] of Object.entries(config.mountOptions.fanSlots ?? {})) {
+        if (slot.partId === undefined || fanZoneOfSocket(socketId) !== zone) continue;
+        mountOptions = { ...mountOptions, ...patchFanSlot(mountOptions, socketId, { partId: undefined }) };
+      }
+      if (mountOptions !== config.mountOptions) patchConfig({ mountOptions });
+    }
+  };
+
+  const toggleMobileDrawer = (drawer: Exclude<MobileDrawer, 'none'>) => {
+    const next = mobileDrawer === drawer ? 'none' : drawer;
+    if (next !== 'none') closeSocketPopover();
+    actions.setMobileDrawer(next);
+  };
+
+  return (
+    <div className="studio-shell">
+      <StudioTopBar
+        comparing={comparing} sandboxPreviewActive={sandboxPreviewActive}
+        apiConnected={apiConnected} savingBuild={savingBuild}
+        savedBuildId={savedBuildId} shareUrl={shareUrl}
+        onToggleComparison={toggleComparison}
+        onCopyShareUrl={() => void persistence.handleCopyShareUrl()}
+        onOpenSaveModal={persistence.handleOpenSaveModal}
+      />
+
+      {comparing && !loading && (
+        <CaseCompareBar
+          slots={slots}
+          active={active}
+          catalog={catalogParts}
+          warnings={warnings}
+          focus={(i) => editSlot(slots, i)}
+          addCase={(caseId) => editSlot(addSlot(slots, undefined, caseId), slots.length)}
+          duplicate={() => editSlot(addSlot(slots, active), slots.length)}
+          changeCase={(i, caseId) => editSlot(replaceSlotCase(slots, i, caseId), i)}
+          remove={(i) => {
+            const next = removeSlot(slots, i, 1);
+            editSlot(next, active > i ? active - 1 : Math.min(active, next.length - 1));
+          }}
+          close={toggleComparison}
+        />
+      )}
+      <main className="studio-main">
+        {mobileDrawer !== 'none' && (
+          <div
+            className="mobile-drawer-backdrop"
+            onClick={actions.closeMobileDrawer}
+            aria-hidden="true"
+          />
+        )}
+
+        {/* LEFT PANEL: Case and Hardware Selection */}
+        <PartsSidebar
+          mobileOpen={mobileDrawer === 'parts'} collapsed={leftSidebarCollapsed}
+          onCloseMobile={actions.closeMobileDrawer} onCollapse={() => actions.collapseSidebar('left')}
+          config={config} selection={selection} loading={loading} caseOptions={caseOptions}
+          spineModes={spineModes} activeSpineSlot={activeSpineSlot}
+          visibleCategories={activeCaseDef.supportedCategories} modeledParts={modeledParts}
+          catalogParts={catalogParts} isAioSelected={isAioSelected}
+          restoreNotices={restoreNotices} mountWarnings={mountWarnings}
+          showParticles={showParticles} onParticlesChange={setShowParticles}
+          onDismissNotice={dismissRestoreNotice}
+          onCaseSwitch={(id) => void handleCaseSwitch(id)}
+          onPartChange={updatePart} patchConfig={patchConfig}
+        />
+
+        {/* CENTER: 3D Viewport + Mode Dock */}
+        <section className="viewport-area">
+          <div ref={viewportRef} className="viewport-canvas-host" />
+
+          <ViewportStatus />
+
+          {sandboxPreviewActive && sandboxReport && (
+            <SandboxPreviewHud
+              report={sandboxReport} rotDeg={sandbox.sandboxRotDeg} comparing={comparing}
+              onNudgeRot={sandbox.nudgeSandboxRot} onNudgeOffset={sandbox.nudgeSandboxOffset}
+              onReset={sandbox.resetSandboxTransform} onOpenReport={actions.openSandbox}
+              onClear={sandbox.handleClearSandboxPreview}
+            />
+          )}
+
+          {selectedPart && (
+            <div className="part-pill">
+              <strong>{selectedPart.label}</strong>
+              <button onClick={() => engineRef.current?.resetAllPartVisibility()}>
+                <RotateCcw size={12} /> {t('common.viewAll')}
+              </button>
+            </div>
+          )}
+
+          {toast && <div className="toast-pill">{toast}</div>}
+
+          <CameraBar
+            socketMarkersOpen={socketMarkersOpen} socketToggleDisabled={comparing || loading}
+            onCameraAngle={(id) => engineRef.current?.setCameraAngle(id, true)}
+            onToggleSocketMarkers={() => {
+              if (!socketMarkersOpen) interactive.setInteractiveMode(false);
+              setSocketMarkersOpen(open => !open);
+            }}
+            interactiveMode={interactive.effectiveOn}
+            interactiveToggleDisabled={comparing || loading || sandboxPreviewActive}
+            onToggleInteractiveMode={interactive.toggleInteractiveMode}
+          />
+
+          {!comparing && !loading && !sandboxPreviewActive && (
+            <>
+              <DetachedPanelsChip
+                panels={interactive.snapshot.detachedPanels}
+                onRestorePanel={interactive.restorePanel}
+                onRestoreAll={interactive.restoreAllPanels}
+              />
+              <PartManipulationBar
+                snapshot={interactive.snapshot}
+                onTogglePullOut={interactive.togglePullOut}
+                onRotate={interactive.rotateSelected}
+                onOpenReplace={openReplaceForSocket}
+                onClearSelection={interactive.clearSelection}
+                onResetAll={interactive.resetAllManipulation}
+                onSetFanOffsetMm={interactive.setFanOffsetMm}
+                onDetachSelected={interactive.detachSelected}
+              />
+            </>
+          )}
+
+          {hoveredSocket && hoveredSocket.socketId !== socketInfo?.socketId && (
+            <SocketTooltip socket={hoveredSocket} viewportSize={viewportSize} />
+          )}
+
+          {socketInfo && socketMarkersOpen && !comparing && !loading && (
+            <SocketPopover
+              socket={socketInfo}
+              caseId={config.caseId}
+              parts={modeledParts}
+              selection={selection}
+              mountOptions={config.mountOptions}
+              viewportWidth={viewportSize.width}
+              viewportHeight={viewportSize.height}
+              onSelectPart={selectPartFromSocket}
+              onChangeMountOptions={patch => patchConfig({ mountOptions: { ...config.mountOptions, ...patch } })}
+              onClose={closeSocketPopover}
+            />
+          )}
+
+          <MobileDrawerBar
+            caseName={activeCaseDef.name} warningCount={mountWarnings.length}
+            galleryDisabled={!apiConnected || comparing} onToggle={toggleMobileDrawer}
+          />
+          <SidebarEdgeToggles />
+          <button type="button" className="legal-notice-trigger" onClick={() => { closeSocketPopover(); setLegalOpen(true); }}>
+            {t('viewport.legalTrigger')}
+          </button>
+        </section>
+
+        {/* RIGHT PANEL: Studio Lighting, Camera and Case Controls */}
+        <StudioControlsSidebar
+          activeCaseDef={activeCaseDef} patchConfig={patchConfig} onChooseTier={chooseTier}
+        />
+      </main>
+
+      <LegalNoticeModal open={legalOpen} onClose={closeLegal} />
+
+      <SaveBuildModal
+        open={persistence.saveModalOpen}
+        defaultTitle={persistence.suggestedBuildTitle}
+        thumbnail={persistence.savePreviewThumb}
+        saving={savingBuild}
+        onClose={() => persistence.setSaveModalOpen(false)}
+        onSubmit={persistence.handleSubmitSaveBuild}
+      />
+
+      <BuildGalleryModal
+        open={galleryOpen}
+        apiConnected={apiConnected}
+        catalogParts={catalogParts}
+        onClose={actions.closeGallery}
+        onSelectBuild={persistence.handleLoadFromGallery}
+        onCopyBuildLink={persistence.handleCopyBuildLink}
+        onOpenSaveModal={persistence.handleOpenSaveModal}
+      />
+
+      <ModelSandboxModal
+        open={sandboxOpen}
+        apiConnected={apiConnected}
+        cases={remoteCases ?? seedCases}
+        sandboxRotDeg={sandbox.sandboxRotDeg}
+        sandboxOffsetMm={sandbox.sandboxOffsetMm}
+        onRefreshCatalog={async () => { await refreshCatalog(); }}
+        caseName={activeCaseDef.name}
+        catalogParts={sandbox.sandboxParts}
+        report={sandboxReport}
+        previewActive={sandboxPreviewActive}
+        getKtx2Loader={() => engineRef.current?.getKtx2Loader() ?? null}
+        onReportChange={sandbox.handleSandboxReportChange}
+        onMountPreview={sandbox.handleMountSandboxPreview}
+        onClearPreview={sandbox.handleClearSandboxPreview}
+        onCopyToast={showToast}
+        onClose={actions.closeSandbox}
+      />
+    </div>
+  );
+}

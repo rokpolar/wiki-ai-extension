@@ -1,0 +1,14 @@
+/* Build Studio styles — partials imported in original cascade order. */
+@import './styles/base.css';
+@import './styles/viewport.css';
+@import './styles/panels.css';
+@import './styles/modals.css';
+@import './styles/mobile-drawer.css';
+@import './styles/sandbox.css';
+@import './styles/searchable-select.css';
+@import './styles/power-rgb.css';
+@import './styles/compare.css';
+@import './styles/sandbox-upload.css';
+@import './styles/custom-paint.css';
+@import './styles/socket-pins.css';
+@import './styles/interaction-hud.css';

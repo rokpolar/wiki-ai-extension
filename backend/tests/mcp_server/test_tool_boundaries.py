@@ -17,14 +17,16 @@ from tests.support.tool_dependencies import patch_tool_dependency
 
 def test_single_document_default_and_direct_compatibility_are_not_conflicting():
     from app.mcp_server.main import INSTRUCTIONS
+    from app.mcp_server.tools import V2_TOOLS
 
-    assert "Web conversational article writing" in INSTRUCTIONS
     assert "Frozen batch/Work/Codex/Firefox automation path" not in INSTRUCTIONS
-    assert "Private draft review:" in INSTRUCTIONS
-    assert "Direct page operations:" in INSTRUCTIONS
-    assert "set_representative_image" in INSTRUCTIONS
-    assert "Sharing a source alone authorizes neither publication nor draft storage" in INSTRUCTIONS
-    assert "that subject and edit it; create one only when none exists" not in INSTRUCTIONS
+    assert "save_wiki_page" in INSTRUCTIONS and "upload_wiki_image" in INSTRUCTIONS
+    # Every tool the instructions name is served; no 0.40 workflow tool is named.
+    for retired in ("prepare_document", "submit_document", "set_representative_image"):
+        assert retired not in INSTRUCTIONS
+    assert "get_profile" not in INSTRUCTIONS
+    assert all(name in V2_TOOLS for name in ("search_wiki", "get_wiki_page", "find_page_images"))
+    assert len(INSTRUCTIONS.splitlines()) <= 40
 
 
 def test_shared_wiki_input_checks_are_used_by_both_write_paths():

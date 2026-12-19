@@ -1,0 +1,11 @@
+pillow
+boto3
+fastapi
+python-multipart
+uvicorn
+pydantic
+pydantic-settings
+httpx
+redis
+pytest
+fakeredis

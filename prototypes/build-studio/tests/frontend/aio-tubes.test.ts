@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { expect, test } from 'vitest';
-import { buildAioCoolantTubes } from '../../src/engine/assembly/aioBuilder';
-import { collectCableObstacles, type CableRoute, type PowerCableSceneContext } from '../../src/engine/assembly/cableRouter3D';
+import { buildAioCoolantTubes, defaultAioTubeLengthMm, resolveAioTubeLengthMm } from '../../src/engine/assembly/aioBuilder';
+import { collectCableObstacles, minBendRadiusOk, type CableRoute, type PowerCableSceneContext } from '../../src/engine/assembly/cableRouter3D';
 import { buildProceduralPart } from '../../src/engine/assembly/proceduralHardware';
 import { getCatalogItem } from '../../src/engine/domain/hardwareCatalog';
 import { mountToSocket } from '../../src/engine/assembly/matingSystem';
@@ -201,4 +201,180 @@ test('a solid partition across the cavity prevents both hoses', () => {
   caseRoot.add(wall);
   mountedHardware.set('partition', wall);
   expect(buildAioCoolantTubes({ caseRoot, caseBox, mountedHardware }).children).toHaveLength(0);
+});
+
+test('vertical-exit block fittings route as smooth paired organic Bezier arcs', () => {
+  const caseRoot = new THREE.Group();
+  const caseBox = new THREE.Box3(new THREE.Vector3(-.12, 0, -.22), new THREE.Vector3(.12, .45, .22));
+  const mountedHardware = new Map<string, THREE.Object3D>();
+
+  // Block mounted on motherboard tray facing -X, with unrotated ports on local +Y top face (like Liquid Freezer III)
+  const block = new THREE.Group();
+  block.position.set(.05, .28, -.05);
+  block.rotation.z = Math.PI / 2; // local +Y -> case -X (toward window)
+  const blockBody = new THREE.Mesh(new THREE.BoxGeometry(.091, .0685, .1085));
+  blockBody.position.set(0, .03425, .00875);
+  block.add(blockBody);
+  for (const [idx, xOff] of [[1, -.0195], [2, .0045]] as const) {
+    const m = new THREE.Object3D();
+    m.name = `port_tube_${idx}`;
+    m.position.set(xOff, .0673, .0537);
+    block.add(m);
+  }
+  caseRoot.add(block);
+  mountedHardware.set('cooler', block);
+
+  // Top radiator with downward (-Y) ports toward front end-tank
+  const rad = new THREE.Group();
+  rad.position.set(0, .42, 0);
+  const radBody = new THREE.Mesh(new THREE.BoxGeometry(.12, .038, .36));
+  radBody.position.set(0, .019, 0);
+  rad.add(radBody);
+  for (const [idx, xOff] of [[1, -.016], [2, .016]] as const) {
+    const m = new THREE.Object3D();
+    m.name = `port_rad_${idx}`;
+    m.position.set(xOff, 0, .14);
+    m.rotation.x = Math.PI / 2; // local +Z -> case -Y
+    rad.add(m);
+  }
+  caseRoot.add(rad);
+  mountedHardware.set('socket_rad_top', rad);
+
+  const context: PowerCableSceneContext = { caseRoot, caseBox, mountedHardware };
+  check(context, 'organic-vertical-block');
+
+  const root = buildAioCoolantTubes(context);
+  const routes: CableRoute[] = root.children.filter(c => c.userData.route).map(c => c.userData.route);
+  for (const route of routes) {
+    // Block port normal should face -X (snapped from local +Y), not sideways +Z
+    expect(route.ports[0].normal.x).toBeLessThan(-0.95);
+    const interior = route.curve.curves.slice(1, -1);
+    expect(interior.length).toBeGreaterThanOrEqual(1);
+    expect(interior.every(c => c.type === 'CubicBezierCurve3')).toBe(true);
+  }
+
+  // Longer target tube length (e.g. 450mm spec vs 260mm) produces deeper natural drape in open space
+  const shortRoot = buildAioCoolantTubes(context, 'carbon-black', undefined, false, 0.26);
+  const longRoot = buildAioCoolantTubes(context, 'carbon-black', undefined, false, 0.45);
+  const avgLen = (r: THREE.Group) => {
+    const rs = r.children.filter(c => c.userData.route).map(c => c.userData.route as CableRoute);
+    expect(rs).toHaveLength(2);
+    for (const route of rs) expect(minBendRadiusOk(route.samples, 0.015)).toBe(true);
+    return (rs[0].curve.getLength() + rs[1].curve.getLength()) / 2;
+  };
+  expect(avgLen(longRoot)).toBeGreaterThan(avgLen(shortRoot) + 0.06);
+
+  // Flag tubeTooShort when port span exceeds target tube length
+  const tooShortRoot = buildAioCoolantTubes(context, 'carbon-black', undefined, false, 0.16);
+  const tooShortMeshes = tooShortRoot.children.filter(c => c.userData.route);
+  expect(tooShortMeshes.length).toBe(2);
+  expect(tooShortMeshes.every(m => m.userData.tubeTooShort === true)).toBe(true);
+});
+
+test('nested rotated sub-node markers preserve accurate exit normal without corrupting frame', () => {
+  const caseRoot = new THREE.Group();
+  const caseBox = new THREE.Box3(new THREE.Vector3(-.12, 0, -.22), new THREE.Vector3(.12, .45, .22));
+  const mountedHardware = new Map<string, THREE.Object3D>();
+
+  const block = new THREE.Group();
+  block.position.set(.05, .28, -.05);
+  block.rotation.z = Math.PI / 2; // local +Y -> case -X
+  const blockBody = new THREE.Mesh(new THREE.BoxGeometry(.091, .0685, .1085));
+  blockBody.position.set(0, .03425, .00875);
+  block.add(blockBody);
+
+  // Sub-node explicitly rotated -90 deg around X so its local +Z points along block local +Y (case -X)
+  const rotatedParent = new THREE.Group();
+  rotatedParent.rotation.x = -Math.PI / 2;
+  block.add(rotatedParent);
+  for (const [idx, xOff] of [[1, -.0195], [2, .0045]] as const) {
+    const m = new THREE.Object3D();
+    m.name = `port_tube_${idx}`;
+    m.position.set(xOff, -.0537, .0673);
+    rotatedParent.add(m);
+  }
+  caseRoot.add(block);
+  mountedHardware.set('cooler', block);
+
+  const rad = new THREE.Group();
+  rad.position.set(0, .42, 0);
+  const radBody = new THREE.Mesh(new THREE.BoxGeometry(.12, .038, .36));
+  radBody.position.set(0, .019, 0);
+  rad.add(radBody);
+  for (const [idx, xOff] of [[1, -.016], [2, .016]] as const) {
+    const m = new THREE.Object3D();
+    m.name = `port_rad_${idx}`;
+    m.position.set(xOff, 0, .14);
+    m.rotation.x = Math.PI / 2;
+    rad.add(m);
+  }
+  caseRoot.add(rad);
+  mountedHardware.set('socket_rad_top', rad);
+
+  const root = buildAioCoolantTubes({ caseRoot, caseBox, mountedHardware });
+  const routes: CableRoute[] = root.children.filter(c => c.userData.route).map(c => c.userData.route);
+  expect(routes).toHaveLength(2);
+  for (const route of routes) {
+    expect(route.ports[0].normal.x).toBeLessThan(-0.95);
+    expect(minBendRadiusOk(route.samples, 0.015)).toBe(true);
+  }
+});
+
+test('Kraken Core 240 block snaps side ports outward and routes cleanly in ncase-m2-round', async () => {
+  const build = await mountBuild('ncase-m2-round', {
+    mobo: 'rog-b850i', ram: 'trident-z5-rgb', psu: 'sf1000', cooler: 'krakencore240', gpu: 'msi-rtx-5080-inspire-3x-oc',
+  });
+  expect(build.unmounted).toEqual([]);
+  // Replace merged-mesh KrakenCore240-Rad with procedural rad so we directly validate KrakenCore240-Block port snap
+  const oldRad = build.mounted.get('socket_rad_top')!;
+  const radAnchor = oldRad.parent!;
+  oldRad.removeFromParent();
+  const procRad = buildProceduralPart('aio_radiator', getCatalogItem('krakencore240')!, false);
+  mountToSocket(radAnchor, procRad);
+  build.mounted.set('socket_rad_top', procRad);
+  build.caseRoot.updateMatrixWorld(true);
+
+  const context: PowerCableSceneContext = { ...build, mountedHardware: build.mounted };
+  check(context, 'populated ncase-m2-round krakencore240-block');
+
+  const root = buildAioCoolantTubes(context);
+  const routes: CableRoute[] = root.children.filter(c => c.userData.route).map(c => c.userData.route);
+  expect(routes).toHaveLength(2);
+  for (const route of routes) {
+    // KrakenCore240-Block ports sit flush on local +X -> case +Y in ncase-m2-round
+    expect(Math.abs(route.ports[0].normal.y)).toBeGreaterThan(0.95);
+  }
+}, 30000);
+
+test('populated ncase-m2-round Atmos 240 responds to target tube length in Stage 2', async () => {
+  const build = await mountBuild('ncase-m2-round', {
+    mobo: 'rog-b850i', ram: 'trident-z5-rgb', psu: 'sf1000', cooler: 'cm-atmos-240', gpu: 'msi-rtx-5080-inspire-3x-oc',
+  });
+  const context: PowerCableSceneContext = { ...build, mountedHardware: build.mounted };
+  const shortRoot = buildAioCoolantTubes(context, 'carbon-black', undefined, false, 0.28);
+  const longRoot = buildAioCoolantTubes(context, 'carbon-black', undefined, false, 0.45);
+  const totalLen = (g: THREE.Group) => {
+    const rs = g.children.filter(c => c.userData.route).map(c => c.userData.route as CableRoute);
+    expect(rs).toHaveLength(2);
+    return rs[0].curve.getLength() + rs[1].curve.getLength();
+  };
+  expect(totalLen(longRoot)).toBeGreaterThan(totalLen(shortRoot) + 0.01);
+}, 30000);
+
+test('resolves AIO tube length from spec override or radiator-size defaults', () => {
+  expect(defaultAioTubeLengthMm(120)).toBe(350);
+  expect(defaultAioTubeLengthMm(140)).toBe(350);
+  expect(defaultAioTubeLengthMm(240)).toBe(400);
+  expect(defaultAioTubeLengthMm(280)).toBe(400);
+  expect(defaultAioTubeLengthMm(360)).toBe(430);
+  expect(defaultAioTubeLengthMm(420)).toBe(450);
+  expect(defaultAioTubeLengthMm(undefined)).toBe(400);
+
+  const base = getCatalogItem('cm-atmos-240')!;
+  expect(resolveAioTubeLengthMm({ ...base, specs: { ...base.specs, radiatorSizeMm: 360, tubeLengthMm: undefined } })).toBe(430);
+  expect(resolveAioTubeLengthMm({ ...base, specs: { ...base.specs, radiatorSizeMm: 360, tubeLengthMm: 450 } })).toBe(450);
+  expect(resolveAioTubeLengthMm({ ...base, specs: { ...base.specs, radiatorSizeMm: 240, tubeLengthMm: 380 } })).toBe(380);
+  expect(resolveAioTubeLengthMm({ ...base, specs: { ...base.specs, radiatorSizeMm: 240, tubeLengthMm: 50 } })).toBe(150);
+  expect(resolveAioTubeLengthMm({ ...base, specs: { ...base.specs, radiatorSizeMm: 240, tubeLengthMm: 2000 } })).toBe(800);
+  expect(resolveAioTubeLengthMm({ ...base, specs: { ...base.specs, radiatorSizeMm: 240, tubeLengthMm: Number.NaN } })).toBe(400);
 });

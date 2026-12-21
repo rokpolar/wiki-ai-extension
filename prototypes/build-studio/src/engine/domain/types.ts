@@ -283,6 +283,7 @@ export interface HardwareCatalogItem {
     airflowCfm?: number;
     radiatorSizeMm?: number;
     radiatorThicknessMm?: number;
+    tubeLengthMm?: number;
     tdpW?: number;
     recommendedPsuW?: number;
     formFactor?: string;

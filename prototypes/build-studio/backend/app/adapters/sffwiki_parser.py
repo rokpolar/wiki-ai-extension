@@ -279,6 +279,16 @@ def parse_sffwiki_group_payload(template: str, payload: Any) -> list[dict]:
             rad = _pick_num(num_map, "라디에이터크기", f)
             if rad is not None:
                 specs["radiatorSizeMm"] = rad
+            for tube_key in ("튜브길이", "튜브 길이", "호스길이", "호스 길이"):
+                tube_len = _pick_num(num_map, tube_key, f)
+                if tube_len is None:
+                    continue
+                raw_tube = str(f.get(tube_key) or "").lower()
+                if "cm" in raw_tube and "mm" not in raw_tube and tube_len < 100:
+                    tube_len *= 10.0
+                if 150 <= tube_len <= 800:
+                    specs["tubeLengthMm"] = tube_len
+                    break
             style = str(f.get("냉각 방식") or "")
             style_low = style.lower()
             if rad is not None or "수랭" in style or "수냉" in style or "aio" in style_low:

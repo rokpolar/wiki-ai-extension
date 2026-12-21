@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildAioCoolantTubes } from './aioBuilder';
+import { buildAioCoolantTubes, resolveAioTubeLengthMm } from './aioBuilder';
 import { disposeObject3D } from '../core/disposeThree';
 import { countTriangles } from '../core/geometryUtils';
 import { CATEGORY_SOCKET_PREFIX, categoryOfSocket } from './matingSystem';
@@ -69,7 +69,8 @@ export function buildAioTubeGroup(
   const isWhiteAio = Boolean(
     cooler && (cooler.id.includes('white') || cooler.name.toLowerCase().includes('white'))
   );
-  const tubes = buildAioCoolantTubes(context, cableStyle, sleeveTexture, isWhiteAio);
+  const targetTubeLengthM = resolveAioTubeLengthMm(cooler) * 0.001;
+  const tubes = buildAioCoolantTubes(context, cableStyle, sleeveTexture, isWhiteAio, targetTubeLengthM);
   context.previous = tubes.children.flatMap(child => child.userData.route ? [child.userData.route] : []);
   return tubes.children.length ? tubes : null;
 }

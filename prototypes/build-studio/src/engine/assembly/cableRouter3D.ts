@@ -204,11 +204,332 @@ function gridPath(
 
 const SOCKET_RADIUS = 0.012;
 const ANGLED_SOCKET_RADIUS = 0.0145;
-const SAMPLE_STEP = 0.0004;
+export const SAMPLE_STEP = 0.0004;
 
 function portSocketRadius(port: CablePort): number {
   const maxAxis = Math.max(Math.abs(port.normal.x), Math.abs(port.normal.y), Math.abs(port.normal.z));
   return maxAxis < 0.98 ? ANGLED_SOCKET_RADIUS : SOCKET_RADIUS;
+}
+
+export interface CableClearanceChecker {
+  bounds: THREE.Box3;
+  clear: (a: THREE.Vector3, b: THREE.Vector3) => boolean;
+}
+
+export function createCableClearanceChecker(
+  ports: readonly [CablePort, CablePort],
+  caseBox: THREE.Box3,
+  obstacles: readonly CableObstacle[],
+  radius: number,
+  previous: readonly CableRoute[] = [],
+  margin = 0.0025,
+  verifyPlugMesh = false,
+  radiusAt?: CableRoute['radiusAt'],
+): CableClearanceChecker | undefined {
+  if (!(radius > 0) || !Number.isFinite(radius)
+    || !Number.isFinite(caseBox.getSize(new THREE.Vector3()).lengthSq())
+    || ports.some(port => !Number.isFinite(port.position.lengthSq()) || !(port.normal.lengthSq() > 0))) return undefined;
+  const bounds = caseBox.clone().expandByScalar(-radius - 0.0002);
+  if (bounds.isEmpty() || ports.some(port => !bounds.containsPoint(port.position))) return undefined;
+
+  const inflated = obstacles.map(({ key, box }) => ({
+    box: box.clone().expandByScalar(radius + margin),
+    surface: box.clone().expandByScalar(SAMPLE_STEP / 2),
+    sockets: ports.filter(port => port.host === key),
+  }));
+  const cellSize = Math.max(0.012, bounds.getSize(new THREE.Vector3()).length() / 90);
+  const cell = (value: number) => Math.floor(value / cellSize);
+  const cellKey = (x: number, y: number, z: number) => (x * 73856093) ^ (y * 19349663) ^ (z * 83492791);
+  const buckets = new Map<number, typeof inflated>();
+  for (const obstacle of inflated) {
+    const { min, max } = obstacle.box.clone().intersect(bounds);
+    for (let x = cell(min.x); x <= cell(max.x); x++)
+      for (let y = cell(min.y); y <= cell(max.y); y++)
+        for (let z = cell(min.z); z <= cell(max.z); z++) {
+          const key = cellKey(x, y, z);
+          const bucket = buckets.get(key);
+          if (bucket) bucket.push(obstacle);
+          else buckets.set(key, [obstacle]);
+        }
+  }
+  const reservations = new Map<number, Array<{ point: THREE.Vector3; padding: number }>>();
+  for (const route of previous) {
+    // Both polylines are sampled every 0.4 mm. The 0.8 mm buffer
+    // covers the distance to the nearest sample on each.
+    const separation = route.radius + radius + 0.0008;
+    const box = new THREE.Box3();
+    for (const point of route.samples) {
+      box.set(point, point).expandByScalar(separation);
+      const segment = { point, padding: (route.radiusAt?.(point) ?? route.radius) + .0008 };
+      for (let x = cell(box.min.x); x <= cell(box.max.x); x++) {
+        for (let y = cell(box.min.y); y <= cell(box.max.y); y++) {
+          for (let z = cell(box.min.z); z <= cell(box.max.z); z++) {
+            const key = cellKey(x, y, z);
+            const bucket = reservations.get(key);
+            if (bucket) bucket.push(segment);
+            else reservations.set(key, [segment]);
+          }
+        }
+      }
+    }
+  }
+  const probe = new THREE.Vector3();
+  const nearest = new THREE.Vector3();
+  const clear = (a: THREE.Vector3, b: THREE.Vector3) => {
+    const steps = Math.ceil(a.distanceTo(b) / SAMPLE_STEP);
+    for (let i = 0; i <= steps; i++) {
+      probe.lerpVectors(a, b, steps ? i / steps : 0);
+      if (!bounds.containsPoint(probe)) return false;
+      const localRadius = radiusAt?.(probe) ?? radius;
+      const hash = cellKey(cell(probe.x), cell(probe.y), cell(probe.z));
+      for (const { box, surface, sockets } of buckets.get(hash) ?? []) {
+        if (!box.containsPoint(probe)) continue;
+        if (surface.distanceToPoint(probe) > localRadius + margin) continue;
+        const fitsSocket = sockets.some(socket => {
+          const sr = portSocketRadius(socket);
+          if (probe.distanceToSquared(socket.position) > (sr - SAMPLE_STEP / 2) ** 2) return false;
+          // A wide plug can occupy most of the socket opening. Its actual
+          // cross-section is checked again after parallel transport.
+          if (verifyPlugMesh && radius > sr - .002) return true;
+          const contact = surface.clampPoint(probe, nearest);
+          const extent = Math.sqrt(Math.max(0, localRadius ** 2 - contact.distanceToSquared(probe)));
+          return Math.min(probe.distanceTo(socket.position) + localRadius, contact.distanceTo(socket.position) + extent) < sr;
+        });
+        if (!fitsSocket) return false;
+      }
+      const bucket = reservations.get(hash);
+      if (bucket?.some(({ point, padding }) => point.distanceToSquared(probe) <= (padding + localRadius) ** 2)) return false;
+    }
+    return true;
+  };
+  return { bounds, clear };
+}
+
+export function measureClearRay(
+  origin: THREE.Vector3,
+  dir: THREE.Vector3,
+  checker: CableClearanceChecker,
+  maxDistance = 0.09,
+  step = 0.002,
+): number {
+  if (!(step > 0) || !(maxDistance > 0) || !Number.isFinite(step) || !Number.isFinite(maxDistance)) return 0;
+  let prev = origin;
+  let dist = 0;
+  for (let d = step; d <= maxDistance + 1e-6; d += step) {
+    const clamped = Math.min(d, maxDistance);
+    const next = origin.clone().addScaledVector(dir, clamped);
+    if (!checker.clear(prev, next)) break;
+    dist = clamped;
+    prev = next;
+  }
+  return dist;
+}
+
+/**
+ * Verifies that the discrete curvature radius along a sampled curve never drops below `minRadius`
+ * (preventing pinched/self-intersecting TubeGeometry walls). Evaluates turning angles over a ~4 mm
+ * chord window so 0.4 mm discretization noise is avoided.
+ */
+export function minBendRadiusOk(samples: readonly THREE.Vector3[], minRadius: number): boolean {
+  if (!(minRadius > 0) || samples.length < 3) return true;
+  const stride = Math.max(1, Math.round(0.004 / SAMPLE_STEP));
+  if (samples.length <= stride * 2) return true;
+  const v1 = new THREE.Vector3();
+  const v2 = new THREE.Vector3();
+  for (let i = stride; i < samples.length - stride; i += Math.max(1, stride >> 1)) {
+    v1.subVectors(samples[i], samples[i - stride]);
+    v2.subVectors(samples[i + stride], samples[i]);
+    const l1 = v1.length();
+    const l2 = v2.length();
+    if (l1 < 1e-6 || l2 < 1e-6) continue;
+    const cos = THREE.MathUtils.clamp(v1.dot(v2) / (l1 * l2), -1, 1);
+    const sinHalf = Math.sqrt(Math.max(0, (1 - cos) * 0.5));
+    if (sinHalf < 1e-5) continue;
+    const ds = (l1 + l2) * 0.5;
+    const radius = ds / (2 * sinHalf);
+    if (radius < minRadius) return false;
+  }
+  return true;
+}
+
+function polylineLength(pts: readonly THREE.Vector3[]): number {
+  let sum = 0;
+  for (let i = 1; i < pts.length; i++) sum += pts[i - 1].distanceTo(pts[i]);
+  return sum;
+}
+
+export interface SmoothSplineOptions {
+  targetLength?: number;
+  gravityDir?: THREE.Vector3;
+  minBendRadius?: number;
+}
+
+/**
+ * Gently drapes interior anchors along gravity and open-cavity space when a routed path is
+ * shorter than `targetLength`, preserving strict collision clearance at every accepted step.
+ */
+function drapeAnchorsTowardLength(
+  anchors: readonly THREE.Vector3[],
+  checker: CableClearanceChecker,
+  options?: SmoothSplineOptions,
+): THREE.Vector3[] {
+  const targetLen = options?.targetLength;
+  if (!targetLen || !Number.isFinite(targetLen) || anchors.length < 4) return [...anchors];
+  if (polylineLength(anchors) >= targetLen * 0.94) return [...anchors];
+
+  // Keep [port0, start] and [end, port1] pinned; subdivide long interior spans so slack can form
+  const pts: THREE.Vector3[] = [anchors[0].clone(), anchors[1].clone()];
+  for (let i = 2; i < anchors.length - 1; i++) {
+    const prev = pts[pts.length - 1];
+    const curr = anchors[i];
+    if (prev.distanceTo(curr) > 0.075) {
+      pts.push(prev.clone().lerp(curr, 0.5));
+    }
+    pts.push(curr.clone());
+  }
+  pts.push(anchors[anchors.length - 1].clone());
+  if (pts.length < 5) return [...anchors];
+
+  const s0 = pts[1];
+  const s1 = pts[pts.length - 2];
+  const down = (options?.gravityDir ?? new THREE.Vector3(0, -1, 0)).clone().normalize();
+  const center = checker.bounds.getCenter(new THREE.Vector3());
+  const chordDir = s1.clone().sub(s0);
+  if (chordDir.lengthSq() > 1e-8) chordDir.normalize();
+  const toCenter = center.sub(s0.clone().lerp(s1, 0.5));
+  toCenter.addScaledVector(chordDir, -toCenter.dot(chordDir));
+  const pushDirs: THREE.Vector3[] = [down];
+  if (toCenter.lengthSq() > 1e-6) {
+    const open = toCenter.normalize();
+    pushDirs.push(down.clone().multiplyScalar(0.75).addScaledVector(open, 0.66).normalize(), open);
+  }
+
+  let currentLen = polylineLength(pts);
+  for (let iter = 0; iter < 14 && currentLen < targetLen * 0.94; iter++) {
+    let moved = false;
+    for (let i = 2; i < pts.length - 2; i++) {
+      const u = (i - 1) / (pts.length - 3);
+      const weight = Math.sin(u * Math.PI);
+      if (weight < 0.2) continue;
+      const stepSize = Math.min(0.014, Math.max(0.004, (targetLen - currentLen) * 0.22)) * weight;
+      for (const dir of pushDirs) {
+        const cand = pts[i].clone().addScaledVector(dir, stepSize);
+        const oldSpan = pts[i - 1].distanceTo(pts[i]) + pts[i].distanceTo(pts[i + 1]);
+        const newSpan = pts[i - 1].distanceTo(cand) + cand.distanceTo(pts[i + 1]);
+        if (newSpan <= oldSpan + 0.0004) continue;
+        if (currentLen + (newSpan - oldSpan) > targetLen * 1.03) continue;
+        if (checker.bounds.containsPoint(cand) && checker.clear(pts[i - 1], cand) && checker.clear(cand, pts[i + 1])) {
+          pts[i].copy(cand);
+          currentLen += newSpan - oldSpan;
+          moved = true;
+          break;
+        }
+      }
+    }
+    if (!moved) break;
+  }
+  return pts;
+}
+
+function buildSmoothSplineFromAnchors(
+  anchors: readonly THREE.Vector3[],
+  ports: readonly [CablePort, CablePort],
+  checker: CableClearanceChecker,
+): THREE.CurvePath<THREE.Vector3> | undefined {
+  if (anchors.length < 3) return undefined;
+  const p0 = ports[0].position;
+  const p1 = ports[1].position;
+  const free0 = measureClearRay(p0, ports[0].normal, checker, 0.08);
+  const free1 = measureClearRay(p1, ports[1].normal, checker, 0.08);
+  const stub0 = Math.min(0.006, free0 * 0.5, p0.distanceTo(anchors[1]) * 0.6);
+  const stub1 = Math.min(0.006, free1 * 0.5, p1.distanceTo(anchors[anchors.length - 2]) * 0.6);
+  if (stub0 < 0.001 || stub1 < 0.001) return undefined;
+
+  const s0 = p0.clone().addScaledVector(ports[0].normal, stub0);
+  const s1 = p1.clone().addScaledVector(ports[1].normal, stub1);
+  if (!checker.clear(p0, s0) || !checker.clear(s1, p1)) return undefined;
+
+  // Build deduplicated interior control polyline [s0, ...interior, s1]
+  const rawPts: THREE.Vector3[] = [s0];
+  for (let i = 1; i < anchors.length - 1; i++) {
+    const a = anchors[i];
+    if (a.distanceTo(rawPts[rawPts.length - 1]) > 0.003 && a.distanceTo(s1) > 0.003) {
+      rawPts.push(a.clone());
+    }
+  }
+  rawPts.push(s1);
+  if (rawPts.length < 2) return undefined;
+
+  // Subdivide overly long straight spans (> 90 mm) so relaxation can curve them organically
+  const pts: THREE.Vector3[] = [rawPts[0]];
+  for (let i = 1; i < rawPts.length; i++) {
+    const prev = rawPts[i - 1];
+    const curr = rawPts[i];
+    if (prev.distanceTo(curr) > 0.09) {
+      pts.push(prev.clone().lerp(curr, 0.5));
+    }
+    pts.push(curr);
+  }
+
+  // Collision-safe corner relaxation (3 passes) to soften grid corners into flowing arcs
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 1; i < pts.length - 1; i++) {
+      const target = pts[i - 1].clone().multiplyScalar(0.25)
+        .addScaledVector(pts[i], 0.5)
+        .addScaledVector(pts[i + 1], 0.25);
+      for (const blend of [1.0, 0.6, 0.3]) {
+        const cand = pts[i].clone().lerp(target, blend);
+        if (checker.bounds.containsPoint(cand) && checker.clear(pts[i - 1], cand) && checker.clear(cand, pts[i + 1])) {
+          pts[i].copy(cand);
+          break;
+        }
+      }
+    }
+  }
+
+  // Compute C1 Catmull-Rom tangents at interior knots, preserving exact port exit tangents
+  const tangents: THREE.Vector3[] = pts.map((_, i) => {
+    if (i === 0) return ports[0].normal.clone().normalize();
+    if (i === pts.length - 1) return ports[1].normal.clone().negate().normalize();
+    const dPrev = pts[i].clone().sub(pts[i - 1]);
+    const dNext = pts[i + 1].clone().sub(pts[i]);
+    if (dPrev.lengthSq() > 1e-10) dPrev.normalize();
+    if (dNext.lengthSq() > 1e-10) dNext.normalize();
+    const avg = dPrev.add(dNext);
+    return avg.lengthSq() > 1e-8 ? avg.normalize() : dNext;
+  });
+
+  const curve = new THREE.CurvePath<THREE.Vector3>();
+  curve.add(new THREE.LineCurve3(p0.clone(), s0.clone()));
+  const maxStartHandle = Math.max(0.006, (free0 - stub0) * 0.9);
+  const maxEndHandle = Math.max(0.006, (free1 - stub1) * 0.9);
+
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    const spanLen = a.distanceTo(b);
+    if (spanLen < 1e-6) continue;
+    let added: THREE.Curve<THREE.Vector3> | undefined;
+    for (const tension of [0.34, 0.24, 0.14, 0.08]) {
+      let h1 = spanLen * tension;
+      let h2 = spanLen * tension;
+      if (i === 0) h1 = Math.min(h1, maxStartHandle);
+      if (i === pts.length - 2) h2 = Math.min(h2, maxEndHandle);
+      const c0 = a.clone().addScaledVector(tangents[i], h1);
+      const c1 = b.clone().addScaledVector(tangents[i + 1], -h2);
+      const seg = new THREE.CubicBezierCurve3(a.clone(), c0, c1, b.clone());
+      const segSamples = seg.getPoints(Math.max(12, Math.ceil(seg.getLength() / SAMPLE_STEP)));
+      if (segSamples.every((pt, idx) => checker.clear(segSamples[Math.max(0, idx - 1)], pt))) {
+        added = seg;
+        break;
+      }
+    }
+    // Never splice a G0 straight line into a C1 spline; let caller fall back to tangent-continuous fillets
+    if (!added) return undefined;
+    curve.add(added);
+  }
+  curve.add(new THREE.LineCurve3(s1.clone(), p1.clone()));
+  return curve;
 }
 
 export function routeCableAvoidingObstacles(
@@ -220,86 +541,31 @@ export function routeCableAvoidingObstacles(
   bendRadius = 0.012,
   verifyPlugMesh = false,
   radiusAt?: CableRoute['radiusAt'],
+  maxBendRadius?: number,
+  smoothSpline: boolean | SmoothSplineOptions = false,
 ): CableRoute | undefined {
-  if (!(radius > 0) || !Number.isFinite(radius) || !Number.isFinite(bendRadius) || bendRadius <= 0
-    || !Number.isFinite(caseBox.getSize(new THREE.Vector3()).lengthSq())
-    || ports.some(port => !Number.isFinite(port.position.lengthSq()) || !(port.normal.lengthSq() > 0))) return undefined;
-  const bounds = caseBox.clone().expandByScalar(-radius - 0.0002);
-  if (bounds.isEmpty() || ports.some(port => !bounds.containsPoint(port.position))) return undefined;
+  if (!Number.isFinite(bendRadius) || bendRadius <= 0) return undefined;
+  const adaptiveFillet = Boolean(maxBendRadius && maxBendRadius > bendRadius);
+  const radii: number[] = [];
+  if (adaptiveFillet && maxBendRadius) {
+    for (const frac of [1, 0.72, 0.45, 0]) {
+      const r = bendRadius + (maxBendRadius - bendRadius) * frac;
+      if (!radii.some(existing => Math.abs(existing - r) < 1e-5)) radii.push(r);
+    }
+  } else {
+    radii.push(bendRadius);
+  }
+  const splineOpts: SmoothSplineOptions | undefined = smoothSpline === true
+    ? {}
+    : (smoothSpline || undefined);
+  const minSplineBendR = splineOpts?.minBendRadius ?? Math.max(radius * 2.5, 0.014);
 
   // Tight installations can trade service clearance for fit. The swept bundle
   // envelope and sampling allowance are mandatory in both passes.
   for (const margin of radiusAt ? [.00035] : [0.0025, 0.00025]) {
-    const inflated = obstacles.map(({ key, box }) => ({
-      box: box.clone().expandByScalar(radius + margin),
-      surface: box.clone().expandByScalar(SAMPLE_STEP / 2),
-      sockets: ports.filter(port => port.host === key),
-    }));
-    const cellSize = Math.max(0.012, bounds.getSize(new THREE.Vector3()).length() / 90);
-    const cell = (value: number) => Math.floor(value / cellSize);
-    const cellKey = (x: number, y: number, z: number) => (x * 73856093) ^ (y * 19349663) ^ (z * 83492791);
-    const buckets = new Map<number, typeof inflated>();
-    for (const obstacle of inflated) {
-      const { min, max } = obstacle.box.clone().intersect(bounds);
-      for (let x = cell(min.x); x <= cell(max.x); x++)
-        for (let y = cell(min.y); y <= cell(max.y); y++)
-          for (let z = cell(min.z); z <= cell(max.z); z++) {
-            const key = cellKey(x,y,z);
-            const bucket = buckets.get(key);
-            if (bucket) bucket.push(obstacle);
-            else buckets.set(key, [obstacle]);
-          }
-    }
-    const reservations = new Map<number, Array<{ point: THREE.Vector3; padding: number }>>();
-    for (const route of previous) {
-      // Both polylines are sampled every 0.4 mm. The 0.8 mm buffer
-      // covers the distance to the nearest sample on each.
-      const separation = route.radius + radius + 0.0008;
-      const box = new THREE.Box3();
-      for (const point of route.samples) {
-        box.set(point, point).expandByScalar(separation);
-        const segment = { point, padding: (route.radiusAt?.(point) ?? route.radius) + .0008 };
-        for (let x = cell(box.min.x); x <= cell(box.max.x); x++) {
-          for (let y = cell(box.min.y); y <= cell(box.max.y); y++) {
-            for (let z = cell(box.min.z); z <= cell(box.max.z); z++) {
-              const key = cellKey(x, y, z);
-              const bucket = reservations.get(key);
-              if (bucket) bucket.push(segment);
-              else reservations.set(key, [segment]);
-            }
-          }
-        }
-      }
-    }
-    const probe = new THREE.Vector3();
-    const nearest = new THREE.Vector3();
-    const clear = (a: THREE.Vector3, b: THREE.Vector3) => {
-      const steps = Math.ceil(a.distanceTo(b) / SAMPLE_STEP);
-      for (let i = 0; i <= steps; i++) {
-        probe.lerpVectors(a, b, steps ? i / steps : 0);
-        if (!bounds.containsPoint(probe)) return false;
-        const localRadius = radiusAt?.(probe) ?? radius;
-        const hash = cellKey(cell(probe.x), cell(probe.y), cell(probe.z));
-        for (const { box, surface, sockets } of buckets.get(hash) ?? []) {
-          if (!box.containsPoint(probe)) continue;
-          if (surface.distanceToPoint(probe) > localRadius + margin) continue;
-          const fitsSocket = sockets.some(socket => {
-            const sr = portSocketRadius(socket);
-            if (probe.distanceToSquared(socket.position) > (sr - SAMPLE_STEP / 2) ** 2) return false;
-            // A wide plug can occupy most of the socket opening. Its actual
-            // cross-section is checked again after parallel transport.
-            if (verifyPlugMesh && radius > sr - .002) return true;
-            const contact = surface.clampPoint(probe, nearest);
-            const extent = Math.sqrt(Math.max(0, localRadius ** 2 - contact.distanceToSquared(probe)));
-            return Math.min(probe.distanceTo(socket.position) + localRadius, contact.distanceTo(socket.position) + extent) < sr;
-          });
-          if (!fitsSocket) return false;
-        }
-        const bucket = reservations.get(hash);
-        if (bucket?.some(({ point, padding }) => point.distanceToSquared(probe) <= (padding + localRadius) ** 2)) return false;
-      }
-      return true;
-    };
+    const checker = createCableClearanceChecker(ports, caseBox, obstacles, radius, previous, margin, verifyPlugMesh, radiusAt);
+    if (!checker) return undefined;
+    const { bounds, clear } = checker;
     const lead = (port: CablePort) => {
       if (!clear(port.position, port.position)) return undefined;
       const limit = Math.min(.06, ports[0].position.distanceTo(ports[1].position) * .4);
@@ -315,7 +581,7 @@ export function routeCableAvoidingObstacles(
       ?? gridPath(start, end, bounds, clear, 0.004);
     if (!grid) continue;
 
-    const anchors = [ports[0].position];
+    let anchors = [ports[0].position];
     for (let i = 0; i < grid.length - 1;) {
       anchors.push(grid[i]);
       let next = grid.length - 1;
@@ -323,6 +589,18 @@ export function routeCableAvoidingObstacles(
       i = next;
     }
     anchors.push(end, ports[1].position);
+
+    if (splineOpts) {
+      anchors = drapeAnchorsTowardLength(anchors, checker, splineOpts);
+      const spline = buildSmoothSplineFromAnchors(anchors, ports, checker);
+      if (spline) {
+        const splineSamples = spline.getSpacedPoints(Math.ceil(spline.getLength() / SAMPLE_STEP));
+        if (minBendRadiusOk(splineSamples, minSplineBendR)
+          && splineSamples.every((point, index) => clear(splineSamples[Math.max(0, index - 1)], point))) {
+          return { curve: spline, samples: splineSamples, radius, ports, radiusAt };
+        }
+      }
+    }
 
     // Preserve the validated polyline wherever the requested fillet cannot fit.
     const curve = new THREE.CurvePath<THREE.Vector3>();
@@ -337,20 +615,44 @@ export function routeCableAvoidingObstacles(
       const angle = incoming.angleTo(outgoing);
       // Cubic approximation of a tangent circular fillet. Leave a straight
       // section for the ferrule and reserve room for the next bend.
-      const trim = bendRadius * Math.tan(angle / 2);
       let bend: THREE.CubicBezierCurve3 | undefined;
-      if (angle > 1e-5 && trim < last.distanceTo(corner) - (i === 1 ? 0.004 : 0)
-        && trim < next.distanceTo(corner) - (i === anchors.length - 2 ? 0.004 : 0)) {
-        const handle = 4 / 3 * bendRadius * Math.tan(angle / 4);
-        const before = corner.clone().addScaledVector(incoming, -trim);
-        const after = corner.clone().addScaledVector(outgoing, trim);
-        const candidate = new THREE.CubicBezierCurve3(before, before.clone().addScaledVector(incoming, handle),
-          after.clone().addScaledVector(outgoing, -handle), after);
-        const samples = candidate.getPoints(Math.max(16, Math.ceil(candidate.getLength() / SAMPLE_STEP)));
-        if (samples.every((point, index) => clear(samples[Math.max(0, index - 1)], point))) {
-          entry = before;
-          exit = after;
-          bend = candidate;
+      if (angle > 1e-5) {
+        const distIn = last.distanceTo(corner) - (i === 1 ? 0.004 : 0);
+        const isLastInterior = i === anchors.length - 2;
+        // For adaptive wide fillets, reserve half of interior outgoing segments so the next corner isn't starved
+        const distOut = adaptiveFillet && !isLastInterior
+          ? next.distanceTo(corner) * 0.5
+          : next.distanceTo(corner) - (isLastInterior ? 0.004 : 0);
+        const tanHalf = Math.tan(angle / 2);
+        let cornerRadii: number[];
+        if (adaptiveFillet) {
+          const maxCornerR = tanHalf > 1e-6 ? (Math.min(distIn, distOut) - 0.0005) / tanHalf : 0;
+          const minAdaptiveR = Math.max(radius * 2.5, 0.014);
+          cornerRadii = radii.filter(r => r <= maxCornerR);
+          if (maxCornerR >= minAdaptiveR && (!cornerRadii.length || cornerRadii[0] < maxCornerR - 0.002)) {
+            const clampedR = Math.min(maxCornerR, radii[0]);
+            if (!cornerRadii.some(existing => Math.abs(existing - clampedR) < 1e-5)) {
+              cornerRadii.unshift(clampedR);
+            }
+          }
+        } else {
+          cornerRadii = radii;
+        }
+        for (const r of cornerRadii) {
+          const trim = r * tanHalf;
+          if (trim >= distIn || trim >= distOut) continue;
+          const handle = 4 / 3 * r * Math.tan(angle / 4);
+          const before = corner.clone().addScaledVector(incoming, -trim);
+          const after = corner.clone().addScaledVector(outgoing, trim);
+          const candidate = new THREE.CubicBezierCurve3(before, before.clone().addScaledVector(incoming, handle),
+            after.clone().addScaledVector(outgoing, -handle), after);
+          const samples = candidate.getPoints(Math.max(16, Math.ceil(candidate.getLength() / SAMPLE_STEP)));
+          if (samples.every((point, index) => clear(samples[Math.max(0, index - 1)], point))) {
+            entry = before;
+            exit = after;
+            bend = candidate;
+            break;
+          }
         }
       }
       if (last.distanceToSquared(entry) > 1e-18) curve.add(new THREE.LineCurve3(last, entry));

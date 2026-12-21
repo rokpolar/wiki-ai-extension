@@ -502,12 +502,20 @@ def test_parse_live_v3_num_fields_and_filters():
         "items": [
             {"title": "Low Air 55", "display": {"냉각 방식": "공랭", "높이": "55 mm"}, "num": {"높이": 55}},
             {"title": "NZXT Kraken 240", "display": {"냉각 방식": "일체형 수랭"}, "num": {"라디에이터크기": 240}},
+            {"title": "ARCTIC Liquid Freezer III 360", "display": {"냉각 방식": "일체형 수랭", "튜브 길이": "450 mm"}, "num": {"라디에이터크기": 360}},
+            {"title": "CM Tube CM", "display": {"냉각 방식": "일체형 수랭", "호스 길이": "45 cm"}, "num": {"라디에이터크기": 360}},
+            {"title": "Bad Tube Range", "display": {"냉각 방식": "일체형 수랭", "튜브길이": "45 mm"}, "num": {"라디에이터크기": 240}},
         ]
     }
     parsed_coolers = parse_sffwiki_group_payload("CPU쿨러", cooler_payload)
     assert parsed_coolers[0]["specs"]["coolerStyle"] == "low-profile"
     assert parsed_coolers[1]["specs"]["coolerStyle"] == "aio"
     assert parsed_coolers[1]["specs"]["radiatorSizeMm"] == 240.0
+    assert "tubeLengthMm" not in parsed_coolers[1]["specs"]
+    assert parsed_coolers[2]["specs"]["radiatorSizeMm"] == 360.0
+    assert parsed_coolers[2]["specs"]["tubeLengthMm"] == 450.0
+    assert parsed_coolers[3]["specs"]["tubeLengthMm"] == 450.0
+    assert "tubeLengthMm" not in parsed_coolers[4]["specs"]
 
     fan_payload = {
         "items": [

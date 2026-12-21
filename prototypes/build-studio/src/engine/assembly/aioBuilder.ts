@@ -1,4 +1,18 @@
-import { renderedRouteFits, collectCableObstacles, routeCableAvoidingObstacles, type CableObstacle, type CablePort, type CableRoute, type PowerCableSceneContext } from './cableRouter3D';
+import {
+  SAMPLE_STEP,
+  createCableClearanceChecker,
+  measureClearRay,
+  minBendRadiusOk,
+  renderedRouteFits,
+  collectCableObstacles,
+  routeCableAvoidingObstacles,
+  type CableClearanceChecker,
+  type CableObstacle,
+  type CablePort,
+  type CableRoute,
+  type PowerCableSceneContext,
+  type SmoothSplineOptions,
+} from './cableRouter3D';
 import * as THREE from 'three';
 import type { PartFinishOverride } from './proceduralHardware';
 import type { CableStyleId, HardwareCatalogItem } from '../domain/types';
@@ -12,6 +26,32 @@ export const AIO_PORT_RAD_2 = 'aio_port_rad_2';
 export function isAioCooler(item: HardwareCatalogItem | null | undefined): boolean {
   if (!item || item.category !== 'cooler') return false;
   return (item.coolerStyle ?? item.specs.coolerStyle) === 'aio';
+}
+
+/**
+ * Default AIO tube length (mm) derived from radiator size when the cooler's spec
+ * does not explicitly specify `tubeLengthMm`.
+ */
+export function defaultAioTubeLengthMm(radiatorSizeMm?: number | null): number {
+  if (radiatorSizeMm == null || !Number.isFinite(radiatorSizeMm) || radiatorSizeMm <= 0) {
+    return 400;
+  }
+  if (radiatorSizeMm >= 420) return 450;
+  if (radiatorSizeMm >= 360) return 430;
+  if (radiatorSizeMm >= 240) return 400;
+  return 350;
+}
+
+/**
+ * Resolves the target AIO hose length (mm): uses the cooler's explicit `specs.tubeLengthMm`
+ * when present, otherwise falls back to the radiator-size-based default.
+ */
+export function resolveAioTubeLengthMm(cooler: HardwareCatalogItem | null | undefined): number {
+  const specLen = cooler?.specs.tubeLengthMm;
+  if (typeof specLen === 'number' && Number.isFinite(specLen) && specLen > 0) {
+    return THREE.MathUtils.clamp(specLen, 150, 800);
+  }
+  return defaultAioTubeLengthMm(cooler?.specs.radiatorSizeMm);
 }
 
 function stdMat(
@@ -48,29 +88,39 @@ function addBox(
 }
 
 export function createEpdmSleeveTexture(): THREE.CanvasTexture {
-  const size = 64;
+  const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#c0c5ce';
-    ctx.fillRect(0, 0, size, size);
+    const img = ctx.createImageData(size, size);
+    const data = img.data;
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
-        const d1 = Math.sin(((x + y) / size) * Math.PI * 20) * 0.5 + 0.5;
-        const d2 = Math.sin(((x - y) / size) * Math.PI * 20) * 0.5 + 0.5;
-        const weave = 0.62 + 0.38 * Math.max(d1, d2);
-        const v = Math.round(weave * 255);
-        ctx.fillStyle = `rgb(${v},${v},${v})`;
-        ctx.fillRect(x, y, 1, 1);
+        // Fine cross-hatched braided nylon/EPDM herringbone weave
+        const u = (x + y) / size;
+        const v = (x - y + size) / size;
+        const strandA = Math.sin(u * Math.PI * 24) * 0.5 + 0.5;
+        const strandB = Math.sin(v * Math.PI * 24) * 0.5 + 0.5;
+        const ribA = Math.pow(strandA, 0.72);
+        const ribB = Math.pow(strandB, 0.72);
+        const overUnder = Math.sin((x / size) * Math.PI * 24) * Math.sin((y / size) * Math.PI * 24);
+        const weave = 0.44 + 0.44 * Math.max(ribA, ribB) + 0.12 * (overUnder * 0.5 + 0.5);
+        const lum = Math.max(0, Math.min(255, Math.round(weave * 255)));
+        const idx = (y * size + x) * 4;
+        data[idx] = lum;
+        data[idx + 1] = lum;
+        data[idx + 2] = lum;
+        data[idx + 3] = 255;
       }
     }
+    ctx.putImageData(img, 0, 0);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(28, 3);
+  tex.repeat.set(36, 4);
   tex.colorSpace = THREE.NoColorSpace;
   return tex;
 }
@@ -281,6 +331,258 @@ export function buildAioRadiatorStack(
 const hoseRadius = .0056;
 const barbRadius = .0042;
 const maxBarbReach = .020;
+const minOrganicBendRadius = Math.max(hoseRadius * 2.5, 0.015);
+const localBodyCache = new WeakMap<THREE.Object3D, THREE.Box3>();
+
+function getCachedLocalBody(object: THREE.Object3D): THREE.Box3 {
+  const cached = localBodyCache.get(object);
+  if (cached) return cached;
+  const objInv = object.matrixWorld.clone().invert();
+  const localBody = new THREE.Box3();
+  const vtx = new THREE.Vector3();
+  const localMat = new THREE.Matrix4();
+  object.traverse(node => {
+    if (!(node instanceof THREE.Mesh)) return;
+    const posAttr = node.geometry.getAttribute('position');
+    if (!posAttr) return;
+    localMat.multiplyMatrices(objInv, node.matrixWorld);
+    for (let vi = 0; vi < posAttr.count; vi++) {
+      localBody.expandByPoint(node.getVertexPosition(vi, vtx).applyMatrix4(localMat));
+    }
+  });
+  localBodyCache.set(object, localBody);
+  return localBody;
+}
+
+interface OrganicDrapePreset {
+  handleScale: number;
+  /** Gravity sag along gravityDir in meters. */
+  sagM: number;
+  /** Outward sweep along openDir in meters. */
+  bowM: number;
+}
+
+function buildOrganicDrapePresets(avgChordM: number, targetTubeLengthM: number): OrganicDrapePreset[] {
+  const safeChord = Math.max(0.06, avgChordM);
+  // Exact V-arc depth for target length: 2 * sqrt((L/2)^2 + d^2) = target => d = 0.5 * sqrt(target^2 - L^2).
+  // Multiply slightly (~1.08) because a smooth cubic U-bend is slightly shorter than a sharp V-triangle.
+  const dExact = targetTubeLengthM > safeChord
+    ? 0.5 * Math.sqrt(targetTubeLengthM * targetTubeLengthM - safeChord * safeChord) * 1.08
+    : 0;
+  // Real braided AIO hoses take up slack predominantly via gravity sag, with a gentle
+  // horizontal bow (<= 30 mm) so deep drapes never slam into the glass side panel.
+  const sagTarget = THREE.MathUtils.clamp(dExact * 0.94, 0.012, 0.28);
+  const bowTarget = THREE.MathUtils.clamp(dExact * 0.14, 0.006, 0.030);
+
+  return [
+    // Length-matched gravity + gentle open-cavity drape ladder (closest to targetTubeLengthM first)
+    { handleScale: 0.46, sagM: sagTarget * 1.0, bowM: bowTarget * 1.0 },
+    { handleScale: 0.46, sagM: sagTarget * 0.92, bowM: bowTarget * 0.35 },
+    { handleScale: 0.45, sagM: sagTarget * 0.72, bowM: Math.min(0.045, bowTarget * 1.35) },
+    { handleScale: 0.44, sagM: sagTarget * 0.52, bowM: bowTarget * 0.55 },
+    { handleScale: 0.42, sagM: sagTarget * 0.30, bowM: bowTarget * 0.35 },
+    // Clean single-cubic S/C sweep (when slack is minimal or cavity is shallow)
+    { handleScale: 0.46, sagM: 0, bowM: 0 },
+    { handleScale: 0.34, sagM: 0, bowM: 0 },
+    // Alternative bow / gentle upward arch for inverted or bottom-obstruction layouts
+    { handleScale: 0.42, sagM: -Math.min(0.055, sagTarget * 0.40), bowM: bowTarget * 0.8 },
+    { handleScale: 0.40, sagM: sagTarget * 0.35, bowM: -Math.min(0.040, bowTarget * 1.1) },
+    { handleScale: 0.40, sagM: 0, bowM: Math.min(0.050, bowTarget * 1.5) },
+  ];
+}
+
+function buildOrganicHoseRoute(
+  ports: readonly [CablePort, CablePort],
+  checker: CableClearanceChecker,
+  preset: OrganicDrapePreset,
+  gravityDir: THREE.Vector3,
+  openDir: THREE.Vector3,
+  lateralOffset: THREE.Vector3,
+  targetTubeLengthM: number,
+  freeA: number,
+  freeB: number,
+  radiusAt?: CableRoute['radiusAt'],
+): CableRoute | undefined {
+  const [pA, pB] = ports;
+  const chordDist = pA.position.distanceTo(pB.position);
+  if (chordDist < 0.025) return undefined;
+
+  const ferruleA = Math.min(0.006, chordDist * 0.12, freeA * 0.45);
+  const ferruleB = Math.min(0.006, chordDist * 0.12, freeB * 0.45);
+  if (ferruleA < 0.001 || ferruleB < 0.001) return undefined;
+
+  const sA = pA.position.clone().addScaledVector(pA.normal, ferruleA);
+  const sB = pB.position.clone().addScaledVector(pB.normal, ferruleB);
+  if (!checker.clear(pA.position, sA) || !checker.clear(sB, pB.position)) return undefined;
+
+  const span = sB.clone().sub(sA);
+  const L = span.length();
+  if (L < 0.016) return undefined;
+
+  const maxHandleA = Math.max(0.006, (freeA - ferruleA) * 0.92);
+  const maxHandleB = Math.max(0.006, (freeB - ferruleB) * 0.92);
+
+  const curve = new THREE.CurvePath<THREE.Vector3>();
+  curve.add(new THREE.LineCurve3(pA.position.clone(), sA));
+
+  if (preset.sagM === 0 && preset.bowM === 0 && lateralOffset.lengthSq() < 1e-10) {
+    const hA = Math.min(THREE.MathUtils.clamp(L * preset.handleScale, 0.024, 0.145), maxHandleA);
+    const hB = Math.min(THREE.MathUtils.clamp(L * preset.handleScale, 0.024, 0.145), maxHandleB);
+    const c0 = sA.clone().addScaledVector(pA.normal, hA);
+    const c1 = sB.clone().addScaledVector(pB.normal, hB);
+    curve.add(new THREE.CubicBezierCurve3(sA, c0, c1, sB));
+  } else {
+    const biasA = Math.min(0.036, L * 0.11, freeA * 0.65);
+    const biasB = Math.min(0.036, L * 0.11, freeB * 0.65);
+    const mid = sA.clone().lerp(sB, 0.5)
+      .addScaledVector(pA.normal, biasA)
+      .addScaledVector(pB.normal, biasB);
+    mid.addScaledVector(gravityDir, preset.sagM);
+    mid.addScaledVector(openDir, preset.bowM);
+    mid.add(lateralOffset);
+    if (!checker.bounds.containsPoint(mid)) return undefined;
+
+    const d1 = mid.clone().sub(sA);
+    const d2 = sB.clone().sub(mid);
+    const L1 = d1.length();
+    const L2 = d2.length();
+    if (L1 < 0.015 || L2 < 0.015) return undefined;
+    d1.divideScalar(L1);
+    d2.divideScalar(L2);
+    // Angle-bisector tangent at midpoint guarantees smooth, kink-free flow
+    const tMid = d1.clone().add(d2);
+    if (tMid.lengthSq() < 1e-6) tMid.copy(span).normalize();
+    else tMid.normalize();
+
+    const hA = Math.min(THREE.MathUtils.clamp(L1 * preset.handleScale, 0.020, 0.13), maxHandleA);
+    const hM1 = THREE.MathUtils.clamp(L1 * 0.39, 0.018, 0.115);
+    const hM2 = THREE.MathUtils.clamp(L2 * 0.39, 0.018, 0.115);
+    const hB = Math.min(THREE.MathUtils.clamp(L2 * preset.handleScale, 0.020, 0.13), maxHandleB);
+
+    curve.add(new THREE.CubicBezierCurve3(
+      sA,
+      sA.clone().addScaledVector(pA.normal, hA),
+      mid.clone().addScaledVector(tMid, -hM1),
+      mid,
+    ));
+    curve.add(new THREE.CubicBezierCurve3(
+      mid,
+      mid.clone().addScaledVector(tMid, hM2),
+      sB.clone().addScaledVector(pB.normal, hB),
+      sB,
+    ));
+  }
+
+  curve.add(new THREE.LineCurve3(sB, pB.position.clone()));
+
+  const totalLen = curve.getLength();
+  const maxAllowedLen = Math.max(targetTubeLengthM * 1.18, chordDist * 1.18);
+  if (!Number.isFinite(totalLen) || totalLen > maxAllowedLen) return undefined;
+
+  const samples = curve.getSpacedPoints(Math.ceil(totalLen / SAMPLE_STEP));
+  if (!minBendRadiusOk(samples, minOrganicBendRadius)) return undefined;
+  for (let i = 0; i < samples.length; i++) {
+    if (!checker.clear(samples[Math.max(0, i - 1)], samples[i])) return undefined;
+  }
+  return { curve, samples, radius: hoseRadius, ports, radiusAt };
+}
+
+function computeSharedOpenDir(
+  pair0: readonly [CablePort, CablePort],
+  pair1: readonly [CablePort, CablePort],
+  caseBox: THREE.Box3,
+  gravityDir: THREE.Vector3,
+): THREE.Vector3 {
+  const avgA = pair0[0].position.clone().add(pair1[0].position).multiplyScalar(0.5);
+  const avgB = pair0[1].position.clone().add(pair1[1].position).multiplyScalar(0.5);
+  const chordDir = avgB.clone().sub(avgA);
+  if (chordDir.lengthSq() > 1e-8) chordDir.normalize();
+  const mid = avgA.clone().lerp(avgB, 0.5);
+  const toCenter = caseBox.getCenter(new THREE.Vector3()).sub(mid);
+  // Keep openDir orthogonal to gravity and to the hose span
+  toCenter.addScaledVector(gravityDir, -toCenter.dot(gravityDir));
+  toCenter.addScaledVector(chordDir, -toCenter.dot(chordDir));
+  if (toCenter.lengthSq() > 1e-6) return toCenter.normalize();
+  const fallback = pair0[0].normal.clone().add(pair0[1].normal);
+  fallback.addScaledVector(chordDir, -fallback.dot(chordDir));
+  return fallback.lengthSq() > 1e-6 ? fallback.normalize() : new THREE.Vector3(-1, 0, 0);
+}
+
+interface TwinOrganicResult {
+  pair?: [CableRoute, CableRoute];
+  firstMatched: boolean;
+}
+
+function routeTwinOrganicHoses(
+  pair0: [CablePort, CablePort],
+  pair1: [CablePort, CablePort],
+  bounds: THREE.Box3,
+  obstacles: readonly CableObstacle[],
+  previous: readonly CableRoute[],
+  targetTubeLengthM: number,
+  gravityDir: THREE.Vector3,
+): TwinOrganicResult {
+  const openDir = computeSharedOpenDir(pair0, pair1, bounds, gravityDir);
+  const sepDir = pair1[0].position.clone().sub(pair0[0].position)
+    .add(pair1[1].position.clone().sub(pair0[1].position));
+  if (sepDir.lengthSq() > 1e-8) sepDir.normalize();
+  else sepDir.copy(openDir);
+
+  const avgChordM = (pair0[0].position.distanceTo(pair0[1].position)
+    + pair1[0].position.distanceTo(pair1[1].position)) * 0.5;
+  const presets = buildOrganicDrapePresets(avgChordM, targetTubeLengthM);
+
+  const zero = new THREE.Vector3();
+  const nudges = [0, 0.006, -0.006, 0.012, -0.012];
+  const scratch = new THREE.Vector3();
+  let firstMatched = false;
+
+  for (const margin of [0.0025, 0.0006]) {
+    const checker0 = createCableClearanceChecker(pair0, bounds, obstacles, hoseRadius, previous, margin);
+    if (!checker0) continue;
+    const free0A = measureClearRay(pair0[0].position, pair0[0].normal, checker0, 0.12);
+    const free0B = measureClearRay(pair0[1].position, pair0[1].normal, checker0, 0.12);
+    if (free0A < 0.0025 || free0B < 0.0025) continue;
+
+    let bestPair: [CableRoute, CableRoute] | undefined;
+    let bestErr = Infinity;
+    let validPairs = 0;
+
+    for (const preset of presets) {
+      const first = buildOrganicHoseRoute(
+        pair0, checker0, preset, gravityDir, openDir, zero, targetTubeLengthM, free0A, free0B,
+      );
+      if (!first) continue;
+      firstMatched = true;
+      const checker1 = createCableClearanceChecker(pair1, bounds, obstacles, hoseRadius, [...previous, first], margin);
+      if (!checker1) continue;
+      const free1A = measureClearRay(pair1[0].position, pair1[0].normal, checker1, 0.12);
+      const free1B = measureClearRay(pair1[1].position, pair1[1].normal, checker1, 0.12);
+      if (free1A < 0.0025 || free1B < 0.0025) continue;
+
+      for (const nudge of nudges) {
+        scratch.copy(sepDir).multiplyScalar(nudge);
+        const second = buildOrganicHoseRoute(
+          pair1, checker1, preset, gravityDir, openDir, scratch, targetTubeLengthM, free1A, free1B,
+        );
+        if (!second) continue;
+        const avgLen = (first.curve.getLength() + second.curve.getLength()) * 0.5;
+        const err = Math.abs(avgLen - targetTubeLengthM);
+        validPairs++;
+        if (err < bestErr) {
+          bestErr = err;
+          bestPair = [first, second];
+        }
+        if (err <= targetTubeLengthM * 0.08) return { pair: bestPair, firstMatched };
+        break;
+      }
+      // Stop after finding up to 3 valid candidate pairs to keep rebuild latency tight
+      if (validPairs >= 3) break;
+    }
+    if (bestPair) return { pair: bestPair, firstMatched };
+  }
+  return { pair: undefined, firstMatched };
+}
 
 function clearance(point: THREE.Vector3, host: string, obstacles: readonly CableObstacle[]) {
   let gap = Infinity;
@@ -313,11 +615,16 @@ function swivel(port: CablePort, obstacles: readonly CableObstacle[], bounds: TH
   return { ...port, normal };
 }
 
-function routeHose(pair: [CablePort, CablePort], bounds: THREE.Box3, obstacles: readonly CableObstacle[],
-  previous: readonly CableRoute[]) {
+function routeHose(
+  pair: [CablePort, CablePort],
+  bounds: THREE.Box3,
+  obstacles: readonly CableObstacle[],
+  previous: readonly CableRoute[],
+  splineOptions: SmoothSplineOptions,
+) {
   const tight = pair.map(port => clearance(port.position, port.host, obstacles) < hoseRadius + .0005);
   if (!tight.some(Boolean)) {
-    const direct = routeCableAvoidingObstacles(pair, bounds, obstacles, hoseRadius, previous, .021);
+    const direct = routeCableAvoidingObstacles(pair, bounds, obstacles, hoseRadius, previous, .021, false, undefined, .056, splineOptions);
     if (direct) return direct;
     // A clear outlet may still need a swivel to get past the pump cover.
     tight[0] = true;
@@ -330,7 +637,7 @@ function routeHose(pair: [CablePort, CablePort], bounds: THREE.Box3, obstacles: 
       return THREE.MathUtils.lerp(barbRadius, hoseRadius, THREE.MathUtils.smoothstep(distance, length - .01, length));
     };
     for (const ports of [rotated, pair]) {
-      const route = routeCableAvoidingObstacles(ports, bounds, obstacles, hoseRadius, previous, .021, false, radiusAt);
+      const route = routeCableAvoidingObstacles(ports, bounds, obstacles, hoseRadius, previous, .021, false, radiusAt, .056, splineOptions);
       if (route) return route;
       if (pair.every((port, i) => port.normal.equals(rotated[i].normal))) break;
     }
@@ -426,7 +733,8 @@ export function buildAioCoolantTubes(
   context: PowerCableSceneContext,
   styleId: CableStyleId = 'carbon-black',
   sharedWeaveTex?: THREE.CanvasTexture,
-  whiteSleeve = false
+  whiteSleeve = false,
+  targetTubeLengthM = 0.4,
 ): THREE.Group {
   // Hoses follow rigid mount datums. An obstructed fitting cannot move hardware.
   const obstacles = context.obstacles ?? collectCableObstacles(context);
@@ -434,6 +742,10 @@ export function buildAioCoolantTubes(
   root.name = 'aio_coolant_tubes_root';
   context.caseRoot.updateWorldMatrix(true, true);
   const inverse = context.caseRoot.matrixWorld.clone().invert();
+  const gravityDir = new THREE.Vector3(0, -1, 0).transformDirection(inverse);
+  if (gravityDir.lengthSq() < 1e-6) gravityDir.set(0, -1, 0);
+  else gravityDir.normalize();
+
   const resolve = (kind: 'block' | 'rad', index: number): CablePort | undefined => {
     for (const [host, object] of context.mountedHardware) {
       const marker = object.getObjectByName('port_' + (kind === 'block' ? 'tube' : 'rad') + '_' + index)
@@ -442,11 +754,46 @@ export function buildAioCoolantTubes(
       const frame = inverse.clone().multiply(marker.matrixWorld);
       const position = new THREE.Vector3().setFromMatrixPosition(frame);
       const normal = new THREE.Vector3(0, 0, 1).transformDirection(frame);
-      if (Math.abs(marker.quaternion.w) > .999999) {
-        const body = new THREE.Box3();
-        for (const obstacle of obstacles) if (obstacle.key === host) body.union(obstacle.box);
-        const outward = position.clone().sub(body.getCenter(new THREE.Vector3())).normalize();
-        if (normal.dot(outward) <= 0 && outward.lengthSq()) normal.copy(outward);
+      // Inspect orientation relative to the hardware root (not just marker's local quaternion)
+      // so markers nested under rotated sub-nodes keep consistent frames.
+      const objInv = object.matrixWorld.clone().invert();
+      const markerInObj = objInv.clone().multiply(marker.matrixWorld);
+      const relQuat = new THREE.Quaternion().setFromRotationMatrix(markerInObj);
+      if (Math.abs(relQuat.w) > .999999) {
+        let faceSnapped = false;
+        if (kind === 'block') {
+          const localPos = new THREE.Vector3().setFromMatrixPosition(markerInObj);
+          const localBody = getCachedLocalBody(object);
+          if (!localBody.isEmpty()) {
+            const worldScale = object.getWorldScale(new THREE.Vector3());
+            const scaleRef = Math.max(1e-4, (Math.abs(worldScale.x) + Math.abs(worldScale.y) + Math.abs(worldScale.z)) / 3);
+            const distMaxZ = Math.abs(localBody.max.z - localPos.z) * scaleRef;
+            if (distMaxZ > 0.005) {
+              const faces: Array<[number, THREE.Vector3]> = [
+                [Math.abs(localBody.max.y - localPos.y) * Math.abs(worldScale.y || 1), new THREE.Vector3(0, 1, 0)],
+                [Math.abs(localBody.max.x - localPos.x) * Math.abs(worldScale.x || 1), new THREE.Vector3(1, 0, 0)],
+                [Math.abs(localPos.x - localBody.min.x) * Math.abs(worldScale.x || 1), new THREE.Vector3(-1, 0, 0)],
+                [Math.abs(localPos.z - localBody.min.z) * Math.abs(worldScale.z || 1), new THREE.Vector3(0, 0, -1)],
+              ];
+              faces.sort((u, v) => u[0] - v[0]);
+              if (faces[0][0] <= 0.0025) {
+                const objFrame = inverse.clone().multiply(object.matrixWorld);
+                const candidate = faces[0][1].clone().transformDirection(objFrame).normalize();
+                const probe = position.clone().addScaledVector(candidate, 0.008);
+                if (context.caseBox.containsPoint(probe) && clearance(probe, host, obstacles) >= barbRadius) {
+                  normal.copy(candidate);
+                  faceSnapped = true;
+                }
+              }
+            }
+          }
+        }
+        if (!faceSnapped) {
+          const body = new THREE.Box3();
+          for (const obstacle of obstacles) if (obstacle.key === host) body.union(obstacle.box);
+          const outward = position.clone().sub(body.getCenter(new THREE.Vector3())).normalize();
+          if (normal.dot(outward) <= 0 && outward.lengthSq()) normal.copy(outward);
+        }
       }
       return { host, position, normal };
     }
@@ -458,78 +805,124 @@ export function buildAioCoolantTubes(
   const choices = [[c, d], [d, c]].sort(([p,q], [r,s]) =>
     distance(a,p) + distance(b,q) - distance(a,r) - distance(b,s));
 
-  const routes: CableRoute[] = [];
+  const resolvedTargetM = Number.isFinite(targetTubeLengthM) && targetTubeLengthM > 0
+    ? THREE.MathUtils.clamp(targetTubeLengthM, 0.15, 0.8)
+    : 0.4;
+
+  let tubeMat: THREE.MeshStandardMaterial | undefined;
+  let collarMat: THREE.MeshStandardMaterial | undefined;
+  const ensureMaterials = () => {
+    if (tubeMat && collarMat) return { tubeMat, collarMat };
+    const weaveTex = sharedWeaveTex ?? (typeof document === 'undefined' ? null : createEpdmSleeveTexture());
+    const style = CABLE_STYLES[styleId];
+    tubeMat = new THREE.MeshStandardMaterial({
+      color: whiteSleeve ? '#dce0e8' : styleId === 'titanium-grey' ? '#3a404c' : '#15181e',
+      roughness: 0.78,
+      metalness: 0.08,
+      bumpMap: weaveTex,
+      bumpScale: 0.00085,
+      fog: false,
+    });
+    collarMat = new THREE.MeshStandardMaterial({
+      color: whiteSleeve ? '#c6ccd6' : styleId === 'black-vermilion' ? style.accentHex : '#2c3340',
+      roughness: 0.3,
+      metalness: 0.82,
+      fog: false,
+    });
+    return { tubeMat, collarMat };
+  };
+
+  const disposeStagedGeometries = (objects: readonly THREE.Object3D[]) => {
+    for (const obj of objects) {
+      obj.traverse(node => {
+        if (node instanceof THREE.Mesh) node.geometry.dispose();
+      });
+    }
+  };
+
+  const tryAssembleRoutes = (candidateRoutes: CableRoute[]): boolean => {
+    for (const route of candidateRoutes) {
+      flareBarb(route, obstacles, [...(context.previous ?? []), ...candidateRoutes.filter(other => other !== route)]);
+    }
+    const mats = ensureMaterials();
+    const staged: THREE.Object3D[] = [];
+    for (const route of candidateRoutes) {
+      const routedLen = route.curve.getLength();
+      const portChord = route.ports[0].position.distanceTo(route.ports[1].position);
+      const mesh = new THREE.Mesh(hoseGeometry(route), mats.tubeMat);
+      mesh.userData.route = route;
+      mesh.userData.targetTubeLengthMm = Math.round(resolvedTargetM * 1000);
+      mesh.userData.routedTubeLengthMm = Math.round(routedLen * 1000);
+      mesh.userData.tubeTooShort = portChord > resolvedTargetM || routedLen > resolvedTargetM * 1.10;
+      mesh.castShadow = mesh.receiveShadow = true;
+      const assembly = new THREE.Group();
+      assembly.add(mesh);
+      for (const port of route.ports) {
+        const fitting = new THREE.Group();
+        fitting.name = 'compression_fitting';
+        fitting.position.copy(port.position);
+        fitting.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), port.normal);
+        // Limit the machined lip to the actual space around the first 6 mm.
+        let clearance = Math.min(.0066, (route.radiusAt?.(port.position) ?? hoseRadius) + .00055);
+        const lengthScale = Math.min(1, route.curve.curves
+          .at(port === route.ports[0] ? 0 : -1)!.getLength() / .006);
+        for (let i = 0; i <= 30; i++) {
+          const point = port.position.clone().addScaledVector(port.normal, i * .0002 * lengthScale);
+          const delta = point.clone().sub(context.caseBox.min).min(context.caseBox.max.clone().sub(point));
+          clearance = Math.min(clearance, delta.x - .0001, delta.y - .0001, delta.z - .0001);
+          for (const obstacle of obstacles) {
+            if (obstacle.key !== port.host) clearance = Math.min(clearance, obstacle.box.distanceToPoint(point) - .00015);
+          }
+        }
+        for (const [offset, length, outer] of [[.003,.006,.006], [.001,.002,.0066], [.005,.001,.0064]]) {
+          const lip = Math.max(barbRadius, Math.min(outer, clearance));
+          const ring = new THREE.Mesh(new THREE.CylinderGeometry(lip, lip, length * lengthScale, 24), mats.collarMat);
+          ring.position.y = offset * lengthScale;
+          fitting.add(ring);
+        }
+        assembly.add(fitting);
+      }
+      if (!renderedRouteFits(assembly, route, context.caseBox, obstacles,
+        [...(context.previous ?? []), ...candidateRoutes.filter(other => other !== route)])) {
+        disposeStagedGeometries([...staged, assembly]);
+        return false;
+      }
+      staged.push(...assembly.children.slice());
+    }
+    root.add(...staged);
+    return true;
+  };
+
+  // Stage 1: Prefer synchronized organic twin-hose curves (natural drape + smooth sweep)
+  for (const [p, q] of choices) {
+    const attempt1 = routeTwinOrganicHoses([a, p], [b, q], context.caseBox, obstacles, context.previous ?? [], resolvedTargetM, gravityDir);
+    if (attempt1.pair && tryAssembleRoutes(attempt1.pair)) {
+      return root;
+    }
+    // Only retry reversed order if the first hose succeeded (second hose blocked by first)
+    if (attempt1.firstMatched) {
+      const attempt2 = routeTwinOrganicHoses([b, q], [a, p], context.caseBox, obstacles, context.previous ?? [], resolvedTargetM, gravityDir);
+      if (attempt2.pair && tryAssembleRoutes(attempt2.pair)) {
+        return root;
+      }
+    }
+  }
+  // Stage 2: Obstacle-avoiding 3D grid fallback with target-length drape + wide adaptive fillets
+  const splineOptions: SmoothSplineOptions = {
+    targetLength: resolvedTargetM,
+    gravityDir,
+    minBendRadius: Math.max(hoseRadius * 2.5, 0.014),
+  };
   for (const [p,q] of choices) {
     const pairs: [CablePort, CablePort][] = [[a,p], [b,q]];
     for (const order of [pairs, pairs.slice().reverse()]) {
-      const first = routeHose(order[0], context.caseBox, obstacles, context.previous ?? []);
+      const first = routeHose(order[0], context.caseBox, obstacles, context.previous ?? [], splineOptions);
       if (!first) continue;
-      const second = routeHose(order[1], context.caseBox, obstacles, [...(context.previous ?? []), first]);
-      if (second) {
-        routes.push(first, second);
-        break;
+      const second = routeHose(order[1], context.caseBox, obstacles, [...(context.previous ?? []), first], splineOptions);
+      if (second && tryAssembleRoutes([first, second])) {
+        return root;
       }
     }
-    if (routes.length) break;
-  }
-  if (!routes.length) return root;
-  for (const route of routes) {
-    flareBarb(route, obstacles, [...(context.previous ?? []), ...routes.filter(other => other !== route)]);
-  }
-  const weaveTex = sharedWeaveTex ?? (typeof document === 'undefined' ? null : createEpdmSleeveTexture());
-  const style = CABLE_STYLES[styleId];
-  const tubeMat = new THREE.MeshStandardMaterial({
-    color: whiteSleeve ? '#dce0e8' : styleId === 'titanium-grey' ? '#3a404c' : '#15181e',
-    roughness: 0.84,
-    metalness: 0.06,
-    bumpMap: weaveTex,
-    bumpScale: 0.00065,
-    fog: false,
-  });
-  const collarMat = new THREE.MeshStandardMaterial({
-    color: whiteSleeve ? '#c6ccd6' : styleId === 'black-vermilion' ? style.accentHex : '#2c3340',
-    roughness: 0.3,
-    metalness: 0.82,
-    fog: false,
-  });
-
-  for (const route of routes) {
-    const mesh = new THREE.Mesh(hoseGeometry(route), tubeMat);
-    mesh.userData.route = route;
-    mesh.castShadow = mesh.receiveShadow = true;
-    const assembly = new THREE.Group();
-    assembly.add(mesh);
-    for (const port of route.ports) {
-      const fitting = new THREE.Group();
-      fitting.name = 'compression_fitting';
-      fitting.position.copy(port.position);
-      fitting.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), port.normal);
-      // Limit the machined lip to the actual space around the first 6 mm.
-      let clearance = Math.min(.0066, (route.radiusAt?.(port.position) ?? hoseRadius) + .00055);
-      const lengthScale = Math.min(1, route.curve.curves
-        .at(port === route.ports[0] ? 0 : -1)!.getLength() / .006);
-      for (let i = 0; i <= 30; i++) {
-        const point = port.position.clone().addScaledVector(port.normal, i * .0002 * lengthScale);
-        const delta = point.clone().sub(context.caseBox.min).min(context.caseBox.max.clone().sub(point));
-        clearance = Math.min(clearance, delta.x - .0001, delta.y - .0001, delta.z - .0001);
-        for (const obstacle of obstacles) {
-          if (obstacle.key !== port.host) clearance = Math.min(clearance, obstacle.box.distanceToPoint(point) - .00015);
-        }
-      }
-      for (const [offset, length, outer] of [[.003,.006,.006], [.001,.002,.0066], [.005,.001,.0064]]) {
-        const lip = Math.max(barbRadius, Math.min(outer, clearance));
-        const ring = new THREE.Mesh(new THREE.CylinderGeometry(lip, lip, length * lengthScale, 24), collarMat);
-        ring.position.y = offset * lengthScale;
-        fitting.add(ring);
-      }
-      assembly.add(fitting);
-    }
-    if (!renderedRouteFits(assembly, route, context.caseBox, obstacles,
-      [...(context.previous ?? []), ...routes.filter(other => other !== route)])) {
-      root.clear();
-      return root;
-    }
-    root.add(...assembly.children.slice());
   }
   return root;
 }

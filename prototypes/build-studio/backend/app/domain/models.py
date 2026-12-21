@@ -130,6 +130,7 @@ class PartSpecs(BaseModel):
     airflowCfm: Optional[float] = None
     radiatorSizeMm: Optional[float] = None
     radiatorThicknessMm: Optional[float] = None
+    tubeLengthMm: Optional[float] = Field(default=None, ge=0)
     tdpW: Optional[float] = None
     recommendedPsuW: Optional[float] = None
     formFactor: Optional[str] = None

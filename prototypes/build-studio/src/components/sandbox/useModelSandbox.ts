@@ -23,7 +23,7 @@ export type SandboxTab = 'upload' | 'prompt' | 'rules' | 'queue';
 
 /** All state, effects and handlers of the model sandbox modal. */
 export function useModelSandbox({
-  open, apiConnected, cases, catalogParts, report, previewActive, sandboxRotDeg, sandboxOffsetMm,
+  open, apiConnected, onRefreshCatalog, cases, catalogParts, report, previewActive, sandboxRotDeg, sandboxOffsetMm,
   getKtx2Loader, onReportChange, onMountPreview, onCopyToast, onClose,
 }: ModelSandboxModalProps) {
   const { locale, t } = useI18n();
@@ -340,7 +340,7 @@ export function useModelSandbox({
     setSubmitError('');
     setSubmitted(null);
     try {
-      setSubmitted(await submitCommunityModel({
+      const result = await submitCommunityModel({
         file, category, wikiTitle: page.wikiTitle,
         // The server records the verified SFFWiki account; free-form author is only for auth-off setups.
         author: verifiedUploader ? auth?.username ?? '' : authRequired ? '' : author, license,
@@ -348,7 +348,9 @@ export function useModelSandbox({
         suggestedOffsetMm: sandboxOffsetMm,
         submissionType: mode,
         sourceChannel: 'web_upload',
-      }));
+      });
+      setSubmitted(result);
+      if (result.status === 'approved') void onRefreshCatalog();
     } catch (err) {
       if (err instanceof StudioApiError && err.isAuthError) {
         setSubmitError(

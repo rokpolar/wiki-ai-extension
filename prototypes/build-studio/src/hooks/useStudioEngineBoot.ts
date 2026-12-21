@@ -1,6 +1,6 @@
 import { useEffect, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from 'react';
 import { cases as seedCases } from '../../backend/data/sffwiki_seed.json';
-import { getCaseDefinition } from '../engine/domain/caseRegistry';
+import { getCaseDefinition, getCaseFinishes } from '../engine/domain/caseRegistry';
 import { HARDWARE_CATALOG } from '../engine/domain/hardwareCatalog';
 import { StudioEngine } from '../engine/StudioEngine';
 import type { GlbValidationReport } from '../engine/domain/glbValidator';
@@ -70,7 +70,9 @@ export function useStudioEngineBoot({
     let cancelled = false;
     const init = initialUrlRef.current;
     // Start fetching the initial case GLB at high priority BEFORE WebGL/PMREM init
-    if (!init.buildId) {
+    const requestedCase = new URLSearchParams(initialSearch.current).get('case');
+    const needsCaseCatalog = Boolean(requestedCase && requestedCase !== init.config.caseId);
+    if (!init.buildId && !needsCaseCatalog) {
       StudioEngine.preloadCaseGlb?.(getCaseDefinition(init.config.caseId).glbUrl);
     }
 
@@ -187,10 +189,10 @@ export function useStudioEngineBoot({
       // from the bundled seed catalog while live SFFWiki parts hydrate in the background.
       const urlParams = new URLSearchParams(initialSearch.current);
       const needsLiveCatalogForBoot =
-        urlParams.has('wiki') ||
+        needsCaseCatalog || urlParams.has('wiki') ||
         urlParams.has('wikis') ||
         urlParams.has('part') ||
-        urlParams.has('parts');
+        urlParams.has('parts') || urlParams.has('cooler');
       const catalog = needsLiveCatalogForBoot ? await catPromise : null;
       if (cancelled) return;
       const parts = catalog?.parts ?? HARDWARE_CATALOG;
@@ -221,7 +223,11 @@ export function useStudioEngineBoot({
       if (resolved.filterTemplate) setFilterTemplate(resolved.filterTemplate);
       setSelection(initialSelection);
       if (resolved.caseId !== init.config.caseId) {
-        setConfig((prev) => ({ ...prev, caseId: resolved.caseId }));
+        const requestedFinish = urlParams.get('finish');
+        const caseFinish = getCaseFinishes(resolved.caseId).find(f => f.id === requestedFinish)?.id
+          ?? getCaseDefinition(resolved.caseId).defaultFinish;
+        engine.updateConfig({ caseFinish });
+        setConfig((prev) => ({ ...prev, caseId: resolved.caseId, caseFinish }));
       }
       engine.setBuildSelection(initialSelection);
       try {

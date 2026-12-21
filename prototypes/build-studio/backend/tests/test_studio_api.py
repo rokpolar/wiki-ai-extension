@@ -60,12 +60,12 @@ def test_relative_db_path_resolves_against_studio_root(monkeypatch, tmp_path):
 
 def test_health(client):
     d = client.get("/api/studio/health").json()
-    assert d["status"] == "ok" and d["storageBackend"] == "sqlite" and d["cases"] == 14 and d["parts"] == 41
+    assert d["status"] == "ok" and d["storageBackend"] == "sqlite" and d["cases"] == 15 and d["parts"] == 41
 
 
 def test_catalog_full_and_glb_bindings(client):
     d = client.get("/api/studio/catalog").json()
-    assert d["source"] == "seed" and len(d["cases"]) == 14
+    assert d["source"] == "seed" and len(d["cases"]) == 15
     parts = {p["id"]: p for p in d["parts"]}
     gpu = parts["rtx-5090-fe"]
     assert gpu["modelTier"] == "glb" and gpu["glbUrl"] == "/models/RTX5090FE.glb"
@@ -84,6 +84,7 @@ def test_catalog_full_and_glb_bindings(client):
         "fractal-design-meshify-2": ["psu.atx.v1", "psu.sfx.v1"],
         "fractal-design-define-7": ["psu.atx.v1", "psu.sfx.v1"],
         "fractal-design-north": ["psu.atx.v1", "psu.sfx.v1"],
+        "mcprue-apollo-s-v5": ["psu.sfx.v1"],
         "hyte-x50": ["psu.atx.v1", "psu.sfx.v1"],
         "fractal-design-north-xl": ["psu.atx.v1", "psu.sfx.v1"],
         "deepcool-ch170": ["psu.sfx.v1", "psu.atx.v1"],
@@ -965,7 +966,7 @@ def test_p0_catalog_build_exception_falls_back_and_caches(tmp_path):
     c1 = adapter.get_catalog()
     c2 = adapter.get_catalog()
     assert c1.source == "seed"
-    assert len(c1.cases) == 14
+    assert len(c1.cases) == 15
     assert calls["n"] == 1  # failure cached for FAILURE_TTL_SEC
     assert c2.source == "seed"
 
@@ -1146,10 +1147,10 @@ def test_seed_case_defaults_reference_offered_finishes_and_spine_modes():
     from typing import get_args
 
     from app.config import SEED_PATH
-    from app.models import CaseId, CaseSpec
+    from app.models import SeedCaseId, CaseSpec
 
     seed = json.loads(SEED_PATH.read_text(encoding="utf-8"))
-    assert sorted(case["id"] for case in seed["cases"]) == sorted(get_args(CaseId))
+    assert sorted(case["id"] for case in seed["cases"]) == sorted(get_args(SeedCaseId))
 
     for raw_case in seed["cases"]:
         case = CaseSpec.model_validate(raw_case)

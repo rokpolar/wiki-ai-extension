@@ -229,6 +229,12 @@ export function applyCaseFinish(
       material.name = finish.id === 'snow' ? 'SFF_Glass_North_Clear' : 'SFF_Glass_North_LightTint';
     }
     if (!(material instanceof THREE.MeshStandardMaterial)) continue;
+    if (finish.id === 'original' && source.standard && role !== 'fixed') {
+      material.color.copy(source.standard.color);
+      material.metalness = source.standard.metalness;
+      material.roughness = source.standard.roughness;
+      continue;
+    }
     if (source.name === 'SFF_North_Trim') {
       material.color.set(finish.railHex);
     } else if (source.name === 'SFF_North_Screen' || source.name === 'SFF_North_Side') {
@@ -290,7 +296,7 @@ export function createCustomFinishFromBase(base: CaseFinishSpec, enabled = false
 export function resolveEffectiveCaseFinish(base: CaseFinishSpec, custom?: CustomCaseFinish): CaseFinishSpec {
   if (!custom?.enabled) return base;
   return {
-    id: base.id,
+    id: base.id === 'original' ? 'custom' : base.id,
     label: '커스텀 도색',
     swatchHex: custom.primaryHex,
     albedoHex: custom.primaryHex,

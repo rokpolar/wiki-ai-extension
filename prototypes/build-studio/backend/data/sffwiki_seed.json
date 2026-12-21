@@ -1828,6 +1828,88 @@
           "isTwoTone": false
         }
       ]
+    },
+    {
+      "id": "mcprue-apollo-s-v5",
+      "name": "MCPRUE Apollo S v5",
+      "brand": "MCPRUE",
+      "wikiTitle": "MCPRUE Apollo S v5",
+      "subtitle": "Inverted · 21.26L · Mini-ITX",
+      "glbUrl": "/models/MCPRUE-Apollo-S-v5.glb",
+      "layout": "direct",
+      "volumeL": 21.26,
+      "dimensionsMm": [
+        195,
+        392,
+        278.1
+      ],
+      "maxGpuLengthMm": 345,
+      "maxGpuThicknessMm": 85,
+      "maxGpuSlots": 4,
+      "maxCoolerHeightMm": 168,
+      "radSupportMm": [
+        240,
+        280
+      ],
+      "maxRadiatorStackMm": null,
+      "conditions": "기본 조립은 Mini-ITX 역방향 배치. 상단 라디에이터는 GPU 두께 30 mm 기준. Micro-ATX는 전면 PSU 배치 필요.",
+      "supportedMotherboards": [
+        "Mini-ITX",
+        "Mini-DTX",
+        "Micro-ATX"
+      ],
+      "supportedPsuFormFactors": [
+        "SFX",
+        "SFX-L"
+      ],
+      "supportedPsuInterfaces": [
+        "psu.sfx.v1"
+      ],
+      "mountInterface": "case.chassis.v1",
+      "supportedCategories": [
+        "mobo",
+        "ram",
+        "gpu",
+        "psu",
+        "cooler",
+        "fan_top",
+        "fan_rear"
+      ],
+      "defaultSelection": {
+        "mobo": "rog-b850i",
+        "ram": "trident-z5-rgb",
+        "gpu": "rtx-5090-fe",
+        "psu": "sf1000",
+        "cooler": "pa120-mini",
+        "fan_top": null,
+        "fan_rear": null
+      },
+      "defaultFinish": "obsidian",
+      "fixedParts": [],
+      "finishes": [
+        {
+          "id": "obsidian",
+          "label": "Deep Space Black",
+          "swatchHex": "#303033",
+          "albedoHex": "#303033",
+          "secondaryHex": "#2f3032",
+          "railHex": "#27282b",
+          "metalness": 0.76,
+          "roughness": 0.39,
+          "isTwoTone": false
+        },
+        {
+          "id": "silver",
+          "label": "Silver",
+          "swatchHex": "#cacccf",
+          "albedoHex": "#cacccf",
+          "secondaryHex": "#66686b",
+          "railHex": "#3e4044",
+          "metalness": 0.74,
+          "roughness": 0.355,
+          "isTwoTone": false
+        }
+      ]
     }
   ],
   "parts": [

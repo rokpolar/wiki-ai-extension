@@ -86,7 +86,7 @@ def evaluate(req: CompatibilityRequest, case: CaseSpec,
     # --- cooler / AIO pump height
     cooler_bad = cooler_h is not None and cooler_h > max_cooler
     cooler_label = "AIO 펌프 높이" if is_aio else "CPU 쿨러 높이"
-    if cooler and cooler_h is not None:
+    if cooler and cooler_h is not None and max_cooler > 0:
         if cooler_bad:
             msg = (f"{cooler_label} {_fmt(cooler_h - max_cooler)}mm 초과 "
                    f"({spine_label} 지원 {_fmt(max_cooler)}mm / 선택 {_fmt(cooler_h)}mm)")
@@ -157,7 +157,7 @@ def evaluate(req: CompatibilityRequest, case: CaseSpec,
         if max_height and card_height > max_height:
             add("warn", f"GPU 높이 {_fmt(card_height)}mm 초과 (지원 {max_height}mm)")
         gl = gpu.specs.lengthMm
-        if gl is not None:
+        if gl is not None and max_length > 0:
             if gl > max_length:
                 add("warn", f"GPU 길이 {_fmt(gl - max_length)}mm 초과 (지원 {_fmt(max_length)}mm / 선택 {_fmt(gl)}mm)")
             else:
@@ -167,7 +167,7 @@ def evaluate(req: CompatibilityRequest, case: CaseSpec,
             thickness_limit = min(thickness_limit, limits["combinedCoolerGpuMm"] - (cooler_h or 0))
             if card_height >= limits["tallGpuThresholdMm"]:
                 thickness_limit -= limits["tallGpuPenaltyMm"]
-        slots_bad = (gpu_slots is not None and gpu_slots > max_slots) or \
+        slots_bad = (max_slots > 0 and gpu_slots is not None and gpu_slots > max_slots) or \
                     (thickness_limit is not None and gpu_thick is not None and gpu_thick > thickness_limit)
         if slots_bad:
             eff_slots = (
@@ -185,7 +185,7 @@ def evaluate(req: CompatibilityRequest, case: CaseSpec,
                 elif _suggest_spine(case, None, gpu_slots, gpu_thick) is None:
                     msg += " → 어떤 스파인 위치에서도 장착 불가"
             add("warn", msg)
-        elif gpu_slots is not None:
+        elif gpu_slots is not None and max_slots > 0:
             add("ok", f"GPU 두께 {_slot(gpu_slots)}슬롯 장착 가능 (최대 {_slot(max_slots)}슬롯)")
 
     # --- PSU

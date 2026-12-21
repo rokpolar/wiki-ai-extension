@@ -1,4 +1,7 @@
 import { cases as seedCases } from '../../../backend/data/sffwiki_seed.json';
+import type { RemoteCaseSpec } from '../../api/catalogApi';
+import { CASE_IDS, SEED_CASE_IDS } from './types';
+import { assetUrl } from '../core/assetUrl';
 import { getCaseProfile } from './caseProfiles';
 import { CASE_FINISHES } from './presets';
 import type {
@@ -15,16 +18,28 @@ import type {
   SpineSlotMode,
 } from './types';
 
-export function getSeedCase(id: CaseId) {
+function bundledCase(id: CaseId) {
   const seedCase = seedCases.find((entry) => entry.id === id);
   if (!seedCase) throw new Error(`Missing Build Studio seed case: ${id}`);
   return seedCase;
 }
 
-const dan = getSeedCase('dan-a4-h2o');
-const m2 = getSeedCase('ncase-m2-round');
-const lpP8Seed = getSeedCase('lp-p8');
-const formdT1Seed = getSeedCase('formd-t1');
+type CatalogCase = RemoteCaseSpec & {
+  glbUrl: string;
+  supportedMotherboards: string[];
+  specs?: undefined;
+  fanSupport?: undefined;
+};
+const approvedCases = new Map<CaseId, CatalogCase>();
+
+export function getSeedCase(id: CaseId) {
+  return approvedCases.get(id) ?? bundledCase(id);
+}
+
+const dan = bundledCase('dan-a4-h2o');
+const m2 = bundledCase('ncase-m2-round');
+const lpP8Seed = bundledCase('lp-p8');
+const formdT1Seed = bundledCase('formd-t1');
 
 /** LP-P8 spec limits from parameters.json & build.py review (single fixed envelope) */
 export const LP_P8_LIMITS = {
@@ -131,8 +146,7 @@ const CASE_SIDE_PANEL_LABELS: Partial<Record<CaseId, string>> = {
   'dan-a4-h2o': '양측 메쉬',
 };
 
-function fixedCase(id: CaseId): CaseDefinition {
-  const c = getSeedCase(id);
+function fixedCase(id: CaseId, c: ReturnType<typeof bundledCase> | CatalogCase = bundledCase(id)): CaseDefinition {
   const [wMm, dMm, hMm] = c.dimensionsMm;
   const centerY = Number(((hMm * 0.5) / 1000).toFixed(3));
   const interiorY = Number(((hMm * 0.54) / 1000).toFixed(3));
@@ -147,15 +161,15 @@ function fixedCase(id: CaseId): CaseDefinition {
     cameraInteriorTarget: [0, interiorY, 0],
     cameraDistanceScale,
     defaultFinish: c.defaultFinish,
-    finishes: c.finishes.map(f => CASE_FINISHES[id + '/' + f.id]),
-    fixedParts: c.fixedParts,
+    finishes: c.finishes ?? [],
+    fixedParts: c.fixedParts ?? [],
     supportedCategories: c.supportedCategories as PartCategory[],
     defaultSelection: c.defaultSelection,
     summary: {
       id, name: c.name, glbUrl: c.glbUrl, wikiTitle: c.wikiTitle,
       dimensionsMm: c.dimensionsMm as [number, number, number],
       maxGpuLengthMm: c.maxGpuLengthMm, maxGpuSlots: c.maxGpuSlots,
-      maxGpuThicknessMm: c.maxGpuThicknessMm, maxCoolerHeightMm: c.maxCoolerHeightMm,
+      maxGpuThicknessMm: c.maxGpuThicknessMm ?? undefined, maxCoolerHeightMm: c.maxCoolerHeightMm,
       radSupportMm: c.radSupportMm, maxRadiatorStackMm: c.maxRadiatorStackMm ?? undefined,
       psuFormFactors: c.supportedPsuFormFactors, psuInterfaces: c.supportedPsuInterfaces,
       supportsSpine: false,
@@ -171,6 +185,12 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
   'fractal-design-meshify-2': fixedCase('fractal-design-meshify-2'),
   'fractal-design-define-7': fixedCase('fractal-design-define-7'),
   'fractal-design-north': { ...fixedCase('fractal-design-north'), supportsPowerCables: false },
+  'mcprue-apollo-s-v5': {
+    ...fixedCase('mcprue-apollo-s-v5'),
+    sidePanelGroups: [{ group: 2, dirX: 1 }, { group: 3, dirX: -1 }],
+    sidePanelLabel: '양측 타공 패널',
+    supportsPowerCables: false,
+  },
   'hyte-x50': { ...fixedCase('hyte-x50'), sidePanelLabel: '접합유리 측판', supportsPowerCables: false },
   'fractal-design-north-xl': fixedCase('fractal-design-north-xl'),
   'deepcool-ch170': fixedCase('deepcool-ch170'),
@@ -318,6 +338,35 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
   },
 };
 
+/** Reconcile the selectable chassis with the server's active revisions. Seed profiles own
+ * their special mechanics. Community models provide their own datum sockets in the GLB. */
+export function syncApprovedCases(cases: readonly RemoteCaseSpec[]): void {
+  const retained = new Set<string>();
+  for (const item of cases) {
+    const { id, glbUrl, dimensionsMm } = item;
+    if (!id || Object.hasOwn(Object.prototype, id) || SEED_CASE_IDS.some(key => key === id)) continue;
+    if (!glbUrl || !item.finishes?.length || dimensionsMm?.length !== 3 ||
+        !dimensionsMm.every(n => Number.isFinite(n) && n > 0)) continue;
+    try { assetUrl(glbUrl); } catch { continue; }
+    const record = { ...item, glbUrl, supportedMotherboards: item.supportedMotherboards ?? ['Mini-ITX'] };
+    const def = fixedCase(id, record);
+    def.supportsPowerCables = false;
+    def.sidePanelGroups = [];
+    approvedCases.set(id, record);
+    CASE_REGISTRY[id] = def;
+    retained.add(id);
+  }
+  for (const id of approvedCases.keys()) {
+    if (retained.has(id)) continue;
+    approvedCases.delete(id);
+    runtimeCaseFinishes.delete(id);
+    runtimeCaseFixedParts.delete(id);
+    runtimeCaseSpines.delete(id);
+    delete CASE_REGISTRY[id];
+  }
+  CASE_IDS.splice(0, CASE_IDS.length, ...SEED_CASE_IDS, ...approvedCases.keys());
+}
+
 export const SPINE_MODES: SpineModeLimits[] = (formdT1Seed.spineModes ?? []).map(
   (spec) => toSpineModeLimits('formd-t1', { ...spec, spineSlot: spec.spineSlot as SpineSlotMode })
 );
@@ -385,7 +434,7 @@ export function resolveCaseFinish(id: CaseId, finishId: CaseFinishId): CaseFinis
 }
 
 export function getCaseDefinition(id: CaseId): CaseDefinition {
-  return CASE_REGISTRY[id] ?? CASE_REGISTRY['lp-p8'];
+  return Object.hasOwn(CASE_REGISTRY, id) ? CASE_REGISTRY[id] : CASE_REGISTRY['lp-p8'];
 }
 
 /** Spine delta in meters relative to the case's default mode (0 for cases without a spine) */

@@ -1,9 +1,10 @@
-import { useMemo, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import { DEFAULT_STUDIO_CONFIG } from '../engine/domain/presets';
 import {
   getCaseDefinition,
   getCaseDefaultSpineMode,
   getCaseSpineLimits,
+  syncApprovedCases,
   setRuntimeCaseAppearance,
   setRuntimeCaseSpineModes,
 } from '../engine/domain/caseRegistry';
@@ -124,11 +125,13 @@ export function useBuildPersistence({
     const seq = ++loadSeqRef.current;
     const p = rec.payload;
     const nextCaseDef = getCaseDefinition(p.caseId);
+    if (nextCaseDef.id !== p.caseId) throw new Error('Case unavailable: ' + p.caseId);
     const requestedSpine = p.spineSlotMode ?? getCaseDefaultSpineMode(p.caseId) ?? 3.0;
     const restoredConfig: StudioConfig = {
       ...DEFAULT_STUDIO_CONFIG,
       viewMode: 'assemble',
       customFinish: undefined,
+      caseFinish: nextCaseDef.defaultFinish,
       ...sanitizeRestoredStudioConfig(p.studioConfig as unknown as Record<string, unknown>, p.caseId),
       caseId: p.caseId,
       spineSlotMode: getCaseSpineLimits(p.caseId, requestedSpine).mode,
@@ -272,10 +275,18 @@ export function useBuildPersistence({
     }
   };
 
+  const catalogRequest = useRef(0);
   const refreshCatalog = async (cancelled: () => boolean = () => false) => {
     try {
+      const request = ++catalogRequest.current;
       const cat = await fetchCatalog();
-      if (cancelled()) return null;
+      if (cancelled() || request !== catalogRequest.current) return null;
+      if (remoteCases && JSON.stringify(remoteCases) === JSON.stringify(cat.cases)
+          && JSON.stringify(catalogParts) === JSON.stringify(cat.parts)) {
+        setApiConnected(true);
+        return cat;
+      }
+      syncApprovedCases(cat.cases);
       for (const rc of cat.cases) {
         setRuntimeCaseAppearance(rc.id, rc.finishes, rc.fixedParts);
         setRuntimeCaseSpineModes(rc.id, rc.spineModes, rc.defaultSpineSlot);

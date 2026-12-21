@@ -26,6 +26,9 @@ export interface RemoteCaseSpec {
   maxGpuLengthMm: number;
   maxGpuSlots: number;
   maxCoolerHeightMm: number;
+  supportedMotherboards?: string[];
+  supportedPsuInterfaces?: string[];
+  maxGpuThicknessMm?: number | null;
   supportedPsuFormFactors: string[];
   supportedCategories: PartCategory[];
   defaultFinish: StudioConfig['caseFinish'];

@@ -5,12 +5,15 @@ export type StudioPresetId =
   | 'dark-gaming'
   | 'product-rim';
 
-export const CASE_IDS = [
+export const SEED_CASE_IDS = [
   'lp-p8', 'formd-t1', 'ncase-m2-round', 'dan-a4-h2o',
   'fractal-design-terra', 'fractal-design-ridge', 'jonsplus-z20', 'fractal-design-mood', 'deepcool-ch170',
   'fractal-design-meshify-2', 'fractal-design-define-7', 'fractal-design-north', 'fractal-design-north-xl', 'hyte-x50',
+  'mcprue-apollo-s-v5',
 ] as const;
-export type CaseId = typeof CASE_IDS[number];
+export type CaseId = string;
+// Updated in place when the approved catalog arrives, including consumers holding a reference.
+export const CASE_IDS: CaseId[] = [...SEED_CASE_IDS];
 
 /** FormD T1 sliding spine position (GPU chamber thickness in slots). LP-P8 ignores it. */
 export type SpineSlotMode = 2.0 | 2.25 | 2.5 | 2.75 | 3.0 | 3.25;

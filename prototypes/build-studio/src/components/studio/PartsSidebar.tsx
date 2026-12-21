@@ -38,6 +38,7 @@ export interface PartsSidebarProps {
   showParticles: boolean;
   onParticlesChange: (value: boolean) => void;
   onDismissNotice: (message: string) => void;
+  onCatalogOpen?: () => void;
   onCaseSwitch: (caseId: CaseId) => void;
   onPartChange: (category: PartCategory, id: string) => void;
   patchConfig: (patch: Partial<StudioConfig>) => void;
@@ -63,6 +64,7 @@ export function PartsSidebar({
   showParticles,
   onParticlesChange,
   onDismissNotice,
+  onCatalogOpen,
   onCaseSwitch,
   onPartChange,
   patchConfig,
@@ -91,6 +93,7 @@ export function PartsSidebar({
           ariaLabel={t('parts.caseLabel')}
           value={config.caseId}
           options={caseOptions}
+          onOpen={onCatalogOpen}
           searchPlaceholder={t('parts.caseSearchPlaceholder')}
           emptyStateText={t('parts.noModels')}
           disabled={loading}
@@ -183,7 +186,8 @@ export function PartsSidebar({
                 }))}
                 searchPlaceholder={t('parts.partSearchPlaceholder')}
                 allowEmpty
-                disabled={loading || (allCatItems.length === 0 && !selection[category])}
+                disabled={loading}
+                onOpen={onCatalogOpen}
                 onChange={(id) => onPartChange(category, id)}
                 emptyStateText={t('parts.noCategoryModels', { category: categoryLabel })}
               />

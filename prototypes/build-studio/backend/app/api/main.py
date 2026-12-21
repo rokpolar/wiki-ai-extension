@@ -137,7 +137,7 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
     def catalog(request: Request, caseId: Optional[str] = None, category: Optional[str] = None,
                 q: Optional[str] = Query(None, max_length=100)) -> CatalogResponse:
         enforce_read_limit(request)
-        cat = adapter.get_catalog(include_unregistered_cases=bool(caseId))
+        cat = adapter.get_catalog()
         cases, parts = cat.cases, cat.parts
         if caseId:
             cases = [c for c in cases if c.id == caseId]
@@ -190,7 +190,9 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
     def check_compat(req: CompatibilityRequest, request: Request) -> CompatibilityResponse:
         enforce_read_limit(request)
         cat = adapter.get_catalog()
-        case = next(c for c in cat.cases if c.id == req.caseId)
+        case = next((c for c in cat.cases if c.id == req.caseId), None)
+        if case is None:
+            raise HTTPException(422, "unknown caseId")
         return compatibility.evaluate(req, case, {p.id: p for p in cat.parts})
 
     @app.get("/api/studio/builds", response_model=BuildListResponse)
@@ -203,6 +205,8 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
         offset: int = Query(0, ge=0, le=1000),
     ) -> BuildListResponse:
         enforce_rate_limit(list_limiter, _client_ip(request))
+        if caseId is not None and not any(c.id == caseId for c in adapter.get_catalog().cases):
+            raise HTTPException(422, "unknown caseId")
         items, total = store.list_builds(case_id=caseId, q=q, sort=sort, limit=limit, offset=offset)
         return BuildListResponse(items=items, total=total, limit=limit, offset=offset)
 
@@ -214,6 +218,8 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
             payload = SavedBuildPayload.model_validate_json(raw)
         except ValidationError as exc:
             raise HTTPException(422, exc.errors(include_url=False, include_context=False, include_input=False))
+        if not any(c.id == payload.caseId for c in adapter.get_catalog().cases):
+            raise HTTPException(422, "unknown caseId")
         return store.create(payload)
 
     @app.get("/api/studio/builds/{build_id}", response_model=SavedBuildRecord)

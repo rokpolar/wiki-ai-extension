@@ -22,6 +22,7 @@ interface SearchableSelectProps {
   emptyLabel?: string;
   emptyStateText?: string;
   disabled?: boolean;
+  onOpen?: () => void;
   onChange: (value: string) => void;
 }
 
@@ -36,6 +37,7 @@ export function SearchableSelect({
   emptyLabel,
   emptyStateText,
   disabled = false,
+  onOpen,
   onChange,
 }: SearchableSelectProps) {
   const { t } = useI18n();
@@ -91,6 +93,7 @@ export function SearchableSelect({
     setQuery('');
     setActiveIndex(-1);
     setOpen(true);
+    onOpen?.();
   };
 
   const closeList = () => {

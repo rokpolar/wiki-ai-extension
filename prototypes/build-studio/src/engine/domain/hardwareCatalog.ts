@@ -255,7 +255,7 @@ function evaluateDirect(selection: BuildSelection, caseId: CaseId): Compatibilit
 
   const cooler = getCatalogItem(selection.cooler);
   const isAio = Boolean(cooler && (cooler.coolerStyle ?? cooler.specs.coolerStyle) === 'aio');
-  if (cooler?.specs.heightMm) {
+  if (cooler?.specs.heightMm && limits.maxCoolerHeightMm > 0) {
     const diff = Number((limits.maxCoolerHeightMm - cooler.specs.heightMm).toFixed(2));
     const prefix = isAio ? 'AIO 펌프 높이' : 'CPU 쿨러';
     if (diff < 0) {
@@ -302,19 +302,19 @@ function evaluateDirect(selection: BuildSelection, caseId: CaseId): Compatibilit
       if (height >= specs.tallGpuThresholdMm) thickness -= specs.tallGpuPenaltyMm;
     }
     const diff = maxLength - gpu.specs.lengthMm;
-    if (diff < 0) {
+    if (maxLength > 0 && diff < 0) {
       notices.push({
         level: 'warn',
         message: `GPU 길이 ${Math.abs(diff)}mm 초과 (지원 ${maxLength}mm / 선택 ${gpu.specs.lengthMm}mm)`,
       });
     } else if ((gpu.specs.heightMm ?? 0) > thickness) {
       notices.push({ level: 'warn', message: `GPU 두께 ${gpu.specs.heightMm}mm > ${thickness}mm` });
-    } else if ((gpu.specs.slots ?? 2) > limits.maxGpuSlots) {
+    } else if (limits.maxGpuSlots > 0 && (gpu.specs.slots ?? 2) > limits.maxGpuSlots) {
       notices.push({
         level: 'warn',
         message: `GPU 두께 ${gpu.specs.slots}슬롯 (권장 최대 ${limits.maxGpuSlots}슬롯)`,
       });
-    } else {
+    } else if (maxLength > 0) {
       notices.push({
         level: 'ok',
         message: `GPU 길이 여유 ${diff}mm (${gpu.specs.lengthMm} / ${maxLength}mm)`,

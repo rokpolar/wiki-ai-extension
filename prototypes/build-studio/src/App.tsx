@@ -318,6 +318,7 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
           restoreNotices={restoreNotices} mountWarnings={mountWarnings}
           showParticles={showParticles} onParticlesChange={setShowParticles}
           onDismissNotice={dismissRestoreNotice}
+          onCatalogOpen={() => { void refreshCatalog(() => unmountedRef.current); }}
           onCaseSwitch={(id) => void handleCaseSwitch(id)}
           onPartChange={updatePart} patchConfig={patchConfig}
         />

@@ -158,6 +158,7 @@ it('publishes the verified canonical title and binary file using multipart form 
   expect(init.body.has('note')).toBe(false);
   expect(init.credentials).toBe('same-origin');
   expect(new Headers(init.headers).get('X-Studio-Client')).toBe('web');
+  expect(refresh).toHaveBeenCalledTimes(1);
   expect(host.textContent).toContain('게시 완료 · sub123');
   expect(host.querySelector('textarea')).toBeNull();
   await input('other');

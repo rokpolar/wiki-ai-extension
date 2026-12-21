@@ -684,7 +684,8 @@ export class StudioEngine {
     const previous = current && this.communityCaseUrls.get(current);
     this.communityCaseUrls.clear();
     for (const item of cases) {
-      if (item.glbUrl?.startsWith('/api/studio/assets/community/')) {
+      if (item.glbUrl?.startsWith('/api/studio/assets/community/') ||
+          item.glbUrl?.startsWith('https://models.sffwiki.org/community/')) {
         this.communityCaseUrls.set(item.id, item.glbUrl);
       }
     }

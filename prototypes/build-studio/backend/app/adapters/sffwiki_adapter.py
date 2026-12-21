@@ -19,7 +19,7 @@ from urllib.parse import quote
 
 import httpx
 
-from .case_appearance import AppearanceInput, CaseAppearanceExtractor
+from .case_appearance import AppearanceInput, CaseAppearanceExtractor, extract_appearance_rules
 from .submissions import PUBLIC_PREFIX, SubmissionStore
 from ..config import SEED_PATH, StudioSettings
 from ..domain.models import (
@@ -27,7 +27,8 @@ from ..domain.models import (
     AssetLookupResponse,
     AvailableModel,
     AvailableModelsResponse,
-    CaseId,
+    SeedCaseId,
+    CaseFinishSpec,
     CaseSpec,
     CatalogResponse,
     HardwarePartSpec,
@@ -97,6 +98,44 @@ class SffwikiAdapter:
             self._cache = None
             self._asset_meta_cache.clear()
 
+    @staticmethod
+    def _community_case(sub: ModelSubmission, live: dict[str, Any], common: dict[str, Any]) -> CaseSpec:
+        """Create an assembly profile only from approved metadata and known wiki specifications."""
+        metrics = sub.validation.metrics
+        x, y, z = metrics.dimensionsMm
+        dims = live.get("dimensionsMm") or [x, z, y]
+        sockets = set(metrics.detectedNodes)
+        categories: list[PartCategory] = []
+        if "socket_mobo_itx" in sockets:
+            categories.extend(["mobo", "ram", "gpu", "cooler"])
+        factors = []
+        for ff in PSU_INTERFACE_BY_FORM_FACTOR:
+            prefix = "socket_psu_" + ff.lower().replace(" ", "_")
+            if any(n == prefix or n.startswith(prefix + "_") for n in sockets):
+                factors.append(ff)
+        if factors:
+            categories.append("psu")
+        if any(n.startswith("socket_fan_top_") for n in sockets):
+            categories.append("fan_top")
+        if any(n.startswith("socket_fan_rear_") for n in sockets):
+            categories.append("fan_rear")
+        appearance = extract_appearance_rules(
+            common["id"], sub.wikiTitle, live.get("colorText", ""), live.get("descriptionText", ""))
+        finishes = appearance.finishes or [CaseFinishSpec(
+            id="original", label="Original", swatchHex="#888888", albedoHex="#888888",
+            secondaryHex="#888888", railHex="#888888")]
+        return CaseSpec(
+            **common, layout="direct", dimensionsMm=dims,
+            volumeL=live.get("volumeL", dims[0] * dims[1] * dims[2] / 1_000_000),
+            maxGpuLengthMm=live.get("maxGpuLengthMm", 0), maxGpuSlots=live.get("maxGpuSlots", 0),
+            maxCoolerHeightMm=live.get("maxCoolerHeightMm", 0),
+            supportedPsuFormFactors=factors,
+            supportedPsuInterfaces=sorted({PSU_INTERFACE_BY_FORM_FACTOR[ff] for ff in factors}),
+            supportedCategories=categories, finishes=finishes, defaultFinish=finishes[0].id,
+            fixedParts=appearance.fixedParts, appearanceSource=appearance.source,
+            defaultSelection=dict.fromkeys(("mobo", "ram", "gpu", "cooler", "psu", "fan_top", "fan_rear")),
+        )
+
     def _overlay(self, catalog: CatalogResponse) -> CatalogResponse:
         if not self.submission_store:
             return catalog
@@ -125,21 +164,12 @@ class SffwikiAdapter:
                 part_id = sub.partId or slugify(sub.wikiTitle) or key or sub.id
                 if any(item.id == part_id for item in catalog.cases) or any(item.id == part_id for item in catalog.parts):
                     part_id += "-" + sub.id
-                common = dict(
+                common: dict[str, Any] = dict(
                     id=part_id, name=sub.wikiTitle, brand=live.get("brand") or sub.wikiTitle.split()[0],
                     subtitle="SFFWiki Community", wikiTitle=sub.wikiTitle, wikiUrl=sub.wikiUrl,
                 )
                 if category == "case":
-                    x, y, z = sub.validation.metrics.dimensionsMm
-                    match = CaseSpec(
-                        **common, layout="direct", dimensionsMm=live.get("dimensionsMm") or [x, z, y],
-                        volumeL=live.get("volumeL", x * y * z / 1_000_000),
-                        maxGpuLengthMm=live.get("maxGpuLengthMm", 0),
-                        maxGpuSlots=live.get("maxGpuSlots", 0),
-                        maxCoolerHeightMm=live.get("maxCoolerHeightMm", 0),
-                        supportedPsuFormFactors=[], supportedCategories=[], defaultFinish="default",
-                        defaultSelection={},
-                    )
+                    match = self._community_case(sub, live, common)
                     catalog.cases.append(match)
                 else:
                     match = HardwarePartSpec(
@@ -344,7 +374,7 @@ class SffwikiAdapter:
                     category="case" if case else item.category, wikiTitle=item.wikiTitle)
 
     def available_models(self) -> AvailableModelsResponse:
-        catalog = self.get_catalog(include_unregistered_cases=True)
+        catalog = self.get_catalog()
         products: list[CaseSpec | HardwarePartSpec] = [*catalog.cases, *catalog.parts]
         items = [item for item in products if item.glbUrl]
         models: dict[tuple[Literal["case", "part"], str], AvailableModel] = {}
@@ -379,7 +409,7 @@ class SffwikiAdapter:
         )
 
     def resolve_parts(self, titles: list[str]) -> ResolvePartsResponse:
-        catalog = self.get_catalog(include_unregistered_cases=True)
+        catalog = self.get_catalog()
         by_title = self._title_index([*catalog.cases, *catalog.parts])
         resolved, unresolved = {}, []
         for title in titles:
@@ -395,7 +425,7 @@ class SffwikiAdapter:
         needle = _norm(title)
         if not needle:
             return AssetLookupResponse(found=False)
-        cat = self.get_catalog(include_unregistered_cases=True)
+        cat = self.get_catalog()
         items = [item for item in [*cat.cases, *cat.parts] if item.glbUrl]
         match = self._title_index(items).get(needle)
         for c in cat.cases:
@@ -421,7 +451,7 @@ class SffwikiAdapter:
                     finishes=c.finishes,
                     fixedParts=c.fixedParts,
                     embedUrl=(
-                        f"/build-studio/?embed=case&case={quote(c.id)}" if c.id in get_args(CaseId)
+                        f"/build-studio/?embed=case&case={quote(c.id)}" if c.id in get_args(SeedCaseId)
                         else f"/build-studio/?embed=case&title={quote(page_title)}"
                     ),
                     studioUrl=f"/build-studio/?case={quote(c.id)}",
@@ -467,14 +497,9 @@ class SffwikiAdapter:
             parts=[HardwarePartSpec.model_validate(p) for p in seed["parts"]],
         )
 
-    def get_catalog(self, *, include_unregistered_cases: bool = False) -> CatalogResponse:
-        # Read approvals independently of the live catalog TTL, including across workers.
-        base = self._get_base_catalog()
-        catalog = self._overlay(base)
-        if not include_unregistered_cases and len(catalog.cases) > len(base.cases):
-            # Assembly profiles are registered separately from standalone chassis models.
-            return catalog.model_copy(update={"cases": catalog.cases[:len(base.cases)]})
-        return catalog
+    def get_catalog(self) -> CatalogResponse:
+        # Keep approval, replacement and rollback independent of the wiki metadata cache.
+        return self._overlay(self._get_base_catalog())
 
     def _get_base_catalog(self) -> CatalogResponse:
         now = self._clock()

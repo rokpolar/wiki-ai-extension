@@ -86,7 +86,12 @@ def merge_live_cases(
                 on_llm_cache_miss=on_llm_cache_miss,
             )
             if color_text.strip() and profile.finishes:
-                match["finishes"] = [f.model_dump() for f in profile.finishes]
+                # Keep the wiki color list and use the Apollo model’s calibrated materials
+                # for matching finishes.
+                calibrated = {}
+                if match["id"] == "mcprue-apollo-s-v5":
+                    calibrated = {f["id"]: f for f in match.get("finishes", [])}
+                match["finishes"] = [calibrated.get(f.id) or f.model_dump() for f in profile.finishes]
                 valid_ids = {f.id for f in profile.finishes}
                 if match.get("defaultFinish") not in valid_ids:
                     match["defaultFinish"] = profile.finishes[0].id

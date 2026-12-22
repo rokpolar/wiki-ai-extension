@@ -1894,8 +1894,8 @@
           "albedoHex": "#303033",
           "secondaryHex": "#2f3032",
           "railHex": "#27282b",
-          "metalness": 0.76,
-          "roughness": 0.39,
+          "metalness": 0.84,
+          "roughness": 0.24,
           "isTwoTone": false
         },
         {
@@ -1905,8 +1905,8 @@
           "albedoHex": "#cacccf",
           "secondaryHex": "#66686b",
           "railHex": "#3e4044",
-          "metalness": 0.74,
-          "roughness": 0.355,
+          "metalness": 0.88,
+          "roughness": 0.225,
           "isTwoTone": false
         }
       ]

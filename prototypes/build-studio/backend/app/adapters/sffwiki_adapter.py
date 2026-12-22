@@ -124,7 +124,7 @@ class SffwikiAdapter:
         finishes = appearance.finishes or [CaseFinishSpec(
             id="original", label="Original", swatchHex="#888888", albedoHex="#888888",
             secondaryHex="#888888", railHex="#888888")]
-        return CaseSpec(
+        case = CaseSpec(
             **common, layout="direct", dimensionsMm=dims,
             volumeL=live.get("volumeL", dims[0] * dims[1] * dims[2] / 1_000_000),
             maxGpuLengthMm=live.get("maxGpuLengthMm", 0), maxGpuSlots=live.get("maxGpuSlots", 0),
@@ -135,6 +135,29 @@ class SffwikiAdapter:
             fixedParts=appearance.fixedParts, appearanceSource=appearance.source,
             defaultSelection=dict.fromkeys(("mobo", "ram", "gpu", "cooler", "psu", "fan_top", "fan_rear")),
         )
+        if _norm(sub.wikiTitle) == "mcprueapolloseair":
+            # SE Air uses the Apollo S v5 satin palette on a smaller chassis.
+            apollo = next(c for c in load_seed()["cases"] if c["id"] == "mcprue-apollo-s-v5")
+            case.finishes = [CaseFinishSpec.model_validate(f) for f in apollo["finishes"]]
+            case.defaultFinish = apollo["defaultFinish"]
+            case.appearanceSource = "seed"
+            case.subtitle = "Inverted · 15.6L · Mini-ITX"
+            case.dimensionsMm = [171.8, 357.6, 252.7]
+            case.volumeL = 15.6
+            case.maxGpuLengthMm = 330
+            case.maxGpuThicknessMm = 65
+            case.maxCoolerHeightMm = 148
+            case.supportedMotherboards = ["Mini-ITX", "Mini-DTX"]
+            case.radSupportMm = [240, 280]
+            case.fanSupport = {
+                "top": [[120, 140], [120, 140]], "side": [[120, 140], [120, 140]],
+                "front": [[120, 140]], "rear": [92],
+            }
+            case.conditions = (
+                "GPU 폭 145 mm 이하 권장. GPU 두께 60 mm 사용 시 상단 슬림 팬 필요. "
+                "측면 라디에이터 사용 시 펌프 높이 최대 60 mm."
+            )
+        return case
 
     def _overlay(self, catalog: CatalogResponse) -> CatalogResponse:
         if not self.submission_store:

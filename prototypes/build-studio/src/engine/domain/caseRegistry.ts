@@ -91,6 +91,7 @@ export interface CaseDefinition {
   /** Case-level explode vectors (Three.js axes, mm) used when a node has no `userData.travel` */
   fallbackGroupTravelMm?: Record<number, [number, number, number]>;
   sidePanelGroups: CaseGroupTravel[];
+  liftOffShell?: boolean;
   sidePanelTravelM: number;
   /** Human-readable Korean label for the side panel toggle button (e.g. '강화유리 측판', '양측 메쉬') */
   sidePanelLabel?: string;
@@ -131,11 +132,11 @@ function toSpineModeLimits(caseId: CaseId, spec: CaseSpineModeSpec): SpineModeLi
 }
 
 const CASE_SIDE_PANEL_LABELS: Partial<Record<CaseId, string>> = {
-  'lp-p8': '창 측판',
+  'lp-p8': '양측 패널',
   'jonsplus-z20': '강화유리 측판',
   'fractal-design-meshify-2': '강화유리 측판',
   'fractal-design-define-7': '강화유리 측판',
-  'fractal-design-north': '좌측 패널',
+  'fractal-design-north': '양측 패널',
   'fractal-design-north-xl': '강화유리 측판',
   'fractal-design-mood': '패브릭 쉘',
   'deepcool-ch170': '측면 메쉬',
@@ -198,9 +199,9 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
     id: 'lp-p8',
     name: 'LAOPENG LP-P8',
     glbUrl: '/models/LP-P8.glb',
-    sidePanelGroups: [{ group: 4, dirX: -1 }],
+    sidePanelGroups: [{ group: 4, dirX: -1 }, { group: 5, dirX: 1 }],
     sidePanelTravelM: 0.145,
-    sidePanelLabel: '창 측판',
+    sidePanelLabel: '양측 패널',
     supportsVerticalGpu: true,
     cameraDistanceScale: 1,
     defaultFinish: lpP8Seed.defaultFinish,

@@ -65,7 +65,7 @@ export function poseCaseNodes(
       // Whole-case side opening and per-panel detach drive the same motion: take the max, never the sum.
       const effectiveOpen = Math.max(state.sideOpen, detach);
       if (effectiveOpen > 0.0005 && state.explode < 0.05) {
-        if (caseDef.id === 'fractal-design-mood') {
+        if ((caseDef.liftOffShell ?? caseDef.id === 'fractal-design-mood')) {
           openMoodPanel(node.object.position, panel.group, effectiveOpen);
         } else {
           node.object.position.x += panel.dirX * caseDef.sidePanelTravelM * effectiveOpen;

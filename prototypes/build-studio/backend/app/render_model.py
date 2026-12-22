@@ -358,6 +358,8 @@ subtract_targets = {s.get("target") for s in design["shapes"] if s.get("operatio
 additive_objects: dict[str, list[bpy.types.Object]] = {}
 subtract_shapes: list[dict] = []
 
+# The exported Empty owns all trim and repeated meshes, so a panel detaches as one.
+panel_groups = {}
 for shape in design["shapes"]:
     if shape.get("operation") == "subtract":
         subtract_shapes.append(shape)
@@ -366,6 +368,21 @@ for shape in design["shapes"]:
     instances = build_shape_instances(shape, unique_mesh_data=needs_unique)
     if shape["kind"] != "marker":
         additive_objects.setdefault(shape["name"], []).extend(instances)
+        extras = shape.get("extras", {})
+        if design["category"] == "case" and "part" in extras:
+            metadata = {k: extras[k] for k in ("part", "panelRole", "travel", "travelSpace", "label")}
+            part = metadata["part"]
+            if part not in panel_groups:
+                group = bpy.data.objects.new(f"Panel_{part}", None)
+                scene.collection.objects.link(group)
+                for key, value in metadata.items():
+                    group[key] = value
+                panel_groups[part] = (group, metadata)
+            group, first = panel_groups[part]
+            if any(first[k] != metadata[k] for k in ("panelRole", "travel", "travelSpace")):
+                raise ValueError(f"Conflicting panel motion for part {part}")
+            for instance in instances:
+                instance.parent = group
 
 bpy.context.view_layer.update()
 

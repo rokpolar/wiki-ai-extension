@@ -81,7 +81,12 @@ it.each([true, false])('checks fan socket extras (valid=%s)', async valid => {
       zone: 'bad', sizes_mm: [121], default_dir: 'exhaust', max_thickness_mm: 25,
     }),
   ];
-  const report = await check('case', { nodes });
+  const missing = await check('case', { nodes });
+  expect(missing.checks.find(c => c.id === 'case-extras')?.severity).toBe('fail');
+  const sides = ['left', 'right'].map((label, i) => ({
+    mesh: 0, extras: { part: i + 1, label, panelRole: label, travelSpace: 'gltf', travel: [i ? 120 : -120, 0, 0] },
+  }));
+  const report = await check('case', { nodes: [...nodes, ...sides], panels: true });
   expect(report.checks.find(c => c.id === 'fan-sockets')?.severity).toBe(valid ? 'pass' : 'warn');
   expect(report.verdict).toBe(valid ? 'pass' : 'warn');
 });

@@ -78,7 +78,7 @@ export function applyDetachedPanelOffsets(
     if (explode < 0.05) {
       // poseCaseNodes only applies sideOpen below this threshold too, so subtract what it already moved.
       const alreadyOpen = sideOpen > ACTIVE_EPSILON ? sideOpen : 0;
-      if (panel && caseDef.id === 'fractal-design-mood') {
+      if (panel && (caseDef.liftOffShell ?? caseDef.id === 'fractal-design-mood')) {
         // openMoodPanel is non-linear in progress: add the difference between both poses.
         const target = new THREE.Vector3();
         openMoodPanel(target, panel.group, effectiveOpen);

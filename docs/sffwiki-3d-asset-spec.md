@@ -191,6 +191,9 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 - 소켓 extras: role, mountInterface, assetSpecVersion "2.0", exclusiveGroup, extraTravel [x,y,z] 미터, followPartPrefix, spineFactor.
 - 팬 소켓 extras: zone, sizes_mm, max_thickness_mm, default_dir, rad_support_mm, rad_max_stack_mm.
 - 선택 레일 extras (실물 슬라이드 레일이 있을 때 세 값 모두): rail_axis [x,y,z] (케이스 공간 단위 벡터), rail_min_mm, rail_max_mm. 생략해도 같은 존·같은 장착면에 2칸 이상 일직선으로 놓인 브래킷은 엔진이 축·범위를 추론.
+- MCP의 최초 설계부터 모든 양각 형상에 그룹 정보를 넣는다. 마커와 절삭 도구는 제외한다. 동일한 part를 공유하는 장식·나사와 패널은 Blender에서 한 그룹으로 내보낸다.
+- 신규 일반 케이스는 좌우 측판이 모두 필요하다. 양쪽을 덮는 일체형 외피만 shell(+Y, part 4)과 rear(−Z, part 5)로 지정한다. 각 메시는 하나의 그룹에 속하며 같은 part는 역할과 이동 벡터가 같아야 한다. 패널 이동은 외향 단일 축으로 1 mm 초과 5000 mm 이하이다.
+- 승인 직전에 최종 GLB를 다시 읽고 실제 엔진으로 개폐와 분해·복귀를 검사한다. 오류·시간 초과·검사기 누락은 승인 실패로 처리한다. 로컬 API 실행 전 Build Studio에서 `npm ci && npm run build`를 실행한다.
 - 분리되는 패널마다 독립된 루트 그룹을 만들고 extras에 표시명 `label`, 고유 양의 정수 `part`, `panelRole`, `travelSpace`, 이동 벡터 `travel`(mm)을 지정한다. 타공은 SFF_Perf_Mesh 2트라이 평면.
 - `travelSpace="gltf"`에서 `left`는 −X, `right`는 +X, `front`는 +Z, `rear`는 −Z, `top`은 +Y, `bottom`은 −Y로 이동한다. 고정 프레임은 `fixed`와 [0,0,0], 내부 브래킷은 `internal`로 구분한다. 좌우 측판에 서로 다른 part를 부여한다.
 - 정규화 도구는 glTF [x,y,z]를 Blender [x,−z,y]로 저장하고 `travelSpace="blender"`를 기록한다. 이미 변환한 벡터를 다시 변환하지 않는다.

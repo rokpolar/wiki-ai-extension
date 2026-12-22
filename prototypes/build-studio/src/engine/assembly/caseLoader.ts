@@ -1,3 +1,4 @@
+import { upgradeLegacyGroup } from '../domain/legacyCaseMotion';
 import * as THREE from 'three';
 import { normalizeCaseMotion } from '../domain/caseMotion.mjs';
 import { assetUrl } from '../core/assetUrl';
@@ -17,6 +18,13 @@ export function contactShadowScales(width: number, depth: number) {
 
 // ---- Fetch ------------------------------------------------------------------------------------------------
 
+// The immutable v1 CDN still has LP-P8's over-budget mesh. Use the optimized build artifact.
+function caseAssetUrl(path: string) {
+  return path === '/models/LP-P8.glb' && import.meta.env.PROD
+    ? import.meta.env.BASE_URL + 'models/LP-P8.glb?motion=2'
+    : assetUrl(path);
+}
+
 const earlyCaseBuffers = new Map<string, Promise<ArrayBuffer>>();
 
 function fetchArrayBuffer(fullUrl: string, glbUrl: string): Promise<ArrayBuffer> {
@@ -28,7 +36,7 @@ function fetchArrayBuffer(fullUrl: string, glbUrl: string): Promise<ArrayBuffer>
 
 /** Kick off high-priority case GLB fetch before WebGL/PMREM init so network overlaps GPU setup. */
 export function preloadCaseGlb(glbUrl: string): void {
-  const url = assetUrl(glbUrl);
+  const url = caseAssetUrl(glbUrl);
   if (earlyCaseBuffers.has(url)) return;
   const pending = fetchArrayBuffer(url, glbUrl).catch((err) => {
     earlyCaseBuffers.delete(url);
@@ -40,7 +48,7 @@ export function preloadCaseGlb(glbUrl: string): void {
 
 /** Case GLB bytes: consumes a pending preload when one exists, else fetches. */
 export function fetchCaseGlb(glbUrl: string): Promise<ArrayBuffer> {
-  const fullUrl = assetUrl(glbUrl);
+  const fullUrl = caseAssetUrl(glbUrl);
   const preloaded = earlyCaseBuffers.get(fullUrl);
   if (preloaded) earlyCaseBuffers.delete(fullUrl);
   return preloaded ?? fetchArrayBuffer(fullUrl, glbUrl);
@@ -107,7 +115,8 @@ export function adoptCaseNodes(
     if (child.name.startsWith('socket_') || child.name === MATE_NODE) continue;
 
     const partGroup = Number(child.userData?.part ?? 0);
-    const motion = normalizeCaseMotion(child.userData, child.name);
+    const metadata = upgradeLegacyGroup(caseDef, child.userData, child.name);
+    const motion = normalizeCaseMotion(metadata, child.name);
     if (motion) child.userData = motion;
     if (Number.isSafeInteger(partGroup) && partGroup > 0 &&
         (motion?.panelRole === 'left' || motion?.panelRole === 'right')) {
@@ -157,9 +166,12 @@ export function adoptCaseNodes(
   // Keep specialized seed mechanisms and never cache a revision's groups on the shared registry.
   for (const group of conflicts) sides.delete(group);
   for (const group of nonPanelGroups) sides.delete(group);
-  if (!caseDef.sidePanelGroups.length && sides.size) {
+  if (nodes.some(n => n.partGroup === 4 && n.object.userData.panelRole === 'shell')) {
+    caseDef = { ...caseDef, liftOffShell: true, sidePanelLabel: '일체형 외피',
+      sidePanelGroups: [{ group: 4, dirX: -1 }, { group: 5, dirX: 1 }] };
+  } else if (sides.size && (!caseDef.sidePanelGroups.length || new Set(sides.values()).size === 2)) {
     const sidePanelGroups = Array.from(sides, ([group, dirX]) => ({ group, dirX }));
-    caseDef = { ...caseDef, sidePanelGroups };
+    caseDef = { ...caseDef, sidePanelGroups, liftOffShell: false };
   }
   return { nodes, triCount, meshCount, caseDef };
 }

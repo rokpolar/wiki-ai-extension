@@ -27,6 +27,7 @@ from ..domain.models import (
     AssetLookupResponse,
     AvailableModel,
     AvailableModelsResponse,
+    ModelSubmission,
     SeedCaseId,
     CaseFinishSpec,
     CaseSpec,

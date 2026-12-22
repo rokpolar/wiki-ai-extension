@@ -306,12 +306,13 @@ def _fan(e):
 
 def _case_motion_check(extras):
     """Check independent panel groups in glTF axes, including the Blender travel convention."""
-    axes = {"left": (0, -1), "right": (0, 1), "front": (2, 1), "rear": (2, -1),
+    axes = {"shell": (1, 1), "left": (0, -1), "right": (0, 1), "front": (2, 1), "rear": (2, -1),
             "top": (1, 1), "bottom": (1, -1)}
     roles = {}
+    vectors = {}
     invalid = 0
     for e in extras:
-        if not isinstance(e, dict) or not {"part", "panelRole", "travel"}.intersection(e):
+        if not isinstance(e, dict) or not {"part", "panelRole", "travel", "travelSpace"}.intersection(e):
             continue
         part, role, travel = e.get("part"), e.get("panelRole"), e.get("travel")
         if (type(part) is not int or part < 0 or not isinstance(role, str)
@@ -321,21 +322,55 @@ def _case_motion_check(extras):
                 or e.get("travelSpace") not in ("gltf", "blender")):
             invalid += 1
             continue
-        if roles.setdefault(part, role) != role:
+        if (not part or part > 9007199254740991 or roles.setdefault(part, role) != role
+                or any(abs(v) > 5000 for v in travel)
+                or vectors.setdefault(part, (travel, e["travelSpace"])) != (travel, e["travelSpace"])):
             invalid += 1
         elif role in axes:
             axis, sign = axes[role]
             x, y, z = travel
             vector = (x, z, -y) if e["travelSpace"] == "blender" else travel
-            if not part or vector[axis] * sign <= 0:
+            if vector[axis] * sign <= 1 or any(v for i, v in enumerate(vector) if i != axis):
                 invalid += 1
         elif role != "internal" and (role != "fixed" or any(travel)):
             invalid += 1
     if invalid:
-        return "warn", f"패널 그룹과 분해 방향 확인 필요 · {invalid}개 노드 (part, label, panelRole, travelSpace, travel)"
-    if not axes.keys() & set(roles.values()):
-        return "info", "분리 패널에 part, label, panelRole, travelSpace, travel 지정 권장"
+        return "fail", f"패널 그룹과 분해 방향 확인 필요 · {invalid}개 노드 (part, label, panelRole, travelSpace, travel)"
+    if "shell" in roles.values():
+        if roles.get(4) != "shell" or roles.get(5) != "rear" or {"left", "right"}.intersection(roles.values()):
+            return "fail", "일체형 외피는 shell 4, rear 5 그룹을 지정하세요"
+    elif not {"left", "right"}.issubset(roles.values()):
+        return "fail", "독립된 좌우 측판이 필요합니다 (part, label, panelRole, travelSpace, travel)"
     return "pass", f"패널 역할과 분해 방향 확인 · {len(roles)}개 그룹"
+
+
+def _case_scene_check(doc):
+    # _scene has already checked reachability, cycles and depth. Do not key by node name.
+    groups = []
+
+    def visit(index, inherited=False):
+        node = doc["nodes"][index]
+        e = node.get("extras")
+        owns = isinstance(e, dict) and bool({"part", "panelRole", "travel", "travelSpace"}.intersection(e))
+        if owns and inherited:
+            raise GlbParseError("Nested panel groups")
+        if owns:
+            groups.append(e)
+        has_mesh = "mesh" in node
+        if has_mesh and not (owns or inherited):
+            raise GlbParseError("Case mesh missing panel motion group")
+        for child in node.get("children", []):
+            has_mesh |= visit(child, owns or inherited)
+        if owns and not has_mesh:
+            raise GlbParseError("Empty case motion group")
+        return has_mesh
+
+    try:
+        for index in doc["scenes"][doc.get("scene", 0)]["nodes"]:
+            visit(index)
+    except GlbParseError as exc:
+        return "fail", str(exc)
+    return _case_motion_check(groups)
 
 
 def _budget(value, target, maximum):
@@ -411,7 +446,7 @@ def _validate(data, category, target_dims, max_bytes, file_name):
         if fans:
             bad = [n for n in fans if not _fan(extras[n])]
             add("fan-sockets", "팬 소켓", "warn" if bad else "pass", ", ".join(bad) or "정상")
-        add("case-extras", "분해도", *_case_motion_check(extras.values()))
+        add("case-extras", "분해도", *_case_scene_check(doc))
     add("tris", "삼각형", _budget(m.triangles, budget["recTris"], budget["maxTris"]), str(m.triangles))
     add(
         "size",

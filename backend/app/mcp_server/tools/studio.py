@@ -199,6 +199,37 @@ def _ensure_wiki_page(session, title):
     return None
 
 
+def _case_design_error(shapes):
+    groups = {}
+    axes = {"shell": (1, 1), "left": (0, -1), "right": (0, 1), "front": (2, 1), "rear": (2, -1),
+            "top": (1, 1), "bottom": (1, -1)}
+    for shape in shapes:
+        if shape["kind"] == "marker" or shape.get("operation") == "subtract":
+            continue
+        e = shape.get("extras", {})
+        part, role, t = e.get("part"), e.get("panelRole"), e.get("travel")
+        name = shape["name"]
+        if (type(part) is not int or not 0 < part <= 9007199254740991 or not isinstance(role, str)
+                or not isinstance(e.get("label"), str) or not e["label"].strip()
+                or e.get("travelSpace") != "gltf" or not isinstance(t, list)
+                or len(t) != 3 or any(type(x) not in (int, float) or not abs(x) <= 5000 for x in t)):
+            return f"{name}: require part, label, panelRole, travelSpace=gltf, travel[3] mm"
+        if groups.setdefault(part, (role, t)) != (role, t):
+            return f"{name}: inconsistent role or travel for part {part}"
+        if role in axes:
+            axis, sign = axes[role]
+            if t[axis] * sign <= 1 or any(x for i, x in enumerate(t) if i != axis):
+                return f"{name}: use outward travel >1 mm on the {role} axis only"
+        elif role != "internal" and (role != "fixed" or any(t)):
+            return f"{name}: invalid panelRole or fixed travel"
+    roles = {part: role for part, (role, _) in groups.items()}
+    if "shell" in roles.values():
+        if roles.get(4) != "shell" or roles.get(5) != "rear" or {"left", "right"}.intersection(roles.values()):
+            return "Lift-off enclosure requires shell part 4 and rear part 5 instead of side panels"
+    elif not {"left", "right"}.issubset(roles.values()):
+        return "Separate left (-X) and right (+X) panel groups are required"
+
+
 def _render(session, page_title, category, shapes, publish, mount_interface=None):
     if _invalid_title(page_title):
         return {"error": "invalid_page_title"}
@@ -209,6 +240,8 @@ def _render(session, page_title, category, shapes, publish, mount_interface=None
         page = _verify_page(page_title, category, headers)
         if page.get("error"):
             return page
+    if category == "case" and (issue := _case_design_error(shapes)):
+        return {"error": "invalid_case_motion", "detail": issue}
     payload = {
         "title": page_title,
         "category": category,
@@ -369,6 +402,7 @@ def register_tools(mcp):
         Quality & pacing: Take sufficient time—do NOT rush or cut corners to finish quickly. Research multi-angle official photos and manuals (never guess from a single thumbnail; if a source page is blocked or yields no images, check alternate official sources) and capture full detail across EVERY visible surface (curves, contours, seams, recesses, cutouts, alignment, proportions, surface finishes). Avoid crude blockouts, flat stand-ins for curved surfaces, misaligned seams, or coplanar/Z-fighting overlaps.
         STRICTLY FORBIDDEN (do NOT model): power/PCIe/24-pin/fan/internal cables, AIO hoses/radiator/fans (aio = CPU waterblock/pump ONLY), other hardware inside a case (no mobo/GPU/PSU/cooler/RAM/fans), hidden internal PCB/capacitors/wiring, or 3D-punched mesh hole arrays (use flat SFF_Perf_Mesh / SFF_Case_Fixed_Mesh).
         Categories & datum origins (0,0,0 = mate_primary, auto-embedded with mount_interface):
+        - Case motion is mandatory from the first design, including externally uploaded GLBs. Model each removable panel as an independent visible mesh group, carrying its trim, fasteners and I/O with it. Never bake the sides into the frame. On EVERY additive case shape (or the enclosing GLB node) set extras {part:1,label:"Left panel",panelRole:"left",travelSpace:"gltf",travel:[-140,0,0]} (example in mm). Share a positive integer part and identical motion only within a rigid assembly. Use left -X and right +X (both required for ordinary cases; only a one-piece lift-off enclosure uses shell +Y part 4 with rear -Z part 5 instead), front +Z, rear -Z, top +Y, bottom -Y, fixed [0,0,0] for stationary structure, internal for brackets. Use only the outward axis per panel (>1 to 5000 mm). Preserve actual construction and use the same groups across finishes. Verify bilateral opening, closing, exploded travel and return before publishing.
         - case: minY=0, empty chassis/panels/frame/feet/I/O + socket_mobo_itx, socket_psu_sfx/atx, socket_fan_*.
         - gpu: PCIe goldfinger (-Z bracket, +Z length, -X height, -Y fan/shroud thickness, +Y backplate); include sculpted shroud with fan cutouts, fan hubs+blades, fin stack, heatpipes, I/O bracket, backplate vents, port_12v2x6/port_pcie8.
         - mobo: rear-I/O standoff corner (Y=0, +X front, +Z slots); PCB, VRM/M.2 heatsinks, rear I/O, slots + socket_cooler_cpu, socket_dimm_1, socket_gpu_pcie, port_atx24.
@@ -381,7 +415,7 @@ def register_tools(mcp):
         Axes: cylinder/cone/torus align along local +Y (cone base at -Y, top_ratio 0..1 scales +Y end; torus tube_mm < min(size[0],size[2])/2).
         extrude: non-self-intersecting 2D XZ profile [[x,z],...] mm centered on center with Y thickness size[1] (size[0]/size[2] unused).
         operation ("add"|"subtract") + target (additive mesh name): use subtract ONLY for large openings (fan wells, case windows, large flow-through cutouts; max 32 subtract shapes / 64 boolean ops), never hole arrays.
-        bevel mm, repeat+step or pivot+angular_step (for fins/blades/grilles; not allowed on markers), extras (marker-only metadata; unique marker names; mate_primary reserved),
+        bevel mm, repeat+step or pivot+angular_step (for fins/blades/grilles; not allowed on markers), extras (case group or marker metadata; unique marker names; mate_primary reserved),
         material (SFF_Case_Primary|SFF_Case_Secondary recolor dynamically from official wiki `색상` finishes; SFF_Case_Fixed_* stays finish-invariant; SFF_Alu_Anodized_*|SFF_Heatsink_Fin_*|SFF_Copper_Pipe|SFF_Steel_Powder_*|SFF_PCB_Matte|SFF_Plastic_Matte_*|SFF_Glass_Smoke|SFF_Perf_Mesh|SFF_LED_Fixed_*|SFF_LED_ARGB),
         color (6 hex, avoid pure black), optional metallic/roughness/opacity/emissive_strength.
         Workflow: NEVER set publish=true on an uninspected first render—call with publish=false first, carefully compare the returned 6-view inspection sheet (3/4 views + straight front/rear/side) + metrics/validation against real photos (never stop at a rough first pass just because validation passes), and batch all visual fixes into at most 2 refinement passes until proportions, curves, and details are faithful; only then call register_3d_model(job_id=...).
@@ -411,6 +445,7 @@ def register_tools(mcp):
         license: str = "CC-BY-4.0",
     ) -> dict:
         """Register a 3D model in Build Studio from an uploaded GLB (+ optional preview) or your own job_id from generate_3d_model.
+        Case motion is mandatory from the first design, including externally uploaded GLBs. Model each removable panel as an independent visible mesh group, carrying its trim, fasteners and I/O with it. Never bake the sides into the frame. On EVERY additive case shape (or the enclosing GLB node) set extras {part:1,label:"Left panel",panelRole:"left",travelSpace:"gltf",travel:[-140,0,0]} (example in mm). Share a positive integer part and identical motion only within a rigid assembly. Use left -X and right +X (both required for ordinary cases; only a one-piece lift-off enclosure uses shell +Y part 4 with rear -Z part 5 instead), front +Z, rear -Z, top +Y, bottom -Y, fixed [0,0,0] for stationary structure, internal for brackets. Use only the outward axis per panel (>1 to 5000 mm). Preserve actual construction and use the same groups across finishes. Verify bilateral opening, closing, exploded travel and return before publishing.
         Approved SFFWiki members and admins: publish=true publishes immediately (Datum v2 validation must pass; if the wiki page is missing a minimal draft page is created with your account). publish=false sends it to the review queue.
         MCP requires approved SFFWiki membership. Pending accounts submit for review through /build-studio/?mode=submit.
         submission_type: "new" for a product without a 3D model, "update" to improve/replace an existing model (omit to auto-detect). license: CC-BY-4.0 | CC0-1.0 | SFFWIKI-COMMUNITY."""

@@ -283,6 +283,12 @@ class SubmissionStore:
             from .preview_generator import generate_preview
 
             optimized, record.optimization = optimize_glb(data, record.category)
+            if record.category == "case":
+                from .case_motion import check_case_publication
+
+                issue = check_case_publication(optimized, record.partId)
+                if issue:
+                    raise SubmissionConflict(issue)
             preview = self._decode_preview(record.previewThumbnail)
             if not preview:
                 # Blender can render the source without needing a Meshopt decoder.

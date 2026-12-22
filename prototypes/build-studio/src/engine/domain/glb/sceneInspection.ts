@@ -48,6 +48,9 @@ export function inspectScene(gltf: GLTF, sceneRoot: THREE.Group): SceneInspectio
   let doubleSideMats = 0;
   let extraLabelCount = 0;
   let motionWarnings = 0;
+  const groups = new Set<THREE.Object3D>();
+  const covered = new Set<THREE.Object3D>();
+  const vectors = new Map<number, string>();
   const panelRoles = new Map<number, string>();
   const positions = new Map<string, THREE.Vector3>();
   const fanSockets: THREE.Object3D[] = [];
@@ -71,10 +74,13 @@ export function inspectScene(gltf: GLTF, sceneRoot: THREE.Group): SceneInspectio
     }
     if (obj.userData.part != null || obj.userData.panelRole != null || obj.userData.travel != null) {
       const { part, panelRole } = obj.userData;
-      if (!validCaseMotion(obj.userData) || (panelRoles.has(part) && panelRoles.get(part) !== panelRole)) {
+      groups.add(obj);
+      const vector = JSON.stringify([obj.userData.travelSpace, obj.userData.travel]);
+      if ((vectors.has(part) && vectors.get(part) !== vector) || !validCaseMotion(obj.userData) || (panelRoles.has(part) && panelRoles.get(part) !== panelRole)) {
         motionWarnings++;
       } else {
         panelRoles.set(part, panelRole);
+        vectors.set(part, vector);
         if (panelRole !== 'internal' && panelRole !== 'fixed') extraLabelCount++;
       }
     }
@@ -93,6 +99,11 @@ export function inspectScene(gltf: GLTF, sceneRoot: THREE.Group): SceneInspectio
 
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh || !mesh.geometry) return;
+    let depth = 0;
+    for (let ancestor: THREE.Object3D | null = obj; ancestor; ancestor = ancestor.parent) {
+      if (groups.has(ancestor)) { covered.add(ancestor); depth++; }
+    }
+    if (depth !== 1) motionWarnings++;
     meshes++;
 
     const geo = mesh.geometry;
@@ -177,6 +188,11 @@ export function inspectScene(gltf: GLTF, sceneRoot: THREE.Group): SceneInspectio
     throw new Error('GLB 정점 좌표에 NaN 또는 Infinity가 포함되어 바운딩 박스를 계산할 수 없습니다.');
   }
 
+  const roles = new Set(panelRoles.values());
+  if (roles.has('shell')) {
+    if (panelRoles.get(4) !== 'shell' || panelRoles.get(5) !== 'rear' || roles.has('left') || roles.has('right')) motionWarnings++;
+  } else if (!roles.has('left') || !roles.has('right')) motionWarnings++;
+  motionWarnings += groups.size - covered.size;
   let maxTexturePx = 0;
   for (const t of uniqueTex) {
     maxTexturePx = Math.max(maxTexturePx, getTextureSizePx(t));

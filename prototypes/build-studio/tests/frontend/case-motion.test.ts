@@ -72,3 +72,15 @@ it('converts explicit Y-up motion exactly once and ignores malformed vectors', (
   expect(normalizeCaseMotion(data!)).toEqual(data);
   expect(normalizeCaseMotion({ travel: [0, NaN, 4] })).toBeNull();
 });
+
+it('honors explicit panel groups on replacements of seeded cases', () => {
+  const scene = new Group();
+  for (const [part, role, x] of [[21, 'left', -100], [22, 'right', 100]] as const) {
+    const obj = new Group();
+    obj.userData = { part, panelRole: role, label: role, travelSpace: 'gltf', travel: [x, 0, 0] };
+    scene.add(obj);
+  }
+  const { caseDef } = adoptCaseNodes(scene, base, new Group());
+  expect(caseDef.sidePanelGroups.map(p => p.group)).toEqual([21, 22]);
+  expect(base.sidePanelGroups.map(p => p.group)).toEqual([2, 3]);
+});

@@ -103,9 +103,9 @@ function categoryNarrative(category: ModelingPromptCategory, iface: string): str
         '선택 소켓: socket_psu_sfx, socket_psu_atx, socket_gpu_pcie, socket_fan_top_1, socket_fan_top_2, socket_fan_rear_1, socket_fan_rear_2, socket_rad_top.',
         '소켓 extras: role, mountInterface, exclusiveGroup, followPartPrefix, spineFactor, extraTravel(미터), assetSpecVersion "2.0".',
         `팬 소켓 extras: zone (${fan.zones.join(' | ')}), sizes_mm (${fan.sizesMm.join(', ')}), max_thickness_mm > 0, default_dir (${fan.defaultDirs.join(' | ')}), rad_support_mm (${fan.radSupportMm.join(' | ')}), rad_max_stack_mm.`,
-        '각 패널을 독립 그룹으로 만들고 extras에 label, 고유 양의 정수 part, panelRole, travelSpace="gltf", travel(mm) 지정.',
+        '모든 케이스 메시는 한 그룹에만 포함하고 좌우 측판을 독립 그룹으로 만들고 (일체형 외피만 shell +Y part 4와 rear -Z part 5) extras에 label, 고유 양의 정수 part, panelRole, travelSpace="gltf", travel(mm) 지정.',
         'panelRole은 left(-X), right(+X), front(+Z), rear(-Z), top(+Y), bottom(-Y), fixed(고정), internal(내부) 중 선택.',
-        '양측 패널 열기·닫기와 분해·복귀를 확인한다. 타공은 SFF_Perf_Mesh 2트라이 평면.',
+        '패널은 지정된 단일 축으로만 1 mm 초과 5000 mm 이하 이동, 같은 part는 같은 역할과 이동값. 양측 패널 열기·닫기와 분해·복귀를 확인한다. 타공은 SFF_Perf_Mesh 2트라이 평면.',
       ].join('\n');
     case 'mobo':
       return [

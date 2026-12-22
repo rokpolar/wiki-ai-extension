@@ -2,7 +2,7 @@
 // Resolve once at import so the authoring tool and the viewer agree.
 const directions = {
   front: [0, -1, 0], rear: [0, 1, 0], top: [0, 0, 1], bottom: [0, 0, -1],
-  left: [-1, 0, 0], right: [1, 0, 0],
+  shell: [0, 0, 1], left: [-1, 0, 0], right: [1, 0, 0],
 };
 
 function legacyRole(label, x) {
@@ -36,12 +36,12 @@ export function normalizeCaseMotion(extras, name = '') {
 // Report missing metadata at authoring time; legacy files remain loadable.
 export function validCaseMotion(extras) {
   const motion = normalizeCaseMotion(extras);
-  if (!motion || !Number.isSafeInteger(extras.part) || extras.part < 0 ||
+  if (!motion || !Number.isSafeInteger(extras.part) || extras.part <= 0 || motion.travel.some(v => Math.abs(v) > 5000) ||
       typeof extras.label !== 'string' || !extras.label.trim() ||
       !['gltf', 'blender'].includes(extras.travelSpace)) return false;
   const role = extras.panelRole;
   if (role === 'fixed') return motion.travel.every(v => v === 0);
   if (role === 'internal') return true;
   if (typeof role !== 'string' || !Object.hasOwn(directions, role) || !extras.part) return false;
-  return directions[role].some((sign, axis) => sign * motion.travel[axis] > 0);
+  return directions[role].every((sign, axis) => sign ? sign * motion.travel[axis] > 1 : motion.travel[axis] === 0);
 }

@@ -63,7 +63,7 @@ def scene(category="gpu"):
     bounds = {
         "gpu": ([-0.135, -0.036, -0.0875], [0.002, 0.004, 0.2165]),
         "mobo": ([0.0, 0.0, 0.0], [0.17, 0.03, 0.17]),
-        "case": ([-0.085, 0.0, -0.165], [0.085, 0.262, 0.165]),
+        "case": ([-0.075, 0.0, -0.165], [0.075, 0.262, 0.165]),
         "psu": ([-0.0625, -0.03175, 0.0], [0.0625, 0.03175, 0.1]),
         "ram": ([-0.067, 0.0, -0.004], [0.067, 0.044, 0.004]),
         "fan_top": ([-0.06, 0.0, -0.06], [0.06, 0.025, 0.06]),
@@ -84,6 +84,10 @@ def scene(category="gpu"):
             nodes.append(dict(name=n, translation=[i * 0.01, 0, 0]))
     if category == "case":
         nodes.append(dict(name="socket_fan_rear_1", translation=[0, 0.05, 0]))
+        nodes[0]["translation"] = [-0.01, 0, 0]
+        nodes[0]["extras"] = dict(part=1, label="Left", panelRole="left", travelSpace="gltf", travel=[-120, 0, 0])
+        nodes.append(dict(mesh=0, translation=[0.01, 0, 0], extras=dict(part=2, label="Right", panelRole="right",
+                                             travelSpace="gltf", travel=[120, 0, 0])))
     return dict(
         asset={"version": "2.0"},
         scene=0,
@@ -301,7 +305,8 @@ def test_valid_scene(category):
     result = validate_glb_bytes(pack(scene(category)), category)
     assert result.verdict == "pass" and result.eligibleForSubmission
     assert (
-        result.metrics.triangles == result.metrics.meshes == result.metrics.standardMaterialCount == 1
+        result.metrics.triangles == result.metrics.meshes == (2 if category == "case" else 1)
+        and result.metrics.standardMaterialCount == 1
     )
 
 
@@ -337,7 +342,7 @@ def test_transforms():
 
 def test_extras_and_nodes():
     doc = scene("case")
-    fan = doc["nodes"][-1]
+    fan = next(n for n in doc["nodes"] if n.get("name") == "socket_fan_rear_1")
     fan["extras"] = dict(zone="rear", sizes_mm=[92], max_thickness_mm=25, default_dir="exhaust")
     assert levels(validate_glb_bytes(pack(doc), "case"))["fan-sockets"] == "pass"
     fan["extras"]["sizes_mm"] = [100]
@@ -1754,3 +1759,15 @@ def test_register_rendered_model_over_lowered_upload_limit_returns_422(settings)
         reg = c.post(f"{API}/render/{job['job_id']}/register", headers=ADMIN, json={"publish": True})
         assert reg.status_code == 422, reg.text
         assert reg.json()["detail"]["code"] == "glb_validation_failed"
+
+
+def test_case_approval_checks_final_bytes_before_publish(client, monkeypatch):
+    from app.adapters import glb_optimizer
+
+    submission = upload(client, "lp-p8", "case").json()
+    broken = scene("case")
+    broken["nodes"][0]["extras"]["travel"] = [0, 100, 0]
+    monkeypatch.setattr(glb_optimizer, "optimize_glb", lambda *_: (pack(broken), None))
+    response = client.post(QUEUE + "/" + submission["id"] + "/approve", headers=ADMIN)
+    assert response.status_code == 409
+    assert "패널" in response.text

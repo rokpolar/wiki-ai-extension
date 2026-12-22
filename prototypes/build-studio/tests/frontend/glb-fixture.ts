@@ -2,6 +2,7 @@ export function makeGlb({
   nodes = [] as Record<string, unknown>[],
   min = [-0.085, 0, -0.085],
   max = [0.085, 0.03, 0.085],
+  panels = false,
   scale = [1, 1, 1],
   material = 'SFF_PCB_Matte',
 } = {}) {
@@ -10,7 +11,7 @@ export function makeGlb({
     asset: { version: '2.0' },
     scene: 0,
     scenes: [{ nodes: [0] }],
-    nodes: [{ mesh: 0, scale, children: nodes.map((_, i) => i + 1) }, ...nodes],
+    nodes: [{ ...(panels ? {} : { mesh: 0 }), scale, children: nodes.map((_, i) => i + 1) }, ...nodes],
     meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }],
     materials: [{ name: material }],
     accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min, max }],

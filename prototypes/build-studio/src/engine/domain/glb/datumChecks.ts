@@ -89,12 +89,12 @@ export function datumChecks(
     checks.push({
       id: 'case-extras',
       label: '케이스 분해도 메타데이터 (extras)',
-      severity: scene.motionWarnings ? 'warn' : extraLabelCount > 0 ? 'pass' : 'info',
+      severity: scene.motionWarnings || !extraLabelCount ? 'fail' : 'pass',
       detail: scene.motionWarnings
-        ? `패널 역할과 분해 방향 확인 필요 · ${scene.motionWarnings}개 노드 (part, label, panelRole, travelSpace, travel)`
+        ? `독립 좌우 측판과 각 메시의 그룹·분해 방향 확인 필요 · 오류 ${scene.motionWarnings}건 (part, label, panelRole, travelSpace, travel)`
         : extraLabelCount > 0
           ? `분해도 및 패널 개폐 정보 확인 · ${extraLabelCount}개 노드`
-          : '분해도 및 패널 개폐용 part, label, panelRole, travelSpace, travel 지정 권장',
+          : '분해도 및 패널 개폐용 part, label, panelRole, travelSpace, travel 지정 필수',
     });
   }
   return checks;

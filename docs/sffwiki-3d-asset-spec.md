@@ -191,7 +191,10 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 - 소켓 extras: role, mountInterface, assetSpecVersion "2.0", exclusiveGroup, extraTravel [x,y,z] 미터, followPartPrefix, spineFactor.
 - 팬 소켓 extras: zone, sizes_mm, max_thickness_mm, default_dir, rad_support_mm, rad_max_stack_mm.
 - 선택 레일 extras (실물 슬라이드 레일이 있을 때 세 값 모두): rail_axis [x,y,z] (케이스 공간 단위 벡터), rail_min_mm, rail_max_mm. 생략해도 같은 존·같은 장착면에 2칸 이상 일직선으로 놓인 브래킷은 엔진이 축·범위를 추론.
-- 패널은 label / part / travel(mm) 로 분해도에 참여. 타공은 SFF_Perf_Mesh 2트라이 평면.
+- 분리되는 패널마다 독립된 루트 그룹을 만들고 extras에 표시명 `label`, 고유 양의 정수 `part`, `panelRole`, `travelSpace`, 이동 벡터 `travel`(mm)을 지정한다. 타공은 SFF_Perf_Mesh 2트라이 평면.
+- `travelSpace="gltf"`에서 `left`는 −X, `right`는 +X, `front`는 +Z, `rear`는 −Z, `top`은 +Y, `bottom`은 −Y로 이동한다. 고정 프레임은 `fixed`와 [0,0,0], 내부 브래킷은 `internal`로 구분한다. 좌우 측판에 서로 다른 part를 부여한다.
+- 정규화 도구는 glTF [x,y,z]를 Blender [x,−z,y]로 저장하고 `travelSpace="blender"`를 기록한다. 이미 변환한 벡터를 다시 변환하지 않는다.
+- 배포용 GLB에서 양쪽 측판 열기·닫기, 앞판과 뒷판의 전후 분리, 상판의 위쪽 이동, 원위치 복귀를 검사한다. 소켓과 고정 프레임은 움직이지 않아야 한다.
 - 삼각형 상한 180000. GLB 목표 1572864 bytes.
 ```
 

@@ -1,3 +1,4 @@
+import { validCaseMotion } from '../caseMotion.mjs';
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { disposeThreeTree } from './dispose';
@@ -12,6 +13,7 @@ export interface SceneInspection {
   mirrorMats: number;
   doubleSideMats: number;
   extraLabelCount: number;
+  motionWarnings: number;
   positions: Map<string, THREE.Vector3>;
   fanSockets: THREE.Object3D[];
   mateNode: THREE.Object3D | undefined;
@@ -45,6 +47,8 @@ export function inspectScene(gltf: GLTF, sceneRoot: THREE.Group): SceneInspectio
   let mirrorMats = 0;
   let doubleSideMats = 0;
   let extraLabelCount = 0;
+  let motionWarnings = 0;
+  const panelRoles = new Map<number, string>();
   const positions = new Map<string, THREE.Vector3>();
   const fanSockets: THREE.Object3D[] = [];
   let mateNode: THREE.Object3D | undefined;
@@ -65,7 +69,15 @@ export function inspectScene(gltf: GLTF, sceneRoot: THREE.Group): SceneInspectio
       if (name === ASSET_COMPAT_RULES.datumNodes.mate) mateNode = obj;
       if (name.startsWith('socket_')) socketNodes.push(obj);
     }
-    if (['label', 'part', 'travel'].every(key => Object.hasOwn(obj.userData, key))) extraLabelCount++;
+    if (obj.userData.part != null || obj.userData.panelRole != null || obj.userData.travel != null) {
+      const { part, panelRole } = obj.userData;
+      if (!validCaseMotion(obj.userData) || (panelRoles.has(part) && panelRoles.get(part) !== panelRole)) {
+        motionWarnings++;
+      } else {
+        panelRoles.set(part, panelRole);
+        if (panelRole !== 'internal' && panelRole !== 'fixed') extraLabelCount++;
+      }
+    }
     if (obj !== sceneRoot) {
       if (obj.scale.x < 0 || obj.scale.y < 0 || obj.scale.z < 0 || obj.matrixWorld.determinant() < 0) {
         hasNegativeScale = true;
@@ -172,7 +184,7 @@ export function inspectScene(gltf: GLTF, sceneRoot: THREE.Group): SceneInspectio
 
   return {
     triangles, meshes, hasNegativeScale, nonUnitScaleNodes, pureBlackMats, mirrorMats,
-    doubleSideMats, extraLabelCount, positions, fanSockets, mateNode, socketNodes,
+    doubleSideMats, extraLabelCount, motionWarnings, positions, fanSockets, mateNode, socketNodes,
     uniqueMats, uniqueTex, bbox, dimsMm, minMm, maxMm, maxTexturePx,
   };
 }

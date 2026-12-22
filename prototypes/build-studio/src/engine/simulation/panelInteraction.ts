@@ -22,6 +22,11 @@ export function isRemovableCasePanel(node: TrackedNode, caseDef: CaseDefinition)
   if (node.kind !== 'case') return false;
   if (INTERNAL_PART_PATTERN.test(node.label)) return false;
   if (caseDef.sidePanelGroups.some((p) => p.group === node.partGroup)) return true;
+  const role = node.object.userData.panelRole;
+  if (role === 'internal' || role === 'fixed') return false;
+  if (role === 'front' || role === 'rear' || role === 'top' || role === 'bottom') {
+    return node.travelMeters.lengthSq() > 1e-6;
+  }
   // Groups 0 (floor feet) and 1 (frame core) stay put unless explicitly listed as side panels above.
   return node.partGroup >= 2 && node.travelMeters.lengthSq() > 1e-6;
 }

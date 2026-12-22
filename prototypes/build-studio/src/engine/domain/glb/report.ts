@@ -44,6 +44,6 @@ export function getAiPromptTemplate(category: SandboxAssetCategory): string {
 - 필수 Empty ${budget.requiredNodes.join(', ') || '없음'}
 - 선택 Empty ${budget.optionalNodes.join(', ') || '없음'}
 - 삼각형 총합 ${budget.recTris.toLocaleString()} 이하.
-${category === 'case' ? '분해도용 label, part, travel(mm) extras 설정.' : ''}
+${category === 'case' ? '패널별 label, 고유 part, panelRole, travelSpace=gltf, travel(mm) 지정. 좌우는 -X/+X, 앞뒤는 +Z/-Z, 상하는 +Y/-Y.' : ''}
 ${category === 'aio' ? '워터블록만 모델링하고 피팅 2곳에 2mm 이상 간격으로 포트를 배치.' : ''}`.trim();
 }

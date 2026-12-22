@@ -304,6 +304,40 @@ def _fan(e):
     )
 
 
+def _case_motion_check(extras):
+    """Check independent panel groups in glTF axes, including the Blender travel convention."""
+    axes = {"left": (0, -1), "right": (0, 1), "front": (2, 1), "rear": (2, -1),
+            "top": (1, 1), "bottom": (1, -1)}
+    roles = {}
+    invalid = 0
+    for e in extras:
+        if not isinstance(e, dict) or not {"part", "panelRole", "travel"}.intersection(e):
+            continue
+        part, role, travel = e.get("part"), e.get("panelRole"), e.get("travel")
+        if (type(part) is not int or part < 0 or not isinstance(role, str)
+                or not isinstance(e.get("label"), str) or not e["label"].strip()
+                or not isinstance(travel, list) or len(travel) != 3
+                or not all(type(v) in (int, float) and math.isfinite(v) for v in travel)
+                or e.get("travelSpace") not in ("gltf", "blender")):
+            invalid += 1
+            continue
+        if roles.setdefault(part, role) != role:
+            invalid += 1
+        elif role in axes:
+            axis, sign = axes[role]
+            x, y, z = travel
+            vector = (x, z, -y) if e["travelSpace"] == "blender" else travel
+            if not part or vector[axis] * sign <= 0:
+                invalid += 1
+        elif role != "internal" and (role != "fixed" or any(travel)):
+            invalid += 1
+    if invalid:
+        return "warn", f"패널 그룹과 분해 방향 확인 필요 · {invalid}개 노드 (part, label, panelRole, travelSpace, travel)"
+    if not axes.keys() & set(roles.values()):
+        return "info", "분리 패널에 part, label, panelRole, travelSpace, travel 지정 권장"
+    return "pass", f"패널 역할과 분해 방향 확인 · {len(roles)}개 그룹"
+
+
 def _budget(value, target, maximum):
     return "pass" if value <= target else "warn" if value <= maximum else "fail"
 
@@ -377,10 +411,7 @@ def _validate(data, category, target_dims, max_bytes, file_name):
         if fans:
             bad = [n for n in fans if not _fan(extras[n])]
             add("fan-sockets", "팬 소켓", "warn" if bad else "pass", ", ".join(bad) or "정상")
-        complete = any(
-            isinstance(e, dict) and {"label", "part", "travel"} <= e.keys() for e in extras.values()
-        )
-        add("case-extras", "분해도", "pass" if complete else "info", "label, part, travel")
+        add("case-extras", "분해도", *_case_motion_check(extras.values()))
     add("tris", "삼각형", _budget(m.triangles, budget["recTris"], budget["maxTris"]), str(m.triangles))
     add(
         "size",

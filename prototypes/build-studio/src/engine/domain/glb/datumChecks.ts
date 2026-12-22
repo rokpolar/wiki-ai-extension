@@ -6,7 +6,7 @@ import type { DatumBoundsCheck, GlbValidationCheck, SandboxAssetCategory } from 
 /** Mechanical Datum Contract v2: origin window, mate_primary, required nodes, fan sockets, case extras. */
 export function datumChecks(
   category: SandboxAssetCategory,
-  scene: Pick<SceneInspection, 'minMm' | 'maxMm' | 'mateNode' | 'socketNodes' | 'positions' | 'bbox' | 'fanSockets' | 'extraLabelCount'>
+  scene: Pick<SceneInspection, 'minMm' | 'maxMm' | 'mateNode' | 'socketNodes' | 'positions' | 'bbox' | 'fanSockets' | 'extraLabelCount' | 'motionWarnings'>
 ): GlbValidationCheck[] {
   const budget = SANDBOX_CATEGORY_BUDGETS[category];
   const { minMm, maxMm, socketNodes, positions, bbox, fanSockets, extraLabelCount } = scene;
@@ -89,11 +89,12 @@ export function datumChecks(
     checks.push({
       id: 'case-extras',
       label: '케이스 분해도 메타데이터 (extras)',
-      severity: extraLabelCount > 0 ? 'pass' : 'info',
-      detail:
-        extraLabelCount > 0
-          ? `extras(label/part/travel) 포함 노드 ${extraLabelCount}개 확인`
-          : 'extras 미포함 — 분해도/패널 개폐를 위해 label·part·travel 지정 권장',
+      severity: scene.motionWarnings ? 'warn' : extraLabelCount > 0 ? 'pass' : 'info',
+      detail: scene.motionWarnings
+        ? `패널 역할과 분해 방향 확인 필요 · ${scene.motionWarnings}개 노드 (part, label, panelRole, travelSpace, travel)`
+        : extraLabelCount > 0
+          ? `분해도 및 패널 개폐 정보 확인 · ${extraLabelCount}개 노드`
+          : '분해도 및 패널 개폐용 part, label, panelRole, travelSpace, travel 지정 권장',
     });
   }
   return checks;

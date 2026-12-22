@@ -9,6 +9,7 @@
  * `p_datum = R(q) * p_native + t` (meters).
  */
 import * as THREE from 'three';
+import { normalizeCaseMotion } from '../../src/engine/domain/caseMotion.mjs';
 
 export const SPEC_VERSION = '2.0';
 export const MATE_NODE = 'mate_primary';
@@ -287,6 +288,13 @@ export function normalizeGlbBuffer(input, spec) {
   const parsed = parseGlb(input);
   const { json } = parsed;
   stripDatumEmpties(json);
+  if (spec.mountInterface === MOUNT_INTERFACES.case) {
+    for (const node of json.nodes) {
+      if (node.extras?.part == null) continue;
+      const motion = normalizeCaseMotion(node.extras, node.name);
+      if (motion) node.extras = motion;
+    }
+  }
   if (spec.rigid) applyRigidToSceneRoots(json, spec.rigid);
   for (const port of spec.ports ?? []) {
     if (json.nodes.some((n) => n.name === port.name)) continue;

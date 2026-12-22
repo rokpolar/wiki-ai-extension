@@ -732,7 +732,8 @@ export class StudioEngine {
       this.loadedCaseId = undefined;
 
       const caseFrames = extractCaseSocketFrames(gltf.scene, resolvedId);
-      const { nodes, triCount, meshCount } = adoptCaseNodes(gltf.scene, this.caseDef, this.caseRoot);
+      const { nodes, triCount, meshCount, caseDef } = adoptCaseNodes(gltf.scene, this.caseDef, this.caseRoot);
+      this.caseDef = caseDef;
       this.caseNodes.push(...nodes);
 
       this.caseMaterials = prepareCaseMaterials(

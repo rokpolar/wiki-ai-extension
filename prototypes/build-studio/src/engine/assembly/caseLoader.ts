@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { normalizeCaseMotion } from '../domain/caseMotion.mjs';
 import { assetUrl } from '../core/assetUrl';
 import { disposeCaseModel, type CaseMaterials } from '../rendering/caseMaterials';
 import { getCaseProfile } from '../domain/caseProfiles';
@@ -81,17 +82,41 @@ export function adoptCaseNodes(
   scene: THREE.Object3D,
   caseDef: CaseDefinition,
   caseRoot: THREE.Object3D,
-): { nodes: TrackedNode[]; triCount: number; meshCount: number } {
+): { nodes: TrackedNode[]; triCount: number; meshCount: number; caseDef: CaseDefinition } {
   const nodes: TrackedNode[] = [];
   let triCount = 0;
   let meshCount = 0;
+  // Exporters may place all independently moving groups beneath a single Empty.
+  const nested: THREE.Object3D[] = [];
+  function findGroups(obj: THREE.Object3D) {
+    if (obj.userData.part != null) {
+      if (obj.parent !== scene) nested.push(obj);
+      return;
+    }
+    obj.children.forEach(findGroups);
+  }
+  scene.children.forEach(findGroups);
+  for (const group of nested) scene.attach(group);
   const children = [...scene.children];
+  const sides = new Map<number, -1 | 1>();
+  const conflicts = new Set<number>();
+  const nonPanelGroups = new Set<number>();
   const spinePrefixes = caseDef.spine?.partPrefixes ?? [];
 
   for (const child of children) {
     if (child.name.startsWith('socket_') || child.name === MATE_NODE) continue;
 
     const partGroup = Number(child.userData?.part ?? 0);
+    const motion = normalizeCaseMotion(child.userData, child.name);
+    if (motion) child.userData = motion;
+    if (Number.isSafeInteger(partGroup) && partGroup > 0 &&
+        (motion?.panelRole === 'left' || motion?.panelRole === 'right')) {
+      const dirX = motion.panelRole === 'left' ? -1 : 1;
+      if (sides.has(partGroup) && sides.get(partGroup) !== dirX) conflicts.add(partGroup);
+      sides.set(partGroup, dirX);
+    } else if (motion?.panelRole) {
+      nonPanelGroups.add(partGroup);
+    }
     child.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
         meshCount++;
@@ -108,9 +133,8 @@ export function adoptCaseNodes(
 
     // Blender-space `userData.travel` (mm) when authored, else the case-level group vector (Three axes, mm)
     let travelMeters: THREE.Vector3;
-    if (Array.isArray(child.userData?.travel)) {
-      const t = child.userData.travel as [number, number, number];
-      travelMeters = blenderMmToThree(t[0], t[1], t[2]);
+    if (motion) {
+      travelMeters = blenderMmToThree(...motion.travel);
     } else {
       const f = caseDef.fallbackGroupTravelMm?.[partGroup] ?? [0, 0, 0];
       travelMeters = new THREE.Vector3(f[0] * 0.001, f[1] * 0.001, f[2] * 0.001);
@@ -130,7 +154,14 @@ export function adoptCaseNodes(
       spineFactor: spinePrefixes.some((pre) => label.startsWith(pre)) ? 1 : 0,
     });
   }
-  return { nodes, triCount, meshCount };
+  // Keep specialized seed mechanisms and never cache a revision's groups on the shared registry.
+  for (const group of conflicts) sides.delete(group);
+  for (const group of nonPanelGroups) sides.delete(group);
+  if (!caseDef.sidePanelGroups.length && sides.size) {
+    const sidePanelGroups = Array.from(sides, ([group, dirX]) => ({ group, dirX }));
+    caseDef = { ...caseDef, sidePanelGroups };
+  }
+  return { nodes, triCount, meshCount, caseDef };
 }
 
 export function measureCaseBounds(nodes: readonly TrackedNode[]): THREE.Box3 {

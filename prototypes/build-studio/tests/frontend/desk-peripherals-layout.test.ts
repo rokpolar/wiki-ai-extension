@@ -228,7 +228,9 @@ describe('desk studio layout & peripherals', () => {
       loadAsync: vi.fn(async (url: string) => {
         const scene = new THREE.Group();
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshStandardMaterial());
-        mesh.name = url.split('/').pop() ?? 'prop';
+        if (url.includes('Daylight-Creator-Monitor')) mesh.name = 'Monitor_Screen';
+        else if (url.includes('Daylight-Laptop-Stand')) mesh.name = 'Laptop_Screen';
+        else mesh.name = url.split('/').pop() ?? 'prop';
         scene.add(mesh);
         return { scene };
       }),
@@ -273,6 +275,19 @@ describe('desk studio layout & peripherals', () => {
     expect(room.peripheralsMount?.getObjectByName('daylight_keyboard')).toBeDefined();
     expect(room.peripheralsMount?.getObjectByName('daylight_mouse')).toBeDefined();
     expect(fakeLoader.loadAsync).toHaveBeenCalledTimes(6);
+
+    // Self-emissive display screens disable shadow acne reception/casting and enable polygonOffset
+    const monitorScreen = room.peripheralsMount?.getObjectByName('Monitor_Screen') as THREE.Mesh;
+    const laptopScreen = room.peripheralsMount?.getObjectByName('Laptop_Screen') as THREE.Mesh;
+    const mouseProp = room.peripheralsMount?.getObjectByName('daylight_mouse')!.children[0] as THREE.Mesh;
+    expect(monitorScreen.castShadow).toBe(false);
+    expect(monitorScreen.receiveShadow).toBe(false);
+    expect((monitorScreen.material as THREE.Material).polygonOffset).toBe(true);
+    expect(laptopScreen.castShadow).toBe(false);
+    expect(laptopScreen.receiveShadow).toBe(false);
+    expect((laptopScreen.material as THREE.Material).polygonOffset).toBe(true);
+    expect(mouseProp.castShadow).toBe(true);
+    expect(mouseProp.receiveShadow).toBe(true);
 
     env.dispose();
   });

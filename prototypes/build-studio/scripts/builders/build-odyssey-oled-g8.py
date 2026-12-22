@@ -145,8 +145,16 @@ block('Runner',0,66,310,36,5,290,black,.8)
 block('Runner',0,65,47,38,2,76,black,.6)
 block('Hinge',0,38,348,39,62,40,steel,4)
 block('Rim',0,-27.75,348,719,4.5,414,edge,.65,4)
-block('Mask',0,-30,348,717,.7,412,black,.23,3)
-mesh('Monitor_Screen',plane(rect(706,394.5),-30.5,351.25),[(0,1,2,3)],screen,
+mask = block('Mask',0,-30.35,348,717,1.1,412,black,.23,3)
+mask_cut = block('Tool',0,-30.35,351.25,705.6,4,394.1,void,0,0)
+mask_mod = mask.modifiers.new('Display opening','BOOLEAN')
+mask_mod.operation = 'DIFFERENCE'
+mask_mod.object = mask_cut
+bpy.context.view_layer.objects.active = mask
+bpy.ops.object.modifier_apply(modifier=mask.modifiers[0].name)
+bpy.ops.object.modifier_apply(modifier=mask_mod.name)
+bpy.data.objects.remove(mask_cut,do_unlink=True)
+mesh('Monitor_Screen',plane(rect(706,394.5),-30.82,351.25),[(0,1,2,3)],screen,
      uv=[(1,1),(0,1),(0,0),(1,0)])
 block('Jog',0,-26,140,22,8,5,black,1)
 block('Indicator',0,-30.1,140,6,.4,1,edge,.12)

@@ -127,10 +127,13 @@ for c in (161,178):
     plate('USB-C',left,rubber,5.5,c,152.2,.72,6.6,.08,.34,0)
 plate('Hinge',deck,black,0,210,11,244,8,5,3,1.4)
 plate('Display',lid,silver,0,99,-2.7,304,200,4.6,11,.75,8)
-plate('Display',lid,black,0,99,1.9,301.6,197.6,.6,10,.22,8)
-plate('Display',lid,lens,0,194.4,2.5,2.5,2.5,.08,1.24,0)
-plate('Display',lid,black,0,194.4,2.58,1.45,1.45,.05,.72,0)
-screen=ring(293,183,5,2.55,8,0,100)
+solid('Display',lid,black,[ring(w,h,r,z,8,0,c) for w,h,r,z,c in [
+    (301.16,197.16,9.78,1.9,99),(301.6,197.6,10,2.12,99),
+    (301.6,197.6,10,2.68,99),(301.16,197.16,9.78,2.9,99),
+    (292.6,182.6,4.8,2.9,100),(292.6,182.6,4.8,1.95,100)]])
+plate('Display',lid,lens,0,194.4,2.9,2.5,2.5,.08,1.24,0)
+plate('Display',lid,black,0,194.4,2.98,1.45,1.45,.05,.72,0)
+screen=ring(293,183,5,2.82,8,0,100)
 parts['Laptop_Screen']=([(lid@Vector(v))*.001 for v in screen],[tuple(range(len(screen)))],[wall])
 for name,(verts,faces,mats) in parts.items():
     mesh=bpy.data.meshes.new(name)

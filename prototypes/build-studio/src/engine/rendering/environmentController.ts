@@ -20,29 +20,34 @@ import {
 } from './studioRooms';
 
 const DESK_PERIPHERAL_ACCENT_NAMES = new Set(['Monitor_Core_RGB_Ring', 'Keyboard_Chroma_RGB']);
+const DESK_PERIPHERAL_SCREEN_NAMES = new Set(['Monitor_Screen', 'Laptop_Screen']);
 
 function cloneDeskPeripheral(proto: THREE.Group, room: StudioRoomHandle): THREE.Group {
   const clone = proto.clone(true);
   clone.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
     obj.userData._sharedPropGeometry = true;
-    obj.castShadow = true;
-    obj.receiveShadow = true;
+    const isScreen = DESK_PERIPHERAL_SCREEN_NAMES.has(obj.name);
+    obj.castShadow = !isScreen;
+    obj.receiveShadow = !isScreen;
     const isNamedAccent = DESK_PERIPHERAL_ACCENT_NAMES.has(obj.name);
-    if (Array.isArray(obj.material)) {
-      obj.material = obj.material.map((m) => {
-        const cloned = m.clone();
-        if ((isNamedAccent || Boolean(cloned.userData?.isRgb)) && cloned instanceof THREE.MeshStandardMaterial) {
-          room.registerExternalAccentMaterial(cloned);
-        }
-        return cloned;
-      });
-    } else if (obj.material) {
-      const cloned = obj.material.clone();
+    const prepareMaterial = (m: THREE.Material): THREE.Material => {
+      const cloned = m.clone();
+      if (isScreen) {
+        // Prevent oblique depth precision artifacts against adjacent monitor bezels/housings.
+        cloned.polygonOffset = true;
+        cloned.polygonOffsetFactor = -1;
+        cloned.polygonOffsetUnits = -1;
+      }
       if ((isNamedAccent || Boolean(cloned.userData?.isRgb)) && cloned instanceof THREE.MeshStandardMaterial) {
         room.registerExternalAccentMaterial(cloned);
       }
-      obj.material = cloned;
+      return cloned;
+    };
+    if (Array.isArray(obj.material)) {
+      obj.material = obj.material.map(prepareMaterial);
+    } else if (obj.material) {
+      obj.material = prepareMaterial(obj.material);
     }
   });
   return clone;

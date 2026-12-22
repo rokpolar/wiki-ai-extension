@@ -114,8 +114,9 @@ pocket(body,(0,8,315),(116,6,48),5)
 pocket(body,(-176,7,161),(112,7,20),4)
 pocket(body,(0,8,492),(416,4,2.6),1.25)
 finish(body,.55)
-slab('Bezel',(0,-7.96,316),(636.6,1,374.6),4.4,black,.21)
-display = mesh('Monitor_Screen',[(x,-8.54,z) for x,z in
+bezel = slab('Bezel',(0,-7.96,316),(636.6,1,374.6),4.4,black,.21)
+pocket(bezel,(0,-7.96,316),(621.6,4,359.6),0)
+display = mesh('Monitor_Screen',[(x,-8.38,z) for x,z in
                [(-311,136),(311,136),(311,496),(-311,496)]],[(0,1,2,3)],screen)
 uv = display.data.uv_layers.new()
 for loop,coord in zip(uv.data,[(0,0),(1,0),(1,1),(0,1)]):

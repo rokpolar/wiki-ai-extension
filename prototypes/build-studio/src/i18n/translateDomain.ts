@@ -28,10 +28,8 @@ export function translateCategory(category: PartCategory, locale: Locale): strin
 
 const EN_STUDIO_PRESETS: Record<StudioPresetId, string> = {
   'white-studio': 'White Cyclorama Studio',
-  'black-studio': 'Black Slate Studio',
-  'warm-desk': 'Warm Walnut Desk',
   'dark-gaming': 'Dark Gaming Deskmat',
-  'product-rim': 'Concrete Rim Studio',
+  'daylight-desk': 'Daylight Oak Desk',
 };
 
 export function translateStudioPreset(id: StudioPresetId, locale: Locale): string {

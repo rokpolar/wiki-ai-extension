@@ -175,7 +175,19 @@ export class EmbedEngine {
   public setTheme(theme: EmbedTheme): void {
     if (this.disposed || this.theme === theme) return;
     const preset =
-      theme === 'light' ? STUDIO_PRESETS['white-studio'] : STUDIO_PRESETS['black-studio'];
+      theme === 'light'
+        ? STUDIO_PRESETS['white-studio']
+        : {
+            id: 'embed-dark',
+            hemiSky: '#56657c',
+            hemiGround: '#101318',
+            softboxPanels: [
+              { color: '#f2f7ff' },
+              { color: '#ffe8cc' },
+              { color: '#8ab4f8' },
+              { color: '#ffffff' },
+            ],
+          };
     const envTarget = buildStudioEnvMap(this.pmrem, preset, theme === 'light' ? 5600 : 5400);
     this.theme = theme;
     this.scene.background = new THREE.Color(theme === 'light' ? '#eef1f6' : '#0f131a');

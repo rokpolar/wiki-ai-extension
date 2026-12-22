@@ -31,6 +31,7 @@ export interface ComparisonHost {
   createPeer(config: StudioConfig, onChanged: () => void): ComparePeerUnit;
   clearSocketInteraction(): void;
   refreshSocketOverlay(): void;
+  syncRoomLayout?(): void;
   markLayoutDirty(): void;
   cancelCameraLerp(): void;
   updateOrbitDistanceLimits(focalLengthMm: StudioConfig['focalLengthMm']): void;
@@ -89,7 +90,8 @@ export class ComparisonCoordinator implements Disposable {
       primary.caseRoot.position.set(0, 0, 0);
       primary.shellBounds.getCenter(primary.contactShadowMesh.position);
       primary.contactShadowMesh.position.y = feetBottomY + .0006;
-      host.roomRoot.position.y = feetBottomY;
+      host.roomRoot.position.set(0, feetBottomY, 0);
+      host.syncRoomLayout?.();
       host.markLayoutDirty();
       host.updateOrbitDistanceLimits(primary.config.focalLengthMm);
       host.setCameraAngle('hero', false);
@@ -141,7 +143,8 @@ export class ComparisonCoordinator implements Disposable {
       unit.caseRoot.position.set(x / 1000 - (box.min.x + box.max.x) / 2, -box.min.y, (z + d / 2) / 1000 - box.max.z);
       unit.contactShadowMesh.position.set(x / 1000, .0006, z / 1000);
     });
-    host.roomRoot.position.y = 0;
+    host.roomRoot.position.set(0, 0, 0);
+    host.syncRoomLayout?.();
     host.markShadowDirty();
     host.invalidate();
   }

@@ -137,10 +137,8 @@ export function createAnodizedAluminumGrain(anisotropy = 8): AluminumGrainSet {
 
 export type FloorMaterialStyle =
   | 'studio-paper'
-  | 'black-slate'
-  | 'walnut-desk'
   | 'woven-deskmat'
-  | 'architectural-concrete';
+  | 'linen-wallpaper';
 
 /**
  * Generates high-detail procedural PBR surface textures (albedo + roughness + bump)
@@ -152,15 +150,7 @@ export function createFloorSurfaceTextures(
 ): SurfaceTextureSet {
   const size = 512;
   const rand = mulberry32(
-    style === 'studio-paper'
-      ? 101
-      : style === 'black-slate'
-        ? 202
-        : style === 'walnut-desk'
-          ? 303
-          : style === 'woven-deskmat'
-            ? 404
-            : 505
+    style === 'studio-paper' ? 101 : style === 'woven-deskmat' ? 404 : 606
   );
 
   const nLow = createTileableNoiseGrid(12, 11 + style.length);
@@ -215,42 +205,21 @@ export function createFloorSurfaceTextures(
         b = base + 6;
         rough = 206 + (mid - 0.5) * 26 + (micro - 0.5) * 14;
         bump = 128 + (high - 0.5) * 32 + (micro - 0.5) * 18;
-      } else if (style === 'black-slate') {
-        repeat = 6;
-        bumpScale = 0.0022;
-        // Honed dark basalt/slate with subtle mineral strata & matte-satin variation (periodic in u & v)
-        const warp = sampleTileableNoise(nLow, 12, u + low * 0.25, v + mid * 0.25);
-        const strata = Math.sin((u * 3 + v * 2 + warp * 1.6) * Math.PI * 2) * 0.5 + 0.5;
-        const vein = Math.pow(Math.abs(Math.sin((u * 2 - v * 2 + warp * 2.2) * Math.PI)), 18);
-        const base = 22 + strata * 10 + mid * 8 + vein * 22 + (micro - 0.5) * 3;
-        r = base;
+      } else if (style === 'linen-wallpaper') {
+        repeat = 12;
+        bumpScale = 0.0011;
+        // Fine Korean woven-linen matte wallpaper (cool-warm light grey with subtle textile crosshatch)
+        const fbm = low * 0.4 + mid * 0.35 + high * 0.25;
+        const warp = Math.sin(u * Math.PI * 112 + low * 1.4) * 0.5 + 0.5;
+        const weft = Math.sin(v * Math.PI * 96 + mid * 1.1) * 0.5 + 0.5;
+        const linen = warp * 0.55 + weft * 0.45;
+        const base = 196 + (fbm - 0.5) * 9 + (linen - 0.5) * 8 + (micro - 0.5) * 4;
+        r = base + 1;
         g = base + 2;
-        b = base + 6;
-        rough = 158 + (1 - strata) * 48 + high * 24 - vein * 22;
-        bump = 115 + strata * 30 + high * 22 - vein * 38;
-      } else if (style === 'walnut-desk') {
-        repeat = 5;
-        bumpScale = 0.0024;
-        // Multi-plank oiled walnut desktop with wood rings, fine pores & plank seam
-        const plankIdx = Math.floor(v * 4);
-        const plankV = (v * 4) % 1;
-        const seamDist = Math.min(plankV, 1 - plankV);
-        const seamMask = seamDist < 0.012 ? seamDist / 0.012 : 1;
-        const plankTint = ((plankIdx * 37) % 10) * 1.4 - 6;
-
-        const grainShift = low * 0.14 + mid * 0.05;
-        const ring = Math.sin((v * 28 + grainShift * 26 + Math.sin(u * Math.PI * 2) * 0.6) * Math.PI);
-        const grain = ring * 0.5 + 0.5;
-        const pore = high > 0.78 && micro > 0.55 ? 0.18 : 0;
-
-        r = (118 + grain * 34 + plankTint) * (0.55 + 0.45 * seamMask) - pore * 42;
-        g = (81 + grain * 24 + plankTint * 0.7) * (0.55 + 0.45 * seamMask) - pore * 32;
-        b = (56 + grain * 16 + plankTint * 0.5) * (0.55 + 0.45 * seamMask) - pore * 22;
-
-        // Satin oil finish: pores and seams are rougher, smooth wood grain catches soft light
-        rough = 122 + (1 - grain) * 36 + pore * 85 + (1 - seamMask) * 90;
-        bump = 132 + grain * 20 - pore * 80 - (1 - seamMask) * 95;
-      } else if (style === 'woven-deskmat') {
+        b = base;
+        rough = 224 + (1 - linen) * 22 + (micro - 0.5) * 10;
+        bump = 114 + linen * 28 + (high - 0.5) * 16 + (micro - 0.5) * 12;
+      } else {
         repeat = 14;
         bumpScale = 0.0018;
         // Micro-weave dark cordura / gaming deskmat texture
@@ -263,18 +232,6 @@ export function createFloorSurfaceTextures(
         b = base + 7;
         rough = 185 + (1 - weave) * 38 + (mid - 0.5) * 18;
         bump = 100 + weave * 56 + (micro - 0.5) * 14;
-      } else {
-        // architectural-concrete
-        repeat = 5;
-        bumpScale = 0.0025;
-        const fbm = low * 0.5 + mid * 0.3 + high * 0.2;
-        const pit = high < 0.14 && micro < 0.35 ? 1 : 0;
-        const base = 44 + (fbm - 0.5) * 26 - pit * 18 + (micro - 0.5) * 4;
-        r = base;
-        g = base + 3;
-        b = base + 8;
-        rough = 108 + (1 - fbm) * 62 + pit * 75 + (micro - 0.5) * 18;
-        bump = 130 + (mid - 0.5) * 40 + (high - 0.5) * 30 - pit * 72;
       }
 
       cImg.data[idx] = Math.max(0, Math.min(255, Math.round(r)));

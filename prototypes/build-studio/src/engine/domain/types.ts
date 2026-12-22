@@ -1,9 +1,7 @@
 export type StudioPresetId =
   | 'white-studio'
-  | 'black-studio'
-  | 'warm-desk'
   | 'dark-gaming'
-  | 'product-rim';
+  | 'daylight-desk';
 
 export const SEED_CASE_IDS = [
   'lp-p8', 'formd-t1', 'ncase-m2-round', 'dan-a4-h2o',

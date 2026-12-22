@@ -14,9 +14,7 @@ export function fillStudioHdrEquirect(
 ): void {
   const preset = STUDIO_PRESETS[presetId];
   const [tr, tg, tb] = kelvinToTintRgb(colorTempK);
-  const isDark =
-    presetId === 'black-studio' || presetId === 'dark-gaming' || presetId === 'product-rim';
-  const isWarm = presetId === 'warm-desk';
+  const isDark = presetId === 'dark-gaming';
 
   const baseTop = new THREE.Color(preset.backdropTopHex);
   const baseBot = new THREE.Color(preset.backdropBottomHex);
@@ -32,7 +30,7 @@ export function fillStudioHdrEquirect(
     const t = Math.max(0, Math.min(1, up * 0.5 + 0.5));
     color.copy(baseBot).lerp(baseTop, t);
 
-    const ambientGain = isDark ? 0.25 : isWarm ? 0.54 : 0.64;
+    const ambientGain = isDark ? 0.25 : 0.64;
     color.multiplyScalar(ambientGain);
 
     // Avoid equirectangular pole singularity (sin(phi) -> 0 causes envPdf -> Inf -> MIS NaN)
@@ -88,7 +86,7 @@ export function fillStudioHdrEquirect(
     if (dPhiRim < 0.24 && dThetaRim < 0.2) {
       const edge =
         Math.min(1, (1 - dPhiRim / 0.24) * 2.4) * Math.min(1, (1 - dThetaRim / 0.2) * 2.4);
-      const gain = (presetId === 'product-rim' ? 8.2 : isDark ? 5.6 : 3.8) * Math.pow(edge, 0.55);
+      const gain = (isDark ? 5.6 : 3.8) * Math.pow(edge, 0.55);
       color.r += rimTint.r * gain;
       color.g += rimTint.g * gain;
       color.b += rimTint.b * gain;

@@ -1,6 +1,7 @@
 import type { CompareSlot } from './domain/multiCaseCompare';
 import { ComparisonCoordinator, type ComparePeerUnit, type ComparisonHost } from './core/comparisonCoordinator';
 import { EnvironmentController } from './rendering/environmentController';
+import { computeDeskCaseOffset, isDeskStudioPreset } from './rendering/studioRooms';
 import { AirflowAndMotionController } from './simulation/airflowAndMotionController';
 import type { AirflowAnalysis } from './simulation/airflowAnalyzer';
 import { PointerInteractionController, type Disposable } from './core/pointerController';
@@ -392,6 +393,7 @@ export class StudioEngine {
     this.intersectionObserver.observe(this.container);
 
     // Apply initial preset + camera + default fallback sockets
+    this.syncRoomPosition();
     this.envController?.applyPreset(this.config.preset);
     this.setCameraAngle('hero', false);
     this.initSockets(new Map());
@@ -506,6 +508,11 @@ export class StudioEngine {
         e.selectedSocketId = null;
       },
       refreshSocketOverlay: () => e.refreshSocketOverlay(),
+      syncRoomLayout: () => {
+        e.envController?.setDeskPeripheralsVisible(!e.comparison?.hasPeers());
+        e.syncRoomPosition();
+        e.envController?.updateForCamera(e.camera.position);
+      },
       markLayoutDirty: () => { e.layoutDirty = true; },
       cancelCameraLerp: () => { e.renderLoop?.cancelCameraLerp(); },
       updateOrbitDistanceLimits: (focal) => e.updateOrbitDistanceLimits(focal),
@@ -530,10 +537,12 @@ export class StudioEngine {
       get contactShadowMesh() { return e.contactShadowMesh; },
       get contactCore() { return e.contactCore; },
       get sharedEngineTextures() { return e.sharedEngineTextures; },
+      get gltfLoader() { return e.gltfLoader; },
       getConfig: () => e.config,
       getCameraPosition: () => e.camera.position,
       isDisposed: () => e.disposed,
       isCapturing: () => e.isCapturing,
+      isComparing: () => e.comparison?.hasPeers() ?? false,
       markShadowDirty: () => e.markShadowDirty(),
       invalidate: () => e.invalidate(),
     };
@@ -754,8 +763,13 @@ export class StudioEngine {
         this.contactCore.scale.set(...scales.core).divide(this.contactShadowMesh.scale);
         caseBox.getCenter(this.contactShadowMesh.position);
         this.feetBottomY = caseBox.min.y;
-        this.roomRoot.position.y = this.feetBottomY;
         this.contactShadowMesh.position.y = this.feetBottomY + 0.0006;
+      }
+
+      this.shellBounds.copy(caseBox);
+      if (!this.owner) {
+        this.syncRoomPosition();
+        this.envController?.updateForCamera(this.camera.position);
       }
 
       this.initSockets(caseFrames);
@@ -764,7 +778,6 @@ export class StudioEngine {
 
       this.applyCurrentCaseAppearance();
       this.motionController?.installCasePowerAndAccents(caseBox);
-      this.shellBounds.copy(caseBox);
       this.caseBatches.push(...batchCaseNodes(this.caseRoot, this.caseNodes));
       this.caseRoot.visible = this.contactShadowMesh.visible = true;
       const coordinator = (this.owner ?? this).comparison;
@@ -784,6 +797,9 @@ export class StudioEngine {
       this.refreshSocketOverlay();
       this.invalidate();
       this.loadedCaseId = resolvedId;
+      if (!this.owner) {
+        this.envController?.scheduleWarmOtherPresets();
+      }
       this.callbacks.onLoaded?.(this.getCaseParts(), { ...this.metrics });
     } catch (err) {
       if (this.disposed || loadVersion !== this.caseLoadVersion) return;
@@ -1141,14 +1157,43 @@ export class StudioEngine {
     this.callbacks.onMetricsUpdate?.({ ...this.metrics });
   }
 
+  private syncRoomPosition(floorDrop = explodeFloorDrop(this.caseDef, this.currentExplode)): void {
+    if (this.owner || !this.roomRoot) return;
+    const comparing = this.comparison?.hasPeers() ?? false;
+    const ground = comparing ? 0 : this.feetBottomY;
+    if (!comparing && isDeskStudioPreset(this.config.preset)) {
+      const [fallbackW, fallbackD] = this.caseDef.summary.dimensionsMm ?? [170, 330, 260];
+      const measured = !this.shellBounds.isEmpty() ? this.shellBounds.getSize(new THREE.Vector3()) : null;
+      const caseW = measured && measured.x > 0.05 ? measured.x : fallbackW / 1000;
+      const caseD = measured && measured.z > 0.05 ? measured.z : fallbackD / 1000;
+      const { x, z } = computeDeskCaseOffset(caseW, caseD);
+      this.roomRoot.position.set(-x, ground + floorDrop, -z);
+      return;
+    }
+    this.roomRoot.position.set(0, ground + floorDrop, 0);
+  }
+
   private fitShadowCamera() {
+    const units = this.compareEngines().map((unit) => ({
+      root: unit.caseRoot,
+      bounds: unit.shellBounds,
+      padding: .024 + .24 * unit.currentExplode + unit.currentSideOpen * unit.caseDef.sidePanelTravelM,
+    }));
+    const activeRoom = this.envController?.getActiveRoom();
+    if (
+      !this.comparison?.hasPeers() &&
+      activeRoom?.peripheralShadowBounds &&
+      activeRoom.peripheralsMount?.visible
+    ) {
+      units.push({
+        root: this.roomRoot,
+        bounds: activeRoom.peripheralShadowBounds,
+        padding: 0.03,
+      });
+    }
     fitShadowCamera(
       this.keyLight,
-      this.compareEngines().map((unit) => ({
-        root: unit.caseRoot,
-        bounds: unit.shellBounds,
-        padding: .024 + .24 * unit.currentExplode + unit.currentSideOpen * unit.caseDef.sidePanelTravelM,
-      })),
+      units,
       this.comparison?.hasPeers() ? 0 : this.feetBottomY,
     );
   }
@@ -1318,6 +1363,7 @@ export class StudioEngine {
       this.applyQualityTier(safePatch.qualityTier);
     }
     if (safePatch.preset && safePatch.preset !== prev.preset) {
+      this.syncRoomPosition();
       this.envController?.applyPreset(safePatch.preset);
     }
     if (safePatch.caseFinish && safePatch.caseFinish !== prev.caseFinish) {
@@ -1650,7 +1696,7 @@ export class StudioEngine {
   private updateOrbitDistanceLimits(focalLengthMm: StudioConfig['focalLengthMm']): void {
     const scale = focalLengthMm / 50;
     this.controls.minDistance = 0.22 * scale;
-    this.controls.maxDistance = 2.6 * scale;
+    this.controls.maxDistance = 3.2 * scale;
   }
 
   private applyQualityTier(tier: QualityTier): void {
@@ -1763,7 +1809,7 @@ export class StudioEngine {
 
     const floorDrop = explodeFloorDrop(this.caseDef, this.currentExplode);
     const ground = this.owner || this.comparison?.hasPeers() ? 0 : this.feetBottomY;
-    if (!this.owner) this.roomRoot.position.y = ground + floorDrop;
+    if (!this.owner) this.syncRoomPosition(floorDrop);
     this.contactShadowMesh.position.y = ground + 0.0006 + floorDrop;
     const contactMat = this.contactShadowMesh.material as THREE.MeshBasicMaterial;
     this.contactCore.material.opacity = contactMat.opacity = 0.56 * (1 - 0.75 * this.currentExplode);

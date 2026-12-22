@@ -57,10 +57,7 @@ export async function capturePathtracedSnapshot(
   const gpuMode = options.pathtraceGpuMode ?? 'balanced';
 
   const isMobile = config.qualityTier === 'mobile' || gpuProfile.isMobileOrTablet;
-  const isDarkPreset =
-    config.preset === 'black-studio' ||
-    config.preset === 'dark-gaming' ||
-    config.preset === 'product-rim';
+  const isDarkPreset = config.preset === 'dark-gaming';
   const effectiveTransparent = options.includeBuildCard ? false : options.transparentBg;
 
   const targetSamples = options.pathtraceSamples ?? (isMobile ? 24 : 48);

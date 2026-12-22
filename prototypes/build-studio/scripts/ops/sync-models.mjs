@@ -141,6 +141,17 @@ function loadSeedInventory() {
   return items;
 }
 
+const STUDIO_ENVIRONMENT_GLBS = new Set([
+  'Odyssey-OLED-G8-32.glb',
+  'Razer-Huntsman-V3-HE-TKL.glb',
+  'Daylight-Oak-Desk.glb',
+  'Daylight-Creator-Monitor.glb',
+  'Daylight-Laptop-Stand.glb',
+  'Daylight-Compact-Keyboard.glb',
+  'Daylight-Wireless-Mouse.glb',
+  'Daylight-Gamepad-Dock.glb',
+]);
+
 function auditLocalAssets(items) {
   console.log('\n[1/5] Auditing local GLB models, previews, and sffwiki_seed.json...');
   const referenced = new Set();
@@ -174,7 +185,7 @@ function auditLocalAssets(items) {
   const diskGlbs = existsSync(MODELS_DIR)
     ? readdirSync(MODELS_DIR).filter((n) => n.endsWith('.glb')).sort()
     : [];
-  const orphans = diskGlbs.filter((f) => !referenced.has(f));
+  const orphans = diskGlbs.filter((f) => !referenced.has(f) && !STUDIO_ENVIRONMENT_GLBS.has(f));
 
   console.log(`  Seed GLB entries : ${items.length} (${items.filter((i) => i.kind === 'case').length} cases, ${items.filter((i) => i.kind === 'part').length} parts)`);
   console.log(`  Disk GLB files   : ${diskGlbs.length} (${referenced.size} referenced)`);

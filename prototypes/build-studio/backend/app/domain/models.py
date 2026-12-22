@@ -275,7 +275,7 @@ class CameraPose(BaseModel):
     focalLengthMm: Optional[int] = None
 
 
-_ALLOWED_PRESETS = frozenset({"white-studio", "black-studio", "warm-desk", "dark-gaming", "product-rim"})
+_ALLOWED_PRESETS = frozenset({"white-studio", "dark-gaming", "daylight-desk"})
 _ALLOWED_QUALITY_TIERS = frozenset({"high", "standard", "mobile"})
 _ALLOWED_VIEW_MODES = frozenset({"assemble", "studio", "airflow", "explode"})
 _ALLOWED_CABLE_STYLES = frozenset({"carbon-black", "titanium-grey", "black-vermilion"})

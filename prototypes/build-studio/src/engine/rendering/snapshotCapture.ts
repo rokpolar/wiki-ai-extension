@@ -260,10 +260,7 @@ export async function captureRasterSnapshot(
 
   const preset = STUDIO_PRESETS[ctx.config.preset];
   const isMobile = ctx.config.qualityTier === 'mobile';
-  const isDarkPreset =
-    ctx.config.preset === 'black-studio' ||
-    ctx.config.preset === 'dark-gaming' ||
-    ctx.config.preset === 'product-rim';
+  const isDarkPreset = ctx.config.preset === 'dark-gaming';
 
   const sampleCount =
     options.qualityMode === 'ultra'

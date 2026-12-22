@@ -10,15 +10,15 @@ afterEach(() => {
 
 describe('Studio settings', () => {
   it('accepts only own preset names and supported finite saved settings', () => {
-    for (const preset of ['__proto__', 'constructor', 'toString', 'invalid']) {
+    for (const preset of ['__proto__', 'constructor', 'toString', 'invalid', 'black-studio', 'warm-desk', 'product-rim']) {
       expect(sanitizeRestoredStudioConfig({
         preset, focalLengthMm: 0, exposure: NaN, colorTempK: Infinity,
       }, 'formd-t1')).toEqual({});
       expect(parseInitialStateFromUrl(`?preset=${preset}`, () => false).config.preset).toBe('white-studio');
     }
     expect(sanitizeRestoredStudioConfig({
-      preset: 'black-studio', focalLengthMm: 85, exposure: 3,
-    }, 'formd-t1')).toEqual({ preset: 'black-studio', focalLengthMm: 85, exposure: 1.8 });
+      preset: 'dark-gaming', focalLengthMm: 85, exposure: 3,
+    }, 'formd-t1')).toEqual({ preset: 'dark-gaming', focalLengthMm: 85, exposure: 1.8 });
   });
 
   it('clamps optics at the boundaries and gives nonfinite inputs neutral defaults', () => {

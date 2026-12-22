@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { kelvinToTintRgb, type StudioPresetDef } from '../domain/presets';
+import { kelvinToTintRgb } from '../domain/presets';
+
+export interface StudioEnvMapSource {
+  id: string;
+  hemiSky: string;
+  softboxPanels: Array<{ color: string }>;
+}
 
 /**
  * Builds a physically-based HDR studio environment based on Three.js RoomEnvironment
@@ -10,12 +16,12 @@ import { kelvinToTintRgb, type StudioPresetDef } from '../domain/presets';
  */
 export function buildStudioEnvMap(
   pmrem: THREE.PMREMGenerator,
-  preset: StudioPresetDef,
+  preset: StudioEnvMapSource,
   colorTempK: number
 ): THREE.WebGLRenderTarget {
   const [tr, tg, tb] = kelvinToTintRgb(colorTempK);
   const tint = new THREE.Color(tr, tg, tb);
-  const isDark = preset.id === 'black-studio' || preset.id === 'dark-gaming';
+  const isDark = preset.id === 'dark-gaming' || preset.id === 'embed-dark';
 
   const envScene = new RoomEnvironment();
   const accentColors = preset.softboxPanels.map((p) => new THREE.Color(p.color).multiply(tint));

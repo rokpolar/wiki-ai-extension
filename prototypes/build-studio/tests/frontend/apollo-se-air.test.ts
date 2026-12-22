@@ -1,6 +1,7 @@
+import { Raycaster, Vector3 } from 'three';
 import { afterEach, expect, it } from 'vitest';
 import { getCaseDefinition, syncApprovedCases } from '../../src/engine/domain/caseRegistry';
-import { mountBuild, worldBoxMm } from './datum-scene';
+import { loadModel, mountBuild, worldBoxMm } from './datum-scene';
 
 const id = 'mcprue-apollo-se-air';
 afterEach(() => syncApprovedCases([]));
@@ -27,4 +28,24 @@ it('mounts the SE Air inverted ITX layout with a side radiator or top fans', asy
   const rad = worldBoxMm(water.mounted.get('socket_rad_top')!);
   expect(rad.max.x).toBeLessThanOrEqual(86);
   expect(rad.min.x).toBeGreaterThan(0);
+});
+
+it('keeps the panel faces flush and both Type-C ports open after GLB packing', async () => {
+  const model = await loadModel('/models/MCPRUE-Apollo-SE-Air.glb');
+  model.updateMatrixWorld(true);
+  function firstHit(x: number, y: number, z: number, dx: number, dy: number, dz: number) {
+    const ray = new Raycaster(new Vector3(x, y, z).multiplyScalar(.001), new Vector3(dx, dy, dz));
+    return ray.intersectObject(model, true)[0].point.clone().multiplyScalar(1000);
+  }
+  const top = (x: number, z: number) => firstHit(x, 270, z, 0, -1, 0).y;
+  for (const z of [-174, -161, 151, 173]) {
+    expect(top(0, z)).toBeCloseTo(261.7, 1);
+    expect(firstHit(95, 245, z, -1, 0, 0).x).toBeCloseTo(85.9, 1);
+  }
+  for (const x of [-39, -20]) {
+    expect(top(x, 151)).toBeCloseTo(260.28, 1);
+    for (const z of [150, 152]) expect(top(x, z)).toBeCloseTo(254.55, 1);
+  }
+  expect(top(38, 151)).toBeCloseTo(261.61, 1);
+  expect(firstHit(-12, 29, -185, 0, 0, 1).z).toBeCloseTo(-162.1, 1);
 });

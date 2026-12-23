@@ -1,5 +1,5 @@
 /**
- * 위키 Vector 헤더 — 위키 대문과 같은 상단 바(로고·검색·사용자 메뉴)를 가져와 붙인다.
+ * 위키 Vector 헤더 — 위키 대문과 같은 상단 바(로고, 검색, 사용자 메뉴)를 가져와 붙인다.
  *
  * 스킨 CSS가 준비된 뒤에만 HTML을 넣어, 스타일 없는 드롭다운이 잠깐 펼쳐져 보이지 않게 한다.
  * Vector CSS에는 페이지 전체 레이아웃 규칙도 들어 있으므로 앱 레이아웃을 지키는 시트를 덧붙인다.
@@ -55,7 +55,7 @@ export function loadWikiHeader() {
   return payloadPromise;
 }
 
-/** 헤더 안의 상대 링크·검색 폼이 AI Extension이 아닌 위키로 가도록 절대 주소로 바꾼다. */
+/** 헤더 안의 상대 링크, 검색 폼이 AI Extension이 아닌 위키로 가도록 절대 주소로 바꾼다. */
 export function absolutizeWikiLinks(root, wikiOrigin) {
   const origin = (wikiOrigin || window.location.origin).replace(/\/$/, "");
   const absolute = (value) => (/^https?:\/\//i.test(value) ? value : `${origin}${value.startsWith("/") ? "" : "/"}${value}`);

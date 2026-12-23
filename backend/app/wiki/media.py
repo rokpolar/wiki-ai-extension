@@ -45,7 +45,7 @@ _PRESS_PATH = re.compile(r"/(?:press|newsroom|media-?kit|presskit|pressroom)(?:/
 _TOKEN = re.compile(r"[a-z0-9]+")
 _SCRIPT_EXT = re.compile(r"\.(?:php|aspx?|jsp|cgi|do)$", re.I)
 _THIRD_PARTY_NOTE = (
-    "리뷰·쇼핑몰 등 제3자 사이트 이미지입니다. 공식·Commons 이미지가 없을 때 쓰고, "
+    "리뷰/쇼핑몰 등 제3자 사이트 이미지입니다. 공식/Commons 이미지가 없을 때 쓰고, "
     "업로드하면 출처가 File: 문서에 기록됩니다."
 )
 
@@ -237,7 +237,7 @@ def find_page_images(urls: list[str], *, product_name: str = "", limit: int = 5)
     }
     if not candidates:
         result["next_action"] = (
-            "다른 제조사·리뷰 페이지 URL로 다시 찾거나, 사용자에게 사진 첨부를 요청하세요."
+            "다른 제조사/리뷰 페이지 URL로 다시 찾거나, 사용자에게 사진 첨부를 요청하세요."
         )
     return result
 

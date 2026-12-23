@@ -64,7 +64,7 @@ def test_delete_uses_only_asserted_pageid_and_verifies_missing_title_and_id(api)
     result = run(dry_run=False)
     assert result["deleted"] and result["verified"] and result["log_id"] == 123
     assert result["status"] == "deleted" and not result["ready"]
-    assert result["content_sha256"] == hashlib.sha256("기존 본문·출처".encode()).hexdigest()
+    assert result["content_sha256"] == hashlib.sha256("기존 본문, 출처".encode()).hexdigest()
     assert api.tokens == ["csrf"]
     assert api.posts == [
         {

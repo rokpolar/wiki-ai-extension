@@ -77,7 +77,7 @@ def test_strip_markdown_keeps_single_hash():
 
 
 def test_generate_wikitext_sanitizes_markdown_in_body_and_fields():
-    """본문·필드 값의 마크다운이 위키 문법으로 정리되는지 검증한다."""
+    """본문과 필드 값의 마크다운이 위키 문법으로 정리되는지 검증한다."""
     result = generate_wikitext("틀", {"이름": "**ASUS**"}, "## 사양\n- 32GB")
     assert "|이름='''ASUS'''" in result
     assert "== 사양 ==" in result

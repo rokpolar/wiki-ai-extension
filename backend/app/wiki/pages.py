@@ -748,7 +748,7 @@ def _compose(
         warnings.append(
             {
                 "code": "hidden_params_ignored",
-                "message": "서버가 관리하는 숨은 칸은 직접 쓰지 않습니다. 서버가 자동 생성·관리합니다.",
+                "message": "서버가 관리하는 숨은 칸은 직접 쓰지 않습니다. 서버가 자동 생성/관리합니다.",
                 "items": ignored,
             }
         )

@@ -1,4 +1,4 @@
-"""테스트 공통 설정 — 외부 의존성(Redis·위키·네트워크)을 모두 격리한다."""
+"""테스트 공통 설정 — 외부 의존성(Redis, 위키, 네트워크)을 모두 격리한다."""
 
 import os
 
@@ -56,7 +56,7 @@ def fake_redis():
 
 @pytest.fixture(autouse=True)
 def block_network(monkeypatch):
-    """실제 HTTP 요청·DNS 조회가 나가면 즉시 실패시킨다."""
+    """실제 HTTP 요청 및 DNS 조회가 나가면 즉시 실패시킨다."""
 
     def _blocked(self, request, *args, **kwargs):
         raise RuntimeError(f"테스트에서 실제 네트워크 요청 시도: {request.method} {request.url}")

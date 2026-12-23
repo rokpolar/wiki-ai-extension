@@ -120,7 +120,7 @@ function DraftList({ workspace, categories }) {
         <label>생성일 종료 (UTC)<input type="datetime-local" {...bind("created_before")} /></label>
         <label>수정일 시작 (UTC)<input type="date" {...bind("updated_after")} /></label>
         <label>수정일 종료 (UTC)<input type="datetime-local" {...bind("updated_before")} /></label>
-        <button disabled={workspace.listBusy}>조회·새로고침</button>
+        <button disabled={workspace.listBusy}>조회/새로고침</button>
       </form>
       {workspace.listFailure ? <p className="notice error" role="alert">{workspace.listFailure}</p> : null}
       {workspace.listBusy ? <p role="status">목록 조회 중...</p> : null}
@@ -129,7 +129,7 @@ function DraftList({ workspace, categories }) {
           <div className="table-wrap">
             <table>
               <thead>
-                <tr><th>문서 / Draft</th><th>상태</th><th>검토·게시</th><th>승인·충돌</th><th>수정 시각</th></tr>
+                <tr><th>문서 / Draft</th><th>상태</th><th>검토/게시</th><th>승인/충돌</th><th>수정 시각</th></tr>
               </thead>
               <tbody>
                 {listing.drafts.map((item) => (
@@ -142,13 +142,13 @@ function DraftList({ workspace, categories }) {
                       >
                         {item.page_title}
                       </button>
-                      <small>{item.draft_id} · {item.mode} · {item.category || "미분류"}</small>
+                      <small>{item.draft_id} / {item.mode} / {item.category || "미분류"}</small>
                     </td>
                     <td>{item.status}</td>
                     <td>
                       {item.completed
                         ? `공개 게시 revision ${item.published_revision_id}`
-                        : item.review_completed ? "비공개 검토 완료" : "미게시·검토 중"}
+                        : item.review_completed ? "비공개 검토 완료" : "미게시, 검토 중"}
                     </td>
                     <td>
                       {item.approval_status}
@@ -170,7 +170,7 @@ function DraftList({ workspace, categories }) {
             >
               이전
             </button>
-            <span>{workspace.previousCursors.length + 1} 페이지 · 최대 20건</span>
+            <span>{workspace.previousCursors.length + 1} 페이지 / 최대 20건</span>
             <button
               className="secondary-action"
               disabled={workspace.listBusy || !listing.next_cursor}
@@ -189,8 +189,8 @@ function RecordComparison({ workspace }) {
   const { draft, recordChoices, selectedRecord } = workspace;
   return (
     <details>
-      <summary>기존 Record 비교·명시적 연결</summary>
-      <p>제목 후보만으로 같은 제품이라고 판단하지 않습니다. 원문 인포박스와 제조사·모델·리비전·출처를 직접 비교한 뒤 선택하세요. 승인과는 별개입니다.</p>
+      <summary>기존 Record 비교, 명시적 연결</summary>
+      <p>제목 후보만으로 같은 제품이라고 판단하지 않습니다. 원문 인포박스와 제조사, 모델, 리비전, 출처를 직접 비교한 뒤 선택하세요. 승인과는 별개입니다.</p>
       <label>
         비교할 Record
         <select
@@ -213,7 +213,7 @@ function RecordComparison({ workspace }) {
         />{" "}
         이 Record의 제품 동일성과 내용을 비교했습니다. 선택한 hash로 새 검증 버전에 연결합니다.
       </label>
-      <p>확인 후 ‘최신 정책으로 재검증’을 누르세요. 내용·Record가 바뀌면 최신 버전과 다시 비교합니다. 별도 검토 설명은 필요하지 않습니다.</p>
+      <p>확인 후 ‘최신 정책으로 재검증’을 누르세요. 내용, Record가 바뀌면 최신 버전과 다시 비교합니다. 별도 검토 설명은 필요하지 않습니다.</p>
     </details>
   );
 }
@@ -227,11 +227,11 @@ function DraftSummary({ workspace }) {
       <h2>{draft.page_title}</h2>
       {draft.native_draft ? (
         <p>
-          공개 공용 초안 · <a href={draft.native_draft.url} target="_blank" rel="noreferrer">위키에서 보기·편집·이력 확인</a> · revision {draft.native_draft.revision_id}
+          공개 공용 초안 / <a href={draft.native_draft.url} target="_blank" rel="noreferrer">위키에서 보기, 편집, 이력 확인</a> / revision {draft.native_draft.revision_id}
         </p>
       ) : <p>기존 비공개 초안</p>}
-      <p>{draft.mode === "new" ? "신규 문서" : "기존 문서 수정"} · 상태: {draft.status} · 승인: {draft.approval.status}</p>
-      <p>정책 {draft.policy_version} · 스키마 {draft.schema_version} · 기준 revision {draft.base_revision_id ?? "없음"}</p>
+      <p>{draft.mode === "new" ? "신규 문서" : "기존 문서 수정"} / 상태: {draft.status} / 승인: {draft.approval.status}</p>
+      <p>정책 {draft.policy_version} / 스키마 {draft.schema_version} / 기준 revision {draft.base_revision_id ?? "없음"}</p>
       <p className="hash">
         Draft {draft.draft_id}<br />내용 hash {draft.content_hash}<br />Record hash {draft.record_hash || "연결 없음"}
       </p>
@@ -248,13 +248,13 @@ function DraftSummary({ workspace }) {
       ) : null}
       {showRecordComparison ? <RecordComparison workspace={workspace} /> : null}
       {draft.publication_attempt?.error_code ? (
-        <p>게시 시도: {draft.publication_attempt.status} · {draft.publication_attempt.error_code}. ‘게시 확인·재시도’는 먼저 실제 게시 이력을 확인합니다.</p>
+        <p>게시 시도: {draft.publication_attempt.status} / {draft.publication_attempt.error_code}. ‘게시 확인/재시도’는 먼저 실제 게시 이력을 확인합니다.</p>
       ) : null}
       {draft.publication?.revision_id ? (
-        <p><a href={draft.page_url} target="_blank" rel="noreferrer">게시된 문서 보기</a> · revision {draft.publication.revision_id}</p>
+        <p><a href={draft.page_url} target="_blank" rel="noreferrer">게시된 문서 보기</a> / revision {draft.publication.revision_id}</p>
       ) : null}
       {!draft.native_draft ? (
-        <p><a href={draft.edit_url} target="_blank" rel="noreferrer">MediaWiki 편집 화면 열기</a> · 원문을 복사해 직접 검토·게시할 수 있습니다.</p>
+        <p><a href={draft.edit_url} target="_blank" rel="noreferrer">MediaWiki 편집 화면 열기</a> - 원문을 복사해 직접 검토/게시할 수 있습니다.</p>
       ) : null}
     </section>
   );
@@ -269,8 +269,8 @@ function ReviewWorkspace({ workspace }) {
     <section className="review-workspace" aria-label="초안 미리보기와 수정">
       <div className="review-heading">
         <div>
-          <h2>위키 화면으로 검토·수정</h2>
-          <p>실제 SFFWiki의 틀·스타일로 렌더링합니다. 미리보기와 초안 저장은 위키에 게시하지 않습니다.</p>
+          <h2>위키 화면으로 검토/수정</h2>
+          <p>실제 SFFWiki의 틀, 스타일로 렌더링합니다. 미리보기와 초안 저장은 위키에 게시하지 않습니다.</p>
         </div>
         <a href={draft.page_url} target="_blank" rel="noreferrer">현재 위키 문서 보기 ↗</a>
       </div>
@@ -294,7 +294,7 @@ function ReviewWorkspace({ workspace }) {
         <button className="secondary-action" onClick={workspace.copyText}>원문 복사</button>
       </div>
       {workspace.dirty ? (
-        <p className="notice info" role="status">저장하지 않은 수정 내용이 있습니다. 새 버전으로 저장한 뒤 승인·게시할 수 있습니다.</p>
+        <p className="notice info" role="status">저장하지 않은 수정 내용이 있습니다. 새 버전으로 저장한 뒤 승인/게시할 수 있습니다.</p>
       ) : null}
       {workspace.renderFailure ? (
         <p className="notice error" role="alert">{workspace.renderFailure} 원문은 그대로 유지됩니다. 미리보기를 다시 갱신하세요.</p>
@@ -317,7 +317,7 @@ function ReviewWorkspace({ workspace }) {
           disabled={locked || !readiness.ready || (readiness.approval_required && !draft.publication_attempt) || published}
           onClick={() => workspace.command("publish", { content_hash: draft.content_hash })}
         >
-          {draft.publication_attempt ? "게시 확인·재시도" : "승인된 초안 게시"}
+          {draft.publication_attempt ? "게시 확인/재시도" : "승인된 초안 게시"}
         </button>
       </div>
       <div className="review-grid">
@@ -338,7 +338,7 @@ function ReviewWorkspace({ workspace }) {
             {workspace.renderBusy
               ? "위키 미리보기 생성 중…"
               : workspace.previewCurrent
-                ? workspace.dirty ? "수정 내용 미리보기 · 미저장" : "저장된 초안 미리보기"
+                ? workspace.dirty ? "수정 내용 미리보기 / 미저장" : "저장된 초안 미리보기"
                 : "미리보기 갱신이 필요합니다"}
           </div>
           {workspace.rendered ? (
@@ -350,7 +350,7 @@ function ReviewWorkspace({ workspace }) {
             ></iframe>
           ) : (
             <div className="preview-empty">
-              {workspace.renderBusy ? "위키의 인포박스·이미지·각주를 불러오고 있습니다." : "미리보기 갱신을 눌러 위키 화면을 확인하세요."}
+              {workspace.renderBusy ? "위키의 인포박스, 이미지, 각주를 불러오고 있습니다." : "미리보기 갱신을 눌러 위키 화면을 확인하세요."}
             </div>
           )}
           <p className="preview-note">미리보기에서는 위키의 스크립트 기능을 실행하지 않습니다. 링크는 새 탭에서 열립니다.</p>
@@ -385,7 +385,7 @@ function DraftDetail({ workspace }) {
       )}
       <section>
         <h2>검증 기록</h2>
-        <p>기존 검증·승인 기록은 보존합니다. 공용 초안의 편집 이력은 위키에서 확인할 수 있습니다.</p>
+        <p>기존 검증, 승인 기록은 보존합니다. 공용 초안의 편집 이력은 위키에서 확인할 수 있습니다.</p>
         <ul>
           {draft.versions.map((version) => (
             <li key={version.draft_id}>
@@ -396,8 +396,8 @@ function DraftDetail({ workspace }) {
               >
                 {version.draft_id}
               </button>
-              {" · "}{version.status} · 정책 {version.policy_version} · {workspace.formatDate(version.updated_at)}
-              {version.parent_draft_id ? ` · 이전 ${version.parent_draft_id}` : " · 최초 버전"}
+              {" / "}{version.status} / 정책 {version.policy_version} / {workspace.formatDate(version.updated_at)}
+              {version.parent_draft_id ? ` / 이전 ${version.parent_draft_id}` : " / 최초 버전"}
             </li>
           ))}
         </ul>
@@ -410,7 +410,7 @@ function DraftDetail({ workspace }) {
         </section>
       ) : null}
       <details>
-        <summary>검증·Record·출처 정보</summary>
+        <summary>검증, Record, 출처 정보</summary>
         <pre>
           {JSON.stringify(
             { validation: draft.validation, readiness, record: draft.product_record, sources: draft.sources, completion: draft.completion },
@@ -506,7 +506,7 @@ export default function McpDraftsPage() {
         {categoryError ? (
           <p role="alert">{categoryError} <button onClick={loadCategories}>다시 시도</button></p>
         ) : null}
-        <p>연결 계정: {session.user?.username} · 기존 비공개 초안과 공용 위키 초안의 검증 기록입니다.</p>
+        <p>연결 계정: {session.user?.username} / 기존 비공개 초안과 공용 위키 초안의 검증 기록입니다.</p>
         <p>기존 작성 폼의 임시저장과 별개인 MCP 문서 초안입니다. 검토 완료는 공개 게시 완료가 아닙니다.</p>
         <DraftList workspace={workspace} categories={categories} />
         <form

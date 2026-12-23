@@ -94,7 +94,7 @@ def test_editorial_policy_recommends_photos_and_supports_general_sources():
     assert "필수가 아니다" in rules["infobox_research"]
     assert "한 장" in rules["photos"]
     assert "게시를 막지" in rules["photos"]
-    assert "SFF 적합성·갤러리 연관성을 요구하지" in rules["infobox_research"]
+    assert "SFF 적합성, 갤러리 연관성을 요구하지" in rules["infobox_research"]
     assert "collection_publication" not in rules
     assert "web_public_article" not in rules
 

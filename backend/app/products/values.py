@@ -176,7 +176,7 @@ def render(spec: dict, value) -> str | None:
     if kind == "price":
         for key in ("amount", "currency", "region", "as_of"):
             if value.get(key) in (None, ""):
-                raise ValueProblem(f"가격에는 {key}가 필요합니다 (지역·시점을 지우지 않는다).")
+                raise ValueProblem(f"가격에는 {key}가 필요합니다 (지역, 시점을 지우지 않는다).")
         context = f"{value['region']}, {render_date(value['as_of'])}"
         if value.get("condition"):
             context += f", {value['condition']}"
@@ -208,7 +208,7 @@ _NUMBER = r"[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)"
 # or separate items (600,800 RPM). Such a value is refused, not guessed.
 AMBIGUOUS_LIST_COMMA = re.compile(r"\d,\d")
 AMBIGUOUS_LIST_COMMA_MESSAGE = (
-    "숫자 사이 쉼표가 천 단위·소수점·목록 구분 중 무엇인지 알 수 없습니다. "
+    "숫자 사이 쉼표가 천 단위, 소수점, 목록 구분 중 무엇인지 알 수 없습니다. "
     '예: 1000 W, 2.5", 600 RPM, 800 RPM'
 )
 _UNIT_ALIAS = {"nit": "cd/m²", "nits": "cd/m²"}

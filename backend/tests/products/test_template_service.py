@@ -1,4 +1,4 @@
-"""틀 목록·차단 정책 테스트."""
+"""틀 목록/차단 정책 테스트."""
 
 from unittest.mock import patch
 

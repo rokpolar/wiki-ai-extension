@@ -502,11 +502,11 @@ def classify_ns0_pages(
             buckets["preserve_redirects"].append(record)
             continue
         if key in PRESERVE_EXACT_TITLES or any(hint in title for hint in PRESERVE_HINTS):
-            record["reason"] = "대문·안내·정책·목록·동음이의·도움말 보존 휴리스틱"
+            record["reason"] = "대문, 안내, 정책, 목록, 동음이의, 도움말 보존 휴리스틱"
             buckets["preserve_meta"].append(record)
             continue
         record["reason"] = (
-            f"핵심 {len(documents)} 대표 제목·별칭·대소문자 변형·보존 휴리스틱에 없음. "
+            f"핵심 {len(documents)} 대표 제목, 별칭, 대소문자 변형, 보존 휴리스틱에 없음. "
             "사용자 작성 문서일 수 있으므로 수동 승인 전 삭제 후보"
         )
         buckets["delete_candidates"].append(record)
@@ -835,7 +835,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"- 대표 위키 문서 {counts['canonical_documents']}종, 상용 GLB SKU {counts['commercial_skus']}종, 범용 GLB {counts['generic_glb']}종",
         f"- 저장 빌드 {counts['saved_builds_total']}건 중 삭제 예정 부품 참조 {counts['saved_builds_affected']}건 (테이블 존재: {counts['saved_builds_table_present']})",
         f"- 제출물 대기 {counts['submissions_pending']}건, 승인 {counts['submissions_approved']}건, 격리 후보 {counts['submissions_isolation_candidates']}건",
-        f"- 시드·폴백 불일치 {counts['seed_fallback_mismatch_count']}건 (모드 `{counts['catalog_mode']}`)",
+        f"- 시드/폴백 불일치 {counts['seed_fallback_mismatch_count']}건 (모드 `{counts['catalog_mode']}`)",
         "",
         f"## 저장 빌드 — 삭제 예정 {len(RETIRED_PART_IDS)}종",
         "",
@@ -847,7 +847,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         lines.append(f"| `{part_id}` | {bucket['buildCount']} | {ids} |")
     lines.extend(["", "## 커뮤니티 제출물", ""])
     if not report["submissions"]["items"]:
-        lines.append("승인·대기 제출물 행이 없다.")
+        lines.append("승인/대기 제출물 행이 없다.")
     else:
         lines.extend(
             [
@@ -870,7 +870,7 @@ def render_markdown(report: dict[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "## 시드 · hardwareCatalog.ts",
+            "## 시드 / hardwareCatalog.ts",
             "",
             f"- 모드: `{diff['mode']}`",
             f"- 시드에만 있는 부품 ID: {', '.join(f'`{item}`' for item in diff['ids_only_in_seed']) or '없음'}",

@@ -1,4 +1,4 @@
-"""호출 횟수 제한 테스트 — 로그인(IP·계정), 문서 작업(사용자·운영자), Redis 장애 시 거부."""
+"""호출 횟수 제한 테스트 — 로그인(IP/계정), 문서 작업(사용자/운영자), Redis 장애 시 거부."""
 
 from unittest.mock import MagicMock, patch
 

@@ -1,4 +1,4 @@
-// 로그인·안내 화면 상단의 sffwiki 로고
+// 로그인, 안내 화면 상단의 sffwiki 로고
 import { LOGO_URL, WIKI_HOME } from "../lib/links.js";
 
 export default function BrandLogo() {

@@ -159,7 +159,7 @@ def make_integrations_page_deletions_fakeapi(deepcopy):
                 "title": "삭제 검토 문서",
                 "ns": 0,
                 "pageid": 10,
-                "revisions": [{"revid": 70, "slots": {"main": {"content": "기존 본문·출처"}}}],
+                "revisions": [{"revid": 70, "slots": {"main": {"content": "기존 본문, 출처"}}}],
             }
             self.after = {"title": "삭제 검토 문서", "ns": 0, "missing": True}
             self.by_id = {"pageid": 10, "missing": True}

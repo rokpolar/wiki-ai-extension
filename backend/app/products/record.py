@@ -268,7 +268,7 @@ def revision_infobox_errors(record: dict) -> list[dict]:
             errors.append(
                 _issue(
                     "bad_value",
-                    "버전별 인포박스의 버전에는 variant를 두지 않습니다. 색상·옵션은 SKU로 기록하세요.",
+                    "버전별 인포박스의 버전에는 variant를 두지 않습니다. 색상, 옵션은 SKU로 기록하세요.",
                     path=path + ".variant",
                 )
             )
@@ -313,7 +313,7 @@ def revision_infobox_errors(record: dict) -> list[dict]:
     errors.extend(
         _issue(
             "unknown_sku_revision",
-            "SKU의 하드웨어 버전이 revisions에 없습니다. 색상·옵션은 SKU로 두고 버전은 revisions에 먼저 추가하세요.",
+            "SKU의 하드웨어 버전이 revisions에 없습니다. 색상, 옵션은 SKU로 두고 버전은 revisions에 먼저 추가하세요.",
             path=f"$.skus[{index}].hardware_revision",
         )
         for index, sku in enumerate(record["skus"])

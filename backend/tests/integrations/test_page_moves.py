@@ -22,7 +22,7 @@ from tests.support.mcp_tools import tool_definition
 from tests.support.plugin import _stub_tool_auth
 from tests.support.tool_dependencies import patch_tool_dependency
 
-TEXT = "{{GPU|사진=기존.jpg}}\n본문·SKU·출처<ref>근거</ref>\n[[분류:GPU]]"
+TEXT = "{{GPU|사진=기존.jpg}}\n본문, SKU, 출처<ref>근거</ref>\n[[분류:GPU]]"
 
 
 def article(title="기존 제품", *, page_id=10, revision=70, text=TEXT):

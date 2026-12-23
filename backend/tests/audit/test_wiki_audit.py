@@ -555,7 +555,7 @@ SOURCES = [
     dict(
         source_id="u1",
         kind="user_provided",
-        evidence="사용자가 제공한 모델·사양",
+        evidence="사용자가 제공한 모델, 사양",
         targets=["document"],
     )
 ]

@@ -1,4 +1,4 @@
-// 위키 대문과 같은 Vector 상단 바 (로고·검색·사용자 메뉴·로그아웃은 위키 쪽 기능을 그대로 쓴다)
+// 위키 대문과 같은 Vector 상단 바 (로고, 검색, 사용자 메뉴, 로그아웃은 위키 쪽 기능을 그대로 쓴다)
 import { useEffect, useRef, useState } from "react";
 
 import { absolutizeWikiLinks, loadWikiHeader } from "../lib/wikiHeader.js";
@@ -18,7 +18,7 @@ export default function WikiHeader() {
         setStatus("failed");
         return;
       }
-      // 서버가 스크립트·이벤트 속성을 제거한 HTML이다 (app/integrations/mediawiki/chrome.py)
+      // 서버가 스크립트, 이벤트 속성을 제거한 HTML이다 (app/integrations/mediawiki/chrome.py)
       host.innerHTML = payload.html;
       absolutizeWikiLinks(host, payload.wiki_origin);
       setStatus("ready");

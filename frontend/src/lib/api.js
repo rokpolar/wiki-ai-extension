@@ -94,7 +94,7 @@ export function errorText(error, fallback = "요청에 실패했습니다.") {
   return error?.message || fallback;
 }
 
-/** 일시적인 오류(네트워크·서버 5xx)인지 판단한다 — 폴링 재시도 여부에 쓴다. */
+/** 일시적인 오류(네트워크, 서버 5xx)인지 판단한다 — 폴링 재시도 여부에 쓴다. */
 export function isTransient(error) {
   return error instanceof ApiError && (error.status === 0 || error.status >= 500);
 }

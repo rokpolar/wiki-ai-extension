@@ -1,4 +1,4 @@
-"""테스트용 이미지 바이트. PNG는 직접 만들고 JPEG·GIF는 Pillow로 인코딩한다."""
+"""테스트용 이미지 바이트. PNG는 직접 만들고 JPEG, GIF는 Pillow로 인코딩한다."""
 
 import struct
 import zlib

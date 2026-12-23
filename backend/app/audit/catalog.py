@@ -32,16 +32,16 @@ PSU_BODY_TOPICS = {
     "+12V 출력": r"\+?12\s*V",
     "ATX 규격": r"ATX\s*\d\.\d",
     "PCIe 전원 규격": r"PCIe\s*\d\.\d|12V-2x6|12VHPWR",
-    "팬 베어링·동작 방식": r"베어링|FDB|세미\s*팬리스|제로\s*RPM",
-    "제품 번호·SKU": r"\b[A-Z]{2,}-[A-Z0-9-]{3,}\b",
-    "출시 시점·출시가": r"출시",
+    "팬 베어링/동작 방식": r"베어링|FDB|세미\s*팬리스|제로\s*RPM",
+    "제품 번호/SKU": r"\b[A-Z]{2,}-[A-Z0-9-]{3,}\b",
+    "출시 시점/출시가": r"출시",
     "제품군 버전 차이": r"이전\s*버전|전작|V\d",
 }
 
 ISSUES = {
     "MISSING_MANUFACTURER": ("high", "공식 자료로 제조사를 확인해 채운다."),
     "NAME_MISMATCH": ("medium", "문서 제목과 인포박스 이름 중 정확한 제품명을 확인해 맞춘다."),
-    "PROJECTION_IDENTITY_MISMATCH": ("medium", "정규화 사양의 제조사·모델을 문서 제목과 맞춘다."),
+    "PROJECTION_IDENTITY_MISMATCH": ("medium", "정규화 사양의 제조사, 모델을 문서 제목과 맞춘다."),
     "SKU_IDENTITY_MISMATCH": ("medium", "모델 번호와 SKU가 같은 제품인지 출처로 확인한다."),
     "VERSION_SCOPE_UNCLEAR": (
         "medium",
@@ -49,7 +49,7 @@ ISSUES = {
     ),
     "REVISION_INFOBOX_INVALID": (
         "high",
-        "같은 이름·제조사에 서로 다른 `버전`을 붙인 인포박스를 버전마다 하나씩만 두고, 정규화 사양은 첫 인포박스에만 둔다.",
+        "같은 이름과 제조사에 서로 다른 `버전`을 붙인 인포박스를 버전마다 하나씩만 두고, 정규화 사양은 첫 인포박스에만 둔다.",
     ),
     "REVISION_INFOBOXES_MISSING": (
         "low",

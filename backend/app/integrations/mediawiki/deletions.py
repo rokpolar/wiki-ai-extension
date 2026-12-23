@@ -267,7 +267,7 @@ def delete_page(
     if not title or any(ord(char) < 32 or char in "|#" for char in title):
         raise ValueError("문서 제목이 비었거나 허용되지 않은 문자가 있습니다.")
     if expected_page_id <= 0 or base_revision_id <= 0 or not reason.strip():
-        raise ValueError("양수 page ID·revision과 삭제 사유가 필요합니다.")
+        raise ValueError("양수 page ID, revision과 삭제 사유가 필요합니다.")
     api = WikiApi(cookies=wiki_cookies, timeout=20)
     user = api.userinfo("rights")
     if not is_logged_in(user) or user.get("name") != wiki_username:
@@ -288,10 +288,10 @@ def delete_page(
         and isinstance(content, str)
     ):
         raise WikiApiError(
-            "원본 ID·revision·본문을 확인하지 못했습니다.", code="delete_lookup_failed"
+            "원본 ID, revision, 본문을 확인하지 못했습니다.", code="delete_lookup_failed"
         )
     if before["pageid"] != expected_page_id or revision["revid"] != base_revision_id:
-        raise ValueError("삭제 충돌: 원본 page ID·revision을 다시 조회하세요.")
+        raise ValueError("삭제 충돌: 원본 page ID, revision을 다시 조회하세요.")
     title = before["title"]
     review = is_review_title(page_title) or is_review_title(title)
     if review and _creator(api, expected_page_id) != wiki_username:
@@ -353,7 +353,7 @@ def delete_page(
         "deleted": None,
         "status": "delete_outcome_unknown",
         "error_code": "delete_outcome_unknown",
-        "message": "삭제 결과를 확정하지 못했습니다. 재실행하지 말고 제목·page ID·삭제 로그를 확인하세요.",
+        "message": "삭제 결과를 확정하지 못했습니다. 재실행하지 말고 제목, page ID, 삭제 로그를 확인하세요.",
     }
     try:
         response = api.post(

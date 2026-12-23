@@ -48,7 +48,7 @@ def choice(label, impact, effect, **details):
 JUDGMENT = [
     choice(
         "이 범위로 작성",
-        "선택한 대상과 서술 범위만 후보에 남기고 다시 검증합니다. 선택은 사실·이미지 권리·쓰기 승인이 아닙니다.",
+        "선택한 대상과 서술 범위만 후보에 남기고 다시 검증합니다. 선택은 사실, 이미지 권리, 쓰기 승인이 아닙니다.",
         "narrow_scope",
     ),
     choice(
@@ -60,7 +60,7 @@ JUDGMENT = [
 
 SPLIT = [
     choice(
-        "조건·버전을 나눠 서술",
+        "조건, 버전을 나눠 서술",
         "값을 합치거나 최댓값만 남기지 않고 범위별로 다시 검증합니다.",
         "split_conditions",
     ),
@@ -73,7 +73,7 @@ SPLIT = [
 
 CORE_CONFLICT_CHOICES = [
     SPLIT[0],
-    choice("근거를 더 확인", "모델·출처 충돌을 해결할 때까지 게시하지 않습니다.", "research_more"),
+    choice("근거를 더 확인", "모델, 출처 충돌을 해결할 때까지 게시하지 않습니다.", "research_more"),
 ]
 
 COMPOSITE_PARAMS = {"메모리", "크기", "읽기/쓰기 속도", "코어/스레드"}
@@ -100,7 +100,7 @@ def plain(value):
 
 
 TEMPLATE_IN_VALUE = (
-    "틀·태그·여러 줄이 들어간 값은 구조화 사양으로 읽지 않습니다. 한 줄의 텍스트로 적으세요."
+    "틀, 태그, 여러 줄이 들어간 값은 구조화 사양으로 읽지 않습니다. 한 줄의 텍스트로 적으세요."
 )
 
 _KEPT_MARKUP = {"''", "'''"}
@@ -516,8 +516,8 @@ def _parse_configurations(param, raw, conditional, sources, configs, errors, que
                     questions.append(
                         ask(
                             "configuration_spec_conflict",
-                            "같은 구성·조건의 사양이 충돌합니다.",
-                            "구성·조건 또는 출처를 어떻게 구분할까요?",
+                            "같은 구성, 조건의 사양이 충돌합니다.",
+                            "구성, 조건 또는 출처를 어떻게 구분할까요?",
                             field=param,
                             choices=CORE_CONFLICT_CHOICES,
                         )
@@ -542,7 +542,7 @@ def _parse_params(category, values, schema, sources, fields, configs, errors, qu
                 errors.append(
                     issue(
                         "composite_value_unresolved",
-                        "단위·구성 조건을 지우거나 여러 값의 최댓값으로 합치지 않습니다. 표시된 값 전체를 나눠 적으세요.",
+                        "단위, 구성 조건을 지우거나 여러 값의 최댓값으로 합치지 않습니다. 표시된 값 전체를 나눠 적으세요.",
                         field=param,
                     )
                 )
@@ -574,7 +574,7 @@ def _parse_params(category, values, schema, sources, fields, configs, errors, qu
                         ask(
                             "core_spec_conflict",
                             "같은 사양의 값이 다릅니다.",
-                            "출처의 모델·버전·조건 중 어떤 차이인지 확인해 주세요.",
+                            "출처의 모델, 버전, 조건 중 어떤 차이인지 확인해 주세요.",
                             field=param,
                             choices=CORE_CONFLICT_CHOICES,
                         )

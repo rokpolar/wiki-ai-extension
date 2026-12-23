@@ -138,13 +138,13 @@ def _judge_product_match(identity, observed):
         return {
             "match_status": "rejected",
             "failure_reason": "model_mismatch",
-            "evidence": "출력·등급·세대가 이미지 설명과 다릅니다. " + evidence,
+            "evidence": "출력, 등급, 세대가 이미지 설명과 다릅니다. " + evidence,
         }
     if name_only or (not models and not revisions and number and number not in caption):
         return {
             "match_status": "needs_review",
             "failure_reason": "",
-            "evidence": "이미지 캡션·구조화 데이터에 이 모델의 연결이 없습니다.",
+            "evidence": "이미지 캡션, 구조화 데이터에 이 모델의 연결이 없습니다.",
         }
     if len(set(models)) > 1 or len(set(colors)) > 1:
         return {

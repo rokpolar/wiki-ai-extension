@@ -95,7 +95,7 @@ def public_addresses(host: str) -> list[str]:
     except ValueError:
         public = False
     if not public:
-        raise FetchError("URL_NOT_ALLOWED", f"내부·사설 네트워크 주소는 요청할 수 없습니다: {host}")
+        raise FetchError("URL_NOT_ALLOWED", f"내부/사설 네트워크 주소는 요청할 수 없습니다: {host}")
     return addresses
 
 
@@ -109,7 +109,7 @@ def validate_public_url(url: str) -> None:
     except FetchError as exc:
         if exc.code == "URL_NOT_ALLOWED":
             raise FetchError(
-                "URL_NOT_ALLOWED", f"내부·사설 네트워크 주소는 요청할 수 없습니다: {url}"
+                "URL_NOT_ALLOWED", f"내부/사설 네트워크 주소는 요청할 수 없습니다: {url}"
             ) from exc
         raise
 

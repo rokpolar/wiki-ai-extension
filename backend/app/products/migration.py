@@ -46,7 +46,7 @@ def classify(param: str, value: str) -> dict:
             "param": param,
             "status": "composite",
             "value": text[:120],
-            "reason": "메모·추정 표현",
+            "reason": "메모, 추정 표현",
         }
     if match := _NUMBER_UNIT.match(text):
         return {
@@ -70,7 +70,7 @@ def classify(param: str, value: str) -> dict:
             "param": param,
             "status": "composite",
             "value": text[:120],
-            "reason": "여러 값·조건이 한 칸에 있음",
+            "reason": "여러 값, 조건이 한 칸에 있음",
         }
     return {"param": param, "status": "text", "value": text}
 
@@ -153,7 +153,7 @@ def templatedata_proposal(category: str) -> dict:
         description = f"{name} ({spec['kind']}"
         if spec.get("unit"):
             description += f", 단위 {spec['unit']}"
-        description += "). 출처에 있는 값만, 조건·허용 오차는 괄호로 남긴다."
+        description += "). 출처에 있는 값만, 조건, 허용 오차는 괄호로 남긴다."
         entry = {
             "label": param,
             "type": templatedata_type(spec),
@@ -210,25 +210,25 @@ def templatedata_proposal(category: str) -> dict:
         params["SKU 사양"] = {
             "label": "SKU별 사양",
             "type": "line",
-            "description": "선택 항목. 여러 용량(또는 방열판 유무)으로 팔리는 제품군의 SKU마다 capacity_gb, read_mbs, write_mbs, endurance_tbw, heatsink(true/false), price_amount·price_currency·price_region·price_as_of를 함께 저장하는 JSON 배열. 용량·속도·내구성 칸은 이 행들로 생성됩니다.",
+            "description": "선택 항목. 여러 용량(또는 방열판 유무)으로 팔리는 제품군의 SKU마다 capacity_gb, read_mbs, write_mbs, endurance_tbw, heatsink(true/false), price_amount, price_currency, price_region, price_as_of를 함께 저장하는 JSON 배열. 용량, 속도, 내구성 칸은 이 행들로 생성됩니다.",
             "example": '[{"sku":"MODEL-1TB","capacity_gb":1000,"read_mbs":7000,"write_mbs":6000,"endurance_tbw":600,"heatsink":false,"price_amount":99.99,"price_currency":"USD"}]',
         }
     params["버전"] = {
         "label": "버전",
         "type": "line",
-        "description": "같은 모델의 하드웨어 버전이 둘 이상일 때 그 버전 이름. 버전마다 이 틀을 하나씩 쓰고 이름·제조사는 같게 둡니다. 정규화 사양은 첫 인포박스에만 둡니다.",
+        "description": "같은 모델의 하드웨어 버전이 둘 이상일 때 그 버전 이름. 버전마다 이 틀을 하나씩 쓰고 이름과 제조사는 같게 둡니다. 정규화 사양은 첫 인포박스에만 둡니다.",
         "example": "Rev. B",
     }
     params["정규화 사양"] = {
         "label": "정규화 사양",
         "type": "string",
-        "description": "생성된 nowiki JSON v1. 축·단위·구성별 조건·통화를 보존합니다. 표시 사양을 수정하면 해시가 만료되므로 함께 다시 생성합니다. 임의로 숫자를 추정하지 않습니다.",
+        "description": "생성된 nowiki JSON v1. 축, 단위, 구성별 조건, 통화를 보존합니다. 표시 사양을 수정하면 해시가 만료되므로 함께 다시 생성합니다. 임의로 숫자를 추정하지 않습니다.",
     }
     params["문서 상태"] = {
         "label": "문서 상태",
         "type": "string",
         "default": "production",
-        "description": "production 또는 test. 시험 문서는 공개 제품 검색·필터에서 제외합니다.",
+        "description": "production 또는 test. 시험 문서는 공개 제품 검색/필터에서 제외합니다.",
     }
     for name in template_params(category):
         params.setdefault(

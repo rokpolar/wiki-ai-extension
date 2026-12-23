@@ -178,7 +178,7 @@ def _sources(inputs, product, evidence_date=None):
             warnings.append(
                 issue(
                     "source_locator_recommended",
-                    "가능하면 출처의 어느 표·절·문단인지 locator에 적어 두면 좋습니다.",
+                    "가능하면 출처의 어느 표, 절, 문단인지 locator에 적어 두면 좋습니다.",
                     source_ids=[sid],
                 )
             )
@@ -463,7 +463,7 @@ def _normalized_issues(record, *, revision_infoboxes=False):
                 ask(
                     error["code"],
                     error["message"],
-                    "출처의 모델·버전·조건과 서술 범위를 확인해 주세요.",
+                    "출처의 모델, 버전, 조건과 서술 범위를 확인해 주세요.",
                     field=error.get("field", error.get("path", "")),
                     source_ids=error.get("source_ids", []),
                     choices=CORE_CONFLICT_CHOICES,
@@ -627,7 +627,7 @@ def _product(code, node, category, identity, sources, conflicts, baseline=None, 
             ask(
                 "product_identity_required",
                 "정확한 제조사와 전체 모델명이 필요합니다.",
-                "어느 제조사·모델·버전을 작성할까요?",
+                "어느 제조사, 모델, 버전을 작성할까요?",
             )
         )
         return None, errors, questions, warnings
@@ -819,7 +819,7 @@ def _revision_product(code, page, identity, sources, conflicts, baseline, stored
             ask(
                 "product_identity_required",
                 "정확한 제조사와 전체 모델명이 필요합니다.",
-                "어느 제조사·모델·버전을 작성할까요?",
+                "어느 제조사, 모델, 버전을 작성할까요?",
             )
         )
         return None, errors, questions, warnings
@@ -979,9 +979,9 @@ def _title_question(title, record, snapshot, resolution):
     )
     other = choice(
         "다른 제품 지정",
-        "현재 후보를 게시하지 않고 제조사·모델·버전을 다시 지정해 새로 준비합니다.",
+        "현재 후보를 게시하지 않고 제조사, 모델, 버전을 다시 지정해 새로 준비합니다.",
         "change_target",
-        target="제조사·모델·버전",
+        target="제조사, 모델, 버전",
         revalidation_required=True,
         separate_write_required=False,
     )
@@ -1025,7 +1025,7 @@ def _scope_questions(code, page, old_boxes, product, errors, questions):
                 choices=[
                     choice(
                         "한 모델의 버전별 인포박스",
-                        "같은 이름·제조사에 서로 다른 `버전`을 붙인 인포박스로 다시 검증합니다.",
+                        "같은 이름과 제조사에 서로 다른 `버전`을 붙인 인포박스로 다시 검증합니다.",
                         "revision_infoboxes",
                     ),
                     choice(
@@ -1034,7 +1034,7 @@ def _scope_questions(code, page, old_boxes, product, errors, questions):
                         "single_product",
                     ),
                     choice(
-                        "비교·안내 문서",
+                        "비교/안내 문서",
                         "제품 인포박스를 제거한 일반 문서로 다시 검증합니다.",
                         "general_article",
                     ),
@@ -1247,7 +1247,7 @@ def _file_checks(code, boxes, image_param, errors):
                 errors.append(
                     issue(
                         "image_provenance_required",
-                        "외부 이미지의 권리·출처 기록을 먼저 완료하세요.",
+                        "외부 이미지의 권리, 출처 기록을 먼저 완료하세요.",
                         field=name,
                     )
                 )

@@ -42,7 +42,7 @@ def _site(pages_by_title: dict) -> MagicMock:
     return fake
 
 
-# ─── 설정·URL ──────────────────────────────────────────────────────────────
+# ─── 설정/URL ──────────────────────────────────────────────────────────────
 
 
 def test_api_url_prefers_public_https_over_internal_http(monkeypatch):

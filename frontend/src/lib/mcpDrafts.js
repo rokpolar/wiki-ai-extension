@@ -99,7 +99,7 @@ export function createDraftWorkspace({ api, getOwner, initialDraftId = "", appUr
 
   async function command(action, body) {
     if (!active() || s.busy || !s.draft) return;
-    if (dirty() && action !== "edit") { s.failure = "수정 내용을 새 버전으로 저장한 뒤 승인·게시하세요."; return; }
+    if (dirty() && action !== "edit") { s.failure = "수정 내용을 새 버전으로 저장한 뒤 승인/게시하세요."; return; }
     const target = s.draft.draft_id;
     commandRunning = true; s.busy = true;
     s.failure = "";

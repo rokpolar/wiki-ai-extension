@@ -65,7 +65,7 @@ def _revision(page: dict) -> tuple[int, str]:
         and isinstance(content, str)
     ):
         raise WikiApiError(
-            "원본 revision·본문을 확인하지 못했습니다.", code="move_preflight_failed"
+            "원본 revision, 본문을 확인하지 못했습니다.", code="move_preflight_failed"
         )
     return revision["revid"], sha256_text(content)
 
@@ -90,13 +90,13 @@ def move_page(
     if is_review_title(source) or is_review_title(target):
         raise ReviewPageError()
     if expected_page_id <= 0 or base_revision_id <= 0 or not reason.strip():
-        raise ValueError("양수 page ID·revision과 이동 사유가 필요합니다.")
+        raise ValueError("양수 page ID, revision과 이동 사유가 필요합니다.")
     api = WikiApi(cookies=wiki_cookies, timeout=20)
     user = api.userinfo("rights")
     if not is_logged_in(user) or user.get("name") != wiki_username:
         raise WikiPermissionError("위키 로그인이 만료되었거나 연결한 계정과 다릅니다.")
     if not {"edit", "move"}.issubset(user.get("rights", [])):
-        raise WikiPermissionError("위키 편집·페이지 이동 권한이 필요합니다.")
+        raise WikiPermissionError("위키 편집, 페이지 이동 권한이 필요합니다.")
     # Token retrieval precedes the last preflight reads. It is not a write.
     token = api.token("csrf") if not dry_run else None
     before, destination = _read(api, source), _read(api, target)
@@ -109,7 +109,7 @@ def move_page(
         raise ValueError("리다이렉트가 아닌 실제 원본 문서를 지정하세요.")
     revision, content_hash = _revision(before)
     if before["pageid"] != expected_page_id or revision != base_revision_id:
-        raise ValueError("이동 충돌: 원본 page ID·revision을 다시 조회하세요.")
+        raise ValueError("이동 충돌: 원본 page ID, revision을 다시 조회하세요.")
     if destination.get("missing") is not True:
         raise ValueError("대상 제목이 이미 존재합니다. 리다이렉트도 덮어쓰지 않습니다.")
     result = {
@@ -134,7 +134,7 @@ def move_page(
         "moved": None,
         "status": "move_outcome_unknown",
         "error_code": "move_outcome_unknown",
-        "message": "이동 결과를 확정하지 못했습니다. 재실행하지 말고 두 제목·page ID·이동 로그를 확인하세요.",
+        "message": "이동 결과를 확정하지 못했습니다. 재실행하지 말고 두 제목, page ID, 이동 로그를 확인하세요.",
     }
     try:
         response = api.post(

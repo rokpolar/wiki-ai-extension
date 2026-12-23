@@ -1,4 +1,4 @@
-"""인증·권한 테스트 — pending 무조건 차단, fail-closed, 익명 쿠키 거부, 세션 흐름."""
+"""인증/권한 테스트 — pending 무조건 차단, fail-closed, 익명 쿠키 거부, 세션 흐름."""
 
 from unittest.mock import MagicMock
 

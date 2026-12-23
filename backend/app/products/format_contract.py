@@ -141,7 +141,7 @@ def _sku_json(raw: str) -> str:
     if not isinstance(value, list) or any(
         not isinstance(item, dict) or "sku" not in item for item in value
     ):
-        raise ValueProblem("SKU마다 sku와 그 조합의 용량·속도·타이밍을 함께 적으세요.")
+        raise ValueProblem("SKU마다 sku와 그 조합의 용량, 속도, 타이밍을 함께 적으세요.")
     # Written as the generator writes it, with template delimiters and HTML escaped.
     return sku_param(value)
 
@@ -191,7 +191,7 @@ def canonical_param(category: str, param: str, raw: str) -> str:
             return canonical_text(sets[0], text)
         if "/" not in text and len(singles) == 1:
             return canonical_text(singles[0], text)
-        raise ValueProblem("별도 목록의 순서로 존재하지 않는 용량·속도 조합을 만들지 않습니다.")
+        raise ValueProblem("별도 목록의 순서로 존재하지 않는 용량, 속도 조합을 만들지 않습니다.")
     if len(specs) == 1:
         return canonical_text(specs[0], text)
     raise ValueProblem("이 칸은 제품 스키마의 표준 필드가 아닙니다.")

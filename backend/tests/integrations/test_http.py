@@ -156,7 +156,7 @@ def test_connection_uses_validated_ip_and_keeps_hostname_for_tls(monkeypatch):
     conn = _pinned_connection("public.example", https=True)
     conn._new_conn()
     assert opened == [("93.184.216.34", 443)]
-    # Host 헤더·SNI·인증서 검증에 쓰는 이름은 원래 호스트 이름 그대로다
+    # Host 헤더, SNI, 인증서 검증에 쓰는 이름은 원래 호스트 이름 그대로다
     assert conn.host == "public.example"
 
 

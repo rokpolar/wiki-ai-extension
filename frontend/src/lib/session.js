@@ -1,4 +1,4 @@
-/** 로그인 세션 상태 — 현재 사용자, 로그인·로그아웃, 세션 만료 감지. */
+/** 로그인 세션 상태 — 현재 사용자, 로그인/로그아웃, 세션 만료 감지. */
 
 import { ApiError, api, onUnauthorized } from "./api.js";
 import { createStore } from "./store.js";

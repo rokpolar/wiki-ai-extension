@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { absolutizeWikiLinks } from "./wikiHeader.js";
 
-/** DOM 없이 querySelectorAll·get/setAttribute만 흉내 내는 최소 노드 */
+/** DOM 없이 querySelectorAll, get/setAttribute만 흉내 내는 최소 노드 */
 function node(attrs) {
   return {
     attrs: { ...attrs },

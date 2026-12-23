@@ -7,6 +7,7 @@ from starlette.exceptions import HTTPException
 
 from app.api.errors import error_json
 from app.core.async_io import run_sync
+from app.core.config import settings
 from app.core.errors import ApiError
 from app.core.login_security import (
     LOGIN_RESPONSE_HEADERS,
@@ -85,7 +86,17 @@ def _login(request: Request, response: Response, username: str, password: str):
 
 
 @router.post("/logout")
-def logout(response: Response, session_id: str | None = Cookie(default=None, alias=COOKIE_NAME)):
+def logout(
+    request: Request,
+    response: Response,
+    session_id: str | None = Cookie(default=None, alias=COOKIE_NAME),
+):
+    """End the session. Browsers send Origin on every POST, so only other clients omit it."""
+    origin = request.headers.get("origin")
+    if (origin is not None and origin != settings.web_public_url) or request.headers.get(
+        "sec-fetch-site"
+    ) == "cross-site":
+        raise ApiError(403, "CSRF_ORIGIN_DENIED", "같은 SFFWiki 화면에서 로그아웃해 주세요.")
     if session_id:
         delete_session(session_id)
     clear_session_cookie(response)
@@ -104,6 +115,7 @@ def me(
     """
     if session_id and (session := get_session(session_id)):
         session = refresh_session_from_browser(session_id, session, dict(request.cookies))
+        session["session_id"] = session_id
         info = user_auth_info(session)
         if session.get("account_mismatch"):
             info.update(wiki_username=session["wiki_username"], account_mismatch=True)

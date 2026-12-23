@@ -32,7 +32,7 @@ from app.core.config import settings
 from app.core.hashing import sha256_text as _digest
 from app.core.redis import get_redis
 from app.core.request_context import note
-from app.mcp_server.auth import oauth_sessions
+from app.mcp_server.auth import oauth_sessions, request_auth
 from app.mcp_server.auth.sessions import WikiSessionRejected, live_wiki_groups_async
 from app.services.auth import fetch_user_groups, is_approved, wiki_clientlogin
 
@@ -209,7 +209,13 @@ class WikiOAuthProvider(
             scopes=pending["scopes"],
             redirect_uri=pending["redirect_uri"],
         )
-        return self._complete_login(transaction, login.username, session_id)
+        try:
+            return self._complete_login(transaction, login.username, session_id)
+        except Exception:
+            # A concurrent login consumed the transaction, so no code will ever carry this
+            # session. complete_remembered_login reuses an existing one and must keep it.
+            oauth_sessions.revoke({"wiki_session_id": session_id})
+            raise
 
     def complete_remembered_login(self, transaction: str, session_id: str) -> str | None:
         """Reuse only this browser's prior consent to the SAME client/callback/scopes."""
@@ -514,12 +520,13 @@ class WikiOAuthProvider(
             )
             return None
         try:
-            await run_sync(oauth_sessions.validate, payload, access.client_id)
+            session, groups = await run_sync(oauth_sessions.verify, payload, access.client_id)
         except WikiSessionRejected as exc:
             await run_sync(get_redis().delete, key)
             await run_sync(oauth_sessions.revoke, payload)
             note("access_token", result="wiki_rejected", subject=access.subject, reason=str(exc))
             return None
+        request_auth.remember(token, session, groups)
         note("access_token", result="ok", subject=access.subject, scopes=access.scopes)
         return access
 

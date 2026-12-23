@@ -54,12 +54,18 @@ def resolve(payload, client_id):
 
 
 def validate(payload, client_id):
-    """Persist renewed cookies with CAS; a stale response cannot overwrite a newer set."""
+    return verify(payload, client_id)[0]
+
+
+def verify(payload, client_id):
+    """Return the connection session and its live Wiki groups (None if the wiki is down).
+
+    Persist renewed cookies with CAS; a stale response cannot overwrite a newer set.
+    """
     session_id = payload.get("wiki_session_id")
     if not session_id:
         session = resolve(payload, client_id)
-        live_wiki_groups(session["username"], session["wiki_cookies"])
-        return session
+        return session, live_wiki_groups(session["username"], session["wiki_cookies"])
     client = get_redis()
     for _ in range(5):
         with client.pipeline() as pipe:
@@ -68,14 +74,14 @@ def validate(payload, client_id):
                 raw = pipe.get(_key(session_id))
                 session = _bound(payload, json.loads(raw) if raw else None, client_id)
                 cookies = dict(session["wiki_cookies"])
-                live_wiki_groups(session["username"], cookies)
+                groups = live_wiki_groups(session["username"], cookies)
                 if cookies == session["wiki_cookies"]:
-                    return session
+                    return session, groups
                 session["wiki_cookies"] = cookies
                 pipe.multi()
                 pipe.set(_key(session_id), json.dumps(session), xx=True, keepttl=True)
                 if pipe.execute()[0]:
-                    return session
+                    return session, groups
             except WatchError:
                 continue
     raise ApiError(503, "OAUTH_SESSION_BUSY", "연결 세션 갱신 중입니다. 잠시 후 다시 시도하세요.")

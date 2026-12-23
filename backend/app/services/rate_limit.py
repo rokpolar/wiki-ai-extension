@@ -54,6 +54,17 @@ def check_login_account(username: str) -> None:
     )
 
 
+def check_preview(session: dict) -> None:
+    """Limit unsaved previews per user without spending the document job limit."""
+    limit, window = settings.PREVIEW_RATE_LIMIT, settings.PREVIEW_RATE_WINDOW_SEC
+    consume(
+        f"preview:{session['username']}",
+        limit=limit,
+        window_sec=window,
+        message=f"미리보기는 {window // 60}분당 {limit}회까지 요청할 수 있습니다.",
+    )
+
+
 def check_job(session: dict) -> None:
     """Limit document jobs per user; administrators have a higher limit."""
     limit = (

@@ -14,6 +14,7 @@ from app.mcp_server.auth.provider import _digest, provider
 from tests.support.plugin import (
     CLIENT,
     SCOPES,
+    TRUSTED_PEER,
     _auth_code,
     _groups,
     _mcp_headers,
@@ -178,7 +179,7 @@ def test_client_registration_is_rate_limited_per_ip(monkeypatch):
     app = create_app()
 
     monkeypatch.setattr(settings, "PLUGIN_REGISTER_IP_RATE_LIMIT", 2)
-    with TestClient(app) as client:
+    with TestClient(app, client=TRUSTED_PEER) as client:
         assert _register_request(client).status_code == 201
         assert _register_request(client).status_code == 201
         blocked = _register_request(client)
@@ -193,7 +194,7 @@ def test_client_registration_stops_at_the_total_cap(monkeypatch, fake_redis):
     app = create_app()
 
     monkeypatch.setattr(settings, "PLUGIN_MAX_OAUTH_CLIENTS", 1)
-    with TestClient(app) as client:
+    with TestClient(app, client=TRUSTED_PEER) as client:
         assert _register_request(client).status_code == 201
         full = _register_request(client, ip="198.51.100.9")
         assert full.status_code == 503
@@ -208,7 +209,7 @@ def test_expired_clients_do_not_count_toward_the_cap(monkeypatch, fake_redis):
 
     monkeypatch.setattr(settings, "PLUGIN_MAX_OAUTH_CLIENTS", 1)
     fake_redis.zadd(keys.PLUGIN_OAUTH_CLIENT_INDEX, {"stale": 1})
-    with TestClient(app) as client:
+    with TestClient(app, client=TRUSTED_PEER) as client:
         assert _register_request(client).status_code == 201
 
 

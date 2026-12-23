@@ -12,6 +12,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from app.core.config import settings
+from app.core.csrf import csrf_token_matches, issue_csrf_token
 from app.core.errors import ApiError
 from app.core.http import csrf_key
 from app.core.redis import get_redis
@@ -48,14 +49,12 @@ def _csrf_key(browser: str, oauth: bool, transaction: str = "") -> str:
 
 def issue_login_csrf(
     request: Request, response: Response, *, oauth: bool = False, transaction: str = ""
-) -> str | None:
+) -> str:
     browser = request.cookies.get(_cookie_name(oauth), "")
     if not browser or len(browser) > 100:
         browser = secrets.token_urlsafe(32)
-    client = get_redis()
-    key = _csrf_key(browser, oauth, transaction)
-    client.set(key, secrets.token_urlsafe(32), nx=True, ex=CSRF_TTL_SEC)
-    token = cast(str | bytes | None, client.get(key))
+    # Not refreshed: a login token never outlives CSRF_TTL_SEC, however often the page reloads.
+    token = issue_csrf_token(_csrf_key(browser, oauth, transaction), ttl=CSRF_TTL_SEC)
     # GET does not authenticate the browser, and its token must never be cached.
     response.headers.update(LOGIN_RESPONSE_HEADERS)
     response.set_cookie(
@@ -69,24 +68,18 @@ def issue_login_csrf(
         samesite="lax",
         path="/oauth" if oauth else "/",
     )
-    return token.decode() if isinstance(token, bytes) else token
+    return token
 
 
 def require_login_csrf(
     request: Request, token: str, *, oauth: bool = False, transaction: str = ""
 ) -> None:
     browser = request.cookies.get(_cookie_name(oauth), "")
-    known = cast(
-        str | bytes | None,
-        (
-            get_redis().get(_csrf_key(browser, oauth, transaction))
-            if browser and len(browser) <= 100
-            else None
-        ),
-    )
-    if isinstance(known, bytes):
-        known = known.decode()
-    if not known or not token or not secrets.compare_digest(token.encode(), known.encode()):
+    if (
+        not browser
+        or len(browser) > 100
+        or not csrf_token_matches(_csrf_key(browser, oauth, transaction), token)
+    ):
         raise ApiError(403, "CSRF_INVALID", "로그인 화면을 새로고침한 뒤 다시 실행하세요.")
 
 

@@ -16,6 +16,9 @@ from tests.support.tool_dependencies import patch_tool_dependency
 
 CLIENT = SimpleNamespace(client_id="chatgpt")
 
+# TestClient's default peer is not an address. X-Real-IP counts only behind a trusted proxy.
+TRUSTED_PEER = ("127.0.0.1", 50000)
+
 
 SCOPES = ["wiki:read", "wiki:write"]
 

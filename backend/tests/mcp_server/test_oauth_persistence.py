@@ -1,6 +1,7 @@
 """Renewable connections keep current wiki cookies; tokens never contain passwords."""
 
 import asyncio
+import contextvars
 import json
 from urllib.parse import parse_qs, urlsplit
 
@@ -12,7 +13,7 @@ import app.mcp_server.tools as _deps_mcp_server_tools
 from app.core import keys
 from app.core.config import settings
 from app.core.errors import ApiError
-from app.mcp_server.auth import oauth_sessions
+from app.mcp_server.auth import oauth_sessions, request_auth
 from app.mcp_server.auth.login import LOGIN_PATH, OAUTH_SESSION_COOKIE
 from app.mcp_server.auth.provider import WikiOAuthProvider, _digest, provider
 from app.mcp_server.auth.sessions import WikiSessionRejected
@@ -64,7 +65,6 @@ def issue():
 def test_expired_session_is_renewed_and_shared_after_token_refresh_and_provider_restart(
     monkeypatch, fake_redis
 ):
-    monkeypatch.setattr(settings, "USER_GROUPS_CACHE_SEC", 0)
     generation = [0]
 
     Wiki = make_mcp_server_expired_session_is_renewed_and_shared_after_token_refresh_and_provider_restart(
@@ -299,3 +299,148 @@ def test_expired_or_unapproved_browser_session_requires_login(monkeypatch, fake_
     fake_redis.delete(oauth_sessions._key(session_id))
     assert provider.complete_remembered_login("pending-user", session_id) is None
     assert provider.complete_remembered_login("pending-user", "forged") is None
+
+
+@pytest.mark.parametrize("remember", [False, True])
+def test_losing_the_transaction_race_removes_only_a_new_session(monkeypatch, fake_redis, remember):
+    _groups(monkeypatch)
+    pending(fake_redis, "raced")
+    existing = remembered()
+    monkeypatch.setattr(
+        "app.mcp_server.auth.provider.wiki_clientlogin",
+        lambda *args: auth.WikiLogin("alice", {"session": "s"}),
+    )
+    monkeypatch.setattr(
+        "app.mcp_server.auth.provider.fetch_user_groups", lambda *args: ["*", "user"]
+    )
+    complete = provider._complete_login
+
+    def lose(transaction, *args):
+        # Another tab finishes first, after this login has stored or validated its session.
+        fake_redis.delete(keys.plugin_oauth_transaction(_digest(transaction)))
+        return complete(transaction, *args)
+
+    monkeypatch.setattr(provider, "_complete_login", lose)
+    with pytest.raises(ValueError):
+        if remember:
+            provider.complete_remembered_login("raced", existing)
+        else:
+            provider.complete_wiki_login("raced", "alice", "pw")
+    assert fake_redis.keys("ai_extension:plugin:oauth:wiki_session:*") == [
+        oauth_sessions._key(existing)
+    ]
+
+
+# In-request reuse of the authentication check.
+
+
+@pytest.fixture
+def live_checks(monkeypatch):
+    """Record every live wiki check; tests change the answer between requests."""
+    state = {"calls": 0, "groups": ["*", "user"]}
+
+    def fetch(username, cookies):
+        state["calls"] += 1
+        return list(state["groups"])
+
+    monkeypatch.setattr("app.mcp_server.auth.sessions.fetch_user_groups", fetch)
+    monkeypatch.setattr("app.mcp_server.tools.wiki_pages.list_page_titles", lambda *args: ["Page"])
+    return state
+
+
+@pytest.fixture
+def mcp_call():
+    from starlette.testclient import TestClient
+
+    from app.mcp_server.main import create_app
+    from tests.support.plugin import _mcp_headers, _mcp_tools_list
+
+    with TestClient(create_app(), base_url=settings.plugin_public_url) as client:
+        sessions = {}
+
+        def call(token):
+            if token not in sessions:
+                listed = _mcp_tools_list(client, token)
+                sessions[token] = listed.request.headers["mcp-session-id"]
+            return client.post(
+                "/mcp",
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 2,
+                    "method": "tools/call",
+                    "params": {"name": "search_wiki", "arguments": {"query": "p"}},
+                },
+                headers=_mcp_headers(token, sessions[token]),
+            )
+
+        yield call
+
+
+def test_tool_call_reuses_the_check_of_its_own_request_only(live_checks, mcp_call):
+    token = issue().access_token
+    assert "Page" in mcp_call(token).text
+    for _ in range(2):
+        before = live_checks["calls"]
+        assert "Page" in mcp_call(token).text
+        assert live_checks["calls"] == before + 1
+    # Same MCP session: a new restriction applies to the very next request.
+    live_checks["groups"] = ["*", "user", "pending"]
+    assert mcp_call(token).status_code == 401
+
+
+def test_tool_asks_the_wiki_when_authentication_could_not(monkeypatch, live_checks, mcp_call):
+    token = issue().access_token
+    assert "Page" in mcp_call(token).text
+
+    def down(username, cookies):
+        live_checks["calls"] += 1
+        raise ApiError(503, "WIKI_UNAVAILABLE", "down")
+
+    monkeypatch.setattr("app.mcp_server.auth.sessions.fetch_user_groups", down)
+    before = live_checks["calls"]
+    assert "Page" not in mcp_call(token).text
+    assert live_checks["calls"] == before + 2
+
+
+def _in_request(check):
+    async def app(scope, receive, send):
+        check()
+
+    asyncio.run(request_auth.RequestAuthMiddleware(app)({"type": "http"}, None, None))
+
+
+def test_verified_groups_need_the_same_token_and_session_and_are_used_once():
+    session = {"username": "alice", "wiki_cookies": {"s": "1"}}
+
+    def check():
+        for token, other in [
+            ("b", session),
+            ("a", {**session, "username": "bob"}),
+            ("a", {**session, "wiki_cookies": {"s": "2"}}),
+        ]:
+            request_auth.remember("a", session, ["user"])
+            assert request_auth.take(token, other) is None
+        request_auth.remember("a", session, None)
+        assert request_auth.take("a", session) is None
+        request_auth.remember("a", session, ["user"])
+        assert request_auth.take("a", dict(session)) == ["user"]
+        assert request_auth.take("a", session) is None
+
+    _in_request(check)
+
+
+def test_verified_groups_do_not_outlive_the_request_even_in_a_copied_context():
+    session = {"username": "alice", "wiki_cookies": {}}
+    leaked = []
+
+    def check():
+        request_auth.remember("a", session, ["user"])
+        leaked.append(contextvars.copy_context())
+
+    _in_request(check)
+    assert leaked[0].run(request_auth.take, "a", session) is None
+    leaked[0].run(request_auth.remember, "a", session, ["user"])
+    assert leaked[0].run(request_auth.take, "a", session) is None
+    # Without the middleware nothing is kept at all.
+    request_auth.remember("a", session, ["user"])
+    assert request_auth.take("a", session) is None

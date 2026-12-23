@@ -9,11 +9,12 @@ from starlette.responses import JSONResponse
 
 from app.core.async_io import run_sync
 from app.core.config import settings
-from app.core.http import liveness, readiness_response
+from app.core.http import SecurityHeadersMiddleware, liveness, readiness_response
 from app.core.versions import SERVER_VERSION
 from app.mcp_server.auth.client_registration import RegistrationLimitMiddleware
 from app.mcp_server.auth.login import register_login_routes
 from app.mcp_server.auth.provider import READ_SCOPE, SCOPES, provider
+from app.mcp_server.auth.request_auth import RequestAuthMiddleware
 from app.mcp_server.instructions import INSTRUCTIONS
 from app.mcp_server.request_log import RequestLogMiddleware
 from app.mcp_server.tools import register_tools
@@ -90,7 +91,10 @@ def create_app():
         host="0.0.0.0",
     )
     _require_read_scope_only(starlette_app)
+    # Added after the MCP library's bearer authentication, so it wraps that check.
+    starlette_app.add_middleware(RequestAuthMiddleware)
     starlette_app.add_middleware(RegistrationLimitMiddleware)
+    starlette_app.add_middleware(SecurityHeadersMiddleware)
     # Last-added middleware is outermost; log registration-limit responses too.
     starlette_app.add_middleware(RequestLogMiddleware)
     return starlette_app

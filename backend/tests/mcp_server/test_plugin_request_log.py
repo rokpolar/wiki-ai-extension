@@ -10,6 +10,7 @@ from starlette.testclient import TestClient
 from app.core.config import settings
 from app.core.redaction import fingerprint, mask, redact_text
 from app.mcp_server import request_log
+from tests.support.plugin import TRUSTED_PEER
 
 CHATGPT_UA = "Python/3.14 aiohttp/3.13.5"
 PUBLIC_IP = "203.0.113.42"
@@ -26,7 +27,9 @@ def log_path(tmp_path, monkeypatch):
 def plugin_client(log_path):
     from app.mcp_server.main import create_app
 
-    with TestClient(create_app(), base_url=settings.plugin_public_url) as client:
+    with TestClient(
+        create_app(), base_url=settings.plugin_public_url, client=TRUSTED_PEER
+    ) as client:
         client.headers.update({"User-Agent": CHATGPT_UA, "X-Real-IP": PUBLIC_IP})
         yield client
 
@@ -393,7 +396,9 @@ def _serve(body: bytes, content_type: str, *, notes=(), error=None, path="/mcp",
         await send({"type": "http.response.start", "status": 200, "headers": headers})
         await send({"type": "http.response.body", "body": body})
 
-    client = TestClient(request_log.RequestLogMiddleware(app), raise_server_exceptions=False)
+    client = TestClient(
+        request_log.RequestLogMiddleware(app), raise_server_exceptions=False, client=TRUSTED_PEER
+    )
     request.setdefault("json", {"jsonrpc": "2.0", "id": 1, "method": "tools/call"})
     headers = {"X-Real-IP": PUBLIC_IP, **request.pop("headers", {})}
     response = client.post(path, headers=headers, **request)

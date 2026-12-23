@@ -1,5 +1,7 @@
 """인증/권한 테스트 — pending 무조건 차단, fail-closed, 익명 쿠키 거부, 세션 흐름."""
 
+import json
+from http.cookies import SimpleCookie
 from unittest.mock import MagicMock
 
 import pytest
@@ -211,3 +213,102 @@ def test_logout_deletes_session(client, fake_redis):
     client.cookies.set("ai_extension_session", sid)
     assert client.post("/api/auth/logout").json() == {"ok": True}
     assert fake_redis.get(f"ai_extension:session:{sid}") is None
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"Origin": "https://evil.test"},
+        {"Origin": "null"},
+        {"Sec-Fetch-Site": "cross-site"},
+        {"Origin": "https://wiki.test", "Sec-Fetch-Site": "cross-site"},
+    ],
+)
+def test_other_sites_cannot_log_the_user_out(client, headers):
+    sid = create_session(WikiLogin("Kim", {}))
+    client.cookies.set("ai_extension_session", sid)
+    response = client.post("/api/auth/logout", headers=headers)
+    assert response.status_code == 403
+    assert response.json()["code"] == "CSRF_ORIGIN_DENIED"
+    assert "set-cookie" not in response.headers
+    assert auth.get_session(sid) is not None
+
+
+def test_same_site_logout_clears_the_cookie_with_its_original_attributes(client):
+    sid = create_session(WikiLogin("Kim", {}))
+    client.cookies.set("ai_extension_session", sid)
+    response = client.post(
+        "/api/auth/logout",
+        headers={"Origin": "https://wiki.test", "Sec-Fetch-Site": "same-origin"},
+    )
+    assert response.status_code == 200
+    assert auth.get_session(sid) is None
+    cookie = SimpleCookie(response.headers["set-cookie"])["ai_extension_session"]
+    assert cookie["httponly"] and cookie["secure"]
+    assert (cookie["path"], cookie["samesite"], cookie["max-age"]) == ("/", "lax", "0")
+
+
+# ─── 갱신된 위키 쿠키 저장 ─────────────────────────────────────────────────
+
+
+def test_renewed_wiki_cookies_are_stored_for_the_next_request(wiki, fake_redis):
+    sid = create_session(WikiLogin("Kim", {"wikisession": "old"}))
+    fake_redis.expire(f"ai_extension:session:{sid}", 500)
+    wiki.responses = [_userinfo(name="Kim")]
+    approved = require_approved_session({**auth.get_session(sid), "session_id": sid})
+    assert approved["wiki_cookies"] == {"wikisession": "old", "refreshed": "1"}
+    stored = auth.get_session(sid)
+    assert stored["wiki_cookies"] == approved["wiki_cookies"]
+    # 요청 안에서만 쓰는 값은 저장하지 않는다.
+    assert set(stored) == {"username", "wiki_cookies", "created_at"}
+
+
+def test_logout_during_a_request_is_not_undone_by_renewed_cookies(monkeypatch, wiki, fake_redis):
+    sid = create_session(WikiLogin("Kim", {"wikisession": "old"}))
+    session = {**auth.get_session(sid), "session_id": sid}
+
+    def userinfo(self, *props):
+        auth.delete_session(sid)
+        return _userinfo(name="Kim")
+
+    monkeypatch.setattr(wiki, "userinfo", userinfo)
+    require_approved_session(session)
+    assert auth.get_session(sid) is None
+    # 브라우저 위키 쿠키로 갱신하는 경로도 삭제된 세션을 되살리지 않는다.
+    auth.refresh_session_from_browser(sid, session, {"wikisession": "browser"})
+    assert fake_redis.keys("ai_extension:session:*") == []
+
+
+def test_logout_between_read_and_write_is_not_undone(monkeypatch, fake_redis):
+    sid = create_session(WikiLogin("Kim", {"wikisession": "old"}))
+    original = json.dumps
+
+    def dumps(value, *args, **kwargs):
+        # WATCH와 읽기는 끝났고 저장은 아직 하지 않은 시점이다.
+        fake_redis.delete(f"ai_extension:session:{sid}")
+        return original(value, *args, **kwargs)
+
+    monkeypatch.setattr(auth.json, "dumps", dumps)
+    assert not auth.update_session_cookies(sid, "Kim", {"wikisession": "old"}, {"new": "1"})
+    assert auth.get_session(sid) is None
+
+
+def test_stale_renewal_keeps_newer_cookies(fake_redis):
+    sid = create_session(WikiLogin("Kim", {"wikisession": "newer"}))
+    assert not auth.update_session_cookies(sid, "Kim", {"wikisession": "old"}, {"late": "1"})
+    assert not auth.update_session_cookies(sid, "Lee", {"wikisession": "newer"}, {"late": "1"})
+    assert auth.get_session(sid)["wiki_cookies"] == {"wikisession": "newer"}
+
+
+def test_draft_api_asks_the_wiki_once_and_sees_a_block_on_the_next_request(client, wiki):
+    sid = create_session(WikiLogin("Kim", {"wikisession": "k"}))
+    client.cookies.set("ai_extension_session", sid)
+    member = _userinfo(name="Kim")
+    wiki.responses = [member, {**member, "groups": ["*", "user", "pending"]}]
+    assert client.get("/api/mcp-drafts/metadata").status_code == 200
+    assert wiki.calls == [("groups", "blockinfo")]
+    pending = client.get("/api/mcp-drafts/metadata")
+    assert (pending.status_code, pending.json()["code"]) == (403, "APPROVAL_PENDING")
+    wiki.responses = [{**member, "blockid": 1}]
+    blocked = client.get("/api/mcp-drafts/metadata")
+    assert (blocked.status_code, blocked.json()["code"]) == (403, "WIKI_BLOCKED")

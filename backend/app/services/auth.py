@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import cast
 
 from fastapi import Cookie, Depends, Response
+from redis.exceptions import WatchError
 
 from app.core import keys
 from app.core.access import is_admin, is_approved
@@ -74,8 +75,11 @@ def resolve_wiki_login(cookies: dict) -> WikiLogin | None:
     return WikiLogin(userinfo["name"], api.cookies())
 
 
-def fetch_user_groups(username: str, wiki_cookies: dict) -> list[str]:
-    """Check the live session so a new block takes effect on the next request."""
+def fetch_user_info(username: str, wiki_cookies: dict) -> dict:
+    """Check the live session so a new block takes effect on the next request.
+
+    wiki_cookies is updated in place when the wiki renews the session.
+    """
     expired = ApiError(
         401, "WIKI_SESSION_EXPIRED", "위키 로그인이 만료되었습니다. 다시 로그인하세요."
     )
@@ -101,8 +105,15 @@ def fetch_user_groups(username: str, wiki_cookies: dict) -> list[str]:
     wiki_cookies.clear()
     wiki_cookies.update(api.cookies())
 
-    groups = [g for g in userinfo.get("groups") or [] if isinstance(g, str)]
-    return groups
+    return userinfo
+
+
+def _groups(userinfo: dict) -> list[str]:
+    return [g for g in userinfo.get("groups") or [] if isinstance(g, str)]
+
+
+def fetch_user_groups(username: str, wiki_cookies: dict) -> list[str]:
+    return _groups(fetch_user_info(username, wiki_cookies))
 
 
 # Authorization.
@@ -110,7 +121,7 @@ def fetch_user_groups(username: str, wiki_cookies: dict) -> list[str]:
 
 def user_auth_info(session: dict) -> dict:
     """Return login-user information for the client."""
-    groups = fetch_user_groups(session["username"], session.get("wiki_cookies") or {})
+    groups = _groups(_live_user_info(session))
     return {
         "username": session["username"],
         "is_approved": is_approved(groups),
@@ -131,6 +142,48 @@ def create_session(login: WikiLogin) -> str:
 
 def save_session(sid: str, session: dict) -> None:
     get_redis().setex(keys.session(sid), settings.SESSION_TTL_SEC, json.dumps(session))
+
+
+def update_session_cookies(sid: str, username: str, known: dict, renewed: dict) -> bool:
+    """Replace a live session's Wiki cookies if they are still the ones this request read.
+
+    A session deleted in the meantime (logout) stays deleted, and cookies stored by a newer
+    request are kept.
+    """
+    if renewed == known:
+        return False
+    key = keys.session(sid)
+    for _ in range(5):
+        with get_redis().pipeline() as pipe:
+            try:
+                pipe.watch(key)
+                raw = pipe.get(key)
+                stored = json.loads(cast(str, raw)) if raw else None
+                if (
+                    not stored
+                    or stored.get("username") != username
+                    or stored.get("wiki_cookies") != known
+                ):
+                    return False
+                pipe.multi()
+                pipe.set(
+                    key, json.dumps({**stored, "wiki_cookies": renewed}), xx=True, keepttl=True
+                )
+                return bool(pipe.execute()[0])
+            except WatchError:
+                # Extending the sliding TTL also trips WATCH; read the session again.
+                continue
+    return False
+
+
+def _live_user_info(session: dict) -> dict:
+    """Read live userinfo and keep renewed Wiki cookies in the stored session."""
+    cookies = session.get("wiki_cookies") or {}
+    known = dict(cookies)
+    userinfo = fetch_user_info(session["username"], cookies)
+    if sid := session.get("session_id"):
+        update_session_cookies(sid, session["username"], known, dict(cookies))
+    return userinfo
 
 
 def get_session(sid: str | None) -> dict | None:
@@ -162,7 +215,9 @@ def set_session_cookie(response: Response, sid: str) -> None:
 
 
 def clear_session_cookie(response: Response) -> None:
-    response.delete_cookie(key=COOKIE_NAME, path="/", samesite="lax")
+    response.delete_cookie(
+        key=COOKIE_NAME, path="/", samesite="lax", httponly=True, secure=settings.cookie_secure
+    )
 
 
 def wiki_cookies_from_browser(request_cookies: dict) -> dict:
@@ -177,9 +232,8 @@ def refresh_session_from_browser(sid: str, session: dict, request_cookies: dict)
         return session
     if login.username != session.get("username"):
         return {**session, "wiki_username": login.username, "account_mismatch": True}
-    updated = {**session, "wiki_cookies": login.cookies}
-    save_session(sid, updated)
-    return updated
+    update_session_cookies(sid, login.username, session.get("wiki_cookies") or {}, login.cookies)
+    return {**session, "wiki_cookies": login.cookies}
 
 
 def bootstrap_session(request_cookies: dict, response: Response) -> dict | None:
@@ -189,7 +243,7 @@ def bootstrap_session(request_cookies: dict, response: Response) -> dict | None:
         return None
     sid = create_session(login)
     set_session_cookie(response, sid)
-    return {"username": login.username, "wiki_cookies": login.cookies}
+    return {"username": login.username, "wiki_cookies": login.cookies, "session_id": sid}
 
 
 # FastAPI dependencies.
@@ -204,19 +258,25 @@ def require_session(
     session = get_session(ai_extension_session)
     if not session:
         raise ApiError(401, "SESSION_EXPIRED", "세션이 만료되었습니다. 다시 로그인하세요.")
-    return session
+    return {**session, "session_id": ai_extension_session}
 
 
 def require_approved_session(session: dict = Depends(require_session)) -> dict:
-    """Require approval and cache checked groups in the session for later dependencies."""
-    groups = fetch_user_groups(session["username"], session.get("wiki_cookies") or {})
+    """Require approval and pass the checked account on to this request's later dependencies."""
+    userinfo = _live_user_info(session)
+    groups = _groups(userinfo)
     if not is_approved(groups):
         raise ApiError(
             403,
             "APPROVAL_PENDING",
             "계정 승인 대기 중입니다. 운영자 승인 후 AI Extension을 사용할 수 있습니다.",
         )
-    return {**session, "groups": groups, "is_admin": is_admin(session["username"], groups)}
+    return {
+        **session,
+        "userinfo": userinfo,
+        "groups": groups,
+        "is_admin": is_admin(session["username"], groups),
+    }
 
 
 def require_admin(session: dict = Depends(require_approved_session)) -> dict:

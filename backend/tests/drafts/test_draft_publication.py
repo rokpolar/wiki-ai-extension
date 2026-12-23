@@ -519,3 +519,68 @@ def test_missing_new_record_target_is_not_stale():
         {"wiki_title": "SSUPD Meshlicious", "wiki_revision_id": None},
         PageSnapshot("SSUPD Meshlicious", False, None, None, "", "u"),
     ) == {"stale": False, "reason": None}
+
+
+def _interrupted_attempt(monkeypatch, status="publishing"):
+    """An old attempt whose publisher went silent."""
+    wiki, draft = prepared(monkeypatch)
+    attempt, _ = publication_attempts.claim(draft, PRINCIPAL, approved(draft))
+    if status == "uncertain":
+        publication_attempts.fail(attempt, "network_timeout", True)
+    with db.connect() as conn:
+        conn.execute("UPDATE draft_publish_attempts SET submitted_at=0")
+    return wiki, draft, attempt
+
+
+def _publish(draft):
+    return asyncio.run(publication.publish(PRINCIPAL, draft["draft_id"], draft["content_hash"], {}))
+
+
+@pytest.mark.parametrize("step", ["expire_claim", "retry_uncertain"])
+@pytest.mark.parametrize("confirmed", [True, False])
+def test_attempt_settled_by_another_request_is_reread_not_rewritten(monkeypatch, step, confirmed):
+    """The other publisher finishes between our expiry/retry and the next read."""
+    status = "uncertain" if step == "retry_uncertain" else "publishing"
+    wiki, draft, attempt = _interrupted_attempt(monkeypatch, status)
+    real = getattr(publication_attempts, step)
+
+    def settled_meanwhile(*args):
+        outcome = real(*args)
+        if confirmed:
+            publication_attempts.confirm(draft, attempt, 11, "web")
+        else:
+            publication_attempts.fail(attempt, "permission_denied", False)
+        return outcome
+
+    monkeypatch.setattr(publication_attempts, step, settled_meanwhile)
+    response = _publish(draft)
+    assert wiki.saved == []
+    assert response["published"] is confirmed
+    assert response["correlation_id"] == attempt["correlation_id"]
+    if confirmed:
+        assert response["outcome"] == "published" and response["revision_id"] == 11
+    else:
+        assert response["outcome"] == "publishing"
+        assert response["error_code"] == "publication_unconfirmed"
+
+
+def test_unreadable_wiki_after_a_lost_attempt_stays_unconfirmed(monkeypatch):
+    from app.integrations.mediawiki.errors import WikiApiError
+
+    wiki, draft, attempt = _interrupted_attempt(monkeypatch)
+    real_expire, real_reconcile, gone = publication_attempts.expire_claim, drafts.reconcile, []
+
+    def expire(value):
+        real_expire(value)
+        publication_attempts.fail(attempt, "x", False)
+        gone.append(True)
+
+    def reconcile(*args, **kwargs):
+        if gone:
+            raise WikiApiError("down", transient=True)
+        return real_reconcile(*args, **kwargs)
+
+    monkeypatch.setattr(publication_attempts, "expire_claim", expire)
+    monkeypatch.setattr(drafts, "reconcile", reconcile)
+    response = _publish(draft)
+    assert response["error_code"] == "publication_unconfirmed" and wiki.saved == []

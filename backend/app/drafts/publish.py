@@ -173,6 +173,37 @@ async def publish(
         return result(draft, "publishing", next_action="get_wiki_draft")
 
 
+async def _settled_elsewhere(draft: dict, wiki_cookies: dict, attempt: dict) -> dict:
+    """Our attempt stopped being active: another request finished or failed it. Report what the
+    ledger or the wiki proves now, else that the outcome is unconfirmed. Never write here.
+    """
+    try:
+        done = await run_sync(drafts.reconcile, draft, wiki_cookies=wiki_cookies, attempt=attempt)
+    except WikiApiError:
+        done = None
+    if done:
+        return result(
+            draft,
+            "published",
+            **done,
+            approval_channel=attempt["approval_channel"],
+            correlation_id=attempt["correlation_id"],
+            published_revision_id=done["revision_id"],
+        )
+    return _unconfirmed(draft, attempt)
+
+
+def _unconfirmed(draft: dict, attempt: dict) -> dict:
+    return result(
+        draft,
+        "publishing",
+        error_code="publication_unconfirmed",
+        correlation_id=attempt["correlation_id"],
+        next_action="get_wiki_draft",
+        management_url=draft_management.management_url(draft["draft_id"]),
+    )
+
+
 async def _publish(
     principal: DraftPrincipal,
     draft_id: str,
@@ -220,7 +251,10 @@ async def _publish(
             and attempt["submitted_at"] < time.time() - settings.PLUGIN_PUBLISH_LEASE_SEC
         ):
             await run_sync(publication_attempts.expire_claim, attempt)
-            attempt = await run_sync(publication_attempts.active_attempt, draft_id, principal)
+            latest = await run_sync(publication_attempts.active_attempt, draft_id, principal)
+            if not latest or latest["status"] == "confirmed":
+                return await _settled_elsewhere(draft, wiki_cookies, attempt)
+            attempt = latest
         if attempt["status"] != "uncertain":
             return result(
                 draft,
@@ -239,15 +273,11 @@ async def _publish(
             if response:
                 return response
             if not await run_sync(publication_attempts.retry_uncertain, attempt, approval):
-                return result(
-                    draft,
-                    "publishing",
-                    error_code="publication_unconfirmed",
-                    correlation_id=attempt["correlation_id"],
-                    next_action="get_wiki_draft",
-                    management_url=draft_management.management_url(draft_id),
-                )
-        attempt = await run_sync(publication_attempts.active_attempt, draft_id, principal)
+                return _unconfirmed(draft, attempt)
+        latest = await run_sync(publication_attempts.active_attempt, draft_id, principal)
+        if not latest or latest["status"] != "publishing":
+            return await _settled_elsewhere(draft, wiki_cookies, attempt)
+        attempt = latest
     else:
         ready = await run_sync(
             draft_management.readiness, draft, principal, wiki_cookies, expected_hash

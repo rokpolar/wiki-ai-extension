@@ -259,6 +259,22 @@ INTERFACES = (
 )
 
 
+# Older names of the same physical mount. They apply to a model's own datum; the interfaces a case
+# socket may declare are the separate lists above.
+MOUNT_INTERFACE_ALIASES = RULES["mountInterfaceAliases"]
+
+
+def _mate_interface(extras) -> str | None:
+    """The current name of the interface a model declares on its primary datum, if any."""
+    mate = extras.get(MATE)
+    interface = mate.get("mountInterface") if isinstance(mate, dict) else None
+    return MOUNT_INTERFACE_ALIASES.get(interface, interface) if isinstance(interface, str) else None
+
+
+def _accepted_interfaces(rule) -> list[str]:
+    return rule.get("mountInterfaces") or [rule["mountInterface"]]
+
+
 def _datum(rule, positions, extras, worlds):
     """(severity, detail) for the `mate_primary` identity + `mountInterface` contract."""
     if MATE not in worlds:
@@ -272,8 +288,8 @@ def _datum(rule, positions, extras, worlds):
         problems.append("원점 (0,0,0)이 아님")
     del identity
     mate = extras.get(MATE) if isinstance(extras.get(MATE), dict) else {}
-    accepted = rule.get("mountInterfaces") or [rule["mountInterface"]]
-    if mate.get("mountInterface") not in accepted:
+    accepted = _accepted_interfaces(rule)
+    if _mate_interface(extras) not in accepted:
         problems.append(f"mountInterface {mate.get('mountInterface')!r} ∉ {accepted}")
     if mate.get("assetSpecVersion") != RULES["datumNodes"]["assetSpecVersion"]:
         problems.append("assetSpecVersion != 2.0")
@@ -427,12 +443,10 @@ def _validate(data, category, target_dims, max_bytes, file_name):
     budget = rule["budgets"]
     doc = _document(data, min(max_bytes, budget["maxUploadBytes"]))
     scene, positions, extras, worlds = _scene(doc)
-    mate = extras.get(MATE)
-    interface = mate.get("mountInterface") if isinstance(mate, dict) else None
-    accepted = rule.get("mountInterfaces") or [rule["mountInterface"]]
+    interface = _mate_interface(extras)
     m = GlbValidationMetrics(
         fileName=file_name, fileBytes=len(data), **scene, **_materials(doc),
-        mountInterface=interface if interface in accepted else None,
+        mountInterface=interface if interface in _accepted_interfaces(rule) else None,
     )
     checks = []
 

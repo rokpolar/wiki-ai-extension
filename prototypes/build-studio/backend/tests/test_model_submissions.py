@@ -195,7 +195,8 @@ def test_rules(client):
     assert len(rules["categories"]) == 9
     assert rules["categories"]["aio"]["targetPartCategory"] == "cooler"
     assert rules["categories"]["case"]["budgets"]["maxUploadBytes"] == 15728640
-    assert rules["categories"]["psu"]["mountInterfaces"] == ["psu.sfx.v1", "psu.atx.v1", "psu.flex_atx.v1"]
+    assert rules["categories"]["psu"]["mountInterfaces"] == [
+        "psu.sfx.v1", "psu.atx.v1", "psu.flex_atx.v1", "psu.tfx.v1"]
     for key, names in REQUIRED.items():
         assert rules["categories"][key]["requiredNodes"] == names
     assert "socket_mobo_itx" in {r["parentNode"] for r in rules["matingRelationships"]}
@@ -706,7 +707,7 @@ def test_r2_publish_and_direct_registration(settings, monkeypatch, tmp_path):
     settings.STUDIO_JOBS_DIR = tmp_path / "jobs"
     settings.STUDIO_R2_ACCOUNT = "a" * 32
     settings.STUDIO_R2_BUCKET = "test"
-    monkeypatch.setattr(r2, "upload", lambda settings, name, data: f"https://models.sffwiki.org/community/{name}")
+    monkeypatch.setattr(r2, "upload", lambda settings, name, data, **_: f"https://models.sffwiki.org/community/{name}")
 
     with TestClient(create_app(settings)) as c:
         # Direct upload + autoApprove in one request
@@ -946,25 +947,26 @@ def test_glb_optimizer_restores_scene_extras(monkeypatch):
     assert glb_optimizer._document(result, len(result))["scenes"][0]["extras"] == scene_extras
 
 
-def test_glb_optimizer_tries_node_after_cli_failure(monkeypatch):
+def test_glb_optimizer_keeps_the_original_after_cli_failure(monkeypatch):
     from app import glb_optimizer
 
     original = pack(dict(scene(), asset={"version": "2.0", "generator": "x" * 500}))
-    output = pack(dict(scene(), extensionsUsed=["EXT_meshopt_compression"]))
     monkeypatch.setattr(glb_optimizer.shutil, "which", lambda name: f"/bin/{name}")
 
     def run(command, **kwargs):
-        if command[0] == "/bin/gltfpack":
-            raise subprocess.TimeoutExpired(command, kwargs["timeout"])
-        assert command[0] == "/bin/node" and Path(command[1]).name == "optimize-glb.mjs"
-        assert Path(command[2]).read_bytes() == original
-        Path(command[3]).write_bytes(output)
+        assert command[0] == "/bin/gltfpack"  # no other tool is part of the deployment
+        raise subprocess.TimeoutExpired(command, kwargs["timeout"])
 
     process = Mock(side_effect=run)
     monkeypatch.setattr(glb_optimizer.subprocess, "run", process)
     result, metadata = glb_optimizer.optimize_glb(original, "gpu")
-    assert process.call_count == 2
-    assert result == output and metadata.optimized and metadata.method == "node-meshopt"
+    assert process.call_count == 1
+    assert result == original and not metadata.optimized and metadata.method == "original"
+
+    # An unreadable model never reaches the external tool.
+    process.reset_mock()
+    assert glb_optimizer.optimize_glb(b"broken" * 20, "gpu")[0] == b"broken" * 20
+    process.assert_not_called()
 
 
 def test_design_rich_shapes_and_render_qa_response(settings, client, monkeypatch):

@@ -236,6 +236,11 @@
         "port_atx24"
       ],
       "mountInterface": "mobo.atx_family.v1",
+      "mountInterfaces": [
+        "mobo.atx_family.v1",
+        "mobo.matx.v1",
+        "mobo.atx.v1"
+      ],
       "budgets": {
         "recTris": 90000,
         "maxTris": 150000,
@@ -445,7 +450,8 @@
       "mountInterfaces": [
         "psu.sfx.v1",
         "psu.atx.v1",
-        "psu.flex_atx.v1"
+        "psu.flex_atx.v1",
+        "psu.tfx.v1"
       ],
       "budgets": {
         "recTris": 50000,
@@ -561,6 +567,13 @@
       ],
       "optionalNodes": [],
       "mountInterface": "fan.120.v1",
+      "mountInterfaces": [
+        "fan.80.v1",
+        "fan.92.v1",
+        "fan.120.v1",
+        "fan.140.v1",
+        "fan.180.v1"
+      ],
       "budgets": {
         "recTris": 25000,
         "maxTris": 50000,
@@ -618,6 +631,13 @@
       ],
       "optionalNodes": [],
       "mountInterface": "fan.120.v1",
+      "mountInterfaces": [
+        "fan.80.v1",
+        "fan.92.v1",
+        "fan.120.v1",
+        "fan.140.v1",
+        "fan.180.v1"
+      ],
       "budgets": {
         "recTris": 25000,
         "maxTris": 50000,
@@ -639,6 +659,13 @@
     "ram": "dimm.ddr5.v1",
     "fan": "fan.120.v1",
     "rad": "rad.240.v1"
+  },
+  "mountInterfaceAliases": {
+    "gpu.pcie.v1": "pcie.x16.v1",
+    "ram.ddr5.v1": "dimm.ddr5.v1",
+    "cooler.am5.v1": "cooler.cpu.v1",
+    "mobo.itx.v1": "mobo.atx_family.v1",
+    "fan.91.v1": "fan.92.v1"
   },
   "datumNodes": {
     "mate": "mate_primary",

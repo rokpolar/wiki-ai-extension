@@ -73,7 +73,8 @@ CLI와 애드온에서는 개인 토큰과 똑같이 `SFFWIKI_TOKEN`에 넣으�
 | `POST /validate` | 저장 없는 검수. `file`, `category`, `wikiTitle`(선택) | `models:validate` |
 | `POST /convert` | GLB 변환. `file`, `category`, `mountInterface`(선택). 응답은 GLB 바이너리 | `models:convert` |
 | `GET /asset-by-page?title=` | 위키 문서에 연결된 모델 찾기 | 공개 |
-| `GET /models/{id}` | 치수, `mountInterface`, `requiredNodes`, 현재 버전, `glbUrl` | 공개 |
+| `GET /resolve-parts?title=A&title=B` | 여러 문서 제목을 부품으로 변환 (3.1 참고) | 공개 |
+| `GET /models/{id}` | 치수, `mountInterface`, `requiredNodes`, 현재 버전, `glbUrl`, `renderJobId` | 공개 |
 | `GET /models/{id}/revisions` | 버전 기록 | 공개 |
 | `POST /models/{id}/rollback` | `{ "targetRevision", "note" }`로 이전 버전 복원 | `models:submit` + 승인된 모델 소유자, 또는 관리자 |
 | `POST /submissions` | 제출. `draft=true`면 비공개 초안 | `models:submit`. 비로그인 브라우저는 `.glb`를 검수 대기로만 제출 가능 (2.3 참고) |
@@ -82,6 +83,24 @@ CLI와 애드온에서는 개인 토큰과 똑같이 `SFFWIKI_TOKEN`에 넣으�
 | `DELETE /submissions/{id}` | 초안 삭제 | `models:submit` + 제출자 |
 
 `glbUrl`과 `previewUrl`은 `/models/...`처럼 도메인 없는 경로일 수 있습니다. `/build-studio`로 시작하지 않는 경로에는 `https://sffwiki.org/build-studio`를 앞에 붙이세요.
+
+`GET /models/{id}`의 `renderJobId`는 지금 제공 중인 `glbUrl`을 만든 렌더 작업입니다. 공식 모델이나 직접 업로드한 모델이면 `null`이고, 롤백하면 되돌린 버전의 작업으로 바뀝니다. 최신 제출의 작업과 다를 수 있습니다.
+
+### 3.1 여러 제목 조회 (`/resolve-parts`)
+
+- `title`을 제목마다 한 번씩 반복합니다. 쉼표가 들어간 제목도 그대로 쓸 수 있습니다. 예: `/resolve-parts?title=A%2CB&title=C`
+- 예전 방식인 `titles=A,B`도 동작하지만 쉼표로 나누기 때문에 쉼표가 든 제목은 찾지 못합니다. `title`이 있으면 `titles`는 무시합니다.
+- 빈 제목은 건너뜁니다. 남은 제목이 없거나 전체 길이가 2,000자를 넘으면 `422`입니다.
+- 응답의 `resolved`는 요청한 제목을 키로 쓰고, 찾지 못한 제목은 `unresolved`에 담깁니다.
+
+### 3.2 렌더 작업 (`POST /render`)
+
+관리자, 서비스 계정, `models:submit` 스코프의 개인 토큰으로 호출합니다.
+
+- 접수된 작업에만 `job_id`가 있습니다. `status: "queued"`면 `GET /render/{job_id}`로 결과를 확인하세요.
+- `wait: true`라도 동시에 기다릴 수 있는 요청 수를 넘으면 기다리지 않고 바로 `queued`를 돌려줍니다. 작업은 정상적으로 접수된 상태입니다.
+- 대기열이 가득 차면 `429 render_queue_full`(`Retry-After` 포함), 저장 공간이 부족하면 `503 render_storage_unavailable`이며 작업은 만들어지지 않습니다.
+- `validation.dimensions`는 위키나 공식 목록에 적힌 치수와 비교한 결과입니다. `match`, `mismatch`(5 mm 초과 차이), `unconfirmed`(적힌 치수 없음), `unknown`(조회 장애) 중 하나입니다. 이 값은 경고일 뿐 `eligible`을 바꾸지 않지만, 회원이 등록할 때는 치수 검증을 다시 하며 차이가 크면 거부합니다.
 
 ### 오류 응답
 
@@ -92,11 +111,11 @@ CLI와 애드온에서는 개인 토큰과 똑같이 `SFFWIKI_TOKEN`에 넣으�
 | 401 | 토큰이 틀렸거나 만료 또는 폐기됨 (`invalid_token`) |
 | 403 | 스코프 부족 (`insufficient_scope`), 차단 계정, 소유자 아님 |
 | 404 | 모델, 버전, 제출이 없음 |
-| 409 | 이미 처리된 초안 (`not_a_draft`), 같은 파일의 중복 제출 |
+| 409 | 이미 처리된 초안 (`not_a_draft`), 같은 파일의 중복 제출, 게시할 모델이 불확실함 (`model_target_conflict`, 관리자 승인 전용) |
 | 413 | 용량 초과. 기본 제한은 GLB 15 MiB, 변환 원본 30 MiB |
 | 422 | 검수 불합격 (`glb_validation_failed`), 잘못된 입력 |
-| 429 | 요청 과다. `Retry-After` 헤더가 있으면 그만큼 기다린 뒤 재시도. 비로그인 제출은 `anon_upload_rate_limited`, `anon_queue_full` |
-| 503 | 위키나 변환 서버의 일시 장애 |
+| 429 | 요청 과다. `Retry-After` 헤더가 있으면 그만큼 기다린 뒤 재시도. 비로그인 제출은 `anon_upload_rate_limited`, `anon_queue_full`, 렌더는 `render_queue_full` |
+| 503 | 위키나 변환 서버의 일시 장애, 렌더 저장 공간 부족 |
 
 ## 4. AI 코딩 에이전트 워크플로우
 
@@ -193,4 +212,34 @@ python3 sffwiki_studio_cli.py me
 - 게시할 때마다 모델의 버전 번호가 1씩 늘어나고 이전 버전은 보존됩니다. `revisions`로 확인할 수 있습니다.
 - `rollback --to 2`는 기록을 지우지 않습니다. 2번 버전의 내용을 **새 버전으로 다시 게시**합니다.
 - 롤백은 현재 버전의 소유자 중 가입이 승인된 회원(승인 대기 제외)과 관리자만 할 수 있습니다. 아니면 `403 not_model_owner`입니다.
+- 위키 문서의 이름을 바꿔도 모델, 버전 기록, 소유자는 새 제목으로 이어집니다. 문서를 확인할 수 없는 동안에는 즉시 게시하지 않습니다.
+- 대문과 후기 문서, 일반 문서가 아닌 이름공간에는 모델을 등록할 수 없습니다.
 - 초안은 카탈로그와 공개 목록에 나타나지 않으며 제출자와 관리자만 볼 수 있습니다.
+
+### 7.1 대상 모델이 불확실한 승인 (관리자)
+
+문서 이동, 넘겨주기, 비슷한 제목 때문에 어느 모델에 게시할지 확실하지 않으면 `POST /submissions/{id}/approve`가 `409 model_target_conflict`를 돌려줍니다. 응답의 `reason`과 `candidates`를 확인하고, 게시할 모델 ID를 `{ "targetPartId": "..." }`로 지정해 다시 승인하세요. 후보에 없는 ID는 `422 invalid_model_target`입니다.
+
+## 8. 서버 운영
+
+| 경로 | 확인하는 것 |
+|---|---|
+| `GET /livez` | 프로세스가 응답하는지만 확인합니다. 재시작 여부는 이 경로로 판단하세요. |
+| `GET /readyz` | 설정, 로컬 데이터베이스 읽기, 렌더러 상태를 확인합니다. 준비되지 않았으면 `503`이고 `checks`에 `unavailable` 항목이 표시됩니다. 외부 요청이나 데이터 변경은 하지 않습니다. |
+| `GET /health` | 카탈로그와 저장된 견적 수 등 기존 요약입니다. 응답 필드는 그대로입니다. |
+
+렌더러는 선택 구성이라 기본값에서는 꺼져 있어도 `/readyz`가 `200`입니다. 렌더러가 꼭 필요하면 `STUDIO_READYZ_REQUIRE_RENDERER=true`로 설정하세요.
+
+| 환경 변수 | 기본값 | 설명 |
+|---|---|---|
+| `STUDIO_TRUSTED_PROXY_CIDRS` | 없음 | `X-Real-IP`를 믿을 프록시의 IP 또는 CIDR. 쉼표로 구분합니다. 예: `10.9.0.7,192.0.2.0/28`. 루프백과 Docker 브리지 게이트웨이는 항상 포함됩니다. 모든 주소(`/0`)나 잘못된 값이면 서버가 시작되지 않습니다. |
+| `STUDIO_RENDER_MAX_QUEUED` | 16 | 끝나지 않은 렌더 작업의 최대 개수 |
+| `STUDIO_RENDER_WAIT_SLOTS` | 4 | 렌더가 끝날 때까지 기다릴 수 있는 동시 요청 수 |
+| `STUDIO_JOBS_MIN_FREE_MB` | 512 | 작업 볼륨의 여유 공간이 이보다 적으면 새 작업을 받지 않습니다. |
+| `STUDIO_REVIEW_WORK_SLOTS` | 2 | 동시에 처리할 승인 작업(최적화, 미리보기, 업로드) 수 |
+| `STUDIO_ADMIN_FAILURE_RATE_LIMIT_PER_MIN` | 10 | IP당 틀린 관리자 토큰 허용 횟수. 올바른 토큰은 제한하지 않습니다. |
+| `STUDIO_CATALOG_MAX_STALE_SEC` | 21600 | 제품 목록 조회가 실패할 때 마지막 정상 목록을 대신 쓰는 최대 시간 |
+
+- 유효한 서비스 토큰과 `X-Studio-On-Behalf-Of`가 함께 있는 요청은 MCP 서버의 IP가 아니라 해당 위키 계정별로 요청 수를 셉니다. 헤더만 있고 토큰이 틀리면 IP 기준입니다.
+- 정리할 수 있는 렌더 작업은 API 컨테이너에서 `python -m app.services.job_diagnostics [최소 경과 일수]`로 확인합니다. 목록만 출력하고 아무것도 지우지 않습니다. 제출이 참조하는 작업, 끝나지 않은 작업, 최근 작업은 제외합니다.
+- 승인이 도중에 실패하면 이미 저장된 파일 이름을 경고 로그로 남기고 파일은 지우지 않습니다.

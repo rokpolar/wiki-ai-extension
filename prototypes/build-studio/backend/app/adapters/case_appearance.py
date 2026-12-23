@@ -15,9 +15,10 @@ import math
 import re
 import sqlite3
 import threading
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Literal, Optional, cast
+from typing import Any, Callable, Iterator, Literal, Optional, cast
 
 import httpx
 
@@ -344,34 +345,34 @@ class CaseAppearanceExtractor:
         self._lock = threading.Lock()
         self._init_db()
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connection(self) -> Iterator[sqlite3.Connection]:
+        """One transaction on a connection that is always closed."""
         self._db_path.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(str(self._db_path), timeout=5.0)
-        conn.execute("PRAGMA journal_mode=WAL;")
-        return conn
+        with self._lock, closing(sqlite3.connect(str(self._db_path), timeout=5.0)) as conn, conn:
+            conn.execute("PRAGMA journal_mode=WAL;")
+            yield conn
 
     def _init_db(self) -> None:
-        with self._lock:
-            with self._connect() as conn:
-                conn.execute(
-                    """
-                    CREATE TABLE IF NOT EXISTS case_appearance_cache (
-                        case_id TEXT NOT NULL,
-                        content_hash TEXT NOT NULL,
-                        profile_json TEXT NOT NULL,
-                        updated_at TEXT NOT NULL,
-                        PRIMARY KEY (case_id, content_hash)
-                    )
-                    """
+        with self._connection() as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS case_appearance_cache (
+                    case_id TEXT NOT NULL,
+                    content_hash TEXT NOT NULL,
+                    profile_json TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (case_id, content_hash)
                 )
+                """
+            )
 
     def _get_cached(self, case_id: str, content_hash: str) -> Optional[CaseAppearanceProfile]:
-        with self._lock:
-            with self._connect() as conn:
-                row = conn.execute(
-                    "SELECT profile_json FROM case_appearance_cache WHERE case_id = ? AND content_hash = ?",
-                    (case_id, content_hash),
-                ).fetchone()
+        with self._connection() as conn:
+            row = conn.execute(
+                "SELECT profile_json FROM case_appearance_cache WHERE case_id = ? AND content_hash = ?",
+                (case_id, content_hash),
+            ).fetchone()
         if not row:
             return None
         try:
@@ -385,16 +386,15 @@ class CaseAppearanceExtractor:
 
     def _put_cached(self, case_id: str, content_hash: str, profile: CaseAppearanceProfile) -> None:
         now = datetime.now(timezone.utc).isoformat()
-        with self._lock:
-            with self._connect() as conn:
-                conn.execute(
-                    """
-                    INSERT OR REPLACE INTO case_appearance_cache
-                        (case_id, content_hash, profile_json, updated_at)
-                    VALUES (?, ?, ?, ?)
-                    """,
-                    (case_id, content_hash, profile.model_dump_json(), now),
-                )
+        with self._connection() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO case_appearance_cache
+                    (case_id, content_hash, profile_json, updated_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (case_id, content_hash, profile.model_dump_json(), now),
+            )
 
     def _call_llm(self, prompt: str) -> Optional[str]:
         if self._llm_callable is not None:

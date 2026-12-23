@@ -64,6 +64,8 @@ class StudioSettings(BaseSettings):
     STUDIO_RENDER_WAIT_SLOTS: int = Field(default=4, ge=1)
     # No new job is written when the jobs volume has less free space than this.
     STUDIO_JOBS_MIN_FREE_MB: int = Field(default=512, ge=0)
+    # Approvals that may optimize, preview and upload a model at the same time.
+    STUDIO_REVIEW_WORK_SLOTS: int = Field(default=2, ge=1)
     # Let /readyz fail while the Blender worker is not running. Off by default because the worker is
     # an optional part of the deployment; its state is reported either way.
     STUDIO_READYZ_REQUIRE_RENDERER: bool = False

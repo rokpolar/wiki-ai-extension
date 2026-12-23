@@ -9,12 +9,8 @@ from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from ..config import STUDIO_ROOT
-from ..domain.glb_validator import GlbParseError, _document, validate_glb_bytes
+from ..domain.glb_validator import _document, validate_glb_bytes
 from ..domain.models import GlbOptimization
-
-# scripts/ was reorganized into subfolders; keep the legacy location as a fallback.
-_OPTIMIZE_SCRIPTS = (STUDIO_ROOT / "scripts" / "ops" / "optimize-glb.mjs", STUDIO_ROOT / "scripts" / "optimize-glb.mjs")
 
 log = logging.getLogger(__name__)
 MESHOPT = {"EXT_meshopt_compression", "KHR_meshopt_compression"}
@@ -57,56 +53,45 @@ def _restore_file_extras(data, source, output):
                        len(payload), b"JSON") + payload + binary_chunk
 
 
-def _commands(source, output):
-    if executable := shutil.which("gltfpack"):
-        yield "gltfpack", [executable, "-i", str(source), "-o", str(output), "-cc", "-kn", "-km", "-ke"]
-    script = next((p for p in _OPTIMIZE_SCRIPTS if p.is_file()), _OPTIMIZE_SCRIPTS[0])
-    if script.is_file() and (executable := shutil.which("node")):
-        yield "node-meshopt", [executable, str(script), str(source), str(output)]
+def _compress(executable: str, data: bytes) -> bytes | None:
+    with TemporaryDirectory(prefix="studio-optimize-") as directory:
+        source, output = Path(directory) / "in.glb", Path(directory) / "out.glb"
+        source.write_bytes(data)
+        subprocess.run([executable, "-i", str(source), "-o", str(output), "-cc", "-kn", "-km", "-ke"],
+                       check=True, timeout=15, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return output.read_bytes() if 20 <= output.stat().st_size <= len(data) else None
+
+
+def _optimized(executable: str, data: bytes, category: str) -> bytes | None:
+    """The compressed model if it is no larger than ``data`` and equivalent to it, else None."""
+    original = validate_glb_bytes(data, category, max_bytes=len(data))
+    candidate = _compress(executable, data)
+    if candidate is None or len(candidate) != struct.unpack_from("<I", candidate, 8)[0]:
+        return None
+    source, document = _document(data, len(data)), _document(candidate, len(data))
+    if not MESHOPT.intersection(document.get("extensionsUsed", [])):
+        return None
+    metadata = Counter(_metadata(source))
+    candidate = _restore_file_extras(candidate, source, document)
+    if len(candidate) > len(data):
+        return None
+    if Counter(_metadata(document)) != metadata:
+        log.warning("gltfpack changed GLB metadata")
+        return None
+    validated = validate_glb_bytes(candidate, category, max_bytes=len(data))
+    return None if original.eligibleForSubmission and not validated.eligibleForSubmission else candidate
 
 
 def optimize_glb(data: bytes, category: str) -> tuple[bytes, GlbOptimization]:
-    def result(final, method):
-        return final, GlbOptimization(
-            optimized=method != "original", method=method,
-            originalBytes=len(data), finalBytes=len(final),
-        )
-
-    try:
-        original = validate_glb_bytes(data, category, max_bytes=len(data))
-        source_doc = _document(data, len(data))
-        original_metadata = Counter(_metadata(source_doc))
-        with TemporaryDirectory(prefix="studio-optimize-") as directory:
-            source = Path(directory) / "in.glb"
-            output = source.with_name("out.glb")
-            source.write_bytes(data)
-            for method, command in _commands(source, output):
-                try:
-                    output.unlink(missing_ok=True)
-                    subprocess.run(command, check=True, timeout=15,
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                    if not 20 <= output.stat().st_size <= len(data):
-                        continue
-                    candidate = output.read_bytes()
-                    if len(candidate) != struct.unpack_from("<I", candidate, 8)[0]:
-                        continue
-                    document = _document(candidate, len(data))
-                    if not MESHOPT.intersection(document.get("extensionsUsed", [])):
-                        continue
-                    if method == "gltfpack":
-                        candidate = _restore_file_extras(candidate, source_doc, document)
-                    if len(candidate) > len(data):
-                        continue
-                    if Counter(_metadata(document)) != original_metadata:
-                        log.warning("%s changed GLB metadata", method)
-                        continue
-                    validated = validate_glb_bytes(candidate, category, max_bytes=len(data))
-                    if original.eligibleForSubmission and not validated.eligibleForSubmission:
-                        continue
-                    return result(candidate, method)
-                except (OSError, subprocess.SubprocessError, ValueError, TypeError,
-                        KeyError, RecursionError, struct.error) as exc:
-                    log.warning("%s could not optimize GLB (%s)", method, type(exc).__name__)
-    except (OSError, GlbParseError, TypeError, RecursionError) as exc:
-        log.warning("GLB optimization skipped (%s)", type(exc).__name__)
-    return result(data, "original")
+    """Compress with gltfpack where it is installed; the original is kept whenever that is not safe."""
+    final = None
+    if executable := shutil.which("gltfpack"):
+        try:
+            final = _optimized(executable, data, category)
+        except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError, RecursionError,
+                struct.error) as exc:
+            log.warning("gltfpack could not optimize GLB (%s)", type(exc).__name__)
+    method = "original" if final is None else "gltfpack"
+    final = data if final is None else final
+    return final, GlbOptimization(
+        optimized=method != "original", method=method, originalBytes=len(data), finalBytes=len(final))

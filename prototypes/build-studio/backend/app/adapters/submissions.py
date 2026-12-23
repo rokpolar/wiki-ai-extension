@@ -13,7 +13,8 @@ import secrets
 import sqlite3
 from tempfile import NamedTemporaryFile
 import threading
-from typing import Any, Literal
+import time
+from typing import Any, Iterator, Literal
 from urllib.parse import urlsplit
 
 from ..config import StudioSettings
@@ -21,6 +22,8 @@ from . import r2
 from ..domain.models import ModelRevision, ModelSubmission, SubmissionListResponse
 from .sffwiki_parser import _norm, slugify
 from .tokens import _canonical_mw_username
+
+log = logging.getLogger(__name__)
 
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,24}$")
 FILE_RE = re.compile(r"^[A-Za-z0-9._-]+\.glb$")
@@ -136,6 +139,30 @@ def _atomic_write(path, data, *, create_parent=True):
             temp.unlink(missing_ok=True)
 
 
+class _KeyedLocks:
+    """One lock per key, kept only while somebody uses it."""
+
+    def __init__(self) -> None:
+        self._guard = threading.Lock()
+        self._entries: dict[str, tuple[threading.Lock, int]] = {}
+
+    @contextmanager
+    def hold(self, key: str) -> Iterator[None]:
+        with self._guard:
+            lock, users = self._entries.get(key, (threading.Lock(), 0))
+            self._entries[key] = (lock, users + 1)
+        try:
+            with lock:
+                yield
+        finally:
+            with self._guard:
+                lock, users = self._entries[key]
+                if users == 1:
+                    del self._entries[key]
+                else:
+                    self._entries[key] = (lock, users - 1)
+
+
 class SubmissionStore:
     _init_lock = threading.Lock()
 
@@ -143,7 +170,10 @@ class SubmissionStore:
         self.settings = settings
         self.db = settings.db_path
         self.root = settings.submissions_dir
-        self.review_lock = threading.Lock()
+        # Steps on one submission exclude each other; changes to one model are settled by the
+        # database transaction and its ``expected_active`` check.
+        self._submission_locks = _KeyedLocks()
+        self._work_slots = threading.BoundedSemaphore(settings.STUDIO_REVIEW_WORK_SLOTS)
         self.lock = threading.Lock()
         self.ready = False
 
@@ -165,10 +195,10 @@ class SubmissionStore:
             row = db.execute("SELECT url FROM studio_objects WHERE filename=?", (filename,)).fetchone()
             return row[0] if row else None
 
-    def _publish(self, filename, data):
+    def _publish(self, filename, data, deadline):
         _atomic_write(self._path("approved", filename), data)
         if self.settings.STUDIO_R2_ACCOUNT or self.settings.STUDIO_R2_BUCKET:
-            return r2.upload(self.settings, filename, data)
+            return r2.upload(self.settings, filename, data, deadline=deadline)
         return None
 
     def _path(self, folder, filename):
@@ -407,7 +437,7 @@ class SubmissionStore:
 
         ``updates`` refreshes fields re-checked at publish time (wiki link, validation, ...).
         """
-        with self.review_lock:
+        with self._submission_locks.hold(submission_id):
             draft = self._path("drafts", submission_id + ".glb")
             pending = self._path("pending", submission_id + ".glb")
             copied = False
@@ -442,7 +472,7 @@ class SubmissionStore:
             return record
 
     def delete_draft(self, submission_id: str) -> bool:
-        with self.review_lock:
+        with self._submission_locks.hold(submission_id):
             with self._connection(True) as db:
                 record = self._get(db, submission_id)
                 if record is None:
@@ -511,31 +541,31 @@ class SubmissionStore:
 
         ``expected_active`` is the active revision the caller was authorized against.
         """
-        with self.review_lock:
-            target = next(iter(self._query_revisions(
-                "WHERE part_id=? AND revision=?", (part_id, target_revision))), None)
-            if target is None:
-                return None
-            # Rows never change apart from ``active``, so the asset can be checked before the transaction.
-            available = self._asset_available(target.publishedGlbUrl)
-            with self._connection(True) as db:
-                self._check_expected_active(db, part_id, expected_active)
-                active = db.execute(
-                    "SELECT revision,submission_id,published_glb_url FROM studio_model_revisions "
-                    "WHERE part_id=? AND active=1", (part_id,)).fetchone()
-                if active and (active[0] == target.revision
-                               or active[1:] == (target.submissionId, target.publishedGlbUrl)):
-                    raise SubmissionConflict("target revision is already active")
-                if not available:
-                    raise SubmissionConflict("target revision asset missing")
-                return self._append_revision(db, target.model_copy(update=dict(
-                    author=actor_name, wikiUserId=actor_user_id, createdAt=_now(),
-                    rolledBackFrom=target.revision, note=note,
-                )))
+        target = next(iter(self._query_revisions(
+            "WHERE part_id=? AND revision=?", (part_id, target_revision))), None)
+        if target is None:
+            return None
+        # Rows never change apart from ``active``, so the asset can be checked before the transaction.
+        available = self._asset_available(target.publishedGlbUrl)
+        with self._connection(True) as db:
+            self._check_expected_active(db, part_id, expected_active)
+            active = db.execute(
+                "SELECT revision,submission_id,published_glb_url FROM studio_model_revisions "
+                "WHERE part_id=? AND active=1", (part_id,)).fetchone()
+            if active and (active[0] == target.revision
+                           or active[1:] == (target.submissionId, target.publishedGlbUrl)):
+                raise SubmissionConflict("target revision is already active")
+            if not available:
+                raise SubmissionConflict("target revision asset missing")
+            return self._append_revision(db, target.model_copy(update=dict(
+                author=actor_name, wikiUserId=actor_user_id, createdAt=_now(),
+                rolledBackFrom=target.revision, note=note,
+            )))
 
     # --- review ---------------------------------------------------------------------------
 
-    def _review(self, submission_id, approve, note, part_id=None, expected_active=None, wiki_page_id=None):
+    def _review(self, submission_id, approve, note, published, part_id=None, expected_active=None,
+                wiki_page_id=None):
         record = self.get_submission(submission_id)
         if not record:
             raise FileNotFoundError(submission_id)
@@ -544,57 +574,70 @@ class SubmissionStore:
         if record.status != "pending":
             raise SubmissionConflict("submission already reviewed")
         pending = self._path("pending", submission_id + ".glb")
-        objects = []
         if approve:
+            with self._connection() as db:
+                # Fail before the slow work; checked again when the approval is recorded.
+                self._check_expected_active(
+                    db, part_id or default_part_id(record.wikiTitle, record.partId, record.id), expected_active)
             data = pending.read_bytes()
             if hashlib.sha256(data).hexdigest() != record.sha256:
                 raise SubmissionConflict("pending file changed")
-            from .glb_optimizer import optimize_glb
-            from .preview_generator import generate_preview
+            with self._work_slots:
+                self._publish_files(record, data, published)
+        self._record_review(record, approve, note, part_id, expected_active, wiki_page_id, published)
+        if not approve:
+            pending.unlink(missing_ok=True)
+        return record
 
-            optimized, record.optimization = optimize_glb(data, record.category)
-            if record.category == "case":
-                from .case_motion import check_case_publication
+    def _publish_files(self, record: ModelSubmission, data: bytes, published: dict[str, str | None]) -> None:
+        """Optimize, preview and store a model, adding every stored file and its public URL to ``published``."""
+        from .glb_optimizer import optimize_glb
+        from .preview_generator import generate_preview
 
-                issue = check_case_publication(optimized, record.partId)
-                if issue:
-                    raise SubmissionConflict(issue)
-            preview = self._decode_preview(record.previewThumbnail)
-            if not preview:
-                # Blender can render the source without needing a Meshopt decoder.
-                generated = generate_preview(self.settings, data)
-                if generated:
-                    preview = ("webp", generated)
+        optimized, record.optimization = optimize_glb(data, record.category)
+        if record.category == "case":
+            from .case_motion import check_case_publication
 
-            # Include both artifacts in the filename version so retries cannot
-            # replace an immutable object with different bytes.
-            version = hashlib.sha256(optimized).digest()
-            if preview:
-                ext, raw_img = preview
-                version = hashlib.sha256(version + ext.encode() + raw_img).digest()
-            stem = f"{record.id}_{version.hex()[:12]}"
-            files = {f"{stem}.glb": optimized}
-            if preview:
-                files[f"{stem}.{ext}"] = raw_img
+            issue = check_case_publication(optimized, record.partId)
+            if issue:
+                raise SubmissionConflict(issue)
+        preview = self._decode_preview(record.previewThumbnail)
+        if not preview:
+            # Blender can render the source without needing a Meshopt decoder.
+            generated = generate_preview(self.settings, data)
+            if generated:
+                preview = ("webp", generated)
 
-            urls = {}
-            try:
-                for filename, content in files.items():
-                    url = self._publish(filename, content)
-                    urls[filename] = url or PUBLIC_PREFIX + filename
-                    if url:
-                        objects.append((filename, url))
-            except ConnectionError:
-                logging.warning("Retryable upload failure for %s after %d objects", submission_id, len(objects))
-                raise
-            record.publishedGlbUrl = urls[f"{stem}.glb"]
-            if preview:
-                record.publishedPreviewUrl = urls[f"{stem}.{ext}"]
+        # Include both artifacts in the filename version so retries cannot
+        # replace an immutable object with different bytes.
+        version = hashlib.sha256(optimized).digest()
+        if preview:
+            ext, raw_img = preview
+            version = hashlib.sha256(version + ext.encode() + raw_img).digest()
+        stem = f"{record.id}_{version.hex()[:12]}"
+        files = {f"{stem}.glb": optimized}
+        if preview:
+            files[f"{stem}.{ext}"] = raw_img
+
+        deadline = time.monotonic() + r2.UPLOAD_BUDGET_SEC
+        for filename, content in files.items():
+            published[filename] = None
+            published[filename] = self._publish(filename, content, deadline)
+        urls = [url or PUBLIC_PREFIX + filename for filename, url in published.items()]
+        record.publishedGlbUrl = urls[0]
+        if preview:
+            record.publishedPreviewUrl = urls[1]
+
+    def _record_review(self, record: ModelSubmission, approve: bool, note: str, part_id: str | None,
+                       expected_active: int | None, wiki_page_id: int | None,
+                       published: dict[str, str | None]) -> None:
+        submission_id = record.id
+        part_id = part_id or default_part_id(record.wikiTitle, record.partId, record.id)
+        objects = [(filename, url) for filename, url in published.items() if url]
         with self._connection(True) as db:
             if self._get(db, submission_id).status != "pending":
                 raise SubmissionConflict("submission already reviewed")
             if approve:
-                part_id = part_id or default_part_id(record.wikiTitle, record.partId, record.id)
                 self._check_expected_active(db, part_id, expected_active)
             db.executemany("INSERT OR REPLACE INTO studio_objects VALUES (?,?)", objects)
             if wiki_page_id is not None:
@@ -607,15 +650,13 @@ class SubmissionStore:
                 (record.status, record.reviewedAt, record.model_dump_json(), record.id),
             )
             if approve:
+                assert record.publishedGlbUrl  # set by _publish_files
                 self._append_revision(db, ModelRevision(
                     partId=part_id, revision=1, submissionId=record.id, wikiTitle=record.wikiTitle,
                     category=record.category, author=record.author, wikiUserId=record.wikiUserId,
                     publishedGlbUrl=record.publishedGlbUrl, publishedPreviewUrl=record.publishedPreviewUrl,
                     sha256=record.sha256, createdAt=record.reviewedAt, active=True, note=record.note,
                 ))
-        if not approve:
-            pending.unlink(missing_ok=True)
-        return record
 
     def approve_submission(self, submission_id, review_note="", *, part_id=None, expected_active=None,
                            wiki_page_id=None):
@@ -625,9 +666,18 @@ class SubmissionStore:
         republished since the caller was authorized. ``wiki_page_id`` is the page the caller checked.
         Published files are never deleted.
         """
-        with self.review_lock:
-            return self._review(submission_id, True, review_note, part_id, expected_active, wiki_page_id)
+        published: dict[str, str | None] = {}
+        with self._submission_locks.hold(submission_id):
+            try:
+                return self._review(submission_id, True, review_note, published, part_id, expected_active, wiki_page_id)
+            except BaseException:
+                if published:
+                    # Files and the database cannot change together. Nothing refers to these, and a
+                    # retry may still reuse them, so they are only reported.
+                    log.warning("Unreferenced files kept after the failed approval of %s: %s", submission_id,
+                                ", ".join(url or name for name, url in published.items()))
+                raise
 
     def reject_submission(self, submission_id, review_note=""):
-        with self.review_lock:
-            return self._review(submission_id, False, review_note)
+        with self._submission_locks.hold(submission_id):
+            return self._review(submission_id, False, review_note, {})

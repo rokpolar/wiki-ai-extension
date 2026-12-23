@@ -30,6 +30,7 @@ from app.core.redaction import (
     masked_query,
     masked_url,
     redact_text,
+    redact_tokens,
 )
 from app.core.request_context import _notes
 from app.core.timeutil import utc_iso
@@ -129,9 +130,9 @@ def _render_body(capture: _Capture, content_type: str) -> dict[str, Any] | None:
         title = _HTML_TITLE_RE.search(text)
         error = _HTML_ERROR_RE.search(text)
         if title:
-            out["title"] = html.unescape(title.group(1).strip())
+            out["title"] = redact_text(html.unescape(title.group(1).strip()))
         if error:
-            out["error"] = html.unescape(error.group(1).strip())
+            out["error"] = redact_text(html.unescape(error.group(1).strip()))
     elif ctype.startswith("text/") or not ctype:
         out["text"] = redact_text(text)
     return out
@@ -342,11 +343,13 @@ class RequestLogMiddleware:
             record["notes"] = notes
         if error:
             record["error"] = error
-        self.writer.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")))
+        # Paths, user agents and other headers are recorded as sent, so sweep each finished line.
+        line = json.dumps(record, ensure_ascii=False, separators=(",", ":"))
+        self.writer.write(redact_tokens(line))
 
         summary = f"{method} {path} {status} {elapsed_ms:.0f}ms ip={ip} ua={request_headers.get('user-agent', '-')!r} id={record['id']}"
         if notes:
             summary += " notes=" + json.dumps(notes, ensure_ascii=False)[:SUMMARY_NOTES_MAX_CHARS]
         if error:
             summary += f" error={error['type']}: {error['message'][:200]}"
-        logger.log(logging.WARNING if status >= 500 else logging.INFO, summary)
+        logger.log(logging.WARNING if status >= 500 else logging.INFO, redact_tokens(summary))

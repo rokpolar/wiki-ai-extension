@@ -5,9 +5,10 @@
  * Bridges the full chain whenever a new or updated .glb model is added:
  *   1. Audit local `public/models/*.glb`, `public/previews/*.webp`, and `sffwiki_seed.json`
  *   2. Run backend pytest, frontend Vitest, and production Vite build
- *   3. Upload new/changed GLB & Basis assets to Cloudflare R2 (`models.sffwiki.org`)
- *   4. Deploy backend (`app/`, `data/`, `deploy/`) + frontend (`dist/`, `previews/`) to `sffwiki`
- *   5. Ensure MediaWiki:Common.js loads `/build-studio/embed-loader.js`
+ *   3. Check (read-only) that MediaWiki:Common.js loads `/build-studio/embed-loader.js`; abort before
+ *      any upload or deploy if it does not. This script never edits wiki pages.
+ *   4. Upload new/changed GLB & Basis assets to Cloudflare R2 (`models.sffwiki.org`)
+ *   5. Deploy backend (`app/`, `data/`, `deploy/`) + frontend (`dist/`, `previews/`) to `sffwiki`
  *   6. Run live E2E checks across Build Studio catalog, R2 CDN, previews, and every Wiki article's
  *      `asset-by-page` turntable endpoint.
  *
@@ -18,7 +19,7 @@
  *   node scripts/ops/sync-models.mjs --execute --force-r2 --skip-tests
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -36,6 +37,10 @@ const DEFAULT_SITE_URL = (process.env.SFFWIKI_SITE_URL || 'https://sffwiki.org')
 const DEFAULT_SSH_HOST = process.env.SFFWIKI_SSH_HOST || 'sffwiki';
 const DEFAULT_REMOTE_DIR = process.env.SFFWIKI_REMOTE_DIR || '/home/ubuntu/projects/wiki_studio_extension';
 const IMMUTABLE_CC = 'public, max-age=31536000, immutable';
+
+const COMMON_JS_TITLE = 'MediaWiki:Common.js';
+const EMBED_LOADER_PATH = '/build-studio/embed-loader.js';
+const COMMON_JS_READ_COMMAND = `sudo docker exec sffwiki php maintenance/run.php getText '${COMMON_JS_TITLE}'`;
 
 const MIME_BY_EXT = {
   '.glb': 'model/gltf-binary',
@@ -298,6 +303,75 @@ async function syncR2(opts) {
   console.log(`  R2 summary: ${uploaded} uploaded, ${skipped} already up-to-date (${files.length} total)`);
 }
 
+function capture(cmd, args) {
+  return spawnSync(cmd, args, {
+    encoding: 'utf-8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 16 * 1024 * 1024,
+    timeout: 60_000,
+  });
+}
+
+export class CommonJsCheckError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = 'CommonJsCheckError';
+    this.code = code;
+  }
+}
+
+/** True when a string literal outside of JS comments references the embed loader. */
+function hasEmbedLoaderHook(source) {
+  const commentsAndStrings =
+    /\/\/.*|\/\*[\s\S]*?(?:\*\/|$)|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/g;
+  return (source.match(commentsAndStrings) || []).some(
+    (token) => !token.startsWith('/') && token.includes(EMBED_LOADER_PATH)
+  );
+}
+
+/**
+ * Read-only check that MediaWiki:Common.js loads the turntable embed script.
+ *
+ * Throws CommonJsCheckError (READ_FAILED | EMPTY_BODY | LOADER_MISSING) and never edits the page:
+ * MediaWiki's edit command replaces the whole page, so an automatic repair could wipe other site
+ * scripts. Errors omit command output because it may contain the page body.
+ *
+ * @param exec spawnSync-like `(cmd, args) => { status, signal, error, stdout }`
+ */
+export function verifyCommonJsLoader({ sshHost }, exec = capture) {
+  const result = exec('ssh', [...sshArgs(), sshHost, COMMON_JS_READ_COMMAND]);
+
+  if (result.error || result.status !== 0) {
+    const reason = result.error?.code || result.signal || `exit ${result.status}`;
+    throw new CommonJsCheckError(
+      'READ_FAILED',
+      `Could not read ${COMMON_JS_TITLE} via ${sshHost} (${reason}). ` +
+        'Check SSH access, the sffwiki container and that the page exists, then retry. The page was not modified.'
+    );
+  }
+
+  const body = result.stdout ?? '';
+  if (!body.trim()) {
+    throw new CommonJsCheckError(
+      'EMPTY_BODY',
+      `${COMMON_JS_TITLE} is empty. Check the page history and restore the correct revision in the wiki, ` +
+        'then retry. The page was not modified.'
+    );
+  }
+
+  if (!hasEmbedLoaderHook(body)) {
+    throw new CommonJsCheckError(
+      'LOADER_MISSING',
+      `${COMMON_JS_TITLE} does not load ${EMBED_LOADER_PATH}. ` +
+        'As an interface admin, open the page in the wiki editor, keep the existing content, and add this line:\n' +
+        `  mw.loader.load('${EMBED_LOADER_PATH}?v=4');\n` +
+        'Then retry. The page was not modified.'
+    );
+  }
+
+  console.log(`  ${COMMON_JS_TITLE} embed-loader hook: ACTIVE`);
+}
+
 function deployToServer(opts) {
   console.log(`\n[4/5] Deploying Build Studio backend + dist + previews to ${opts.sshHost}:${opts.remoteDir}...`);
   const rsh = `ssh ${sshArgs().join(' ')}`;
@@ -317,20 +391,11 @@ function deployToServer(opts) {
   rsyncBase(join(ROOT, 'deploy', 'Dockerfile'), `${opts.remoteDir}/Dockerfile`);
   rsyncBase(join(ROOT, 'dist') + '/', `${opts.remoteDir}/dist/`, ['--delete']);
 
-  // Rebuild container & verify MediaWiki:Common.js still loads embed-loader.js
   run('ssh', [
     ...sshArgs(),
     opts.sshHost,
     `cd ${opts.remoteDir} && sudo docker compose up -d --build && ` +
-      `sudo docker ps --filter name=studio_extension_api --format 'table {{.Names}}\\t{{.Status}}' && ` +
-      `COMMON_JS=$(sudo docker exec sffwiki php maintenance/run.php getText 'MediaWiki:Common.js' 2>/dev/null || true) && ` +
-      `if echo "$COMMON_JS" | grep -q '/build-studio/embed-loader.js'; then ` +
-      `  echo '  MediaWiki:Common.js embed-loader hook: ACTIVE'; ` +
-      `else ` +
-      `  echo '  [WARN] MediaWiki:Common.js missing embed-loader.js — restoring hook...'; ` +
-      `  printf '%s\\n' '/* SFFWiki 3D Build Studio: 스마트 3D 턴테이블 자동 임베드 */' "mw.loader.load('/build-studio/embed-loader.js?v=4');" | ` +
-      `    sudo docker exec -i sffwiki php maintenance/run.php edit --summary='Ensure Build Studio 3D turntable loader' --bot 'MediaWiki:Common.js'; ` +
-      `fi`,
+      `sudo docker ps --filter name=studio_extension_api --format 'table {{.Names}}\\t{{.Status}}'`,
   ]);
 }
 
@@ -455,12 +520,21 @@ async function main() {
     return;
   }
 
+  verifyCommonJsLoader(opts);
   await syncR2(opts);
   deployToServer(opts);
   await verifyLive(opts, items);
 }
 
-main().catch((err) => {
-  console.error('\n[sync-models] ERROR:', err.message || err);
-  process.exit(1);
-});
+/** Compares real paths so the CLI still runs when invoked through a symlinked directory. */
+export function isCliEntry(moduleUrl, argvPath) {
+  if (!argvPath || !existsSync(argvPath)) return false;
+  return realpathSync(fileURLToPath(moduleUrl)) === realpathSync(argvPath);
+}
+
+if (isCliEntry(import.meta.url, process.argv[1])) {
+  main().catch((err) => {
+    console.error('\n[sync-models] ERROR:', err.message || err);
+    process.exit(1);
+  });
+}

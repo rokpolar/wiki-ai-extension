@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from app.cli import request_report as report
 
 
@@ -151,3 +153,173 @@ def test_historical_product_submission_still_counts_its_confirmed_revision(tmp_p
     assert summary["calls"] == 2
     assert summary["revisions"] == [123]
     assert summary["follow_up"] == []
+
+
+# V2 tools.
+
+
+def _v2(ts, tool, data, *, arguments=None, actor="alice", ms=100, sse=True, status=200, limit=None):
+    """A record as the request log writes it: SSE text, notes and optional truncation."""
+    row = _call(ts, tool, ms=ms, arguments=arguments, status=status)
+    row["request"]["body"]["json"]["id"] = 7
+    if actor:
+        row["notes"] = [{"event": "access_token", "result": "ok", "subject": actor}]
+    result = data
+    if "content" not in data and "isError" not in data:
+        text = json.dumps(data, ensure_ascii=False, indent=2)
+        result = {"content": [{"type": "text", "text": text}], "structuredContent": data}
+    message = {"jsonrpc": "2.0", "id": 7, "result": result}
+    if not sse:
+        row["response"] = {"body": {"json": message}}
+        return row
+    progress = json.dumps({"jsonrpc": "2.0", "method": "notifications/progress", "params": {}})
+    text = f"data: {progress}\r\n\r\nevent: message\r\ndata: {json.dumps(message)}\r\n\r\n"
+    row["response"] = {"body": {"text": text[:limit], **({"truncated": True} if limit else {})}}
+    return row
+
+
+def _outcome(tmp_path, tool, data, **kwargs):
+    calls = report.read_calls(_log(tmp_path, [_v2("01:00", tool, data, **kwargs)]))
+    (entry,) = report.summarize(calls)["v2"]["tools"].values()
+    return next(name for name in entry if name not in {"calls", "duration_ms"})
+
+
+@pytest.mark.parametrize("sse", [False, True])
+@pytest.mark.parametrize(
+    ("tool", "data", "expected"),
+    [
+        ("save_wiki_page", {"saved": True, "revision_id": 5}, "success"),
+        ("save_wiki_page", {"saved": False, "error_code": "edit_conflict"}, "failed"),
+        ("save_wiki_page", {"saved": False, "error_code": "outcome_unknown"}, "unknown"),
+        ("save_wiki_page", {"saved": False, "ok": True, "dry_run": True}, "dry_run"),
+        ("submit_review", {"saved": True, "photos": [{"status": "uploaded"}]}, "success"),
+        ("submit_review", {"saved": True, "photos": [{"status": "failed"}]}, "partial"),
+        ("submit_review", {"saved": True, "review_list": {"status": "failed"}}, "partial"),
+        ("submit_review", {"saved": "unknown", "error_code": "save_outcome_unknown"}, "unknown"),
+        ("move_wiki_page", {"dry_run": False, "moved": True, "verified": True}, "success"),
+        ("move_wiki_page", {"dry_run": True, "moved": False, "status": "ready"}, "dry_run"),
+        (
+            "move_wiki_page",
+            {"dry_run": False, "moved": None, "error_code": "move_outcome_unknown"},
+            "unknown",
+        ),
+        ("delete_wiki_page", {"dry_run": False, "deleted": True, "verified": True}, "success"),
+        (
+            "delete_wiki_page",
+            {
+                "dry_run": False,
+                "deleted": True,
+                "verified": True,
+                "file_deletions": [{"deleted": True}, {"deleted": None}],
+            },
+            "partial",
+        ),
+        ("upload_wiki_image", {"status": "verified", "failed_count": 0}, "success"),
+        ("upload_wiki_image", {"status": "verified", "failed_count": 2}, "partial"),
+        ("upload_wiki_image", {"status": "failed", "error_code": "invalid_image"}, "failed"),
+        ("generate_3d_model", {"job_id": "j", "status": "ready"}, "success"),
+        ("generate_3d_model", {"status": "ready", "publish_blocked": True}, "partial"),
+        ("generate_3d_model", {"job_id": "j", "status": "queued"}, "pending"),
+        ("generate_3d_model", {"error": "studio_request_failed", "status": 422}, "failed"),
+        ("register_3d_model", {"id": "s", "status": "approved"}, "success"),
+        ("register_3d_model", {"id": "s", "status": "pending"}, "pending"),
+        ("create_model_upload_session", {"sessionId": "s"}, "success"),
+        ("create_model_upload_session", {"error": "approval_pending"}, "failed"),
+        ("get_3d_render_job", {"job_id": "j", "status": "failed"}, "failed"),
+        ("save_wiki_page", {"isError": True, "content": []}, "failed"),
+    ],
+)
+def test_v2_outcomes(tmp_path, tool, data, expected, sse):
+    assert _outcome(tmp_path, tool, data, sse=sse) == expected
+
+
+def test_v2_result_is_read_when_the_body_was_cut_off(tmp_path):
+    # The text block is whole and only the inspection image after it is cut.
+    image = [
+        {"type": "text", "text": json.dumps({"job_id": "j", "status": "ready"})},
+        {"type": "image", "data": "A" * 5000},
+    ]
+    assert _outcome(tmp_path, "generate_3d_model", {"content": image}, limit=1000) == "success"
+    # The text block itself is cut: leading flags still decide the outcome.
+    saved = {"saved": True, "revision_id": 9, "page_title": "P", "warnings": ["w" * 5000]}
+    assert _outcome(tmp_path, "save_wiki_page", saved, limit=1000) == "success"
+    # Cut before any field: the log cannot tell, so neither success nor failure is claimed.
+    assert _outcome(tmp_path, "save_wiki_page", saved, limit=120) == "unknown"
+
+
+def test_v2_summary_groups_by_tool_account_and_page(tmp_path):
+    page = {"page_title": "Case A"}
+    path = _log(
+        tmp_path,
+        [
+            _v2("01:00", "save_wiki_page", {"saved": True, "revision_id": 11}, arguments=page),
+            _v2(
+                "01:10",
+                "save_wiki_page",
+                {"saved": False, "error_code": "edit_conflict"},
+                arguments=page,
+                ms=300,
+                actor="bob",
+            ),
+            _v2("01:20", "save_wiki_page", {}, arguments=page, ms=800, status=500, actor=None),
+            _v2(
+                "01:30", "create_model_upload_session", {"sessionId": "s"}, arguments={"title": "B"}
+            ),
+            _v2("01:40", "search_wiki", {"pages": []}),
+        ],
+    )
+    summary = report.summarize(report.read_calls(path))
+    v2 = summary["v2"]
+    assert v2["tools"]["save_wiki_page"] == {
+        "calls": 3,
+        "success": 1,
+        "failed": 2,
+        "duration_ms": {"total": 1200, "median": 300, "max": 800},
+    }
+    assert v2["actors"] == {
+        "alice": {"calls": 2, "success": 2},
+        "bob": {"calls": 1, "failed": 1},
+        "unknown": {"calls": 1, "failed": 1},
+    }
+    assert v2["subjects"]["Case A"] == {"calls": 3, "success": 1, "failed": 2}
+    assert v2["error_codes"] == {"edit_conflict": 1, "http_500": 1}
+    assert v2["revisions"] == [11]
+    assert [row["actor"] for row in v2["incomplete"]] == ["bob", "unknown"]
+    # Legacy metrics keep their meaning; V2 revisions are listed separately.
+    assert summary["calls"] == 5
+    assert summary["revisions"] == []
+    assert summary["follow_up"] == []
+    assert summary["workers"] == ["alice", "bob", "unknown"]
+
+
+def test_logs_without_v2_calls_have_no_v2_section(tmp_path):
+    summary = report.summarize(report.read_calls(_log(tmp_path, [_call("01:00", "get_profile")])))
+    assert "v2" not in summary
+
+
+def test_v2_calls_with_requests_over_the_log_limit_are_still_counted(tmp_path):
+    article = '{"name": "x", "page_title": "in the text"} ' * 500
+    rows = []
+    for ts, title in (("01:00", 'Case "A"'), ("01:10", "Case B")):
+        row = _v2(ts, "save_wiki_page", {"saved": True, "revision_id": 5})
+        payload = {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "method": "tools/call",
+            "params": {
+                "name": "save_wiki_page",
+                "arguments": {"page_title": title, "wikitext": article},
+            },
+        }
+        row["request"]["body"] = {"truncated": True, "text": json.dumps(payload)[:2000]}
+        rows.append(row)
+    legacy = _call("02:00", "submit_document")
+    legacy["request"]["body"] = {
+        "truncated": True,
+        "text": '{"method": "tools/call", "params": {"name": "submit_document"',
+    }
+    summary = report.summarize(report.read_calls(_log(tmp_path, [*rows, legacy])))
+    assert summary["calls"] == 2
+    assert summary["retries"] == 0
+    assert set(summary["v2"]["subjects"]) == {'Case "A"', "Case B"}
+    assert summary["v2"]["tools"]["save_wiki_page"]["success"] == 2

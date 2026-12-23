@@ -177,3 +177,26 @@ def test_fetch_pins_caller_supplied_sessions(dns):
         fetch("https://public.example/", session=session)
     assert isinstance(session.get_adapter("https://public.example/"), http.PublicHTTPAdapter)
     assert session.trust_env is False
+
+
+class ClosingSession(FakeSession):
+    closed = False
+
+    def close(self):
+        self.closed = True
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_fetch_closes_only_the_session_it_created(dns, monkeypatch, fails):
+    def session():
+        return ClosingSession([FakeResponse(body=b"x" * 10)])
+
+    owned, supplied = session(), session()
+    monkeypatch.setattr(http, "build_public_session", lambda: owned)
+    for given in (None, supplied):
+        if fails:
+            with pytest.raises(FetchError, match="넘습니다"):
+                fetch("https://example.com/", session=given, max_bytes=1)
+        else:
+            assert fetch("https://example.com/", session=given).content == b"x" * 10
+    assert owned.closed and not supplied.closed

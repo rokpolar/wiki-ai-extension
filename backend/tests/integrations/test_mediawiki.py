@@ -379,3 +379,127 @@ def test_get_templates_data_works_without_redis(monkeypatch):
     monkeypatch.setattr(templatedata, "readonly_site", lambda: fake)
     monkeypatch.setattr(templatedata, "get_redis", lambda: BrokenRedis())
     assert get_templates_data(["A"])["A"]["params"]["x"]["required"] is False
+
+
+def test_get_templates_data_survives_a_failed_cache_write(monkeypatch):
+    import redis
+
+    class ReadOnlyRedis:
+        writes = 0
+
+        def mget(self, names):
+            return [None] * len(names)
+
+        def pipeline(self):
+            return self
+
+        def setex(self, *_args):
+            pass
+
+        def execute(self):
+            self.writes += 1
+            raise redis.ConnectionError("lost during write")
+
+    client, fake = ReadOnlyRedis(), MagicMock()
+    fake.api.side_effect = lambda *_a, titles, **_kw: {
+        "pages": {
+            str(i): {"title": t, "params": {"x": {}}} for i, t in enumerate(titles.split("|"))
+        }
+    }
+    monkeypatch.setattr(templatedata, "readonly_site", lambda: fake)
+    monkeypatch.setattr(templatedata, "get_redis", lambda: client)
+    names = [f"T{n}" for n in range(60)]
+    found = get_templates_data(names)
+    assert all(found[name]["params"]["x"]["required"] is False for name in names)
+    assert client.writes == 1  # the second batch does not wait on the broken cache again
+
+
+@pytest.mark.parametrize(
+    "internal,public,expected",
+    [
+        # Internal HTTP with public HTTPS: host and script path both come from the public URL.
+        ("http://sffwiki/", "https://sffwiki.org/w", ("https", "sffwiki.org", "/w/")),
+        ("http://sffwiki/w/", " https://sffwiki.org/ ", ("https", "sffwiki.org", "/")),
+        # No public HTTPS: keep the internal endpoint.
+        ("http://wiki/", "http://127.0.0.1:49330/", ("http", "wiki", "/")),
+        ("http://wiki/w/", "", ("http", "wiki", "/w/")),
+        # HTTPS server URL always wins.
+        ("https://internal.test/w/", "https://sffwiki.org/", ("https", "internal.test", "/w/")),
+        # Not a wiki root: no host, credentials, or a page address instead of a script path.
+        ("http://wiki/", "https:///w/", ("http", "wiki", "/")),
+        ("http://wiki/", "https://user:pw@sffwiki.org/", ("http", "wiki", "/")),
+        ("http://wiki/", "https://sffwiki.org/index.php/Main", ("http", "wiki", "/")),
+        ("http://wiki/", "https://sffwiki.org/?title=Main", ("http", "wiki", "/")),
+    ],
+)
+def test_mwclient_and_action_api_share_one_endpoint(monkeypatch, internal, public, expected):
+    from app.integrations.mediawiki.urls import site_parts
+
+    monkeypatch.setattr("app.core.config.settings.MW_SITE_URL", internal)
+    monkeypatch.setattr("app.core.config.settings.MW_PUBLIC_URL", public)
+    scheme, host, path = site_parts()
+    assert (scheme, host, path) == expected
+    assert api_url() == f"{scheme}://{host}{path}api.php"
+
+
+def test_assert_can_edit_notices_a_logout_since_the_site_was_opened():
+    fake = MagicMock(logged_in=True)
+
+    def get(*_args, **_kwargs):
+        fake.logged_in = False  # mwclient updates this from every userinfo response
+        return {"query": {"userinfo": {"rights": ["read", "edit"]}}}
+
+    fake.get.side_effect = get
+    with pytest.raises(WikiPermissionError, match="만료"):
+        site.assert_can_edit(fake)
+
+
+# ─── 파일 일괄 확인 ────────────────────────────────────────────────────────
+
+
+def _file_api(monkeypatch, *, batch_fails=False):
+    from app.integrations.mediawiki import fileinfo
+
+    calls = []
+    info = {"url": "https://wiki.test/a", "size": 9, "mime": "image/png", "width": 3, "height": 2}
+
+    class Api:
+        def __init__(self, **_kwargs):
+            pass
+
+        def _query(self, titles):
+            calls.append(titles)
+            return {
+                "query": {
+                    "normalized": [{"from": t, "to": t.replace("_", " ")} for t in titles],
+                    "pages": [
+                        {"title": t.replace("_", " "), "missing": True}
+                        if "Gone" in t
+                        else {"title": t.replace("_", " "), "imageinfo": [info]}
+                        for t in titles
+                    ],
+                }
+            }
+
+        def post(self, *, titles, **_params):
+            if batch_fails:
+                raise WikiUnavailableError("down")
+            return self._query(titles.split("|"))
+
+        def get(self, *, titles, **_params):
+            return self._query([titles])
+
+    monkeypatch.setattr(fileinfo, "WikiApi", Api)
+    return fileinfo, calls
+
+
+@pytest.mark.parametrize("batch_fails", [False, True])
+def test_verify_wiki_files_matches_single_verification(monkeypatch, batch_fails):
+    fileinfo, calls = _file_api(monkeypatch, batch_fails=batch_fails)
+    names = ["A_1.png", "Gone.png", "bad/name.png"]
+    found = fileinfo.verify_wiki_files(names)
+    assert len(calls) == (2 if batch_fails else 1)
+    assert found == {name: fileinfo.verify_wiki_file(name) for name in names}
+    assert found["A_1.png"]["filename"] == "A 1.png" and found["A_1.png"]["width"] == 3
+    assert [found[n]["status"] for n in names] == ["verified", "failed", "failed"]
+    assert fileinfo.verify_wiki_files([]) == {}

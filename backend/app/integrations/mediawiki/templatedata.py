@@ -123,10 +123,15 @@ def get_templates_data(names: list[str]) -> dict[str, dict | None]:
             continue
         result.update(fetched)
         if ttl:
-            pipe = client.pipeline()
-            for name, data in fetched.items():
-                pipe.setex(keys.templatedata(name), ttl, json.dumps(data, ensure_ascii=False))
-            pipe.execute()
+            try:
+                pipe = client.pipeline()
+                for name, data in fetched.items():
+                    pipe.setex(keys.templatedata(name), ttl, json.dumps(data, ensure_ascii=False))
+                pipe.execute()
+            except redis.RedisError as exc:
+                # The fetched result is still good; stop caching for the rest of this call.
+                logger.warning("TemplateData 캐시 저장 실패: %s", exc)
+                ttl = 0
     return result
 
 

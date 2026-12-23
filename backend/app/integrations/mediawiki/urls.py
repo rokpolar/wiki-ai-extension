@@ -20,19 +20,38 @@ def script_path(parsed: ParseResult) -> str:
     return path if path.endswith("/") else path + "/"
 
 
+def _is_https_wiki_root(url: ParseResult) -> bool:
+    """An HTTPS wiki root: a host and a script directory, without credentials or a page path."""
+    return (
+        url.scheme == "https"
+        and bool(url.hostname)
+        and "@" not in url.netloc
+        and not (url.params or url.query or url.fragment)
+        and ".php" not in url.path.casefold()
+    )
+
+
+def _connection() -> ParseResult:
+    """The wiki root every server request uses, mwclient and Action API alike.
+
+    If MW_SITE_URL is HTTP and MW_PUBLIC_URL is HTTPS, use the public HTTPS URL: with
+    $wgForceHTTPS, CSRF tokens from internal HTTP can fail as badtoken. Host and script path
+    always come from the same setting. A wiki without public HTTPS keeps its internal URL.
+    """
+    site = _site()
+    public = urlparse(settings.MW_PUBLIC_URL.strip())
+    return public if site.scheme == "http" and _is_https_wiki_root(public) else site
+
+
 def site_parts() -> tuple[str, str, str]:
     """Return the server connection's (scheme, host, script path)."""
-    parsed = _site()
+    parsed = _connection()
     return parsed.scheme or "https", parsed.netloc, script_path(parsed)
 
 
 def api_url() -> str:
-    """Build the api.php URL. If MW_SITE_URL is HTTP and MW_PUBLIC_URL is HTTPS, use the public
-    HTTPS URL: with $wgForceHTTPS, CSRF tokens from internal HTTP can fail as badtoken.
-    """
-    site = _site()
-    public = settings.MW_PUBLIC_URL.strip()
-    parsed = urlparse(public) if site.scheme == "http" and public.startswith("https://") else site
+    """Build the api.php URL on the same endpoint as site_parts()."""
+    parsed = _connection()
     return f"{parsed.scheme}://{parsed.netloc}{script_path(parsed)}api.php"
 
 

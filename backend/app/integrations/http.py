@@ -219,12 +219,29 @@ def fetch(
     """GET an external URL with SSRF checks and a body-size limit. Return HTTP errors as
     FetchResult for callers to interpret. Raise FetchError for network failures, timeouts,
     blocked addresses or excessive size. Harden supplied sessions too, so callers cannot
-    bypass IP pinning.
+    bypass IP pinning. Close only a session created here; callers close their own.
     """
+    options = {"params": params, "headers": headers, "timeout": timeout, "max_bytes": max_bytes}
     if session is None:
-        session = build_public_session()
-    elif isinstance(session, requests.Session):
+        owned = build_public_session()
+        try:
+            return _fetch(url, owned, **options)
+        finally:
+            owned.close()
+    if isinstance(session, requests.Session):
         _harden_session(session)
+    return _fetch(url, session, **options)
+
+
+def _fetch(
+    url: str,
+    session: requests.Session,
+    *,
+    params: dict | None,
+    headers: dict[str, str] | None,
+    timeout: float | None,
+    max_bytes: int | None,
+) -> FetchResult:
     timeout = timeout or settings.HTTP_FETCH_TIMEOUT
     max_bytes = max_bytes or settings.HTTP_MAX_RESPONSE_BYTES
 

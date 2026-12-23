@@ -85,6 +85,9 @@ def assert_can_edit(site: mwclient.Site) -> None:
             "위키에 로그인되지 않았습니다. AI Extension에서 다시 로그인하세요."
         )
     result = site.get("query", meta="userinfo", uiprop="rights")
+    # mwclient refreshes logged_in from this response; a reused Site may have been logged out.
+    if not site.logged_in:
+        raise WikiPermissionError("위키 세션이 만료되었습니다. 다시 로그인하세요.")
     rights = result.get("query", {}).get("userinfo", {}).get("rights", [])
     if "edit" not in rights:
         raise WikiPermissionError(

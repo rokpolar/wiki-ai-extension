@@ -2,7 +2,6 @@
 # ruff: noqa: F401, F811  (pytest fixtures imported from test_studio_tokens)
 
 from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,6 +13,7 @@ from app.adapters.wiki_verifier import WikiPageVerifier
 from app.api.http_guards import check_all_limits
 from app.api.main import create_app
 from app.services.submission_services import SubmissionServices
+from fake_mediawiki import FakeMediaWiki
 from test_model_submissions import (
     ADMIN,
     API,
@@ -47,19 +47,10 @@ def make_client(settings, *, auth=None, editor=None, hour=None, day=None):
                                        "alice": ALICE, "blocked": BLOCKED_ALICE})
     editor = editor or FakeWikiEditor()
     adapter = SffwikiAdapter(settings)
-    offline = WikiPageVerifier(settings, adapter)
     settings.SFFWIKI_MEDIAWIKI_API_URL = "https://sffwiki.org/api.php"
 
-    def get(url):
-        params = parse_qs(urlsplit(url).query)
-        if params["action"] == ["opensearch"]:
-            return ["", [], [], []]
-        record = offline.verify_page(params["titles"][0])
-        page = {"ns": 0, "title": record.wikiTitle, "pageid": 1} if record.exists else {
-            "ns": 0, "title": params["titles"][0], "missing": True}
-        return {"query": {"pages": [page]}}
-
-    app = create_app(settings, adapter=adapter, wiki_verifier=WikiPageVerifier(settings, adapter, get),
+    wiki = FakeMediaWiki(seed=True)
+    app = create_app(settings, adapter=adapter, wiki_verifier=WikiPageVerifier(settings, adapter, wiki.get),
                      wiki_auth=auth, wiki_editor=editor, anon_hour_limiter=hour, anon_day_limiter=day)
     # A loopback peer is a trusted proxy, so X-Real-IP picks the client address.
     client = TestClient(app, client=("127.0.0.1", 50000))

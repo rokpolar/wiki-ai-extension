@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import hmac
-import re
 from typing import Callable
-from urllib.parse import unquote
 
 from fastapi import HTTPException, Request
 
@@ -13,7 +10,14 @@ from ..domain.auth_types import UPLOAD_SESSION_SCOPES, Actor
 from ..domain.models import ApiTokenScope
 from ..domain.ports import TokenRepository
 from ..domain.wiki_titles import title_key
-from .http_guards import ANON_UPLOAD_RATE_LIMITED, VALIDATE_RATE_LIMITED, check_all_limits
+from .http_guards import (
+    ANON_UPLOAD_RATE_LIMITED,
+    VALIDATE_RATE_LIMITED,
+    CallerKeys,
+    check_all_limits,
+    parse_on_behalf,
+    token_matches,
+)
 from ..adapters.tokens import UPLOAD_SESSION_PREFIX
 from ..adapters.wiki_auth import (
     WikiAuthUnavailable,
@@ -28,7 +32,6 @@ from ..adapters.wiki_auth import (
 
 __all__ = ["Actor", "AUTH_MESSAGES", "SubmissionAuthContext", "extract_bearer_token"]
 
-_ON_BEHALF_RE = re.compile(r"^[^\x00-\x1f\x7f-\x9f#<>\[\]|{}/]{1,80}$")
 AUTH_MESSAGES = {
     "login_required": "3D 모델을 업로드하려면 SFFWiki에 로그인해야 합니다.",
     "approval_pending": (
@@ -47,10 +50,6 @@ AUTH_MESSAGES = {
     "upload_session_not_allowed": "업로드 세션 토큰으로는 이 작업을 할 수 없습니다.",
     "upload_session_mismatch": "업로드 세션에 지정된 문서 및 카테고리와 요청이 일치하지 않습니다.",
 }
-
-
-def _token_matches(secret: str, token: str) -> bool:
-    return bool(secret and token and hmac.compare_digest(secret.encode(), token.encode()))
 
 
 def extract_bearer_token(request: Request) -> str | None:
@@ -79,10 +78,11 @@ class SubmissionAuthContext:
     def __init__(self, settings, wiki_auth: WikiSessionAuth, *, client_ip: Callable[[Request], str] | None = None,
                  wiki_limiter=None, read_limiter=None, auth_miss_limiter=None, render_limiter=None,
                  validate_limiter=None, token_store: TokenRepository | None = None,
-                 anon_hour_limiter=None, anon_day_limiter=None):
+                 anon_hour_limiter=None, anon_day_limiter=None, admin_failure_limiter=None):
         self.settings = settings
         self.wiki_auth = wiki_auth
-        self._client_ip = client_ip
+        self.callers = CallerKeys(settings, client_ip)
+        self.admin_failure_limiter = admin_failure_limiter
         self.wiki_limiter = wiki_limiter
         self.read_limiter = read_limiter
         self.auth_miss_limiter = auth_miss_limiter
@@ -159,6 +159,24 @@ class SubmissionAuthContext:
             return self.wiki_auth.service_user(username)
         except WikiAuthUnavailable as exc:
             raise self.auth_error(503, "auth_unavailable") from exc
+
+    def identify_service_account(self, actor: Actor) -> None:
+        """Record the wiki's own name and id of the account a service request acts for.
+
+        During an outage only the name is known; every publish checks the account again and then fails.
+        """
+        if actor.kind != "service":
+            return
+        try:
+            user = self.wiki_auth.service_user(actor.username)
+        except WikiAuthUnavailable:
+            return
+        self._adopt_account(actor, user)
+
+    @staticmethod
+    def _adopt_account(actor: Actor, user: WikiUser) -> None:
+        if user.authenticated and title_key(user.username) == title_key(actor.username):
+            actor.username, actor.user_id = user.username[:80], user.user_id
 
     def service_can_publish(self, username: str) -> bool:
         """False sends the submission to the review queue; blocked accounts are refused outright."""
@@ -256,22 +274,29 @@ class SubmissionAuthContext:
     # --- tokens ---------------------------------------------------------------------------
 
     def has_valid_service(self, token: str) -> bool:
-        return _token_matches(self.settings.STUDIO_SERVICE_TOKEN, token)
+        return token_matches(self.settings.STUDIO_SERVICE_TOKEN, token)
 
     def has_valid_admin(self, token: str) -> bool:
-        return _token_matches(self.settings.STUDIO_ADMIN_TOKEN, token)
+        return token_matches(self.settings.STUDIO_ADMIN_TOKEN, token)
 
-    def check_admin(self, token: str) -> None:
-        secret = self.settings.STUDIO_ADMIN_TOKEN
-        if not secret:
+    def check_admin(self, token: str, request: Request | None = None) -> None:
+        """Require the admin token. With ``request``, wrong tokens count against the caller's address.
+
+        A correct token always passes, so nobody can lock out administrators by guessing.
+        """
+        if not self.settings.STUDIO_ADMIN_TOKEN:
             raise HTTPException(503, "admin token not configured")
-        if not hmac.compare_digest(secret.encode(), token.encode()):
-            raise HTTPException(403, "invalid admin token")
+        if self.has_valid_admin(token):
+            return
+        if token and request is not None and self.admin_failure_limiter is not None:
+            _check_limit(self.admin_failure_limiter, self.client_ip(request), dict(
+                code="admin_auth_rate_limited", message="관리자 인증 실패가 너무 많습니다. 잠시 후 다시 시도하세요."))
+        raise HTTPException(403, "invalid admin token")
 
     @staticmethod
     def on_behalf_name(raw: str) -> str:
-        name = unquote((raw or "").strip()).strip()
-        if name and not _ON_BEHALF_RE.fullmatch(name):
+        name = parse_on_behalf(raw)
+        if name is None:
             raise HTTPException(422, "invalid X-Studio-On-Behalf-Of")
         return name
 
@@ -365,7 +390,7 @@ class SubmissionAuthContext:
         """
         behalf = self.on_behalf_name(behalf_raw)
         if admin_token:
-            self.check_admin(admin_token)
+            self.check_admin(admin_token, request)
             return Actor("admin", behalf)
         if service_token:
             if not self.has_valid_service(service_token):
@@ -400,6 +425,7 @@ class SubmissionAuthContext:
         if user.blocked:
             raise self.auth_error(403, "account_blocked")
         actor.user_id = user.user_id
+        self._adopt_account(actor, user)
         return actor
 
     def resolve_session_actor(self, request: Request, *, allow_anon: bool = False) -> Actor | None:
@@ -427,17 +453,15 @@ class SubmissionAuthContext:
     # --- rate limits ----------------------------------------------------------------------
 
     def client_ip(self, request: Request) -> str:
-        if self._client_ip:
-            return self._client_ip(request)
-        return request.client.host if request.client else "unknown"
+        return self.callers.ip(request)
 
     def enforce_wiki_limit(self, request: Request) -> None:
         if self.wiki_limiter is not None:
-            _check_limit(self.wiki_limiter, self.client_ip(request))
+            _check_limit(self.wiki_limiter, self.callers.bucket(request))
 
     def enforce_read_limit(self, request: Request) -> None:
         if self.read_limiter is not None:
-            _check_limit(self.read_limiter, self.client_ip(request))
+            _check_limit(self.read_limiter, self.callers.bucket(request))
 
     def enforce_auth_miss_limit(self, request: Request, cookie_header: str) -> None:
         if self.auth_miss_limiter is None:
@@ -452,7 +476,9 @@ class SubmissionAuthContext:
     def _enforce_actor_limit(self, limiter, request: Request, actor: Actor, detail: dict) -> None:
         if limiter is None or actor.kind == "admin":
             return
-        keys = [f"user:{actor.username.casefold()}", f"ip:{self.client_ip(request)}"]
+        keys = [f"user:{title_key(actor.username)}"]
+        if actor.kind != "service":  # all service requests share the MCP server's address
+            keys.append(f"ip:{self.client_ip(request)}")
         if actor.token_id:
             keys.append(f"token:{actor.token_id}")
         for key in keys:

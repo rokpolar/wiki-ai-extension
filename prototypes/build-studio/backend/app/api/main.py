@@ -3,15 +3,18 @@ from __future__ import annotations
 
 import mimetypes
 from pathlib import Path
+import re
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from .http_guards import UploadGuard, _client_ip, _is_trusted_proxy, _read_bounded_body, enforce_rate_limit
+from .health import health_router
+from .http_guards import CallerKeys, UploadGuard, _client_ip, _is_trusted_proxy, _read_bounded_body, enforce_rate_limit
 from ..adapters.r2 import r2_enabled
 from .submission_api import studio_router
 from ..adapters.submissions import SubmissionStore
@@ -37,6 +40,20 @@ mimetypes.add_type("image/webp", ".webp")
 __all__ = ["UploadGuard", "_client_ip", "_is_trusted_proxy", "_read_bounded_body", "create_app"]
 
 
+# Vite names built files "<name>-<8 character hash>.<ext>"; a lowercase word is not taken for a hash.
+_HASHED_ASSET_RE = re.compile(r"assets/[^/]+-(?=[^.]*[A-Z0-9])[A-Za-z0-9_-]{8}\.[a-z0-9]+")
+
+
+class FrontendFiles(StaticFiles):
+    """The built frontend. Only files whose name changes with their content are cached for good."""
+
+    async def get_response(self, path: str, scope) -> Response:
+        response = await super().get_response(path, scope)
+        if response.status_code in (200, 206, 304) and _HASHED_ASSET_RE.fullmatch(path.replace("\\", "/")):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+
 def _make_store(settings: StudioSettings) -> BuildStore:
     if settings.STUDIO_STORAGE_BACKEND == "redis":
         return RedisBuildStore.from_url(settings.REDIS_URL)
@@ -60,7 +77,8 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
                validate_limiter: Optional[RateLimiter] = None,
                token_store: Optional[TokenRepository] = None,
                anon_hour_limiter: Optional[RateLimiter] = None,
-               anon_day_limiter: Optional[RateLimiter] = None) -> FastAPI:
+               anon_day_limiter: Optional[RateLimiter] = None,
+               admin_failure_limiter: Optional[RateLimiter] = None) -> FastAPI:
     settings = settings or get_settings()
     store = store or _make_store(settings)
     adapter = adapter or SffwikiAdapter(settings)
@@ -69,6 +87,7 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
         adapter.submission_store = submission_store
         adapter.invalidate_cache()
     wiki_verifier = wiki_verifier or WikiPageVerifier(settings, adapter)
+    adapter.wiki_pages = wiki_verifier.pages
     wiki_auth = wiki_auth or WikiSessionAuth(settings)
     wiki_editor = wiki_editor or WikiPageCreator(settings)
     render_limiter = render_limiter or RateLimiter(settings.STUDIO_RENDER_RATE_LIMIT_PER_MIN)
@@ -87,8 +106,10 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
     wiki_limiter = RateLimiter(settings.STUDIO_WIKI_RATE_LIMIT_PER_MIN)
     view_limiter = RateLimiter(60)
 
+    callers = CallerKeys(settings)
+
     def enforce_read_limit(request: Request) -> None:
-        enforce_rate_limit(read_limiter, _client_ip(request))
+        enforce_rate_limit(read_limiter, callers.bucket(request))
 
     docs_url = "/docs" if settings.STUDIO_ENABLE_DOCS else None
     redoc_url = "/redoc" if settings.STUDIO_ENABLE_DOCS else None
@@ -113,7 +134,7 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
             submission_store,
             wiki_verifier,
             wiki_limiter=wiki_limiter,
-            client_ip=_client_ip,
+            client_ip=callers.ip,
             wiki_auth=wiki_auth,
             render_limiter=render_limiter,
             wiki_editor=wiki_editor,
@@ -124,13 +145,15 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
             token_store=token_store,
             anon_hour_limiter=anon_hour_limiter,
             anon_day_limiter=anon_day_limiter,
+            admin_failure_limiter=admin_failure_limiter,
         )
     )
+    app.include_router(health_router(settings))
 
     app.add_middleware(UploadGuard, limiter=upload_limiter, max_bytes=settings.STUDIO_MAX_UPLOAD_BYTES,
                        convert_max_bytes=settings.STUDIO_MAX_CONVERT_BYTES,
                        # Same limit but separate counters, so one request never uses two slots.
-                       validate_limiter=RateLimiter(validate_limiter.limit))
+                       validate_limiter=RateLimiter(validate_limiter.limit), bucket=callers.bucket)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -177,10 +200,20 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
         return adapter.available_models()
 
     @app.get("/api/studio/resolve-parts", response_model=ResolvePartsResponse)
-    def resolve_parts(request: Request, response: Response, titles: str = Query(..., min_length=1, max_length=2000)) -> ResolvePartsResponse:
+    def resolve_parts(
+        request: Request, response: Response,
+        title: list[str] = Query([], description="Repeat once per title; titles may contain commas."),
+        titles: str = Query("", description="Comma-separated titles, used only without `title`."),
+    ) -> ResolvePartsResponse:
         enforce_read_limit(request)
+        if sum(map(len, title)) + len(titles) > 2000:
+            raise HTTPException(422, "titles are limited to 2000 characters in total")
+        names = [name.strip() for name in title if name.strip()] or [
+            name.strip() for name in titles.split(",") if name.strip()]
+        if not names:
+            raise HTTPException(422, "at least one title is required")
         response.headers["Cache-Control"] = "no-cache"
-        return adapter.resolve_parts([title.strip() for title in titles.split(",") if title.strip()])
+        return adapter.resolve_parts(names)
 
     @app.get("/api/studio/asset-by-page", response_model=AssetLookupResponse)
     def asset_by_page(request: Request, response: Response, title: str = Query(..., min_length=1, max_length=160)) -> AssetLookupResponse:
@@ -222,7 +255,7 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
         limit: int = Query(20, ge=1, le=50),
         offset: int = Query(0, ge=0, le=1000),
     ) -> BuildListResponse:
-        enforce_rate_limit(list_limiter, _client_ip(request))
+        enforce_rate_limit(list_limiter, callers.bucket(request))
         if caseId is not None and not any(c.id == caseId for c in adapter.get_catalog().cases):
             raise HTTPException(422, "unknown caseId")
         items, total = store.list_builds(case_id=caseId, q=q, sort=sort, limit=limit, offset=offset)
@@ -230,8 +263,12 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
 
     @app.post("/api/studio/builds", response_model=SavedBuildRecord, status_code=201)
     async def create_build(request: Request) -> SavedBuildRecord:
-        enforce_rate_limit(limiter, _client_ip(request))
+        enforce_rate_limit(limiter, callers.bucket(request))
         raw = await _read_bounded_body(request, settings.STUDIO_MAX_PAYLOAD_BYTES)
+        # The catalog and the database block, which must not hold up the event loop.
+        return await run_in_threadpool(save_build, raw)
+
+    def save_build(raw: bytes) -> SavedBuildRecord:
         try:
             payload = SavedBuildPayload.model_validate_json(raw)
         except ValidationError as exc:
@@ -242,7 +279,8 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
 
     @app.get("/api/studio/builds/{build_id}", response_model=SavedBuildRecord)
     def get_build(build_id: str, request: Request, countView: bool = False) -> SavedBuildRecord:
-        should_count = countView and view_limiter.check(_client_ip(request)) is None
+        enforce_read_limit(request)
+        should_count = countView and view_limiter.check(callers.ip(request)) is None
         try:
             rec = store.get(build_id, increment_view=should_count)
         except InvalidBuildId:
@@ -253,7 +291,7 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
 
     @app.post("/api/studio/builds/{build_id}/like", response_model=BuildLikeResponse)
     def like_build(build_id: str, request: Request) -> BuildLikeResponse:
-        ip = _client_ip(request)
+        ip = callers.ip(request)
         enforce_rate_limit(like_limiter, ip)
         try:
             res = store.like(build_id, voter_key=ip)
@@ -267,7 +305,7 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
     # Optionally serve the built frontend (STUDIO_STATIC_DIR) so one container hosts API + UI
     static_dir = settings.STUDIO_STATIC_DIR
     if static_dir and Path(static_dir).is_dir():
-        app.mount("/", StaticFiles(directory=static_dir, html=True), name="studio-ui")
+        app.mount("/", FrontendFiles(directory=static_dir, html=True), name="studio-ui")
 
     return app
 

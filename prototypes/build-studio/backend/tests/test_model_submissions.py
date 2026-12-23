@@ -22,6 +22,7 @@ from app.sffwiki_adapter import SffwikiAdapter, load_seed
 from app.submissions import SubmissionStore
 from app.wiki_auth import ANONYMOUS, WikiAuthUnavailable, WikiUser
 from app.wiki_verifier import WikiPageVerifier, build_wiki_page_url
+from fake_mediawiki import FakeMediaWiki
 
 API = "/api/studio"
 QUEUE = API + "/submissions"
@@ -194,7 +195,8 @@ def test_rules(client):
     assert len(rules["categories"]) == 9
     assert rules["categories"]["aio"]["targetPartCategory"] == "cooler"
     assert rules["categories"]["case"]["budgets"]["maxUploadBytes"] == 15728640
-    assert rules["categories"]["psu"]["mountInterfaces"] == ["psu.sfx.v1", "psu.atx.v1", "psu.flex_atx.v1"]
+    assert rules["categories"]["psu"]["mountInterfaces"] == [
+        "psu.sfx.v1", "psu.atx.v1", "psu.flex_atx.v1", "psu.tfx.v1"]
     for key, names in REQUIRED.items():
         assert rules["categories"][key]["requiredNodes"] == names
     assert "socket_mobo_itx" in {r["parentNode"] for r in rules["matingRelationships"]}
@@ -237,22 +239,20 @@ def media_client(settings, missing, **kw):
     settings.SFFWIKI_MEDIAWIKI_API_URL = "https://sffwiki.org/api.php"
     adapter = SffwikiAdapter(settings)
 
+    wiki = FakeMediaWiki(auto=True, missing=missing)
+    wiki.add("nonmain", ns=1)
+    wiki.add(CARD)
+    wiki.add("redirect", to=CARD)
+
     def get(url):
         params = parse_qs(urlsplit(url).query)
         if params["action"] == ["opensearch"]:
             assert params["namespace"] == ["0"]
             return ["NVIDIA", [CARD, "NVIDIA New", "NVIDIA New", "File:Other"], [], []]
-        assert params["redirects"] == ["1"] and params["formatversion"] == ["2"]
-        title = params["titles"][0]
-        page = dict(
-            ns=1 if title == "nonmain" else 0,
-            title=CARD if title == "redirect" else title,
-            pageid=12,
-            fullurl="https://invalid.example",
-        )
-        if title in missing:
-            page["missing"] = True
-        return {"query": {"pages": [page]}}
+        result = wiki.get(url)
+        for page in result["query"]["pages"]:
+            page["fullurl"] = "https://invalid.example"
+        return result
 
     return TestClient(
         create_app(settings, adapter=adapter, wiki_verifier=WikiPageVerifier(settings, adapter, get), **kw)
@@ -260,7 +260,8 @@ def media_client(settings, missing, **kw):
 
 
 def test_mediawiki(settings):
-    with media_client(settings, {"Lost Page", CARD}) as c:
+    gone = {"Lost Page"}
+    with media_client(settings, gone) as c:
         page = c.get(API + "/wiki/verify?title=redirect").json()
         assert page["source"] == "mediawiki" and page["matchedId"] == "rtx-5090-fe"
         assert page["wikiUrl"] == build_wiki_page_url(CARD)
@@ -268,6 +269,7 @@ def test_mediawiki(settings):
         missing = c.get(API + "/wiki/verify?title=Lost+Page").json()
         assert missing["createUrl"] == "https://sffwiki.org/index.php/Lost_Page?action=edit"
         assert not missing["exists"]
+        gone.add(CARD)
         assert c.get(API + "/wiki/audit?live=true").status_code == 403
         assert c.get(API + "/wiki/audit?live=true", headers=ADMIN).json()["missingWikiCount"] == 1
         items = c.get(API + "/wiki/search?q=NVIDIA").json()["items"]
@@ -705,7 +707,7 @@ def test_r2_publish_and_direct_registration(settings, monkeypatch, tmp_path):
     settings.STUDIO_JOBS_DIR = tmp_path / "jobs"
     settings.STUDIO_R2_ACCOUNT = "a" * 32
     settings.STUDIO_R2_BUCKET = "test"
-    monkeypatch.setattr(r2, "upload", lambda settings, name, data: f"https://models.sffwiki.org/community/{name}")
+    monkeypatch.setattr(r2, "upload", lambda settings, name, data, **_: f"https://models.sffwiki.org/community/{name}")
 
     with TestClient(create_app(settings)) as c:
         # Direct upload + autoApprove in one request
@@ -945,25 +947,26 @@ def test_glb_optimizer_restores_scene_extras(monkeypatch):
     assert glb_optimizer._document(result, len(result))["scenes"][0]["extras"] == scene_extras
 
 
-def test_glb_optimizer_tries_node_after_cli_failure(monkeypatch):
+def test_glb_optimizer_keeps_the_original_after_cli_failure(monkeypatch):
     from app import glb_optimizer
 
     original = pack(dict(scene(), asset={"version": "2.0", "generator": "x" * 500}))
-    output = pack(dict(scene(), extensionsUsed=["EXT_meshopt_compression"]))
     monkeypatch.setattr(glb_optimizer.shutil, "which", lambda name: f"/bin/{name}")
 
     def run(command, **kwargs):
-        if command[0] == "/bin/gltfpack":
-            raise subprocess.TimeoutExpired(command, kwargs["timeout"])
-        assert command[0] == "/bin/node" and Path(command[1]).name == "optimize-glb.mjs"
-        assert Path(command[2]).read_bytes() == original
-        Path(command[3]).write_bytes(output)
+        assert command[0] == "/bin/gltfpack"  # no other tool is part of the deployment
+        raise subprocess.TimeoutExpired(command, kwargs["timeout"])
 
     process = Mock(side_effect=run)
     monkeypatch.setattr(glb_optimizer.subprocess, "run", process)
     result, metadata = glb_optimizer.optimize_glb(original, "gpu")
-    assert process.call_count == 2
-    assert result == output and metadata.optimized and metadata.method == "node-meshopt"
+    assert process.call_count == 1
+    assert result == original and not metadata.optimized and metadata.method == "original"
+
+    # An unreadable model never reaches the external tool.
+    process.reset_mock()
+    assert glb_optimizer.optimize_glb(b"broken" * 20, "gpu")[0] == b"broken" * 20
+    process.assert_not_called()
 
 
 def test_design_rich_shapes_and_render_qa_response(settings, client, monkeypatch):
@@ -1138,26 +1141,17 @@ BLOCKED = WikiUser(True, "Vandal", 9, ("*", "user"), blocked=True)
 SERVICE = {"X-Studio-Service-Token": "svc-token", "X-Studio-On-Behalf-Of": "Member"}
 
 
-def auth_client(settings, editor=None, **users):
+def auth_client(settings, editor=None, filter_get=None, **users):
     auth = FakeWikiAuth(users={"member-session": MEMBER, "queue-session": QUEUE_USER, **users})
     editor = editor or FakeWikiEditor()
-    adapter = SffwikiAdapter(settings)
-    offline = WikiPageVerifier(settings, adapter)
+    adapter = SffwikiAdapter(settings, http_get=filter_get)
     settings.SFFWIKI_MEDIAWIKI_API_URL = "https://sffwiki.org/api.php"
-
-    def get(url):
-        params = parse_qs(urlsplit(url).query)
-        if params["action"] == ["opensearch"]:
-            return ["", [], [], []]
-        title = params["titles"][0]
-        record = offline.verify_page(title)
-        exists = record.exists or any(name == title for name, _ in editor.created)
-        return {"query": {"pages": [{"ns": 0, "title": record.wikiTitle, "pageid": 1} if exists else
-                                    {"ns": 0, "title": title, "missing": True}]}}
-
-    verifier = WikiPageVerifier(settings, adapter, get)
-    return TestClient(create_app(settings, adapter=adapter, wiki_verifier=verifier,
-                                 wiki_auth=auth, wiki_editor=editor)), auth
+    wiki = FakeMediaWiki(seed=True, created=lambda: [name for name, _ in editor.created])
+    verifier = WikiPageVerifier(settings, adapter, wiki.get)
+    client = TestClient(create_app(settings, adapter=adapter, wiki_verifier=verifier,
+                                   wiki_auth=auth, wiki_editor=editor))
+    client.wiki, client.adapter = wiki, adapter
+    return client, auth
 
 
 def browser(session="member-session", **extra):

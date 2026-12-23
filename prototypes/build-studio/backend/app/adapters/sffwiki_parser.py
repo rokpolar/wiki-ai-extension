@@ -5,6 +5,8 @@ import re
 from typing import Any, Optional
 from urllib.parse import urljoin, urlparse
 
+from ..domain.wiki_titles import clean_title
+
 
 ALLOWED_WIKI_HOSTS = frozenset({"sffwiki.org", "www.sffwiki.org"})
 WIKI_BASE_URL = "https://sffwiki.org/"
@@ -77,13 +79,25 @@ def _norm(text: str) -> str:
 
 
 def _records(payload: Any) -> list[dict]:
-    if isinstance(payload, list):
-        return [r for r in payload if isinstance(r, dict)]
     if isinstance(payload, dict):
-        for key in ("items", "results", "pages", "records", "data"):
-            if isinstance(payload.get(key), list):
-                return [r for r in payload[key] if isinstance(r, dict)]
-    return []
+        payload = next((payload[key] for key in ("items", "results", "pages", "records", "data")
+                        if isinstance(payload.get(key), list)), None)
+    return [row for row in payload if isinstance(row, dict)] if isinstance(payload, list) else []
+
+
+def check_group_payload(payload: Any) -> None:
+    """Raise ValueError unless this is a real answer, so that only a real empty list means "no records"."""
+    rows = _records(payload)
+    if isinstance(payload, dict):
+        if payload.get("error"):
+            raise ValueError("group response reports an error")
+        listed = any(payload.get(key) == [] for key in ("items", "results", "pages", "records", "data"))
+    else:
+        listed = payload == []
+    if not rows and not listed:
+        raise ValueError("unexpected group response")
+    if rows and not any(map(_title, rows)):
+        raise ValueError("group records without titles")
 
 
 def _fields(rec: dict) -> dict:
@@ -195,9 +209,10 @@ def parse_sffwiki_group_payload(template: str, payload: Any) -> list[dict]:
     """
     out: list[dict] = []
     for rec in _records(payload):
-        title = _title(rec)
-        if not title:
-            continue
+        try:
+            title = clean_title(_title(rec))
+        except ValueError:
+            continue  # no document can have this title
         f = _fields(rec)
         raw_num = rec.get("num")
         num_map: dict[str, Any] = raw_num if isinstance(raw_num, dict) else {}

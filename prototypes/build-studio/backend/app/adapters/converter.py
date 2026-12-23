@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import json
 import shutil
-import time
 from dataclasses import dataclass, field
 
 from ..config import StudioSettings
-from .model_jobs import WORKER_HEARTBEAT, enqueue_convert, wait_for_convert
+from .model_jobs import JobStorageUnavailable, check_job_space, enqueue_convert, wait_for_convert, worker_alive
 
 
 class ConverterUnavailable(Exception):
@@ -51,11 +50,12 @@ def check_gltf_self_contained(data: bytes) -> None:
 def convert_to_glb(settings: StudioSettings, data: bytes, ext: str, category: str,
                    mount_interface: str = "") -> ConversionResult:
     root = settings.STUDIO_JOBS_DIR
+    if not worker_alive(root):
+        raise ConverterUnavailable("renderer not running")
     try:
-        if time.time() - (root / WORKER_HEARTBEAT).stat().st_mtime > 5:
-            raise ConverterUnavailable("renderer heartbeat expired")
-    except OSError as exc:
-        raise ConverterUnavailable("renderer not running") from exc
+        check_job_space(root, settings.STUDIO_JOBS_MIN_FREE_MB << 20)
+    except JobStorageUnavailable as exc:
+        raise ConverterUnavailable("no space for conversion jobs") from exc
     if ext == ".gltf":
         check_gltf_self_contained(data)
     job = enqueue_convert(root, data, ext, category, mount_interface)

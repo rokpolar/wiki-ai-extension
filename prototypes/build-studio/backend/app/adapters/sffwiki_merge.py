@@ -5,7 +5,9 @@ import json
 from typing import Any, Callable, Optional
 
 from .case_appearance import AppearanceInput, CaseAppearanceExtractor
+from ..domain.wiki_titles import title_key
 from .sffwiki_parser import SOCKETS, _build_subtitle, _norm, slugify
+from .wiki_identity import PageRef
 
 
 def _should_include_live_part(rec: dict[str, Any]) -> bool:
@@ -25,6 +27,27 @@ def _should_include_live_part(rec: dict[str, Any]) -> bool:
         if sz is None or sz < 80 or sz > 140:
             return False
     return True
+
+
+def relocate_seed(seed: dict, pages: dict[str, PageRef | None]) -> dict[str, str]:
+    """Rename seed items whose wiki page was moved, before any alias index is built from them.
+
+    The old title stays as an alias and ids never change. Returns the former title by item id. A
+    redirect onto another curated product is not a move, so both products keep their titles.
+    """
+    items = [item for item in [*seed["cases"], *seed["parts"]] if item.get("wikiTitle") and not item.get("isGeneric")]
+    taken = {title_key(item["wikiTitle"]) for item in items}
+    moved: dict[str, str] = {}
+    for item in items:
+        old = item["wikiTitle"]
+        page = pages.get(old)
+        if page is None or not page.redirected or page.ambiguous or title_key(page.title) in taken:
+            continue
+        item["wikiTitle"] = page.title
+        item["wikiUrl"] = None  # filled from the live record or the title
+        item["wikiAliases"] = [old, *(alias for alias in item.get("wikiAliases") or [] if alias != page.title)]
+        moved[item["id"]] = old
+    return moved
 
 
 def _link_title(record: dict, title: str) -> bool:

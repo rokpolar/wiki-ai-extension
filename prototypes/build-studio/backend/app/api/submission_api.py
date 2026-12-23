@@ -13,7 +13,8 @@ from pydantic import BaseModel, Field, ValidationError
 
 from ..adapters.converter import ConvertedGlbTooLarge, ConversionFailed, ConverterUnavailable, convert_to_glb
 from ..domain.glb_validator import RULES
-from ..adapters.model_jobs import CONVERT_EXTENSIONS, Design, enqueue, wait_for_job
+from ..adapters.model_jobs import (CONVERT_EXTENSIONS, Design, JobStorageUnavailable, RenderQueueFull, enqueue,
+                                   wait_for_job)
 from ..adapters.storage import RateLimiter
 from ..domain.models import (
     ApiTokenCreateRequest,
@@ -40,7 +41,8 @@ from ..domain.models import (
     WikiSearchResponse,
 )
 from ..domain.ports import TokenRepository
-from .submission_auth import _ON_BEHALF_RE, AUTH_MESSAGES, Actor, SubmissionAuthContext, extract_bearer_token
+from .http_guards import _ON_BEHALF_RE
+from .submission_auth import AUTH_MESSAGES, Actor, SubmissionAuthContext, extract_bearer_token
 from ..services.submission_services import (
     LICENSES,
     SubmissionServices,
@@ -49,7 +51,7 @@ from ..services.submission_services import (
     _job_artifacts_payload,
     _summarize_validation,
 )
-from ..adapters.submissions import FILE_RE, _atomic_write
+from ..adapters.submissions import FILE_RE
 from ..adapters.tokens import TokenLimitExceeded, TokenStore
 from ..adapters.wiki_auth import WikiPageCreator, WikiSessionAuth, WikiUser
 
@@ -124,12 +126,14 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
                   render_limiter=None, wiki_editor=None, converter=None,
                   read_limiter=None, auth_miss_limiter=None, validate_limiter=None,
                   token_store: TokenRepository | None = None,
-                  anon_hour_limiter: RateLimiter | None = None, anon_day_limiter: RateLimiter | None = None):
+                  anon_hour_limiter: RateLimiter | None = None, anon_day_limiter: RateLimiter | None = None,
+                  admin_failure_limiter: RateLimiter | None = None):
     router = APIRouter(prefix="/api/studio")
     wiki_auth = wiki_auth or WikiSessionAuth(settings)
     wiki_editor = wiki_editor or WikiPageCreator(settings)
     tokens: TokenRepository = token_store or TokenStore(settings)
     convert_slots = BoundedSemaphore(2)
+    render_wait_slots = BoundedSemaphore(settings.STUDIO_RENDER_WAIT_SLOTS)
     converter = converter or convert_to_glb
     anon_hour_limiter = anon_hour_limiter or RateLimiter(
         settings.STUDIO_ANON_UPLOAD_RATE_LIMIT_PER_HOUR, window_sec=3600.0)
@@ -140,6 +144,7 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         auth_miss_limiter=auth_miss_limiter, render_limiter=render_limiter,
         validate_limiter=validate_limiter, token_store=tokens,
         anon_hour_limiter=anon_hour_limiter, anon_day_limiter=anon_day_limiter,
+        admin_failure_limiter=admin_failure_limiter or RateLimiter(settings.STUDIO_ADMIN_FAILURE_RATE_LIMIT_PER_MIN),
     )
     services = SubmissionServices(settings, adapter, store, verifier, auth, wiki_editor)
 
@@ -171,6 +176,7 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
     def draft_writer(request: Request, submission_id: str, admin: str, service: str, behalf: str) -> Actor:
         actor = auth.resolve_actor(request, admin, service, behalf, browser=True, allow_upload_session=True)
         auth.require_scope(actor, "models:submit")
+        auth.identify_service_account(actor)
         require_submission_binding(actor, submission_id)
         return actor
 
@@ -187,6 +193,8 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         elif not admin_token and services.load_submission(submission_id).status != "approved":
             # Public records never need the session, so they stay readable while the wiki is down.
             actor = session_reader(request)
+        elif admin_token and services.load_submission(submission_id).status != "approved":
+            auth.check_admin(admin_token, request)
         return services.get_submission_for_actor(submission_id, actor, admin_token)
 
     @router.get("/me")
@@ -301,7 +309,7 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
     ) -> WikiModelAuditResponse:
         auth.enforce_wiki_limit(request)
         if live:
-            auth.check_admin(x_studio_admin_token)
+            auth.check_admin(x_studio_admin_token, request)
         return verifier.audit_models(live)
 
     @router.post("/validate", response_model=GlbValidateResponse)
@@ -352,6 +360,7 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
                                    x_studio_on_behalf_of, browser=True)
         auth.require_scope(actor, "models:submit")
         auth.enforce_render_limit(request, actor)
+        auth.identify_service_account(actor)
         return services.rollback_model_revision(part_id, body.targetRevision, actor, note=body.note)
 
     @router.post("/submissions", status_code=201)
@@ -381,9 +390,10 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         anonymous = actor.kind == "anonymous"
         if not anonymous:
             auth.require_scope(actor, "models:submit")
+        auth.identify_service_account(actor)
         auth.require_upload_binding(actor, category, wikiTitle)
         if anonymous and autoApprove:
-            auth.check_admin(x_studio_admin_token)
+            auth.check_admin(x_studio_admin_token, request)
         if draft and anonymous:
             raise auth.auth_error(401, "login_required")  # nobody could ever publish or discard it
         if anonymous and settings.STUDIO_REQUIRE_AUTH:
@@ -476,7 +486,7 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         auth.enforce_read_limit(request)
         effective_status = status
         if effective_status in ("draft", "pending", "rejected"):
-            auth.check_admin(x_studio_admin_token)
+            auth.check_admin(x_studio_admin_token, request)
         elif effective_status is None and not auth.has_valid_admin(x_studio_admin_token):
             effective_status = "approved"
         return store.list_submissions(effective_status, category, q, limit, offset)
@@ -578,21 +588,41 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         except ValidationError as exc:
             raise HTTPException(422, exc.errors(include_url=False, include_context=False)) from exc
         auth.enforce_render_limit(request, actor)
-        job = enqueue(settings.STUDIO_JOBS_DIR, design)
-        _atomic_write(job / "meta.json", json.dumps(
-            {"owner": actor.username or None, "admin": actor.kind == "admin"}).encode())
-        state = wait_for_job(job, timeout=min(max(body.wait_timeout, 0.0), 45.0)) if body.wait else None
-        existing = services.existing_model_info(design.title, design.category)
+        try:
+            job = enqueue(
+                settings.STUDIO_JOBS_DIR, design,
+                meta={"owner": actor.username or None, "admin": actor.kind == "admin"},
+                max_unfinished=settings.STUDIO_RENDER_MAX_QUEUED,
+                min_free_bytes=settings.STUDIO_JOBS_MIN_FREE_MB << 20,
+            )
+        except RenderQueueFull as exc:
+            raise HTTPException(429, dict(
+                code="render_queue_full", message="렌더 대기열이 가득 찼습니다. 잠시 후 다시 시도하세요.",
+            ), headers={"Retry-After": "30"}) from exc
+        except JobStorageUnavailable as exc:
+            raise HTTPException(503, dict(
+                code="render_storage_unavailable", message="렌더 작업을 저장할 수 없습니다. 잠시 후 다시 시도하세요.",
+            )) from exc
+        state = None
+        # Waiting blocks a server thread, so only a few requests may; the others poll the job.
+        if body.wait and render_wait_slots.acquire(blocking=False):
+            try:
+                state = wait_for_job(job, timeout=min(max(body.wait_timeout, 0.0), 45.0))
+            finally:
+                render_wait_slots.release()
+        existing, spec = services.model_context(design.title, design.category)
         if state is None:
             return {"job_id": job.name, "status": "queued", "existing_model": existing}
         response = {"job_id": job.name, **state, "existing_model": existing}
         if state.get("status") == "ready":
-            response.update(_job_artifacts_payload(job, design.category, max_bytes=settings.STUDIO_MAX_UPLOAD_BYTES))
+            response.update(_job_artifacts_payload(
+                job, design.category, max_bytes=settings.STUDIO_MAX_UPLOAD_BYTES, spec=spec))
             if body.publish:
                 val = response.get("validation")
                 if not val or not val.get("eligible"):
                     response["publish_blocked"] = True
                 else:
+                    auth.identify_service_account(actor)
                     record = services.register_job_artifacts(
                         job, design.title, design.category, publish=True, actor=actor, job_id=job.name,
                         submission_type=body.submission_type, license=body.license,
@@ -611,7 +641,7 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         auth.enforce_read_limit(request)
         actor = render_actor(request, x_studio_admin_token, x_studio_service_token, x_studio_on_behalf_of, read=True)
         job = services.load_job(job_id)
-        if (actor.kind != "admin" and services.read_owner(job) != actor.username
+        if (not services.owns_job(job, actor)
                 and not services.is_published_reference(job_id)):
             raise HTTPException(403, _JOB_OWNER_MISMATCH)
         design = Design.model_validate_json((job / "design.json").read_bytes())
@@ -622,7 +652,9 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         state = json.loads(result_path.read_text())
         response = {**base, **state}
         if state.get("status") == "ready":
-            response.update(_job_artifacts_payload(job, design.category, max_bytes=settings.STUDIO_MAX_UPLOAD_BYTES))
+            _, spec = services.model_context(design.title, design.category)
+            response.update(_job_artifacts_payload(
+                job, design.category, max_bytes=settings.STUDIO_MAX_UPLOAD_BYTES, spec=spec))
         return response
 
     @router.post("/render/{job_id}/register")
@@ -636,8 +668,9 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
     ) -> ModelSubmission:
         actor = render_actor(request, x_studio_admin_token, x_studio_service_token, x_studio_on_behalf_of)
         job = services.load_job(job_id)
-        if actor.kind != "admin" and services.read_owner(job) != actor.username:
+        if not services.owns_job(job, actor):
             raise HTTPException(403, _JOB_OWNER_MISMATCH)
+        auth.identify_service_account(actor)
         result_path = job / "result.json"
         if result_path.is_file():
             state = json.loads(result_path.read_text())
@@ -660,14 +693,18 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
 
     @router.post("/submissions/{submission_id}/approve")
     def approve(
-        submission_id: str, body: SubmissionReview | None = None, x_studio_admin_token: str = Header("")
+        submission_id: str, request: Request, body: SubmissionReview | None = None,
+        x_studio_admin_token: str = Header(""),
     ) -> ModelSubmission:
+        auth.check_admin(x_studio_admin_token, request)
         return services.review_submission(submission_id, x_studio_admin_token, body, True)
 
     @router.post("/submissions/{submission_id}/reject")
     def reject(
-        submission_id: str, body: SubmissionReview | None = None, x_studio_admin_token: str = Header("")
+        submission_id: str, request: Request, body: SubmissionReview | None = None,
+        x_studio_admin_token: str = Header(""),
     ) -> ModelSubmission:
+        auth.check_admin(x_studio_admin_token, request)
         return services.review_submission(submission_id, x_studio_admin_token, body, False)
 
     @router.get("/assets/community/{filename}")

@@ -1,18 +1,24 @@
 """HTTP-level guards: trusted-proxy client IP resolution and bounded/rate-limited upload streams."""
 from __future__ import annotations
 
+import hmac
 import ipaddress
+import re
 import threading
-from typing import Optional, Sequence
+from typing import Callable, Optional, Sequence
+from urllib.parse import unquote
 
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from ..adapters.storage import RateLimiter
+from ..config import IPNetwork, StudioSettings
+from ..domain.wiki_titles import title_key
 
-__all__ = ["UploadGuard", "_client_ip", "_is_trusted_proxy", "_read_bounded_body", "check_all_limits",
-           "enforce_rate_limit"]
+__all__ = ["CallerKeys", "UploadGuard", "_client_ip", "_is_trusted_proxy", "_read_bounded_body",
+           "check_all_limits", "enforce_rate_limit", "parse_on_behalf", "token_matches"]
 
+_ON_BEHALF_RE = re.compile(r"^[^\x00-\x1f\x7f-\x9f#<>\[\]|{}/]{1,80}$")
 
 VALIDATE_PATH = "/api/studio/validate"
 VALIDATE_RATE_LIMITED = dict(
@@ -41,7 +47,19 @@ def check_all_limits(limiters: Sequence[RateLimiter], key: str) -> Optional[int]
         return max(waits) if waits else None
 
 
-def _is_trusted_proxy(peer_host: str) -> bool:
+def token_matches(secret: Optional[str], token: Optional[str]) -> bool:
+    return bool(secret and token and hmac.compare_digest(secret.encode(), token.encode()))
+
+
+def parse_on_behalf(raw: str) -> Optional[str]:
+    """The wiki account in X-Studio-On-Behalf-Of as MediaWiki spells it; "" if absent, None if invalid."""
+    name = unquote((raw or "").strip()).strip()
+    if not name:
+        return ""
+    return title_key(name) or None if _ON_BEHALF_RE.fullmatch(name) else None
+
+
+def _is_trusted_proxy(peer_host: str, networks: Sequence[IPNetwork] = ()) -> bool:
     try:
         ip = ipaddress.ip_address(peer_host)
         if ip.is_loopback:
@@ -49,20 +67,48 @@ def _is_trusted_proxy(peer_host: str) -> bool:
         # Host-side nginx forwarding to a loopback-mapped Docker port arrives from bridge gateway (.1)
         if ip.version == 4 and ip in ipaddress.ip_network("172.16.0.0/12") and str(ip).endswith(".1"):
             return True
+        return any(ip in network for network in networks)
     except ValueError:
-        pass
-    return False
+        return False
 
 
-def _client_ip(request: Request) -> str:
+def _client_ip(request: Request, networks: Sequence[IPNetwork] = ()) -> str:
     peer = request.client.host if request.client else "unknown"
-    if _is_trusted_proxy(peer):
+    if _is_trusted_proxy(peer, networks):
         forwarded = (request.headers.get("x-real-ip") or "").strip()
         try:
             return str(ipaddress.ip_address(forwarded))
         except ValueError:
             pass
     return peer
+
+
+class CallerKeys:
+    """Which rate-limit bucket a request belongs to."""
+
+    def __init__(self, settings: StudioSettings, client_ip: Optional[Callable[[Request], str]] = None):
+        self._settings = settings
+        self._networks = settings.trusted_proxies
+        self._client_ip = client_ip
+
+    def ip(self, request: Request) -> str:
+        return self._client_ip(request) if self._client_ip else _client_ip(request, self._networks)
+
+    def service_account(self, request: Request) -> Optional[str]:
+        """The account a request with the genuine service token acts for.
+
+        The account header alone proves nothing, and an admin token takes precedence over the service one.
+        """
+        headers = request.headers
+        if headers.get("x-studio-admin-token") or not token_matches(
+                self._settings.STUDIO_SERVICE_TOKEN, headers.get("x-studio-service-token")):
+            return None
+        return parse_on_behalf(headers.get("x-studio-on-behalf-of") or "") or None
+
+    def bucket(self, request: Request) -> str:
+        """Service requests all come from the MCP server's address, so they count per account instead."""
+        account = self.service_account(request)
+        return f"user:{account}" if account else self.ip(request)
 
 
 async def _read_bounded_body(request: Request, max_bytes: int) -> bytes:
@@ -84,8 +130,10 @@ class UploadGuard:
     """Rate limit before multipart parsing and bound the entire stream, including chunked uploads."""
 
     def __init__(self, app, limiter: RateLimiter, max_bytes: int, convert_max_bytes: Optional[int] = None,
-                 validate_limiter: Optional[RateLimiter] = None):
+                 validate_limiter: Optional[RateLimiter] = None,
+                 bucket: Callable[[Request], str] = _client_ip):
         self.app = app
+        self.bucket = bucket
         self.limiter = limiter
         # Dry runs must not use up the upload budget.
         self.limiters = {VALIDATE_PATH: validate_limiter or limiter}
@@ -107,7 +155,7 @@ class UploadGuard:
         if scope["type"] != "http" or scope["method"] != "POST" or path not in self.limits:
             return await self.app(scope, receive, send)
         request = Request(scope)
-        retry = self.limiters.get(path, self.limiter).check(_client_ip(request))
+        retry = self.limiters.get(path, self.limiter).check(self.bucket(request))
         if retry is not None:
             detail = VALIDATE_RATE_LIMITED if path == VALIDATE_PATH else "too many requests"
             response = JSONResponse({"detail": detail}, status_code=429,

@@ -1,4 +1,6 @@
 """Minimal file queue for offline Blender rendering."""
+from contextlib import contextmanager
+import fcntl
 import json
 import logging
 import re
@@ -20,6 +22,7 @@ CONVERT_QUEUE = "convert-jobs"
 CONVERT_EXTENSIONS = (".blend", ".fbx", ".obj", ".stl", ".ply", ".gltf")
 STUDIO_CONVERT_TIMEOUT_SEC = 45.0
 WORKER_HEARTBEAT = ".renderer-heartbeat"
+QUEUE_LOCK = ".render-queue.lock"
 
 Point = tuple[FiniteFloat, FiniteFloat, FiniteFloat]
 Point2D = tuple[FiniteFloat, FiniteFloat]
@@ -211,11 +214,63 @@ class Design(BaseModel):
         return self
 
 
-def enqueue(root: Path, design: Design) -> Path:
-    job = root / secrets.token_hex(12)
-    job.mkdir(parents=True)
-    _atomic_write(job / "design.json", design.model_dump_json().encode())
-    return job
+class RenderQueueFull(Exception):
+    """Too many renders are still waiting for the worker."""
+
+
+class JobStorageUnavailable(Exception):
+    """The jobs volume is full or cannot be written."""
+
+
+def worker_alive(root: Path, max_age: float = 5.0) -> bool:
+    try:
+        return time.time() - (root / WORKER_HEARTBEAT).stat().st_mtime <= max_age
+    except OSError:
+        return False
+
+
+def check_job_space(root: Path, min_free_bytes: int) -> None:
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        free = shutil.disk_usage(root).free
+    except OSError as exc:
+        raise JobStorageUnavailable(type(exc).__name__) from exc
+    if free < min_free_bytes:
+        raise JobStorageUnavailable("not enough free space")
+
+
+@contextmanager
+def _queue_lock(root: Path):
+    """Serializes admission between threads and API processes; released even if a process dies."""
+    with (root / QUEUE_LOCK).open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def count_unfinished(root: Path) -> int:
+    return sum(1 for design in root.glob("*/design.json") if not (design.parent / "result.json").is_file())
+
+
+def enqueue(root: Path, design: Design, *, meta: dict | None = None, max_unfinished: int | None = None,
+            min_free_bytes: int = 0) -> Path:
+    """Queue a render, or raise RenderQueueFull or JobStorageUnavailable without leaving a job behind."""
+    check_job_space(root, min_free_bytes)
+    try:
+        with _queue_lock(root):
+            if max_unfinished is not None and count_unfinished(root) >= max_unfinished:
+                raise RenderQueueFull
+            job = root / secrets.token_hex(12)
+            job.mkdir()
+            try:
+                _atomic_write(job / "meta.json", json.dumps(meta or {}).encode())
+                # The worker looks for this file, so it must come last.
+                _atomic_write(job / "design.json", design.model_dump_json().encode())
+            except BaseException:
+                shutil.rmtree(job, ignore_errors=True)
+                raise
+            return job
+    except OSError as exc:
+        raise JobStorageUnavailable(type(exc).__name__) from exc
 
 
 def wait_for_job(job: Path, timeout: float = 35.0) -> dict | None:

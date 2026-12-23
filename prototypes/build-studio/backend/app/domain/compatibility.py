@@ -126,8 +126,10 @@ def evaluate(req: CompatibilityRequest, case: CaseSpec,
                     add("warn", f"{rad_size}mm 라디에이터에는 {expected_fan}mm 팬이 필요합니다 (현재 선택: {_fmt(fan_sz)}mm)")
         else:
             fan_thk = 15.0 if case.id == "formd-t1" else 25.0
+        # Fans that come with the cooler are the ones mounted on its radiator.
+        fan_thk = float(cooler.specs.fanThicknessMm or fan_thk)
 
-        total_stack = rad_thk + (cooler.specs.fanThicknessMm or fan_thk)
+        total_stack = rad_thk + fan_thk
         if case.maxRadiatorStackMm is not None:
             rad_note = "가정 27" if cooler.specs.radiatorThicknessMm is None else _fmt(rad_thk)
             if total_stack > case.maxRadiatorStackMm:
@@ -165,8 +167,9 @@ def evaluate(req: CompatibilityRequest, case: CaseSpec,
         thickness_limit = spine.maxGpuThicknessMm if spine else case.maxGpuThicknessMm
         if thickness_limit and "combinedCoolerGpuMm" in limits:
             thickness_limit = min(thickness_limit, limits["combinedCoolerGpuMm"] - (cooler_h or 0))
-            if card_height >= limits["tallGpuThresholdMm"]:
-                thickness_limit -= limits["tallGpuPenaltyMm"]
+            tall_from = limits.get("tallGpuThresholdMm")
+            if tall_from is not None and card_height >= tall_from:
+                thickness_limit -= limits.get("tallGpuPenaltyMm") or 0
         slots_bad = (max_slots > 0 and gpu_slots is not None and gpu_slots > max_slots) or \
                     (thickness_limit is not None and gpu_thick is not None and gpu_thick > thickness_limit)
         if slots_bad:

@@ -1,5 +1,6 @@
 """Blender entry point for a static isometric turntable preview."""
 
+import os
 import sys
 from pathlib import Path
 
@@ -53,4 +54,13 @@ scene.render.image_settings.file_format = "WEBP"
 scene.render.image_settings.color_mode = "RGB"
 scene.render.image_settings.quality = 85
 scene.render.filepath = str(job / "preview.webp")
+
+# Cap render threads to avoid oversubscribing CPU-limited containers
+scene.render.threads_mode = "FIXED"
+try:
+    avail_cpus = len(getattr(os, "sched_getaffinity")(0))
+except AttributeError:
+    avail_cpus = os.cpu_count() or 2
+scene.render.threads = max(1, min(avail_cpus, int(os.getenv("STUDIO_RENDER_THREADS", "4"))))
+
 bpy.ops.render.render(write_still=True)

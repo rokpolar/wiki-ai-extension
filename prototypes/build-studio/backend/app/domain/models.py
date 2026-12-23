@@ -65,6 +65,14 @@ class WikiLinkedModel(BaseModel):
     _community_asset: bool = PrivateAttr(default=False)
     # Key of the revision history behind this item, when it has one (normally its own id).
     _revision_part_id: Optional[str] = PrivateAttr(default=None)
+    # Wiki page id recorded with the served submission; None for curated and older models.
+    _wiki_page_id: Optional[int] = PrivateAttr(default=None)
+    # Title this item was filed under before the catalog followed a redirect to its current one.
+    _moved_from: Optional[str] = PrivateAttr(default=None)
+    # The model's page is gone and its title now belongs to a different page.
+    _wiki_detached: bool = PrivateAttr(default=False)
+    # Dimension fields filled from the model's own bounds, so they say nothing about the real product.
+    _measured_axes: frozenset[str] = PrivateAttr(default=frozenset())
     previewUrl: Optional[str] = None
     wikiTitle: Optional[str] = None
     wikiUrl: Optional[str] = None
@@ -211,6 +219,8 @@ class AssetLookupResponse(BaseModel):
 
 class CatalogResponse(BaseModel):
     _live_products: dict[tuple[str, str], dict] = PrivateAttr(default_factory=dict)
+    # Some product groups could not be fetched, so a missing specification may just be unknown.
+    _incomplete: bool = PrivateAttr(default=False)
     source: Literal["seed", "sffwiki+seed"]
     cases: list[CaseSpec]
     parts: list[HardwarePartSpec]
@@ -585,6 +595,8 @@ class ModelDetailResponse(BaseModel):
     source: Literal["seed", "community"]
     owner: Optional[str] = None
     latestSubmissionId: Optional[str] = None
+    # Render job of the model being served; None for official and directly uploaded models.
+    renderJobId: Optional[str] = None
     datumSpecVersion: str = "2.0"
     requiredNodes: list[str] = Field(default_factory=list)
     activeRevision: Optional[int] = None
@@ -628,6 +640,11 @@ class ModelRollbackResponse(BaseModel):
 
 
 class WikiPageVerification(BaseModel):
+    # The adapters' WikiPageIdentity behind this answer; None when the wiki could not be asked.
+    _identity: Any = PrivateAttr(default=None)
+    # The product's stated dimensions, without any measured from the model; None when there are none.
+    _wiki_dimensions: Optional[list[float]] = PrivateAttr(default=None)
+    _specs_unavailable: bool = PrivateAttr(default=False)
     exists: bool
     source: str
     wikiTitle: str
@@ -679,6 +696,8 @@ class WikiModelAuditResponse(BaseModel):
 
 class SubmissionReview(BaseModel):
     reviewNote: str = Field(default="", max_length=1000, validation_alias=AliasChoices("reviewNote", "note"))
+    # Model to publish onto, required when the wiki page could belong to more than one model.
+    targetPartId: Optional[str] = Field(default=None, min_length=1, max_length=256)
 
 
 class GlbOptimization(BaseModel):
@@ -704,6 +723,8 @@ class ModelSubmission(BaseModel):
     category: AssetCategory
     wikiTitle: str
     wikiUrl: str
+    # Set by the server; None on older records and while the page does not exist yet.
+    wikiPageId: Optional[int] = Field(default=None, ge=1)
     partId: Optional[str] = None
     author: str = Field(default="", max_length=80)
     verifiedAuthor: bool = False

@@ -2,8 +2,8 @@
 
 Live records are *additive*: curated seed entries (cases, 3D GLB bindings, ids)
 always win; live data only adds new parametric parts and fills missing specs.
-Any failure (unconfigured, unreachable, malformed) falls back to the seed or
-the last good live catalog.
+Each product group fails on its own: a group that is unreachable or malformed keeps
+its last good rows for a limited time, then falls back to the seed.
 """
 from __future__ import annotations
 
@@ -51,6 +51,7 @@ from .sffwiki_parser import (
     TEMPLATE_CATEGORY,
     _norm,
     _sanitize_wiki_url,
+    check_group_payload,
     parse_sffwiki_group_payload,
     slugify,
 )
@@ -147,12 +148,19 @@ class SffwikiAdapter:
         self._warming_appearances = False
         self._cache: Optional[tuple[float, CatalogResponse]] = None
         self._last_catalog: Optional[CatalogResponse] = None
-        self._last_good_live: Optional[CatalogResponse] = None
+        # Last good rows of each Filter group, so that one failing group never affects the others.
+        self._good_groups: dict[str, tuple[float, list[dict]]] = {}
+        self._overlay_lock = threading.Lock()
+        # (base catalog, submission store version), expiry, catalog with community models
+        self._overlay_cache: Optional[tuple[tuple, float, CatalogResponse]] = None
         self._asset_meta_cache: dict[str, tuple[Optional[int], Optional[str]]] = {}
 
-    def invalidate_cache(self) -> None:
+    def invalidate_cache(self, *, live: bool = False) -> None:
+        """Drop everything derived from submissions; ``live`` also refetches the wiki database."""
         with self._refresh_lock, self._lock:
-            self._cache = None
+            if live:
+                self._cache = None
+            self._overlay_cache = None
             self._asset_meta_cache.clear()
 
     @staticmethod
@@ -224,13 +232,18 @@ class SffwikiAdapter:
             )
         return case
 
-    def _page_links(self, submissions: list[ModelSubmission]) -> dict[str, _PageLink]:
-        """Follow the page of every submission: by page id when recorded, else through redirects."""
+    def _page_links(self, submissions: list[ModelSubmission]) -> tuple[dict[str, _PageLink], bool]:
+        """Follow the page of every submission: by page id when recorded, else through redirects.
+
+        The flag is False when some pages could not be looked up.
+        """
         links = {sub.id: _PageLink(sub.wikiTitle) for sub in submissions}
         if self.wiki_pages is None or not submissions:
-            return links
-        by_title = self.wiki_pages.titles(sub.wikiTitle for sub in submissions)
-        by_id = self.wiki_pages.page_ids(sub.wikiPageId for sub in submissions if sub.wikiPageId)
+            return links, True
+        titles = {sub.wikiTitle for sub in submissions}
+        ids = {sub.wikiPageId for sub in submissions if sub.wikiPageId}
+        by_title = self.wiki_pages.titles(titles)
+        by_id = self.wiki_pages.page_ids(ids)
         for sub in submissions:
             here = by_title.get(sub.wikiTitle)
             if sub.wikiPageId is None:
@@ -246,7 +259,7 @@ class SffwikiAdapter:
                 links[sub.id] = _PageLink(sub.wikiTitle, reused_by=reused)
             elif not page.ambiguous and title_key(page.title) != title_key(sub.wikiTitle):
                 links[sub.id] = _PageLink(page.title, moved=True, reused_by=reused)
-        return links
+        return links, len(by_title) == len(titles) and len(by_id) == len(ids)
 
     @staticmethod
     def _claim_page(catalog: CatalogResponse, category: str, sub: ModelSubmission, part_id: str,
@@ -277,17 +290,30 @@ class SffwikiAdapter:
             parts[parts.index(native)] = native.model_copy(deep=True, update={"id": part_id})
         return link.title
 
-    def _overlay(self, catalog: CatalogResponse) -> CatalogResponse:
+    def _overlay(self, base: CatalogResponse) -> CatalogResponse:
+        """``base`` with the approved community models, rebuilt when either of them changes."""
         if not self.submission_store:
+            return base
+        with self._overlay_lock:
+            # Read first: an approval during the build makes this entry stale rather than wrong.
+            version = self.submission_store.catalog_version()
+            cached = self._overlay_cache
+            if cached and cached[0][0] is base and cached[0][1] == version and self._clock() < cached[1]:
+                return cached[2]
+            catalog, complete = self._apply_submissions(base, self.submission_store)
+            ttl = self._settings.SFFWIKI_CACHE_TTL_SEC if complete else self.FAILURE_TTL_SEC
+            self._overlay_cache = ((base, version), self._clock() + ttl, catalog)
             return catalog
+
+    def _apply_submissions(self, catalog: CatalogResponse, store: SubmissionStore) -> tuple[CatalogResponse, bool]:
         # Revisions first: an approval landing in between is then merely treated as not yet active.
-        revisions = self.submission_store.list_all_revisions()
-        approved = self.submission_store.list_approved_submissions()
+        revisions = store.list_all_revisions()
+        approved = store.list_approved_for_catalog()
         if not approved:
-            return catalog
+            return catalog, True
         active = {rev.partId: rev for rev in revisions if rev.active}
         serving = {rev.submissionId: rev for rev in active.values()}
-        links = self._page_links(approved)
+        links, complete = self._page_links(approved)
         recorded = set()
         titles_by_part: dict[str, list[str]] = {}
         for rev in revisions:
@@ -396,7 +422,7 @@ class SffwikiAdapter:
                 for field, known, measured in zip(fields, match.specs.dimensions_wdh(), (x, z, y)):
                     if known is None and measured > 0:
                         setattr(match.specs, field, measured)
-        return catalog
+        return catalog, complete
 
     def _match_model(self, catalog: CatalogResponse, category: str, title: str,
                      part_id: str | None) -> CaseSpec | HardwarePartSpec | None:
@@ -568,28 +594,38 @@ class SffwikiAdapter:
     def _fetch_one(self, base: str, template: str) -> tuple[list[dict], bool]:
         try:
             payload = self._http_get(f"{base}/api/group/{quote(template, safe='')}")
+            check_group_payload(payload)
             return parse_sffwiki_group_payload(template, payload), True
         except Exception as exc:
             log.warning("SFFWiki live fetch failed for template %s: %s", template, exc)
             return [], False
 
-    def _fetch_live(self) -> tuple[list[dict], list[dict], int]:
+    def _group_rows(self, template: str, rows: list[dict], ok: bool) -> list[dict]:
+        """This group's rows, falling back to its own last good copy while that is recent enough."""
+        now = self._clock()
+        if ok:
+            self._good_groups[template] = (now, rows)
+            return rows
+        fetched_at, good = self._good_groups.get(template, (now, []))
+        if now - fetched_at > self._settings.STUDIO_CATALOG_MAX_STALE_SEC:
+            del self._good_groups[template]
+            return []
+        return good
+
+    def _fetch_live(self) -> tuple[list[dict], list[dict], bool]:
+        """Live parts and cases, and whether every group is current."""
         base = (self._settings.SFFWIKI_FILTER_API_URL or "").rstrip("/")
         templates = ["Case", *TEMPLATE_CATEGORY.keys()]
         live_parts: list[dict] = []
         live_cases: list[dict] = []
-        succeeded = 0
+        complete = True
         with ThreadPoolExecutor(max_workers=len(templates)) as pool:
             futures = [(t, pool.submit(self._fetch_one, base, t)) for t in templates]
             for t, fut in futures:
                 rows, ok = fut.result()
-                if ok:
-                    if t == "Case":
-                        live_cases.extend(rows)
-                    else:
-                        succeeded += 1
-                        live_parts.extend(rows)
-        return live_parts, live_cases, succeeded
+                complete &= ok
+                (live_cases if t == "Case" else live_parts).extend(self._group_rows(t, rows, ok))
+        return live_parts, live_cases, complete
 
     def _build(self) -> tuple[CatalogResponse, bool, set[AppearanceInput]]:
         seed = load_seed()
@@ -607,16 +643,11 @@ class SffwikiAdapter:
         live_parts: list[dict] = []
         live_cases: list[dict] = []
         if self._settings.SFFWIKI_FILTER_API_URL:
-            live_parts, live_cases, succeeded = self._fetch_live()
-            if succeeded == 0 and not live_cases:
-                if self._last_good_live is not None:
-                    return self._last_good_live, False, pending
-                ok = False
-            else:
-                cases, cases_changed = merge_live_cases(seed, live_cases, self._extractor, pending.add)
-                parts, parts_changed = merge_live_parts(seed, live_parts)
-                source = "sffwiki+seed" if (cases_changed or parts_changed) else "seed"
-                ok = succeeded == len(TEMPLATE_CATEGORY)
+            live_parts, live_cases, complete = self._fetch_live()
+            cases, cases_changed = merge_live_cases(seed, live_cases, self._extractor, pending.add)
+            parts, parts_changed = merge_live_parts(seed, live_parts)
+            source = "sffwiki+seed" if (cases_changed or parts_changed) else "seed"
+            ok = bool(complete)
         resp = CatalogResponse(
             source=source,  # type: ignore[arg-type]
             cases=[CaseSpec.model_validate(c) for c in cases],
@@ -629,8 +660,6 @@ class SffwikiAdapter:
         products: list[Product] = [*resp.cases, *resp.parts]
         for item in products:
             item._moved_from = moved.get(item.id)
-        if ok and source == "sffwiki+seed":
-            self._last_good_live = resp
         return resp, ok and pages_known, pending
 
     def _warm_appearances(self, pending: set[AppearanceInput]) -> None:
@@ -804,7 +833,7 @@ class SffwikiAdapter:
         )
 
     def get_catalog(self) -> CatalogResponse:
-        # Keep approval, replacement and rollback independent of the wiki metadata cache.
+        # Cached separately, so approvals and rollbacks do not refetch the wiki database.
         return self._overlay(self._get_base_catalog())
 
     def _get_base_catalog(self) -> CatalogResponse:

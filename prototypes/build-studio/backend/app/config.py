@@ -42,6 +42,8 @@ class StudioSettings(BaseSettings):
     # Internal token for non-admin MCP submissions made on behalf of a wiki account.
     STUDIO_SERVICE_TOKEN: Optional[str] = None
     SFFWIKI_CACHE_TTL_SEC: int = 300
+    # How long the last good copy of a product group may replace one the Filter API fails to return.
+    STUDIO_CATALOG_MAX_STALE_SEC: int = Field(default=6 * 3600, ge=0)
     STUDIO_APPEARANCE_LLM_ENABLED: bool = False
     STUDIO_APPEARANCE_LLM_MODEL: str = "gemini-2.5-flash-lite"
     GEMINI_API_KEY: Optional[str] = None

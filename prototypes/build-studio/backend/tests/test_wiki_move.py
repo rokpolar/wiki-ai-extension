@@ -64,7 +64,7 @@ def studio(settings, rows):
 
 def refresh(client):
     """Let the catalog and page caches expire."""
-    client.adapter.invalidate_cache()
+    client.adapter.invalidate_cache(live=True)
     client.adapter.wiki_pages.expire()
     client.adapter.wiki_pages._retry_at = 0
 
@@ -148,7 +148,7 @@ def test_no_takeover_right_after_a_move(studio, settings, rows, path, headers, c
     rows["CPU쿨러"] = [NEW]
     if cached:
         # The product list is current but the page lookups are not.
-        studio.adapter.invalidate_cache()
+        studio.adapter.invalidate_cache(live=True)
         studio.adapter.wiki_pages._retry_at = float("inf")
     sub = path(studio, settings, headers(studio), title=NEW)
     assert sub["status"] == "pending"

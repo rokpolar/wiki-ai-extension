@@ -310,10 +310,27 @@ class SubmissionStore:
             )
             return [_submission(row) for row in rows]
 
+    def list_approved_for_catalog(self) -> list[ModelSubmission]:
+        """Approved submissions without their embedded thumbnails, which can be 350 KB each."""
+        with self._connection() as db:
+            rows = db.execute(
+                "SELECT json_remove(payload,'$.previewThumbnail') FROM studio_model_submissions "
+                "WHERE status='approved' ORDER BY reviewed, rowid"
+            )
+            return [_submission(row) for row in rows]
+
+    def catalog_version(self) -> tuple:
+        """Changes with every approval and rollback, whichever store instance made it."""
+        with self._connection() as db:
+            return db.execute(
+                "SELECT (SELECT count(*) FROM studio_model_revisions), (SELECT max(rowid) FROM studio_model_revisions),"
+                " count(*), max(reviewed) FROM studio_model_submissions WHERE status='approved'"
+            ).fetchone()
+
     def latest_approved_for_titles(self, title_keys, glb_url=None):
         """Latest approved submission whose page matches; prefer the one that published glb_url."""
         keys = {k for k in title_keys if k}
-        approved = self.list_approved_submissions()
+        approved = self.list_approved_for_catalog()
         if glb_url:
             exact = [sub for sub in approved if sub.publishedGlbUrl == glb_url]
             if exact:

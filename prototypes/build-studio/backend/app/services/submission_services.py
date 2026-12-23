@@ -400,7 +400,7 @@ class SubmissionServices:
         share one wiki page. Rolling back republishes the original submission, not a copy.
         """
         return next(
-            (sub for sub in reversed(self.store.list_approved_submissions())
+            (sub for sub in reversed(self.store.list_approved_for_catalog())
              if item.glbUrl and sub.publishedGlbUrl == item.glbUrl), None)
 
     def _owns_model(self, actor: Actor, part_id: str, item: CaseSpec | HardwarePartSpec | None) -> bool:
@@ -746,7 +746,7 @@ class SubmissionServices:
 
     def is_published_reference(self, job_id: str) -> bool:
         try:
-            return any(sub.renderJobId == job_id for sub in self.store.list_approved_submissions())
+            return any(sub.renderJobId == job_id for sub in self.store.list_approved_for_catalog())
         except Exception:
             return False
 

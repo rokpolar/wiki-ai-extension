@@ -19,6 +19,9 @@ from app.wikitext.image_check import inspect_image
 REVIEW_PENDING = "pending_review"
 UPLOADABLE_RIGHTS_STATUSES = frozenset({"verified", "attributed"})
 USER_SUPPLIED_BASIS_TYPES = frozenset({"user_approved", "user_owned"})
+# Nonstandard names some servers send for JPEG. Only the declared header is mapped; the format
+# itself always comes from the bytes.
+_DECLARED_MIME_ALIASES = {"image/jpg": "image/jpeg", "image/pjpeg": "image/jpeg"}
 RELAXED_BASIS_TYPES = frozenset({"product_source", "user_approved", "user_owned"})
 
 
@@ -158,7 +161,11 @@ def fetch_external_image(image_url: str, *, referer: str = "") -> tuple[bytes | 
     validation["declared_mime"] = declared
     if not check.ok:
         return failed(check.result, check.error_code, check.message)
-    if declared and declared not in {check.mime, "application/octet-stream", "binary/octet-stream"}:
+    if declared and _DECLARED_MIME_ALIASES.get(declared, declared) not in {
+        check.mime,
+        "application/octet-stream",
+        "binary/octet-stream",
+    }:
         return failed(
             "invalid_format", "invalid_image", "HTTP MIME과 이미지 바이트 형식이 다릅니다."
         )

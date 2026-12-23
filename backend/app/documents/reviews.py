@@ -25,7 +25,8 @@ from mwparserfromhell.nodes import Heading
 from app.core.titles import has_review_list, is_review_title, template_key
 from app.images.candidates import fetch_external_image, provenance_for_upload
 from app.images.files import ImageRejected, download_chatgpt_image
-from app.images.flow import upload_and_verify
+from app.images.flow import PreparedImage, upload_batch
+from app.images.prefetch import prefetch
 from app.integrations.mediawiki.api import WikiApi
 from app.integrations.mediawiki.errors import WikiApiError, WikiPermissionError
 from app.integrations.mediawiki.revisions import (
@@ -34,9 +35,10 @@ from app.integrations.mediawiki.revisions import (
     get_page_snapshot,
     update_page,
 )
-from app.integrations.mediawiki.uploads import upload_gallery_reports
+from app.integrations.mediawiki.uploads import UserSites, upload_gallery_reports
 from app.products.projection import public_product_document
 from app.sources.community import MAX_POST_IMAGES, fetch_post_images
+from app.wikitext.patches import heading_key, insert_section, section_spans, trailing_block_start
 
 SUMMARY = "ChatGPT 도움으로 사용자가 제공한 후기 등록"
 CONNECT_SUMMARY = "후기 목록 연결 (ChatGPT 후기 등록)"
@@ -229,17 +231,31 @@ def _number(title: str, username: str) -> int:
     return int(tail) if tail.isdigit() else 1
 
 
+def _with_review_list(wikitext: str) -> str:
+    """Add {{후기 목록}} once: in an existing 후기 section, or in a new one before the closing
+    sections and trailing categories.
+    """
+    span = next(
+        (s for s in section_spans(wikitext, 0) if heading_key(s["heading"]) == "후기"), None
+    )
+    if span is None:
+        return insert_section(wikitext, 0, "후기", "{{후기 목록}}")
+    body = wikitext[span["body_start"] : span["body_end"]]
+    at = span["body_start"] + trailing_block_start(body)
+    head, rest = wikitext[:at].rstrip("\n"), wikitext[at:].lstrip("\n")
+    return f"{head}\n{{{{후기 목록}}}}\n" + (f"\n{rest}" if rest.strip() else "")
+
+
 def _connect(product: PageSnapshot, session) -> dict:
     """Give the product page its review list once; a failure leaves the review in place."""
     if has_review_list(product.wikitext):
         return {"status": "already"}
     if product.revision_id is None:
         return {"status": "failed", "error": "제품 문서 revision을 읽지 못했습니다."}
-    text = product.wikitext.rstrip("\n") + "\n\n== 후기 ==\n{{후기 목록}}\n"
     try:
         saved = update_page(
             product.page_title,
-            text,
+            _with_review_list(product.wikitext),
             base_revision_id=product.revision_id,
             summary=CONNECT_SUMMARY,
             wiki_cookies=session.wiki_cookies,
@@ -318,6 +334,7 @@ def _create(title: str, wikitext: str, product: PageSnapshot, session) -> PageSn
 def _upload(images: list[dict], title: str, session) -> list[dict]:
     """Upload one photo at a time so a transport error on one keeps the others' results."""
     task_id = f"review-{uuid.uuid4().hex[:12]}"
+    sites = UserSites(session.wiki_cookies)
     reports: list[dict] = []
     for image in images:
         try:
@@ -327,6 +344,7 @@ def _upload(images: list[dict], title: str, session) -> list[dict]:
                 task_id=task_id,
                 wiki_cookies=session.wiki_cookies,
                 wiki_username=session.username,
+                sites=sites,
             )
         except Exception:  # noqa: BLE001 - one failed photo must not lose the uploaded ones
             reports.append({"status": "failed", "error_code": "upload_error", "filename": None})
@@ -369,79 +387,61 @@ def _clean_photo_urls(photo_urls: list[str] | None) -> list[str]:
     return cleaned
 
 
+def _prepare_external(image_url: str, source_url: str) -> PreparedImage | dict:
+    """Download one post photo (with Referer); a dict is the reason it cannot be uploaded."""
+    content, check = fetch_external_image(image_url, referer=source_url)
+    if content is None:
+        return {"status": "failed", "error_code": check.get("error_code") or "invalid_image"}
+    provenance = provenance_for_upload(
+        {
+            "source_page_url": source_url or image_url,
+            "image_url": image_url,
+            "reuse_basis_type": "user_approved",
+            "reuse_basis": "사용자가 제공한 후기 출처 게시글 이미지 (출처 표기)",
+        }
+    )
+    return PreparedImage(
+        payload={
+            "base64": base64.b64encode(content).decode("ascii"),
+            "mime": check["mime"],
+            "width": check["width"],
+            "height": check["height"],
+            "filename": _original_filename(image_url),
+        },
+        report={"source": "external", "source_page_url": provenance["source_page_url"]},
+        provenance=provenance,
+    )
+
+
 def _upload_external_urls(
     urls: list[str],
     title: str,
     source_url: str,
     session,
 ) -> list[dict]:
-    """Download external post photos (with Referer) and upload each with File: provenance."""
-    task_id = f"review-{uuid.uuid4().hex[:12]}"
+    """Download external post photos and upload each with File: provenance; one failed photo
+    keeps the others' results.
+    """
+    outcomes = upload_batch(
+        urls,
+        lambda image_url: _prepare_external(image_url, source_url),
+        page_title=title,
+        task_id=f"review-{uuid.uuid4().hex[:12]}",
+        wiki_cookies=session.wiki_cookies,
+        wiki_username=session.username,
+    )
     reports: list[dict] = []
-    for image_url in urls:
-        try:
-            content, check = fetch_external_image(image_url, referer=source_url)
-            if content is None:
-                reports.append(
-                    {
-                        "status": "failed",
-                        "error_code": check.get("error_code") or "invalid_image",
-                        "filename": None,
-                        "image_url": image_url,
-                    }
-                )
-                continue
-            payload = {
-                "base64": base64.b64encode(content).decode("ascii"),
-                "mime": check["mime"],
-                "width": check["width"],
-                "height": check["height"],
-                "filename": _original_filename(image_url),
+    for image_url, outcome in zip(urls, outcomes, strict=True):
+        result = {} if isinstance(outcome, Exception) else outcome
+        uploaded = result.get("status") == "verified" and result.get("filename")
+        reports.append(
+            {
+                "status": (result.get("upload_status") or "uploaded") if uploaded else "failed",
+                "error_code": None if uploaded else result.get("error_code") or "upload_error",
+                "filename": result["filename"] if uploaded else None,
+                "image_url": image_url,
             }
-            provenance = provenance_for_upload(
-                {
-                    "source_page_url": source_url or image_url,
-                    "image_url": image_url,
-                    "reuse_basis_type": "user_approved",
-                    "reuse_basis": "사용자가 제공한 후기 출처 게시글 이미지 (출처 표기)",
-                }
-            )
-            result = upload_and_verify(
-                payload,
-                {"source": "external", "source_page_url": provenance["source_page_url"]},
-                page_title=title,
-                task_id=task_id,
-                wiki_cookies=session.wiki_cookies,
-                wiki_username=session.username,
-                provenance=provenance,
-            )
-            if result.get("status") == "verified" and result.get("filename"):
-                reports.append(
-                    {
-                        "status": result.get("upload_status") or "uploaded",
-                        "error_code": None,
-                        "filename": result["filename"],
-                        "image_url": image_url,
-                    }
-                )
-            else:
-                reports.append(
-                    {
-                        "status": "failed",
-                        "error_code": result.get("error_code") or "upload_error",
-                        "filename": None,
-                        "image_url": image_url,
-                    }
-                )
-        except Exception:  # noqa: BLE001 - one failed photo must not lose the uploaded ones
-            reports.append(
-                {
-                    "status": "failed",
-                    "error_code": "upload_error",
-                    "filename": None,
-                    "image_url": image_url,
-                }
-            )
+        )
     return reports
 
 
@@ -517,12 +517,13 @@ def submit_review(
             out["source_photo_warning"] = source_photo_warning
         return out
 
-    images = []
-    for index, photo in enumerate(photos):
-        try:
-            images.append(download_chatgpt_image(photo))
-        except ImageRejected as exc:
-            raise ReviewInputError(exc.error_code, f"사진 {index + 1}: {exc}") from exc
+    images: list[dict] = []
+    for index, image in enumerate(prefetch(photos, download_chatgpt_image)):
+        if isinstance(image, ImageRejected):
+            raise ReviewInputError(image.error_code, f"사진 {index + 1}: {image}") from image
+        if isinstance(image, Exception):
+            raise image
+        images.append(image)
     reports = _upload(images, title, session) if images else []
     if external_urls:
         reports += _upload_external_urls(external_urls, title, source, session)

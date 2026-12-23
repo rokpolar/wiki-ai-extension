@@ -16,6 +16,8 @@ from app.wikitext.images import detect_image_mime
 
 MAX_PIXELS = 50_000_000
 MAX_FRAMES = 100
+_EXIF_ORIENTATION = 0x0112
+_SWAPPED_ORIENTATIONS = frozenset({5, 6, 7, 8})
 _EXTENSIONS = {
     "image/png": {"png"},
     "image/jpeg": {"jpg", "jpeg", "jpe"},
@@ -59,6 +61,21 @@ class ImageCheck:
             "aspect_ratio": self.aspect_ratio,
             "warnings": list(self.warnings),
         }
+
+
+def exif_swaps_axes(content: bytes) -> bool:
+    """Whether a JPEG's EXIF orientation (5-8) displays it rotated by 90 or 270 degrees.
+
+    inspect_image reports the stored pixel size. MediaWiki with $wgEnableAutoRotation reports
+    the displayed size, so width and height trade places there while the bytes are identical.
+    """
+    if detect_image_mime(content) != "image/jpeg":
+        return False
+    try:
+        with Image.open(BytesIO(content)) as image:
+            return image.getexif().get(_EXIF_ORIENTATION) in _SWAPPED_ORIENTATIONS
+    except Exception:  # noqa: BLE001 - broken EXIF only means no known rotation
+        return False
 
 
 def _aspect_ratio(width: int | None, height: int | None) -> float | None:

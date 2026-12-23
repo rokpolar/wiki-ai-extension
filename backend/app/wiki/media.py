@@ -20,7 +20,7 @@ from app.images.acquisition import default_html_fetcher
 from app.images.candidates import fetch_external_image, provenance_for_upload, source_domain
 from app.images.extract import extract_image_candidates
 from app.images.files import ImageRejected, download_chatgpt_image
-from app.images.flow import upload_and_verify
+from app.images.flow import PreparedImage, upload_and_verify, upload_batch
 from app.images.sources import ADAPTERS
 from app.sources.community import (
     MAX_POST_IMAGES,
@@ -265,14 +265,27 @@ def _public_url(url: str) -> bool:
     )
 
 
-def _upload_external_url(
-    *,
-    session,
-    title: str,
-    url: str,
-    source: str,
-    note: str,
-) -> dict:
+_RESULT_FIELDS = (
+    "status",
+    "error_code",
+    "message",
+    "filename",
+    "url",
+    "width",
+    "height",
+    "mime",
+    "provenance_status",
+    "upload_status",
+    "source_page_url",
+)
+
+
+def _public_result(result: dict) -> dict:
+    return {key: result[key] for key in _RESULT_FIELDS if result.get(key) is not None}
+
+
+def _prepare_external(url: str, *, source: str, note: str) -> PreparedImage | dict:
+    """Download and check one web image; a dict is the finished failure report."""
     content, check = _fetch_image(url, referer=source)
     if content is None:
         return _failed(
@@ -280,13 +293,6 @@ def _upload_external_url(
             check.get("message") or "이미지를 받지 못했습니다.",
             image_url=url,
         )
-    payload = {
-        "base64": base64.b64encode(content).decode("ascii"),
-        "mime": check["mime"],
-        "width": check["width"],
-        "height": check["height"],
-        "filename": _original_filename(url),
-    }
     provenance = provenance_for_upload(
         {
             "source_page_url": source or url,
@@ -295,29 +301,41 @@ def _upload_external_url(
             "reuse_basis": note,
         }
     )
-    result = upload_and_verify(
-        payload,
-        {"source": "external", "source_page_url": provenance["source_page_url"]},
-        page_title=title,
-        task_id=UPLOAD_TASK_ID,
-        wiki_cookies=session.wiki_cookies,
-        wiki_username=session.username,
+    return PreparedImage(
+        payload={
+            "base64": base64.b64encode(content).decode("ascii"),
+            "mime": check["mime"],
+            "width": check["width"],
+            "height": check["height"],
+            "filename": _original_filename(url),
+        },
+        report={"source": "external", "source_page_url": provenance["source_page_url"]},
         provenance=provenance,
     )
-    keep = (
-        "status",
-        "error_code",
-        "message",
-        "filename",
-        "url",
-        "width",
-        "height",
-        "mime",
-        "provenance_status",
-        "upload_status",
-        "source_page_url",
+
+
+def _upload_external_url(
+    *,
+    session,
+    title: str,
+    url: str,
+    source: str,
+    note: str,
+) -> dict:
+    prepared = _prepare_external(url, source=source, note=note)
+    if isinstance(prepared, dict):
+        return prepared
+    return _public_result(
+        upload_and_verify(
+            prepared.payload,
+            prepared.report,
+            page_title=title,
+            task_id=UPLOAD_TASK_ID,
+            wiki_cookies=session.wiki_cookies,
+            wiki_username=session.username,
+            provenance=prepared.provenance,
+        )
     )
-    return {key: result[key] for key in keep if result.get(key) is not None}
 
 
 def _upload_batch(
@@ -342,17 +360,21 @@ def _upload_batch(
     filenames: list[str] = []
     seen_files: set[str] = set()
     failed_count = 0
-    for item_url in clean_urls:
-        try:
-            report = _upload_external_url(
-                session=session,
-                title=title,
-                url=item_url,
-                source=source,
-                note=note,
-            )
-        except Exception as exc:  # noqa: BLE001 - one failed photo must not lose the rest
-            report = _failed("upload_error", str(exc) or "업로드 실패", image_url=item_url)
+    outcomes = upload_batch(
+        clean_urls,
+        lambda item_url: _prepare_external(item_url, source=source, note=note),
+        page_title=title,
+        task_id=UPLOAD_TASK_ID,
+        wiki_cookies=session.wiki_cookies,
+        wiki_username=session.username,
+    )
+    for item_url, outcome in zip(clean_urls, outcomes, strict=True):
+        if isinstance(outcome, Exception):
+            report = _failed("upload_error", str(outcome) or "업로드 실패", image_url=item_url)
+        elif "image_url" in outcome:
+            report = outcome  # the download failed; nothing was uploaded
+        else:
+            report = _public_result(outcome)
         files.append(report)
         if report.get("status") == "verified" and report.get("filename"):
             fname = str(report["filename"])
@@ -485,20 +507,7 @@ def upload_wiki_image(
             wiki_username=session.username,
             provenance=provenance,
         )
-        keep = (
-            "status",
-            "error_code",
-            "message",
-            "filename",
-            "url",
-            "width",
-            "height",
-            "mime",
-            "provenance_status",
-            "upload_status",
-            "source_page_url",
-        )
-        out = {key: result[key] for key in keep if result.get(key) is not None}
+        out = _public_result(result)
     else:
         out = _upload_external_url(
             session=session,

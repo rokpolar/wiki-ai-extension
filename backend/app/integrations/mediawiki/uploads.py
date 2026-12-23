@@ -15,6 +15,8 @@ import logging
 import re
 import secrets
 import unicodedata
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 import mwclient
 import mwclient.errors
@@ -22,7 +24,7 @@ import mwclient.errors
 from app.core.timeutil import utc_date
 from app.integrations.mediawiki.errors import WikiPermissionError
 from app.integrations.mediawiki.revisions import get_page_snapshot, update_page
-from app.integrations.mediawiki.site import user_site
+from app.integrations.mediawiki.site import assert_can_edit, user_site
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +82,30 @@ class ProvenanceConflict(Exception):
     """Existing file provenance has different rights evidence; do not overwrite or append
     automatically.
     """
+
+
+class UserSites:
+    """One logged-in Site for consecutive uploads by one user, instead of a login check, token
+    and siteinfo read for every file.
+
+    Login and edit rights are checked again before each reuse. After any failure the next file
+    gets a new Site, so files stay as independent as with a Site each. Not for concurrent use,
+    and never shared between users or requests.
+    """
+
+    def __init__(self, wiki_cookies: dict | None):
+        self._cookies = wiki_cookies
+        self._idle: mwclient.Site | None = None
+
+    @contextmanager
+    def site(self) -> Iterator[mwclient.Site]:
+        site, self._idle = self._idle, None
+        if site is None:
+            site = user_site(self._cookies or {})
+        else:
+            assert_can_edit(site)
+        yield site
+        self._idle = site
 
 
 def template_image_param(templatedata: dict | None) -> str | None:
@@ -331,10 +357,11 @@ def upload_representative_image(
     wiki_cookies: dict | None,
     wiki_username: str | None,
     provenance: dict | None = None,
+    sites: UserSites | None = None,
 ) -> str | dict | None:
     """Legacy calls return str/None; provenance calls return filename and separate
     description-write status. External candidates must supply verified provenance.
-    Attachments retain nullable provenance.
+    Attachments retain nullable provenance. A batch passes sites to share one login.
     """
     if not wiki_cookies:
         return None
@@ -378,9 +405,8 @@ def upload_representative_image(
         description = provenance_wikitext(page_title, provenance, content)
     try:
         upload_state = {}
-        name = _upload(
-            user_site(wiki_cookies), content, filename, comment, description, upload_state
-        )
+        with (sites or UserSites(wiki_cookies)).site() as site:
+            name = _upload(site, content, filename, comment, description, upload_state)
         if description is None:
             return name
         try:
@@ -413,13 +439,27 @@ def upload_gallery_reports(
     task_id: str,
     wiki_cookies: dict | None,
     wiki_username: str | None,
+    sites: UserSites | None = None,
 ) -> list[dict]:
     """Upload gallery images independently and return per-file results; continue after one
-    failure.
+    failure. Callers that upload one image per call pass sites to share one login.
     """
     if not images or not wiki_cookies:
         return []
-    site = user_site(wiki_cookies)
+    with (sites or UserSites(wiki_cookies)).site() as site:
+        return _gallery_reports(
+            site, images, page_title=page_title, task_id=task_id, wiki_username=wiki_username
+        )
+
+
+def _gallery_reports(
+    site: mwclient.Site,
+    images: list[dict],
+    *,
+    page_title: str,
+    task_id: str,
+    wiki_username: str | None,
+) -> list[dict]:
     comment = f"AI extension 추가 이미지 [{wiki_username or '?'}] (task={task_id})"
     reports: list[dict] = []
     seen: set[str] = set()

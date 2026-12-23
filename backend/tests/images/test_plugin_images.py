@@ -212,3 +212,65 @@ def test_gallery_reports_each_warning_without_overwriting(monkeypatch):
     assert reports[1]["filename"] == "Existing.png"
     assert reports[2]["filename"] == "c_retry.png"
     assert all(call.kwargs["ignore"] is False for call in fake.upload.call_args_list)
+
+
+@pytest.mark.parametrize(
+    "declared,mime_ok",
+    [
+        ("image/jpg", True),
+        ("image/pjpeg; charset=binary", True),
+        ("IMAGE/JPG", True),
+        ("image/jpeg", True),
+        ("image/png", False),
+        ("image/x-jpg", False),
+    ],
+)
+def test_declared_jpeg_aliases_are_accepted_for_jpeg_bytes(monkeypatch, declared, mime_ok):
+    from app.images import candidates
+
+    content = jpeg(1200, 900)
+    monkeypatch.setattr(
+        candidates,
+        "fetch",
+        lambda url, **kw: FetchResult(url, 200, {"content-type": declared}, content),
+    )
+    body, check = candidates.fetch_external_image("https://cdn.example/a.jpg")
+    assert (body == content) is mime_ok
+    if mime_ok:
+        assert check["mime"] == "image/jpeg"
+    else:
+        assert check["file_validation"]["result"] == "invalid_format"
+
+
+def test_a_jpeg_alias_does_not_excuse_other_bytes(monkeypatch):
+    from app.images import candidates
+
+    monkeypatch.setattr(
+        candidates,
+        "fetch",
+        lambda url, **kw: FetchResult(url, 200, {"content-type": "image/jpg"}, png(900, 700)),
+    )
+    body, check = candidates.fetch_external_image("https://cdn.example/a")
+    assert body is None and check["error_code"] == "invalid_image"
+
+
+def test_exif_axes_are_swapped_only_for_quarter_turn_jpegs():
+    from io import BytesIO
+
+    from PIL import Image
+
+    from app.wikitext.image_check import exif_swaps_axes
+
+    def encoded(orientation, image_format="JPEG"):
+        exif, out = Image.Exif(), BytesIO()
+        exif[0x0112] = orientation
+        Image.new("RGB", (40, 30)).save(out, format=image_format, exif=exif)
+        return out.getvalue()
+
+    assert [n for n in range(1, 9) if exif_swaps_axes(encoded(n))] == [5, 6, 7, 8]
+    # The check reports stored pixels, so size limits do not depend on metadata.
+    check = inspect_image(encoded(6), max_bytes=MAX)
+    assert (check.width, check.height) == (40, 30)
+    assert not exif_swaps_axes(encoded(6, "PNG"))
+    assert not exif_swaps_axes(jpeg()) and not exif_swaps_axes(encoded(6)[:40])
+    assert not exif_swaps_axes(b"")

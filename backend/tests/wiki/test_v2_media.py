@@ -157,8 +157,22 @@ def test_url_limit_and_empty_result(pages):
 # Upload.
 
 
+def rotated_jpeg(width, height, orientation):
+    exif = Image.Exif()
+    exif[0x0112] = orientation
+    out = BytesIO()
+    Image.new("RGB", (width, height), (200, 30, 30)).save(out, format="JPEG", exif=exif)
+    return out.getvalue()
+
+
 class FakeSite:
+    logged_in = True
+    rights = ("read", "edit", "upload")
+    auto_rotate = False
+
     def __init__(self):
+        self.opened = 0
+        self.rechecks = 0
         self.files: dict[str, dict] = {}
         self.attempts: list[str] = []
         self.warnings: list[dict] = []
@@ -170,6 +184,11 @@ class FakeSite:
             return {"upload": {"result": "Warning", "warnings": self.warnings.pop(0)}}
         self.files[filename] = {"content": content, "description": description}
         return {"upload": {"result": "Success", "filename": filename}}
+
+    def get(self, action, **params):
+        assert (action, params["meta"]) == ("query", "userinfo")
+        self.rechecks += 1
+        return {"query": {"userinfo": {"rights": list(self.rights)}}}
 
     def file_page(self, title, **_kwargs):
         name = title.split(":", 1)[1]
@@ -183,12 +202,15 @@ class FakeSite:
             return {"status": "failed", "error_code": "verification_failed", "filename": name}
         image = Image.open(BytesIO(record["content"]))
         mime = {"JPEG": "image/jpeg", "PNG": "image/png"}[image.format]
+        width, height = image.size
+        if self.auto_rotate and image.getexif().get(0x0112) in {5, 6, 7, 8}:
+            width, height = height, width
         return {
             "status": "verified",
             "filename": name,
             "mime": mime,
-            "width": image.width,
-            "height": image.height,
+            "width": width,
+            "height": height,
             "url": f"https://wiki.test/images/{name}",
         }
 
@@ -196,9 +218,22 @@ class FakeSite:
 @pytest.fixture
 def site(monkeypatch):
     fake = FakeSite()
-    monkeypatch.setattr(uploads, "user_site", lambda cookies: fake)
+
+    def open_site(cookies):
+        assert cookies == SESSION.wiki_cookies
+        fake.opened += 1
+        return fake
+
+    monkeypatch.setattr(uploads, "user_site", open_site)
     monkeypatch.setattr(uploads, "get_page_snapshot", fake.file_page)
     monkeypatch.setattr(photo_flow, "verify_wiki_file", fake.verify)
+    fake.batches = []
+
+    def verify_files(names):
+        fake.batches.append(list(names))
+        return {name: fake.verify(name) for name in names}
+
+    monkeypatch.setattr(photo_flow, "verify_wiki_files", verify_files)
     return fake
 
 
@@ -431,3 +466,169 @@ def test_find_page_images_reports_js_challenge_as_remote_block(monkeypatch):
     result = media.find_page_images([url])
     assert result["candidates"] == []
     assert result["failures"] == [{"url": url, "reason": "remote_block"}]
+
+
+# Rotated photos and declared MIME aliases.
+
+
+@pytest.mark.parametrize("orientation", [5, 6, 7, 8])
+@pytest.mark.parametrize("auto_rotate", [True, False])
+def test_sideways_jpeg_is_verified_with_and_without_wiki_auto_rotation(
+    site, monkeypatch, orientation, auto_rotate
+):
+    from app.images import candidates
+
+    content = rotated_jpeg(1200, 900, orientation)
+    serve(monkeypatch, candidates, content)
+    site.auto_rotate = auto_rotate
+    result = upload(image_url=IMAGE_URL)
+    assert result["status"] == "verified"
+    assert (result["width"], result["height"]) == ((900, 1200) if auto_rotate else (1200, 900))
+    # The original bytes are uploaded, so the recorded hash is the source file's hash.
+    stored = site.files[result["filename"]]
+    assert stored["content"] == content
+    assert f"* SHA256: {hashlib.sha256(content).hexdigest()}" in stored["description"]
+
+
+@pytest.mark.parametrize("orientation", [None, 1, 2, 3, 4])
+def test_swapped_size_of_an_upright_jpeg_is_still_a_mismatch(site, monkeypatch, orientation):
+    from app.images import candidates
+
+    content = rotated_jpeg(1200, 900, orientation) if orientation else jpeg(1200, 900)
+    serve(monkeypatch, candidates, content)
+    verify = site.verify
+    monkeypatch.setattr(
+        photo_flow, "verify_wiki_file", lambda name: {**verify(name), "width": 900, "height": 1200}
+    )
+    result = upload(image_url=IMAGE_URL)
+    assert result["status"] == "failed" and result["error_code"] == "verification_failed"
+
+
+def test_a_sideways_jpeg_with_another_size_is_still_a_mismatch(site, monkeypatch):
+    from app.images import candidates
+
+    serve(monkeypatch, candidates, rotated_jpeg(1200, 900, 6))
+    verify = site.verify
+    monkeypatch.setattr(
+        photo_flow, "verify_wiki_file", lambda name: {**verify(name), "width": 900, "height": 1199}
+    )
+    assert upload(image_url=IMAGE_URL)["error_code"] == "verification_failed"
+
+
+# Batches.
+
+BATCH = [f"https://cdn.example/{n}.jpg" for n in range(6)]
+
+
+def test_batch_shares_one_login_rechecks_rights_and_verifies_once(site, monkeypatch):
+    monkeypatch.setattr(media, "_fetch_image", _numbered_image)
+    result = upload(image_urls=BATCH)
+    assert result["uploaded_count"] == 6 and result["failed_count"] == 0
+    assert (site.opened, site.rechecks) == (1, 5)
+    # Uploads and results keep the input order, and one query verifies every file.
+    assert [site.files[n]["content"] for n in site.attempts] == [
+        _numbered_image(url)[0] for url in BATCH
+    ]
+    assert site.batches == [site.attempts]
+    assert result["filenames"] == site.attempts
+
+
+def _numbered_image(url, referer=""):
+    number = int(url.rsplit("/", 1)[-1].split(".")[0])
+    content = jpeg(800 + number, 600)
+    return content, {"mime": "image/jpeg", "width": 800 + number, "height": 600}
+
+
+def test_batch_downloads_at_most_three_at_once_and_keeps_order(site, monkeypatch):
+    lock, active, peak = threading.Lock(), [0], [0]
+    together = threading.Barrier(3, timeout=5)
+
+    def load(url, referer=""):
+        with lock:
+            active[0] += 1
+            peak[0] = max(peak[0], active[0])
+        if url in BATCH[:3]:
+            together.wait()  # proves the first three really run together
+        time.sleep(0.01)
+        with lock:
+            active[0] -= 1
+        return _numbered_image(url)
+
+    monkeypatch.setattr(media, "_fetch_image", load)
+    result = upload(image_urls=BATCH)
+    assert peak[0] == 3
+    assert [f["width"] for f in result["files"]] == [800, 801, 802, 803, 804, 805]
+
+
+def test_a_failure_in_the_middle_of_a_batch_keeps_the_others(site, monkeypatch):
+    real_upload = site.upload
+
+    def load(url, referer=""):
+        if url == BATCH[1]:
+            raise RuntimeError("download crashed")
+        if url == BATCH[2]:
+            return None, {"error_code": "source_blocked", "message": "HTTP 403"}
+        return _numbered_image(url)
+
+    def flaky(fileobj, filename, **kwargs):
+        if filename.startswith("Fractal_Design_Terra_3_"):
+            raise ConnectionError("upload lost")
+        return real_upload(fileobj, filename, **kwargs)
+
+    monkeypatch.setattr(media, "_fetch_image", load)
+    monkeypatch.setattr(site, "upload", flaky)
+    result = upload(image_urls=BATCH)
+    assert [f["status"] for f in result["files"]] == [
+        "verified",
+        "failed",
+        "failed",
+        "failed",
+        "verified",
+        "verified",
+    ]
+    assert [f.get("error_code") for f in result["files"][1:4]] == [
+        "upload_error",
+        "source_blocked",
+        "upload_error",
+    ]
+    assert [f["image_url"] for f in result["files"][1:4]] == BATCH[1:4]
+    assert result["uploaded_count"] == 3 and result["failed_count"] == 3
+    # The failed upload's Site is not reused.
+    assert site.opened == 2
+
+
+def test_rights_lost_during_a_batch_stop_the_remaining_uploads(site, monkeypatch):
+    monkeypatch.setattr(media, "_fetch_image", _numbered_image)
+    real_upload = site.upload
+
+    def then_blocked(*args, **kwargs):
+        site.rights = ("read",)
+        return real_upload(*args, **kwargs)
+
+    def open_site(cookies):
+        site.opened += 1
+        uploads.assert_can_edit(site)
+        return site
+
+    monkeypatch.setattr(site, "upload", then_blocked)
+    monkeypatch.setattr(uploads, "user_site", open_site)
+    result = upload(image_urls=BATCH[:3])
+    assert len(site.attempts) == 1
+    assert [f.get("error_code") for f in result["files"]] == [
+        None,
+        "upload_denied",
+        "upload_denied",
+    ]
+
+
+def test_one_unverified_file_does_not_fail_the_batch(site, monkeypatch):
+    monkeypatch.setattr(media, "_fetch_image", _numbered_image)
+    verify = site.verify
+    monkeypatch.setattr(
+        site,
+        "verify",
+        lambda name: {**verify(name), "width": 1} if name == site.attempts[1] else verify(name),
+    )
+    result = upload(image_urls=BATCH[:3])
+    assert [f["status"] for f in result["files"]] == ["verified", "failed", "verified"]
+    assert result["files"][1]["error_code"] == "verification_failed"

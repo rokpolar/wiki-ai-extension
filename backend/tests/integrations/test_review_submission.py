@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.documents import reviews
+from app.images import flow
 from app.integrations.mediawiki import revisions
 from app.integrations.mediawiki.errors import ReviewPageError, WikiApiError
 from app.integrations.mediawiki.revisions import PageSnapshot
@@ -62,7 +63,7 @@ def wiki(monkeypatch):
         state.updated.append((title, text, base_revision_id, summary))
         return snapshot(title, text, revision=901)
 
-    def upload(images, *, page_title, task_id, wiki_cookies, wiki_username):
+    def upload(images, *, page_title, task_id, wiki_cookies, wiki_username, sites):
         done = sum(count for _, count in state.uploads)
         state.uploads.append((page_title, len(images)))
         return [
@@ -80,6 +81,19 @@ def wiki(monkeypatch):
         reviews, "_first_revision", lambda title, cookies: state.first.get(title, {})
     )
     return state
+
+
+def _verified_files(names):
+    return {
+        name: {
+            "status": "verified",
+            "filename": name,
+            "mime": "image/jpeg",
+            "width": 1000,
+            "height": 800,
+        }
+        for name in names
+    }
 
 
 def submit(**kwargs):
@@ -442,17 +456,18 @@ def test_submit_review_auto_extracts_and_uploads_source_post_photos(wiki, monkey
 
     counter = {"n": 0}
 
-    def fake_upload_and_verify(payload, _meta, *, page_title, provenance, **kwargs):
+    def fake_upload(payload, *, page_title, provenance, **kwargs):
         counter["n"] += 1
         uploaded_provenance.append((payload["filename"], provenance["source_page_url"]))
         return {
-            "status": "verified",
             "upload_status": "uploaded",
+            "provenance_status": "written",
             "filename": f"Post_{counter['n']}.jpg",
         }
 
     monkeypatch.setattr(reviews, "fetch_external_image", fake_fetch_image)
-    monkeypatch.setattr(reviews, "upload_and_verify", fake_upload_and_verify)
+    monkeypatch.setattr(flow, "upload_representative_image", fake_upload)
+    monkeypatch.setattr(flow, "verify_wiki_files", _verified_files)
 
     preview = submit(
         review_text="원문 그대로 보존된 후기",
@@ -471,7 +486,7 @@ def test_submit_review_auto_extracts_and_uploads_source_post_photos(wiki, monkey
         dry_run=False,
     )
     assert result["saved"] is True
-    assert seen_referers == [(img1, src), (img2, src)]
+    assert sorted(seen_referers) == [(img1, src), (img2, src)]
     # viewimage.php script filename is omitted so MediaWiki uses a clean page-based filename.
     assert uploaded_provenance == [(None, src), (None, src)]
     saved = wiki.created[0][1]
@@ -514,3 +529,96 @@ def test_one_photo_goes_only_into_the_box(wiki):
     submit(review_text="사진 한 장", photos=[PHOTO], dry_run=False)
     saved = wiki.created[0][1]
     assert "|대표 사진=Review_1.jpg\n" in saved and "<gallery" not in saved
+
+
+@pytest.mark.parametrize(
+    "before,after",
+    [
+        (
+            "본문\n\n[[분류:케이스]]\n[[분류:ITX]]\n",
+            "본문\n\n== 후기 ==\n{{후기 목록}}\n\n[[분류:케이스]]\n[[분류:ITX]]\n",
+        ),
+        (
+            "본문\n\n== 각주 ==\n<references />\n\n[[분류:케이스]]\n",
+            "본문\n\n== 후기 ==\n{{후기 목록}}\n\n== 각주 ==\n<references />\n\n[[분류:케이스]]\n",
+        ),
+        (
+            "본문\n\n== 후기 ==\n\n[[분류:케이스]]\n",
+            "본문\n\n== 후기 ==\n{{후기 목록}}\n\n[[분류:케이스]]\n",
+        ),
+        (
+            "본문\n\n== 후기 ==\n좋다.\n\n== 각주 ==\n<references />\n",
+            "본문\n\n== 후기 ==\n좋다.\n{{후기 목록}}\n\n== 각주 ==\n<references />\n",
+        ),
+        ("본문", "본문\n\n== 후기 ==\n{{후기 목록}}\n"),
+    ],
+)
+def test_the_review_list_goes_before_closing_sections_and_categories_once(wiki, before, after):
+    box = "{{Case|이름=Node 202}}\n"
+    wiki.pages[PRODUCT] = box + before
+    submit(review_text="좋습니다.", dry_run=False)
+    assert wiki.updated[0][1] == box + after
+    # A second review finds the list and leaves the page alone.
+    wiki.pages[PRODUCT] = wiki.updated[0][1]
+    again = submit(review_text="또 씁니다.", dry_run=False)
+    assert again["review_list"] == {"status": "already"} and len(wiki.updated) == 1
+
+
+def test_external_review_photos_keep_order_and_individual_failures(wiki, monkeypatch):
+    urls = [f"https://cdn.example/{n}.jpg" for n in range(5)]
+    uploaded = []
+
+    def fetch_image(url, *, referer=""):
+        if url == urls[1]:
+            return None, {"error_code": "download_timeout"}
+        if url == urls[2]:
+            raise RuntimeError("crashed")
+        return b"x", {"mime": "image/jpeg", "width": 1000, "height": 800}
+
+    def upload(payload, *, sites, wiki_cookies, **kwargs):
+        assert wiki_cookies == SESSION.wiki_cookies
+        uploaded.append((payload["filename"], id(sites)))
+        if payload["filename"] == "3.jpg":
+            raise ConnectionError("lost")
+        return {
+            "upload_status": "reused",
+            "provenance_status": "written",
+            "filename": f"Wiki_{payload['filename']}",
+        }
+
+    monkeypatch.setattr(reviews, "fetch_external_image", fetch_image)
+    monkeypatch.setattr(flow, "upload_representative_image", upload)
+    monkeypatch.setattr(flow, "verify_wiki_files", _verified_files)
+    result = submit(review_text="사진", photo_urls=urls, dry_run=False)
+    assert [name for name, _ in uploaded] == ["0.jpg", "3.jpg", "4.jpg"]
+    assert len({sites for _, sites in uploaded}) == 1
+    assert [
+        (p["image_url"], p["status"], p["error_code"], p["filename"]) for p in result["photos"]
+    ] == [
+        (urls[0], "reused", None, "Wiki_0.jpg"),
+        (urls[1], "failed", "download_timeout", None),
+        (urls[2], "failed", "upload_error", None),
+        (urls[3], "failed", "upload_error", None),
+        (urls[4], "reused", None, "Wiki_4.jpg"),
+    ]
+
+
+def test_a_gap_in_review_numbers_is_reused(wiki):
+    for suffix in ("", " 3"):
+        wiki.pages[f"{PRODUCT}/후기/alice{suffix}"] = "x"
+    assert submit(review_text="x")["page_title"] == f"{PRODUCT}/후기/alice 2"
+
+
+def test_the_first_rejected_chat_photo_is_named(wiki, monkeypatch):
+    from app.images.files import ImageRejected
+
+    def download(photo):
+        if photo["file_id"] != "ok":
+            raise ImageRejected("invalid_image", photo["file_id"])
+        return {"base64": "", **photo}
+
+    monkeypatch.setattr(reviews, "download_chatgpt_image", download)
+    photos = [{**PHOTO, "file_id": name} for name in ("ok", "bad2", "bad3")]
+    with pytest.raises(reviews.ReviewInputError, match="사진 2: bad2") as caught:
+        submit(review_text="x", photos=photos, dry_run=False)
+    assert caught.value.error_code == "invalid_image" and not wiki.uploads

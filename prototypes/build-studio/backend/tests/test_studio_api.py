@@ -1111,7 +1111,8 @@ def test_catalog_appearance_warmup_does_not_block_refresh(tmp_path, monkeypatch)
     ("172.19.0.1", True),
 ])
 def test_view_limit_respects_only_trusted_proxy_headers(tmp_path, peer, trusted):
-    settings = StudioSettings(STUDIO_DB_PATH=str(tmp_path / "views.db"))
+    # Reads have their own limit; keep it out of the way of the view limit.
+    settings = StudioSettings(STUDIO_DB_PATH=str(tmp_path / "views.db"), STUDIO_READ_RATE_LIMIT_PER_MIN=1000)
     client = TestClient(create_app(settings), client=(peer, 50000))
     build = client.post("/api/studio/builds", json=build_payload())
     assert build.status_code == 201

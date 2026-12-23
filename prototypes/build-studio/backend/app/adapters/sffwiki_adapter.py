@@ -55,6 +55,7 @@ from .sffwiki_parser import (
     parse_sffwiki_group_payload,
     slugify,
 )
+from .wiki_auth import site_url
 from .wiki_identity import ModelTarget, WikiPageIdentity, WikiPageIndex
 
 __all__ = [
@@ -169,6 +170,7 @@ class SffwikiAdapter:
         metrics = sub.validation.metrics
         x, y, z = metrics.dimensionsMm
         dims = live.get("dimensionsMm") or [x, z, y]
+        measured = not live.get("dimensionsMm")
         sockets = set(metrics.detectedNodes)
         categories: list[PartCategory] = []
         if "socket_mobo_itx" in sockets:
@@ -215,7 +217,7 @@ class SffwikiAdapter:
             case.defaultFinish = apollo["defaultFinish"]
             case.appearanceSource = "seed"
             case.subtitle = "Inverted / 15.6L / Mini-ITX"
-            case.dimensionsMm = [171.8, 357.6, 252.7]
+            case.dimensionsMm, measured = [171.8, 357.6, 252.7], False
             case.volumeL = 15.6
             case.maxGpuLengthMm = 330
             case.maxGpuThicknessMm = 65
@@ -230,7 +232,12 @@ class SffwikiAdapter:
                 "GPU 폭 145 mm 이하 권장. GPU 두께 60 mm 사용 시 상단 슬림 팬 필요. "
                 "측면 라디에이터 사용 시 펌프 높이 최대 60 mm."
             )
+        if measured:
+            case._measured_axes = frozenset({"dimensionsMm"})
         return case
+
+    def _page_url(self, title: str) -> str:
+        return build_wiki_page_url(title, site_url(self._settings))
 
     def _page_links(self, submissions: list[ModelSubmission]) -> tuple[dict[str, _PageLink], bool]:
         """Follow the page of every submission: by page id when recorded, else through redirects.
@@ -368,7 +375,7 @@ class SffwikiAdapter:
                 common: dict[str, Any] = dict(
                     id=part_id, name=title, brand=live.get("brand") or title.split()[0],
                     subtitle="SFFWiki Community", wikiTitle=title,
-                    wikiUrl=sub.wikiUrl if title == sub.wikiTitle else build_wiki_page_url(title),
+                    wikiUrl=sub.wikiUrl if title == sub.wikiTitle else self._page_url(title),
                 )
                 if category == "case":
                     match = self._community_case(sub, live, common)
@@ -386,7 +393,7 @@ class SffwikiAdapter:
                 match = match.model_copy(deep=True)
                 records[index] = match
                 if title != sub.wikiTitle and title_key(match.wikiTitle or "") == title_key(sub.wikiTitle):
-                    match.wikiTitle, match.wikiUrl = title, build_wiki_page_url(title)
+                    match.wikiTitle, match.wikiUrl = title, self._page_url(title)
                     match.wikiAliases = [alias for alias in match.wikiAliases if alias != title]
 
             # Every title the model was published under keeps resolving to it, whichever revision is active.
@@ -422,6 +429,7 @@ class SffwikiAdapter:
                 for field, known, measured in zip(fields, match.specs.dimensions_wdh(), (x, z, y)):
                     if known is None and measured > 0:
                         setattr(match.specs, field, measured)
+                        match._measured_axes |= {field}
         return catalog, complete
 
     def _match_model(self, catalog: CatalogResponse, category: str, title: str,
@@ -648,6 +656,9 @@ class SffwikiAdapter:
             parts, parts_changed = merge_live_parts(seed, live_parts)
             source = "sffwiki+seed" if (cases_changed or parts_changed) else "seed"
             ok = bool(complete)
+        for row in [*cases, *parts]:
+            if row.get("wikiTitle") and not row.get("wikiUrl"):
+                row["wikiUrl"] = self._page_url(row["wikiTitle"])
         resp = CatalogResponse(
             source=source,  # type: ignore[arg-type]
             cases=[CaseSpec.model_validate(c) for c in cases],
@@ -657,6 +668,7 @@ class SffwikiAdapter:
             (record.get("category", "case"), _norm(record["title"])): record
             for record in [*live_cases, *live_parts]
         }
+        resp._incomplete = not ok
         products: list[Product] = [*resp.cases, *resp.parts]
         for item in products:
             item._moved_from = moved.get(item.id)

@@ -5,6 +5,12 @@ from __future__ import annotations
 import re
 from urllib.parse import quote
 
+DEFAULT_SITE_URL = "https://sffwiki.org"
+# Control characters and those MediaWiki never allows in a title.
+_ILLEGAL = re.compile(r"[\x00-\x1f\x7f-\x9f#\[\]{}<>|]")
+_MAIN_PAGES = {"대문", "main page"}
+_REVIEWS = "후기"
+
 _BLOCKED = {
     'user', 'user talk', 'talk', 'file', 'file talk',
     'image', 'image talk', 'template', 'template talk', 'category',
@@ -23,7 +29,7 @@ _BLOCKED = {
 
 
 def clean_title(title: str) -> str:
-    if not isinstance(title, str) or not title.strip() or re.search(r"[\x00-\x1f\x7f-\x9f|]", title):
+    if not isinstance(title, str) or not title.strip() or _ILLEGAL.search(title):
         raise ValueError("올바른 SFFWiki 문서 제목이 필요합니다.")
     normalized = " ".join(title.replace("_", " ").split())
     if not normalized or normalized.startswith(":"):
@@ -34,11 +40,20 @@ def clean_title(title: str) -> str:
     return title.strip()
 
 
+def clean_product_title(title: str) -> str:
+    """:func:`clean_title` for product documents only: no main page and no user reviews."""
+    title = clean_title(title)
+    parts = [" ".join(part.split()) for part in title.replace("_", " ").split("/")]
+    if "/".join(parts).casefold() in _MAIN_PAGES or _REVIEWS in parts:
+        raise ValueError("대문과 후기 문서는 제품 문서로 사용할 수 없습니다.")
+    return title
+
+
 def title_key(title: str) -> str:
     """Compare titles as MediaWiki does: underscores, spacing and first-letter case do not matter."""
     name = " ".join(title.replace("_", " ").split())
     return name[:1].upper() + name[1:]
 
 
-def build_wiki_page_url(title: str) -> str:
-    return "https://sffwiki.org/index.php/" + quote(clean_title(title).replace(" ", "_"), safe=":")
+def build_wiki_page_url(title: str, site: str = DEFAULT_SITE_URL) -> str:
+    return site.rstrip("/") + "/index.php/" + quote(clean_title(title).replace(" ", "_"), safe=":")

@@ -409,6 +409,15 @@ def _case_scene_check(doc):
     return _case_motion_check(groups)
 
 
+def dimension_error(dims, targets) -> float:
+    """Largest deviation in mm between a model and one to three stated dimensions, in the best axis order."""
+    _require(1 <= len(targets) <= 3, "Expected one to three dimensions")
+    return min(max(abs(a - b) for a, b in zip(axes, targets)) for axes in permutations(dims, len(targets)))
+
+
+DIMENSION_TOLERANCE_MM = 5
+
+
 def _budget(value, target, maximum):
     return "pass" if value <= target else "warn" if value <= maximum else "fail"
 
@@ -435,11 +444,8 @@ def _validate(data, category, target_dims, max_bytes, file_name):
     add("units", "단위", "pass" if units else "fail", " × ".join(f"{v:g}" for v in dims) + " mm")
     if target_dims:
         targets = list(target_dims.values()) if isinstance(target_dims, dict) else target_dims
-        _require(1 <= len(targets) <= 3, "Expected one to three dimensions")
-        error = min(
-            max(abs(a - b) for a, b in zip(axes, targets)) for axes in permutations(dims, len(targets))
-        )
-        add("db-dims", "DB 치수", _budget(error, 5, 15), f"최대 오차 {error:g} mm")
+        error = dimension_error(dims, targets)
+        add("db-dims", "DB 치수", _budget(error, DIMENSION_TOLERANCE_MM, 15), f"최대 오차 {error:g} mm")
     add(
         "scale",
         "스케일",

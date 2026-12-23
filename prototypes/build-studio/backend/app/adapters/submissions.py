@@ -327,16 +327,20 @@ class SubmissionStore:
                 " count(*), max(reviewed) FROM studio_model_submissions WHERE status='approved'"
             ).fetchone()
 
-    def latest_approved_for_titles(self, title_keys, glb_url=None):
-        """Latest approved submission whose page matches; prefer the one that published glb_url."""
-        keys = {k for k in title_keys if k}
-        approved = self.list_approved_for_catalog()
-        if glb_url:
-            exact = [sub for sub in approved if sub.publishedGlbUrl == glb_url]
-            if exact:
-                return exact[-1]
-        matches = [sub for sub in approved if _norm(sub.wikiTitle) in keys]
-        return matches[-1] if matches else None
+    def approved_for_glb(self, glb_url: str) -> ModelSubmission | None:
+        """The approved submission that published ``glb_url``; file names are unique per submission."""
+        with self._connection() as db:
+            row = db.execute(
+                "SELECT json_remove(payload,'$.previewThumbnail') FROM studio_model_submissions "
+                "WHERE status='approved' AND json_extract(payload,'$.publishedGlbUrl')=? "
+                "ORDER BY reviewed DESC, rowid DESC LIMIT 1", (glb_url,)).fetchone()
+            return _submission(row) if row else None
+
+    def render_job_ids(self) -> set[str]:
+        """Render jobs that any submission refers to, whatever its status."""
+        with self._connection() as db:
+            return {row[0] for row in db.execute(
+                "SELECT DISTINCT json_extract(payload,'$.renderJobId') FROM studio_model_submissions") if row[0]}
 
     def get_submission_file_path(self, submission_id):
         record = self.get_submission(submission_id)

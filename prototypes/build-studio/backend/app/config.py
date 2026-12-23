@@ -1,16 +1,24 @@
 """Runtime settings for the Build Studio backend."""
 from __future__ import annotations
 
+import ipaddress
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Literal, Optional, Union
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent  # prototypes/build-studio/backend
 STUDIO_ROOT = BACKEND_DIR.parent  # prototypes/build-studio
 SEED_PATH = BACKEND_DIR / "data" / "sffwiki_seed.json"
+
+
+IPNetwork = Union[ipaddress.IPv4Network, ipaddress.IPv6Network]
+
+
+def parse_networks(value: str) -> tuple[IPNetwork, ...]:
+    return tuple(ipaddress.ip_network(item.strip()) for item in value.split(",") if item.strip())
 
 
 class StudioSettings(BaseSettings):
@@ -50,12 +58,26 @@ class StudioSettings(BaseSettings):
     STUDIO_BUILD_RATE_LIMIT_PER_MIN: int = 30
     # Blender renders requested by non-admin members (per account and per IP).
     STUDIO_RENDER_RATE_LIMIT_PER_MIN: int = 6
+    # Renders waiting for the worker, including the one in progress; further requests get 429.
+    STUDIO_RENDER_MAX_QUEUED: int = Field(default=16, ge=1)
+    # Requests that may block until their render is done; others get the queued job id right away.
+    STUDIO_RENDER_WAIT_SLOTS: int = Field(default=4, ge=1)
+    # No new job is written when the jobs volume has less free space than this.
+    STUDIO_JOBS_MIN_FREE_MB: int = Field(default=512, ge=0)
+    # Let /readyz fail while the Blender worker is not running. Off by default because the worker is
+    # an optional part of the deployment; its state is reported either way.
+    STUDIO_READYZ_REQUIRE_RENDERER: bool = False
     # Non-GLB modeling files (.blend/.fbx/.obj/.stl/.ply/.gltf) converted by the renderer worker.
     STUDIO_MAX_CONVERT_BYTES: int = 30 * 1024 * 1024
     STUDIO_CONVERT_TIMEOUT_SEC: float = Field(default=45.0, ge=1, le=170, allow_inf_nan=False)
     STUDIO_LIKE_RATE_LIMIT_PER_MIN: int = 40
     STUDIO_WIKI_RATE_LIMIT_PER_MIN: int = 60
     STUDIO_READ_RATE_LIMIT_PER_MIN: int = 120
+    # Wrong admin tokens per IP; a correct token is never limited.
+    STUDIO_ADMIN_FAILURE_RATE_LIMIT_PER_MIN: int = Field(default=10, ge=1)
+    # Reverse proxies whose X-Real-IP is believed (comma-separated IPs or CIDRs), besides loopback and
+    # the Docker bridge gateway.
+    STUDIO_TRUSTED_PROXY_CIDRS: str = ""
     # Cap uncached cookie lookups on /me per IP to prevent random-cookie upstream amplification.
     STUDIO_AUTH_MISS_RATE_LIMIT_PER_MIN: int = 15
     # Personal access tokens (User API).
@@ -79,6 +101,13 @@ class StudioSettings(BaseSettings):
         "http://127.0.0.1:4178,http://localhost:4178"
     )
 
+    @field_validator("STUDIO_TRUSTED_PROXY_CIDRS")
+    @classmethod
+    def check_proxies(cls, value: str) -> str:
+        if any(network.prefixlen == 0 for network in parse_networks(value)):
+            raise ValueError("STUDIO_TRUSTED_PROXY_CIDRS must not trust every address")
+        return value
+
     @model_validator(mode="after")
     def check_r2(self):
         if bool(self.STUDIO_R2_ACCOUNT) != bool(self.STUDIO_R2_BUCKET):
@@ -91,6 +120,10 @@ class StudioSettings(BaseSettings):
         if raw == "*":
             return ["*"]
         return [o.strip() for o in raw.split(",") if o.strip()]
+
+    @property
+    def trusted_proxies(self) -> tuple[IPNetwork, ...]:
+        return parse_networks(self.STUDIO_TRUSTED_PROXY_CIDRS)
 
     @property
     def submissions_dir(self) -> Path:

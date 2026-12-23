@@ -16,8 +16,9 @@ from ..domain.models import (
     WikiModelAuditResponse,
 )
 from ..domain.wiki_titles import _BLOCKED, build_wiki_page_url, clean_title  # noqa: F401  (re-exported)
-from ..domain.wiki_titles import title_key
+from ..domain.wiki_titles import DEFAULT_SITE_URL, clean_product_title, title_key
 from .sffwiki_parser import _norm, _sanitize_wiki_url
+from .wiki_auth import mediawiki_headers, site_url
 from .wiki_identity import (
     WikiLookupFailed,
     WikiPageIdentity,
@@ -35,8 +36,8 @@ class NotAnArticle(ValueError):
     """The title belongs to a namespace that holds no product documents."""
 
 
-def build_wiki_create_url(title: str) -> str:
-    return build_wiki_page_url(title) + "?action=edit"
+def build_wiki_create_url(title: str, site: str = DEFAULT_SITE_URL) -> str:
+    return build_wiki_page_url(title, site) + "?action=edit"
 
 
 def _safe_url(url):
@@ -103,6 +104,16 @@ def _metadata(item):
     )
 
 
+def _wiki_dimensions(item) -> list[float] | None:
+    """Dimensions the wiki or the curated catalog states; never those measured from the model itself."""
+    if item is None:
+        return None
+    if isinstance(item, CaseSpec):
+        return None if item._measured_axes else item.dimensionsMm or None
+    return [value for axis, value in zip(("widthMm", "lengthMm", "heightMm"), item.specs.dimensions_wdh())
+            if value and axis not in item._measured_axes] or None
+
+
 def _source(cat, item):
     return (
         "sffwiki-filter"
@@ -113,14 +124,15 @@ def _source(cat, item):
 
 class WikiPageVerifier:
     def __init__(self, settings, adapter, http_get=None):
+        self.settings = settings
+        self.site = site_url(settings)
         self.api = settings.SFFWIKI_MEDIAWIKI_API_URL
         self.adapter = adapter
         self.http_get = http_get or self._get
         self.pages = WikiPageIndex(self._query, settings.SFFWIKI_CACHE_TTL_SEC) if self.api else None
 
-    @staticmethod
-    def _get(url):
-        response = httpx.get(url, timeout=4)
+    def _get(self, url):
+        response = httpx.get(url, timeout=4, headers=mediawiki_headers(self.settings, url))
         response.raise_for_status()
         return response.json()
 
@@ -155,7 +167,7 @@ class WikiPageVerifier:
 
         Raises ValueError for unusable titles and WikiLookupFailed whenever the answer is not certain.
         """
-        title = clean_title(title)
+        title = clean_product_title(title)
         if not self.api:
             return WikiPageIdentity("unchecked", title)
         try:
@@ -177,6 +189,10 @@ class WikiPageVerifier:
                 canonical = clean_title(cast(str, page.get("title")))
             except ValueError as exc:
                 raise WikiLookupFailed("unusable canonical title") from exc
+            try:
+                clean_product_title(canonical)
+            except ValueError as exc:
+                raise NotAnArticle(str(exc)) from exc
             former, other = (trace_former_titles(self._query, page_id, canonical, rows) if trace
                              else split_redirects(page_id, rows))
         except (NotAnArticle, WikiLookupFailed):
@@ -187,7 +203,7 @@ class WikiPageVerifier:
                                 tuple(former), tuple(other))
 
     def verify_page(self, title, category=None) -> WikiPageVerification:
-        title = clean_title(title)
+        title = clean_product_title(title)
         cat = self.adapter.get_catalog()
         item = _match(cat, title, category)
         live = cat.source == "sffwiki+seed"
@@ -198,20 +214,23 @@ class WikiPageVerifier:
                 wikiTitle=title,
                 source=source,
                 reason=reason,
-                createUrl=build_wiki_create_url(title),
+                createUrl=build_wiki_create_url(title, self.site),
                 **known,
             )
 
         def found(source, canonical, url, match):
             kind = ("case" if isinstance(match, CaseSpec) else "part") if match else None
-            return WikiPageVerification(
+            page = WikiPageVerification(
                 exists=True,
                 source=source,
                 wikiTitle=canonical,
                 matchedKind=kind,
-                wikiUrl=_safe_url(url) or build_wiki_page_url(canonical),
-                **self._existing(_metadata(match), match),
+                wikiUrl=_safe_url(url) or build_wiki_page_url(canonical, self.site),
+                **self._existing(_metadata(match)),
             )
+            page._wiki_dimensions = _wiki_dimensions(match)
+            page._specs_unavailable = cat._incomplete
+            return page
 
         if self.api:
             try:
@@ -233,8 +252,8 @@ class WikiPageVerifier:
         result._identity = WikiPageIdentity("unchecked", title)
         return result
 
-    def _existing(self, meta: dict, item) -> dict:
-        """Fill the current model preview and the latest approved render job for update flows."""
+    def _existing(self, meta: dict) -> dict:
+        """Fill the preview and the render job of the model being served, for update flows."""
         if not meta.get("hasExistingModel"):
             return meta
         if not meta.get("existingPreviewUrl"):
@@ -245,11 +264,11 @@ class WikiPageVerifier:
         store = getattr(self.adapter, "submission_store", None)
         if store is not None:
             try:
-                latest = store.latest_approved_for_titles(_keys(item), meta["existingGlbUrl"])
+                serving = store.approved_for_glb(meta["existingGlbUrl"])
             except Exception:
-                latest = None
-            if latest is not None:
-                meta["existingRenderJobId"] = latest.renderJobId
+                serving = None
+            if serving is not None:
+                meta["existingRenderJobId"] = serving.renderJobId
         return meta
 
     def search_pages(self, q="", category=None, limit=15) -> WikiSearchResponse:
@@ -263,7 +282,7 @@ class WikiPageVerifier:
             items.append(
                 WikiSearchItem(
                     wikiTitle=item.wikiTitle,
-                    wikiUrl=_safe_url(item.wikiUrl) or build_wiki_page_url(item.wikiTitle),
+                    wikiUrl=_safe_url(item.wikiUrl) or build_wiki_page_url(item.wikiTitle, self.site),
                     kind="case" if case else "part",
                     category="case" if case else item.category,
                     brand=item.brand,
@@ -292,7 +311,7 @@ class WikiPageVerifier:
                     items.append(
                         WikiSearchItem(
                             wikiTitle=title,
-                            wikiUrl=build_wiki_page_url(title),
+                            wikiUrl=build_wiki_page_url(title, self.site),
                             kind="page",
                             category=category,
                             source="mediawiki",

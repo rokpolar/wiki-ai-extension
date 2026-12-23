@@ -20,8 +20,8 @@ from urllib.parse import urlsplit
 import httpx
 
 from ..config import StudioSettings
+from ..domain.wiki_titles import DEFAULT_SITE_URL, clean_product_title, clean_title, title_key
 
-DEFAULT_SITE_URL = "https://sffwiki.org"
 _TIMEOUT_SEC = 5.0
 _MAX_COOKIE_HEADER = 8192
 _COOKIE_TOKEN = re.compile(r"^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,128}$")
@@ -119,14 +119,18 @@ class WikiSessionAuth:
             return response.json()
 
     def service_user(self, username: str) -> WikiUser:
-        """Check the attributed account independently of the trusted service credential."""
+        """Check the attributed account independently of the trusted service credential.
+
+        The result carries the wiki's own spelling of the name, which ignores underscores and the
+        case of the first letter only.
+        """
         try:
             response = self._get(cast(str, self.api_url), {
                 "action": "query", "list": "users", "ususers": username, "usprop": "groups|blockinfo",
                 "format": "json", "formatversion": "2",
             }, {})
             info = response["query"]["users"][0]
-            if info.get("name") != username:
+            if title_key(info["name"]) != title_key(username):
                 raise WikiAuthUnavailable("unexpected wiki user")
             return parse_userinfo({"query": {"userinfo": {**info, "id": info.get("userid")}}})
         except Exception as exc:
@@ -229,9 +233,7 @@ class WikiPageCreator:
             return response.json()
 
     def create_if_missing(self, title: str, cookies: dict[str, str]) -> str:
-        from .wiki_verifier import clean_title
-
-        title = " ".join(clean_title(title).replace("_", " ").split())
+        title = " ".join(clean_product_title(title).replace("_", " ").split())
 
         def same_title(value):
             try:

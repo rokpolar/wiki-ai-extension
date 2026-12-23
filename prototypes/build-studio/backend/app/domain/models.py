@@ -71,6 +71,8 @@ class WikiLinkedModel(BaseModel):
     _moved_from: Optional[str] = PrivateAttr(default=None)
     # The model's page is gone and its title now belongs to a different page.
     _wiki_detached: bool = PrivateAttr(default=False)
+    # Dimension fields filled from the model's own bounds, so they say nothing about the real product.
+    _measured_axes: frozenset[str] = PrivateAttr(default=frozenset())
     previewUrl: Optional[str] = None
     wikiTitle: Optional[str] = None
     wikiUrl: Optional[str] = None
@@ -217,6 +219,8 @@ class AssetLookupResponse(BaseModel):
 
 class CatalogResponse(BaseModel):
     _live_products: dict[tuple[str, str], dict] = PrivateAttr(default_factory=dict)
+    # Some product groups could not be fetched, so a missing specification may just be unknown.
+    _incomplete: bool = PrivateAttr(default=False)
     source: Literal["seed", "sffwiki+seed"]
     cases: list[CaseSpec]
     parts: list[HardwarePartSpec]
@@ -591,6 +595,8 @@ class ModelDetailResponse(BaseModel):
     source: Literal["seed", "community"]
     owner: Optional[str] = None
     latestSubmissionId: Optional[str] = None
+    # Render job of the model being served; None for official and directly uploaded models.
+    renderJobId: Optional[str] = None
     datumSpecVersion: str = "2.0"
     requiredNodes: list[str] = Field(default_factory=list)
     activeRevision: Optional[int] = None
@@ -636,6 +642,9 @@ class ModelRollbackResponse(BaseModel):
 class WikiPageVerification(BaseModel):
     # The adapters' WikiPageIdentity behind this answer; None when the wiki could not be asked.
     _identity: Any = PrivateAttr(default=None)
+    # The product's stated dimensions, without any measured from the model; None when there are none.
+    _wiki_dimensions: Optional[list[float]] = PrivateAttr(default=None)
+    _specs_unavailable: bool = PrivateAttr(default=False)
     exists: bool
     source: str
     wikiTitle: str

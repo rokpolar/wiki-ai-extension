@@ -7,11 +7,13 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 import json
 from pathlib import Path
+from typing import Literal, NamedTuple
 
 from pydantic import ValidationError
 
 from ..domain.auth_types import Actor, SubmissionAuthPort
-from ..domain.glb_validator import MAX_BYTES, RULES, GlbParseError, validate_glb_bytes
+from ..domain.glb_validator import (DIMENSION_TOLERANCE_MM, MAX_BYTES, RULES, GlbParseError, dimension_error,
+                                    validate_glb_bytes)
 from ..domain.models import (
     AssetCategory,
     CaseSpec,
@@ -30,9 +32,10 @@ from ..domain.models import (
 )
 from ..adapters.sffwiki_parser import _norm
 from ..domain.errors import ServiceError
+from ..domain.wiki_titles import title_key
 from ..adapters.submissions import (ID_RE, ActiveRevisionChanged, AnonymousQueueFull, SubmissionConflict,
                                     is_owned_by)
-from ..adapters.wiki_auth import WikiEditFailed, WikiPageCreator
+from ..adapters.wiki_auth import WikiEditFailed, WikiPageCreator, site_url
 from ..adapters.wiki_identity import ModelTarget, WikiLookupFailed, WikiPageIdentity
 from ..adapters.wiki_verifier import _UNAVAILABLE as WIKI_UNAVAILABLE, build_wiki_page_url
 
@@ -101,7 +104,35 @@ def _parse_failed(exc: GlbParseError) -> ServiceError:
     ))
 
 
-def _summarize_validation(glb_path: Path, category: AssetCategory, max_bytes: int | None = None) -> dict | None:
+class SpecDimensions(NamedTuple):
+    """The dimensions a product page states, or why there are none to compare with."""
+
+    status: Literal["known", "unconfirmed", "unknown"]
+    values: tuple[float, ...] = ()
+
+
+def _spec_dimensions(page: WikiPageVerification) -> SpecDimensions:
+    if page.exists and page._wiki_dimensions:
+        return SpecDimensions("known", tuple(page._wiki_dimensions))
+    outage = page._specs_unavailable if page.exists else page.reason == WIKI_UNAVAILABLE
+    return SpecDimensions("unknown" if outage else "unconfirmed")
+
+
+def _compare_dimensions(measured: tuple[float, ...], spec: SpecDimensions) -> dict:
+    out: dict = {"status": spec.status, "specMm": list(spec.values) or None, "measuredMm": list(measured)}
+    if spec.values:
+        error = dimension_error(measured, spec.values)
+        out.update(status="match" if error <= DIMENSION_TOLERANCE_MM else "mismatch", errorMm=round(error, 2))
+    return out
+
+
+def _summarize_validation(glb_path: Path, category: AssetCategory, max_bytes: int | None = None,
+                          spec: SpecDimensions | None = None) -> dict | None:
+    """Verdict and problems of a rendered GLB.
+
+    ``spec`` adds a comparison with the product's stated dimensions. It only warns here and never
+    changes the verdict; registering the model as a member still enforces the dimensions.
+    """
     if not glb_path.is_file():
         return None
     try:
@@ -113,15 +144,23 @@ def _summarize_validation(glb_path: Path, category: AssetCategory, max_bytes: in
             "eligible": False,
             "issues": [{"id": "parse", "severity": "fail", "detail": str(exc)}],
         }
-    return {
+    issues = [
+        {"id": c.id, "severity": c.severity, "detail": c.detail}
+        for c in val.checks
+        if c.severity != "pass"
+    ]
+    out: dict = {
         "verdict": val.verdict,
         "eligible": val.eligibleForSubmission,
-        "issues": [
-            {"id": c.id, "severity": c.severity, "detail": c.detail}
-            for c in val.checks
-            if c.severity != "pass"
-        ],
+        "issues": issues,
     }
+    if spec is not None:
+        out["dimensions"] = compared = _compare_dimensions(val.metrics.dimensionsMm, spec)
+        if compared["status"] == "mismatch":
+            issues.append({
+                "id": "spec-dims", "severity": "warn",
+                "detail": f"위키 치수와 최대 {compared['errorMm']:g} mm 차이. 회원 등록 시 치수 검증에서 거부될 수 있습니다."})
+    return out
 
 
 def _validation_failed(validation: GlbValidationResult) -> ServiceError:
@@ -130,7 +169,8 @@ def _validation_failed(validation: GlbValidationResult) -> ServiceError:
     ))
 
 
-def _job_artifacts_payload(job: Path, category: AssetCategory, max_bytes: int | None = None) -> dict:
+def _job_artifacts_payload(job: Path, category: AssetCategory, max_bytes: int | None = None,
+                           spec: SpecDimensions | None = None) -> dict:
     out: dict = {}
     preview_path = job / "preview.webp"
     if preview_path.is_file():
@@ -144,7 +184,7 @@ def _job_artifacts_payload(job: Path, category: AssetCategory, max_bytes: int | 
             out["metrics"] = json.loads(metrics_path.read_text())
         except ValueError:
             pass
-    val = _summarize_validation(job / "model.glb", category, max_bytes=max_bytes)
+    val = _summarize_validation(job / "model.glb", category, max_bytes=max_bytes, spec=spec)
     if val is not None:
         out["validation"] = val
     return out
@@ -188,16 +228,8 @@ def _revision_key(item: CaseSpec | HardwarePartSpec | None, part_id: str) -> str
     return (item._revision_part_id if item else None) or part_id
 
 
-def _page_link(page: WikiPageVerification) -> tuple[str, str]:
-    return page.wikiTitle, page.wikiUrl or build_wiki_page_url(page.wikiTitle)
-
-
 def _page_id(page: WikiPageVerification | None) -> int | None:
     return page._identity.page_id if page is not None and page._identity is not None else None
-
-
-def _submission_link(page: WikiPageVerification | None, title: str) -> tuple[str, str]:
-    return _page_link(page) if page is not None else (title, build_wiki_page_url(title))
 
 
 class SubmissionServices:
@@ -213,6 +245,15 @@ class SubmissionServices:
         self.wiki_editor = wiki_editor
 
     # --- wiki pages -----------------------------------------------------------------------
+
+    def _page_url(self, title: str) -> str:
+        return build_wiki_page_url(title, site_url(self.settings))
+
+    def _page_link(self, page: WikiPageVerification) -> tuple[str, str]:
+        return page.wikiTitle, page.wikiUrl or self._page_url(page.wikiTitle)
+
+    def _submission_link(self, page: WikiPageVerification | None, title: str) -> tuple[str, str]:
+        return self._page_link(page) if page is not None else (title, self._page_url(title))
 
     def lookup_page(self, title, category) -> WikiPageVerification:
         try:
@@ -241,15 +282,25 @@ class SubmissionServices:
     def resolve_page_metadata(self, title: str, category: AssetCategory):
         try:
             page = self.verifier.verify_page(title, category)
-            return page.wikiTitle, page.wikiUrl or build_wiki_page_url(page.wikiTitle), page.matchedId
+            return page.wikiTitle, page.wikiUrl or self._page_url(page.wikiTitle), page.matchedId
         except Exception:
-            return title, build_wiki_page_url(title), None
+            return title, self._page_url(title), None
 
-    def existing_model_info(self, title: str, category: AssetCategory) -> dict:
+    def model_context(self, title: str, category: AssetCategory) -> tuple[dict, SpecDimensions]:
+        """What a design's wiki page already has: its model, and the product dimensions to compare with."""
         try:
             page = self.verifier.verify_page(title, category)
+        except ValueError:
+            return {"exists": False, "pageExists": False}, SpecDimensions("unconfirmed")
         except Exception:
-            return {"exists": False, "pageExists": False}
+            return {"exists": False, "pageExists": False}, SpecDimensions("unknown")
+        return self._existing_model(page), _spec_dimensions(page)
+
+    def existing_model_info(self, title: str, category: AssetCategory) -> dict:
+        return self.model_context(title, category)[0]
+
+    @staticmethod
+    def _existing_model(page: WikiPageVerification) -> dict:
         if page.reason == WIKI_UNAVAILABLE and not page.hasExistingModel:
             # Unknown, so do not suggest a new model.
             return {"exists": False, "pageExists": False, "wikiUnavailable": True, "wikiTitle": page.wikiTitle}
@@ -380,6 +431,7 @@ class SubmissionServices:
             owner=(submission.author or None) if submission and (
                 submission.verifiedAuthor or submission.wikiUserId is not None) else None,
             latestSubmissionId=submission.id if submission else None,
+            renderJobId=submission.renderJobId if submission else None,
             datumSpecVersion=RULES["specVersion"],
             requiredNodes=rules["requiredNodes"],
             activeRevision=next((rev.revision for rev in revisions if rev.active), None),
@@ -399,9 +451,7 @@ class SubmissionServices:
         The overlay serves the active revision, so the GLB URL identifies it even when several SKUs
         share one wiki page. Rolling back republishes the original submission, not a copy.
         """
-        return next(
-            (sub for sub in reversed(self.store.list_approved_for_catalog())
-             if item.glbUrl and sub.publishedGlbUrl == item.glbUrl), None)
+        return self.store.approved_for_glb(item.glbUrl) if item.glbUrl else None
 
     def _owns_model(self, actor: Actor, part_id: str, item: CaseSpec | HardwarePartSpec | None) -> bool:
         """Whether ``actor`` submitted the active community model, whoever approved or rolled back to it.
@@ -618,7 +668,7 @@ class SubmissionServices:
             page_missing = not publish and not page.exists
             self.check_part_id(part_id, page, category)
             validation = self._validate_submission(data, category, page, file_name)
-        wiki_title, wiki_url = _submission_link(page, wiki_title_in)
+        wiki_title, wiki_url = self._submission_link(page, wiki_title_in)
         resolved_part_id = part_id or (page.matchedId if page is not None else None)
         resolved_type, replaced_glb = _submission_change(submission_type, page)
         identity = page._identity if page is not None else None
@@ -700,7 +750,7 @@ class SubmissionServices:
         # As in review_submission, admins may publish without a configured wiki API.
         if publish and not (actor.kind == "admin" and not self.verifier.api):
             page = self.ensure_publish_page(actor, page, category)
-        wiki_title, wiki_url = _page_link(page)
+        wiki_title, wiki_url = self._page_link(page)
         with _storage_errors():
             promoted = self.store.promote_draft_to_pending(submission_id, note=note, updates=dict(
                 wikiTitle=wiki_title,
@@ -743,6 +793,10 @@ class SubmissionServices:
             return None
         owner = meta.get("owner") if isinstance(meta, dict) else None
         return owner if isinstance(owner, str) and owner else None
+
+    def owns_job(self, job: Path, actor: Actor) -> bool:
+        owner = self.read_owner(job)
+        return actor.kind == "admin" or (owner is not None and title_key(owner) == title_key(actor.username))
 
     def is_published_reference(self, job_id: str) -> bool:
         try:
@@ -788,7 +842,7 @@ class SubmissionServices:
         else:
             page = self.try_lookup_page(title, category)
             validation = _fallback_validation(data, category, "model.glb")
-        wiki_title, wiki_url = _submission_link(page, title)
+        wiki_title, wiki_url = self._submission_link(page, title)
         part_id = page.matchedId if page is not None else None
         resolved_type, replaced_glb = _submission_change(submission_type, page)
         identity = page._identity if page is not None else None

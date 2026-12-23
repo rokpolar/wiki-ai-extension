@@ -5,6 +5,8 @@ import re
 from typing import Any, Optional
 from urllib.parse import urljoin, urlparse
 
+from ..domain.wiki_titles import clean_title
+
 
 ALLOWED_WIKI_HOSTS = frozenset({"sffwiki.org", "www.sffwiki.org"})
 WIKI_BASE_URL = "https://sffwiki.org/"
@@ -207,9 +209,10 @@ def parse_sffwiki_group_payload(template: str, payload: Any) -> list[dict]:
     """
     out: list[dict] = []
     for rec in _records(payload):
-        title = _title(rec)
-        if not title:
-            continue
+        try:
+            title = clean_title(_title(rec))
+        except ValueError:
+            continue  # no document can have this title
         f = _fields(rec)
         raw_num = rec.get("num")
         num_map: dict[str, Any] = raw_num if isinstance(raw_num, dict) else {}

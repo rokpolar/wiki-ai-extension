@@ -359,3 +359,203 @@ def test_host_metadata_is_removed_from_truncated_bodies(cut):
     assert "Test City" not in redacted and "Secret Browser" not in redacted
     if cut is None:
         assert "get_profile" in redacted
+
+
+TOKEN_BODY = "Zq7-_wVu9876543210Zq7-_wVu9876543210Zq7-_wV"
+ISSUED_TOKENS = [f"sff_{kind}_{TOKEN_BODY}" for kind in ("upl", "pat", "at", "rt", "code")]
+BODY_LIMIT = 16 * 1024
+
+
+def _tool_result(data: dict) -> dict:
+    """FastMCP처럼 결과를 content[0].text의 JSON 문자열과 structuredContent에 함께 싣는다."""
+    return {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+            "content": [{"type": "text", "text": json.dumps(data, indent=2)}],
+            "structuredContent": data,
+        },
+    }
+
+
+def _serve(body: bytes, content_type: str, *, notes=(), error=None, path="/mcp", **request):
+    """주어진 응답을 돌려주는 앱을 요청 로그 미들웨어로 감싸 한 번 호출한다."""
+    from app.core.request_context import note
+
+    async def app(scope, receive, send):
+        while (await receive()).get("more_body"):
+            pass
+        for event, fields in notes:
+            note(event, **fields)
+        if error:
+            raise error
+        headers = [(b"content-type", content_type.encode())]
+        await send({"type": "http.response.start", "status": 200, "headers": headers})
+        await send({"type": "http.response.body", "body": body})
+
+    client = TestClient(request_log.RequestLogMiddleware(app), raise_server_exceptions=False)
+    request.setdefault("json", {"jsonrpc": "2.0", "id": 1, "method": "tools/call"})
+    headers = {"X-Real-IP": PUBLIC_IP, **request.pop("headers", {})}
+    response = client.post(path, headers=headers, **request)
+    if not error:
+        assert response.content == body
+
+
+@pytest.fixture
+def logged(log_path, caplog):
+    """파일과 콘솔 양쪽에 비밀값이 없는지 확인하고 마지막 기록을 돌려준다."""
+    caplog.set_level(logging.INFO, logger="app.plugin.requests")
+
+    def check(*secrets):
+        raw = log_path.read_text(encoding="utf-8")
+        console = "\n".join(
+            r.getMessage() for r in caplog.records if r.name == "app.plugin.requests"
+        )
+        assert "POST" in console
+        for secret in (TOKEN_BODY[:4], *secrets):
+            assert secret not in raw
+            assert secret not in console
+        return _records(log_path)[-1], console
+
+    return check
+
+
+@pytest.mark.parametrize("token", ISSUED_TOKENS)
+@pytest.mark.parametrize("sse", [False, True])
+def test_tool_results_never_log_issued_tokens(logged, token, sse):
+    result = _tool_result(
+        {
+            "sessionId": "session-1",
+            "token": token,
+            "instructions": f"curl -H 'Authorization: Bearer {token}'",
+            "outcome": "saved",
+            "page_title": "Example Case",
+            "revision_id": 4321,
+        }
+    )
+    body = json.dumps(result)
+    if sse:
+        _serve(f"event: message\r\ndata: {body}\r\n\r\n".encode(), "text/event-stream")
+    else:
+        _serve(body.encode(), "application/json")
+
+    record, _ = logged()
+    logged_body = record["response"]["body"]
+    if sse:
+        data = json.loads(logged_body["text"].split("data: ", 1)[1])
+        assert data["result"]["structuredContent"]["token"] == "[redacted]"
+    else:
+        data = logged_body["json"]
+        assert data["result"]["structuredContent"]["token"] == fingerprint(token)
+    text = json.loads(data["result"]["content"][0]["text"])
+    assert text == {
+        "sessionId": "session-1",
+        "token": "[redacted]",
+        "instructions": "curl -H 'Authorization: Bearer [redacted]'",
+        "outcome": "saved",
+        "page_title": "Example Case",
+        "revision_id": 4321,
+    }
+
+
+@pytest.mark.parametrize("sse", [False, True])
+def test_redacted_records_still_feed_the_request_report(logged, log_path, sse):
+    from app.cli.request_report import read_calls, summarize
+
+    data = {"token": ISSUED_TOKENS[0], "outcome": "saved", "revision_id": 4321}
+    body = json.dumps(_tool_result(data))
+    _serve(
+        f"data: {body}\n\n".encode() if sse else body.encode(),
+        "text/event-stream" if sse else "application/json",
+        json={"method": "tools/call", "params": {"name": "submit_document", "arguments": {}}},
+    )
+    logged()
+    summary = summarize(read_calls(log_path))
+    assert summary["revisions"] == [4321]
+    assert [item["outcome"] for item in summary["outcomes"]] == ["saved"]
+
+
+@pytest.mark.parametrize("sse", [False, True])
+@pytest.mark.parametrize("secret", [ISSUED_TOKENS[0], "opaque-secret-value"])
+def test_secrets_across_the_capture_limit_are_redacted(logged, secret, sse):
+    """토큰 앞, 안, 뒤, 그리고 닫는 따옴표 바로 앞에서 16 KiB 한도에 걸리는 경우."""
+    assert settings.PLUGIN_REQUEST_LOG_MAX_BODY_BYTES == BODY_LIMIT
+    prefix = "data: " if sse else ""
+    content_type = "text/event-stream" if sse else "application/json"
+
+    def body(padding: int) -> str:
+        data = {"revision_id": 4321, "pad": "x" * padding, "token": secret, "saved": True}
+        return prefix + json.dumps(
+            {"result": {"content": [{"type": "text", "text": json.dumps(data)}]}}
+        )
+
+    start = body(0).index(secret)
+    # kept: 한도 안에 들어오는 비밀값 글자 수. 길이 이상이면 \" 일부 또는 전부가 남는다.
+    for kept in (-3, 0, 1, 9, len(secret) - 1, len(secret), len(secret) + 1, len(secret) + 2):
+        text = body(BODY_LIMIT - start - kept)
+        assert text.index(secret) + kept == BODY_LIMIT
+        _serve(text.encode(), content_type)
+        record, _ = logged(secret[:9])
+        rendered = record["response"]["body"]
+        assert rendered["truncated"] is True
+        assert "4321" in rendered["text"]
+        if kept > 0:
+            assert '\\"token\\": \\"[redacted]\\"' in rendered["text"]
+
+
+def test_truncated_form_body_is_redacted(logged):
+    form = "grant_type=refresh_token&pad=" + "x" * (BODY_LIMIT - 60) + "&refresh_token="
+    _serve(
+        b"{}",
+        "application/json",
+        json=None,
+        content=form + ISSUED_TOKENS[3],
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    record, _ = logged()
+    assert record["request"]["body"]["truncated"] is True
+    assert record["request"]["body"]["text"].endswith("&refresh_token=[redacted]")
+
+
+@pytest.mark.parametrize("token", ISSUED_TOKENS)
+def test_notes_are_redacted_in_the_file_and_console(logged, token):
+    notes = [
+        ("upload", {"detail": f"session {token}", "body": json.dumps({"secret": "opaque-value"})}),
+        # 콘솔 요약이 잘리는 위치에 토큰이 걸친다.
+        ("padding", {"detail": "y" * (request_log.SUMMARY_NOTES_MAX_CHARS - 170) + " " + token}),
+        ("direct", {"token": token}),
+    ]
+    _serve(b"{}", "application/json", notes=notes)
+    record, console = logged("opaque-value")
+    assert record["notes"][0]["detail"] == "session [redacted]"
+    assert record["notes"][2]["token"] == fingerprint(token)
+    assert "session [redacted]" in console
+
+
+@pytest.mark.parametrize("token", ISSUED_TOKENS)
+def test_errors_are_redacted_in_the_file_and_console(logged, token):
+    detail = json.dumps({"text": json.dumps({"token": "opaque-value", "status": "denied"})})
+    _serve(b"", "text/plain", error=RuntimeError(f"upstream rejected {token}: {detail}"))
+    record, console = logged("opaque-value")
+    assert record["status"] == 500
+    assert record["error"]["message"].startswith("upstream rejected [redacted]: ")
+    assert "denied" in record["error"]["message"]
+    assert "error=RuntimeError: upstream rejected [redacted]" in console
+
+
+def test_paths_queries_and_headers_never_log_issued_tokens(logged):
+    token = ISSUED_TOKENS[0]
+    _serve(
+        f'<title>{token}</title><p class="error">{token}</p>'.encode(),
+        "text/html",
+        path=f"/upload/{token}?next={token}&{token}",
+        headers={
+            "User-Agent": f"agent {token}",
+            "Referer": f"https://a.test/{token}",
+            "Authorization": token,
+        },
+    )
+    record, _ = logged()
+    assert record["path"] == "/upload/[redacted]"
+    assert record["request"]["headers"]["user-agent"] == "agent [redacted]"
+    assert record["request"]["auth"]["credential"] == fingerprint(token)

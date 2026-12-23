@@ -230,3 +230,75 @@ def test_oversized_entries_and_expired_fetch_claims_cannot_write(monkeypatch):
     cache._save("url", "stale", {}, 60)
     with cache.connect() as conn:
         assert conn.execute("SELECT COUNT(*) FROM source_cache").fetchone()[0] == 0
+
+
+def _held_claim(url, seconds=90):
+    import time
+
+    cache._ready()
+    with cache.connect() as conn:
+        conn.execute(
+            "INSERT INTO source_fetch_claims VALUES (?,?,?)", (url, "x", time.time() + seconds)
+        )
+
+
+def _fake_clock(monkeypatch, on_sleep=lambda count: None):
+    from types import SimpleNamespace
+
+    clock, sleeps = SimpleNamespace(now=1000.0), []
+
+    def sleep(seconds):
+        sleeps.append(seconds)
+        clock.now += seconds
+        on_sleep(len(sleeps))
+
+    import time
+
+    wall = time.time()
+    monkeypatch.setattr(
+        cache,
+        "time",
+        SimpleNamespace(monotonic=lambda: clock.now, time=lambda: wall, sleep=sleep),
+    )
+    return sleeps
+
+
+def test_waiting_backs_off_within_the_deadline_without_write_locks(monkeypatch):
+    from contextlib import contextmanager
+
+    url = "https://shop.example/held"
+    _held_claim(url)
+    sleeps = _fake_clock(monkeypatch)
+    traces, original = [], cache.connect
+
+    @contextmanager
+    def traced():
+        with original() as conn:
+            conn.set_trace_callback(traces.append)
+            yield conn
+
+    monkeypatch.setattr(cache, "connect", traced)
+    monkeypatch.setattr(cache, "fetch", lambda url: pytest.fail("claimed by another reader"))
+    with pytest.raises(FetchError) as caught:
+        cache.cached_fetch(url)
+    assert caught.value.code == "FETCH_TIMEOUT"
+    assert sleeps[0] == 0.1 and max(sleeps) == 1.0
+    assert sleeps[:-1] == sorted(sleeps[:-1])
+    assert sum(sleeps) == pytest.approx(95)
+    assert len(sleeps) < 110  # a fixed 0.1 s pause would need 950 passes
+    assert not any("BEGIN IMMEDIATE" in query for query in traces)
+
+
+def test_a_waiter_takes_over_when_the_other_reader_gives_up(monkeypatch):
+    url = "https://shop.example/dropped"
+    _held_claim(url)
+
+    def release(count):
+        if count == 3:
+            with cache.connect() as conn:
+                conn.execute("DELETE FROM source_fetch_claims")
+
+    sleeps = _fake_clock(monkeypatch, release)
+    monkeypatch.setattr(cache, "fetch", lambda url: FetchResult(url, 200, {}, b"mine"))
+    assert cache.cached_fetch(url).content == b"mine"
+    assert len(sleeps) == 3

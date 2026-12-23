@@ -197,8 +197,11 @@ def extract_readable(html, url, max_chars=30000):
     cap = max(1000, min(int(max_chars), 60000))
 
     from app.sources.community import extract_dcinside_post, extract_post_images
+    from app.sources.specifications import extract_specifications
 
-    dc_post = extract_dcinside_post(html, url, max_chars=cap)
+    # These only read the tree, so they share it before page chrome is removed below.
+    evidence = extract_specifications(html, url, soup=soup)
+    dc_post = extract_dcinside_post(html, url, max_chars=cap, soup=soup)
     if dc_post is not None:
         title = dc_post["post_title"] or title
         post_meta = {
@@ -215,7 +218,7 @@ def extract_readable(html, url, max_chars=30000):
         image_count = dc_post["image_count"]
     else:
         post_meta = None
-        extracted_imgs = extract_post_images(html, url)
+        extracted_imgs = extract_post_images(html, url, soup=soup)
         post_images = [
             {"image_url": item["image_url"], "alt": item["alt"]} for item in extracted_imgs
         ]
@@ -314,9 +317,6 @@ def extract_readable(html, url, max_chars=30000):
         table_bytes += 16
         if exhausted:
             break
-    from app.sources.specifications import extract_specifications
-
-    evidence = extract_specifications(html, url)
     return bound_result(
         {
             **evidence,

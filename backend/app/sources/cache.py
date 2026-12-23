@@ -19,6 +19,10 @@ from app.storage.schema import initialize_group
 
 _initialized = set()
 _initialization_lock = threading.Lock()
+# Waiting for another reader's fetch: total limit, then the first and longest pause.
+WAIT_LIMIT_SEC = 95
+WAIT_FIRST_SEC = 0.1
+WAIT_MAX_SEC = 1.0
 MAX_CACHE_BYTES = 256 * 1024 * 1024
 MAX_CACHE_ITEMS = 5000
 MAX_ENTRY_BYTES = 4 * 1024 * 1024
@@ -72,40 +76,53 @@ def _pace(host):
         time.sleep(delay)
 
 
+def _claimed(conn, url, now):
+    """Whether another reader is fetching this URL right now."""
+    return bool(
+        conn.execute(
+            "SELECT 1 FROM source_fetch_claims WHERE url=? AND expires_at>?", (url, now)
+        ).fetchone()
+    )
+
+
 def cached_fetch(url):
     _ready()
     token = uuid.uuid4().hex
-    deadline = time.monotonic() + 95
+    deadline = time.monotonic() + WAIT_LIMIT_SEC
+    pause = WAIT_FIRST_SEC
     while True:
         now = time.time()
         with connect() as conn:
             row = conn.execute(
                 "SELECT result_json FROM source_cache WHERE url=? AND expires_at>?", (url, now)
             ).fetchone()
+            # Waiting for another reader must not take the shared writer lock on every pass.
+            waiting = not row and _claimed(conn, url, now)
         if row:
             return _decode(row)
-        with connect() as conn:
-            with transaction(conn):
-                # A writer may have filled the cache between the read and claim.
-                row = conn.execute(
-                    "SELECT result_json FROM source_cache WHERE url=? AND expires_at>?", (url, now)
-                ).fetchone()
-                if row:
-                    continue
-                active = conn.execute(
-                    "SELECT 1 FROM source_fetch_claims WHERE url=? AND expires_at>?", (url, now)
-                ).fetchone()
-                if not active:
-                    conn.execute(
-                        "INSERT INTO source_fetch_claims VALUES (?,?,?) ON CONFLICT(url) DO UPDATE SET token=excluded.token,expires_at=excluded.expires_at",
-                        (url, token, now + 90),
-                    )
-                    break
-        if time.monotonic() > deadline:
+        if not waiting:
+            with connect() as conn:
+                with transaction(conn):
+                    # A writer may have filled the cache between the read and claim.
+                    row = conn.execute(
+                        "SELECT result_json FROM source_cache WHERE url=? AND expires_at>?",
+                        (url, now),
+                    ).fetchone()
+                    if row:
+                        continue
+                    if not _claimed(conn, url, now):
+                        conn.execute(
+                            "INSERT INTO source_fetch_claims VALUES (?,?,?) ON CONFLICT(url) DO UPDATE SET token=excluded.token,expires_at=excluded.expires_at",
+                            (url, token, now + 90),
+                        )
+                        break
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
             raise FetchError(
                 "FETCH_TIMEOUT", "Source cache reader timed out waiting for current fetch"
             )
-        time.sleep(0.1)
+        time.sleep(min(pause, remaining))
+        pause = min(pause * 1.5, WAIT_MAX_SEC)
     try:
         for attempt in range(2):
             _pace((urlsplit(url).hostname or "").lower())

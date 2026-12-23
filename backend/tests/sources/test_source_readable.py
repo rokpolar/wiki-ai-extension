@@ -169,3 +169,28 @@ def test_failure_envelopes_are_bounded_even_for_oversized_input_and_error(monkey
     monkeypatch.setattr(sources, "fetch", fail)
     out = sources.fetch_page_text("https://example.test/a")
     assert len(json.dumps(out, ensure_ascii=False).encode()) <= OUTPUT_MAX_BYTES
+
+
+@pytest.mark.parametrize(
+    "url", ["https://shop.example/p", "https://gall.dcinside.com/board/view/?id=a&no=1"]
+)
+def test_the_document_is_parsed_once_and_chrome_specs_are_still_read(monkeypatch, url):
+    from app.sources import community, readable, specifications
+
+    html = """<html><head><title>T</title></head><body>
+    <header><table><tr><th>Weight</th><td>3 kg</td></tr></table></header>
+    <main><p>Body</p><img src="/photo.jpg"></main></body></html>"""
+    parsed, real = [], readable.BeautifulSoup
+
+    def counting(markup, parser):
+        parsed.append(markup)
+        return real(markup, parser)
+
+    for module in (readable, community, specifications):
+        monkeypatch.setattr(module, "BeautifulSoup", counting)
+    result = extract_readable(html, url)
+    assert parsed == [html]
+    # Specifications come from the whole page; text and tables leave out the header.
+    assert result["spec_tables"][0]["rows"] == [["Weight", "3 kg"]]
+    assert result["tables"] == [] and result["text"] == "Body"
+    assert len(result["images"]) == 1

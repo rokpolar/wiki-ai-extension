@@ -297,11 +297,15 @@ def extract_dcinside_post(
     *,
     max_chars: int = 30000,
     max_images: int = MAX_POST_IMAGES,
+    soup: BeautifulSoup | None = None,
 ) -> dict | None:
-    """Extract structured post metadata, clean body text and ordered images from a DCInside post."""
+    """Extract structured post metadata, clean body text and ordered images from a DCInside post.
+    A caller that already parsed html can pass soup; it is only read.
+    """
     if not html or not is_dcinside_url(url):
         return None
-    soup = BeautifulSoup(html, "html.parser")
+    if soup is None:
+        soup = BeautifulSoup(html, "html.parser")
     body = soup.select_one(".write_div") or soup.select_one(".thum-txtin")
     if body is None:
         return None
@@ -371,14 +375,23 @@ def _is_generic_noise_image(img: Tag, url: str) -> bool:
     return False
 
 
-def extract_post_images(html: str, url: str, *, max_images: int = MAX_POST_IMAGES) -> list[dict]:
-    """Extract ordered body images from a DCInside post or a generic article/community page."""
+def extract_post_images(
+    html: str,
+    url: str,
+    *,
+    max_images: int = MAX_POST_IMAGES,
+    soup: BeautifulSoup | None = None,
+) -> list[dict]:
+    """Extract ordered body images from a DCInside post or a generic article/community page.
+    A caller that already parsed html can pass soup; it is only read.
+    """
     cap = max(1, min(int(max_images), MAX_POST_IMAGES))
-    dc_post = extract_dcinside_post(html, url, max_chars=2000, max_images=cap)
+    dc_post = extract_dcinside_post(html, url, max_chars=2000, max_images=cap, soup=soup)
     if dc_post is not None:
         return dc_post["images"]
 
-    soup = BeautifulSoup(html or "", "html.parser")
+    if soup is None:
+        soup = BeautifulSoup(html or "", "html.parser")
     root = (
         soup.find("article")
         or soup.find("main")

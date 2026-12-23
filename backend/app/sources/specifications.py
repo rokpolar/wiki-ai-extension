@@ -148,8 +148,12 @@ def _block_rows(parent):
     return (rows, units, len(headers) > 1) if rows else None
 
 
-def extract_specifications(html: str, url: str) -> dict:
-    soup = BeautifulSoup(html, "html.parser")
+def extract_specifications(html: str, url: str, *, soup: BeautifulSoup | None = None) -> dict:
+    """Read specification tables and blocks. A caller that already parsed html can pass the
+    unmodified soup; it is only read.
+    """
+    if soup is None:
+        soup = BeautifulSoup(html, "html.parser")
     tables, candidates, warnings = [], [], []
     truncated = False
 

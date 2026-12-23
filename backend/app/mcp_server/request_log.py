@@ -7,10 +7,13 @@ request.
 
 from __future__ import annotations
 
+import atexit
 import html
 import json
 import logging
+import queue
 import re
+import threading
 import time
 import traceback
 import uuid
@@ -21,6 +24,7 @@ from urllib.parse import parse_qsl
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.core.async_io import run_sync
 from app.core.config import settings
 from app.core.http import client_ip_from
 from app.core.redaction import (
@@ -64,6 +68,8 @@ RESPONSE_HEADERS = (
 )
 INTERNAL_HOSTS = frozenset({"127.0.0.1", "::1"})
 SUMMARY_NOTES_MAX_CHARS = 600
+# Each line holds up to two captured bodies (16 KiB each by default).
+WRITER_QUEUE_SIZE = 1000
 
 _HTML_TITLE_RE = re.compile(r"<title>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 _HTML_ERROR_RE = re.compile(r'<p class="error">(.*?)</p>', re.IGNORECASE | re.DOTALL)
@@ -168,13 +174,22 @@ def should_skip(scope: Scope, headers: dict[str, str]) -> bool:
 
 
 class _JsonlWriter:
-    """Write JSONL through RotatingFileHandler; retain stdout summaries if the file cannot
-    open.
+    """Append JSONL lines from one background thread, in order, through RotatingFileHandler.
+
+    Disk writes and rotation never run on the event loop. The queue is bounded: when the disk
+    cannot keep up, new lines are dropped and counted instead of delaying requests or filling
+    memory. Stdout summaries remain in every case, also when the file cannot open.
     """
 
-    def __init__(self, path: str, max_bytes: int, backup_count: int) -> None:
+    def __init__(
+        self, path: str, max_bytes: int, backup_count: int, queue_size: int = WRITER_QUEUE_SIZE
+    ) -> None:
         self.path = path
         self._handler: RotatingFileHandler | None = None
+        self._queue: queue.Queue[str | None] = queue.Queue(queue_size)
+        self._thread: threading.Thread | None = None
+        self._lock = threading.Lock()
+        self._dropped = 0
         if not path:
             return
         try:
@@ -189,9 +204,56 @@ class _JsonlWriter:
         self._handler = handler
 
     def write(self, line: str) -> None:
+        """Queue one line without waiting for the disk."""
         if self._handler is None:
             return
-        self._handler.handle(logging.makeLogRecord({"msg": line, "levelno": logging.INFO}))
+        with self._lock:
+            if self._thread is None:
+                self._thread = threading.Thread(
+                    target=self._run, name="plugin-request-log", daemon=True
+                )
+                self._thread.start()
+                # The interpreter stops daemon threads abruptly; flush first when the server
+                # exits without an ASGI shutdown.
+                atexit.register(self.close)
+            try:
+                self._queue.put_nowait(line)
+            except queue.Full:
+                self._dropped += 1
+                if self._dropped == 1:
+                    logger.warning("요청 로그 쓰기가 밀려 일부 기록을 건너뜁니다.")
+                return
+            dropped, self._dropped = self._dropped, 0
+        if dropped:
+            logger.warning("요청 로그 %d건을 기록하지 못했습니다.", dropped)
+
+    def _run(self) -> None:
+        assert self._handler is not None
+        while True:
+            line = self._queue.get()
+            try:
+                if line is None:
+                    return
+                # handle() reports disk errors to stderr itself, so the thread keeps running.
+                self._handler.handle(logging.makeLogRecord({"msg": line, "levelno": logging.INFO}))
+            finally:
+                self._queue.task_done()
+
+    def flush(self) -> None:
+        """Wait until every queued line has been written."""
+        self._queue.join()
+
+    def close(self) -> None:
+        """Write the queued lines, then stop the thread. A later write starts it again."""
+        with self._lock:
+            thread, self._thread = self._thread, None
+            if thread is None:
+                return
+            self._queue.put(None)
+            thread.join()
+            assert self._handler is not None
+            self._handler.close()
+        atexit.unregister(self.close)
 
 
 class RequestLogMiddleware:
@@ -207,6 +269,9 @@ class RequestLogMiddleware:
         )
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "lifespan":
+            await self._lifespan(scope, receive, send)
+            return
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
@@ -282,6 +347,16 @@ class RequestLogMiddleware:
             except Exception:
                 # Diagnostic log failures must not fail requests.
                 logger.exception("요청 로그를 남기지 못했습니다.")
+
+    async def _lifespan(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Flush the log before reporting shutdown as complete; the server may exit right after."""
+
+        async def send_after_flush(message: Message) -> None:
+            if message["type"].startswith("lifespan.shutdown."):
+                await run_sync(self.writer.close)
+            await send(message)
+
+        await self.app(scope, receive, send_after_flush)
 
     def _emit(
         self,

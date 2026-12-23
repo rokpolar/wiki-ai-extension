@@ -1,8 +1,12 @@
 """ChatGPT MCP 플러그인 요청 진단 로그 — 기록 내용과 비밀값 마스킹."""
 
+import asyncio
 import base64
 import json
 import logging
+import threading
+import time
+from pathlib import Path
 
 import pytest
 from starlette.testclient import TestClient
@@ -16,11 +20,33 @@ CHATGPT_UA = "Python/3.14 aiohttp/3.13.5"
 PUBLIC_IP = "203.0.113.42"
 
 
+class _LogPath(type(Path())):
+    """기록은 별도 스레드가 쓰므로, 읽기 전에 대기 중인 줄을 모두 파일로 내보낸다."""
+
+    writers: list = []
+
+    def read_text(self, *args, **kwargs):
+        for writer in self.writers:
+            writer.flush()
+        return super().read_text(*args, **kwargs)
+
+
 @pytest.fixture
 def log_path(tmp_path, monkeypatch):
-    path = tmp_path / "logs" / "requests.jsonl"
+    path = _LogPath(tmp_path / "logs" / "requests.jsonl")
+    writers = []
+
+    class Writer(request_log._JsonlWriter):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            writers.append(self)
+
+    monkeypatch.setattr(_LogPath, "writers", writers)
+    monkeypatch.setattr(request_log, "_JsonlWriter", Writer)
     monkeypatch.setattr(settings, "PLUGIN_REQUEST_LOG_PATH", str(path))
-    return path
+    yield path
+    for writer in writers:
+        writer.close()
 
 
 @pytest.fixture
@@ -564,3 +590,126 @@ def test_paths_queries_and_headers_never_log_issued_tokens(logged):
     assert record["path"] == "/upload/[redacted]"
     assert record["request"]["headers"]["user-agent"] == "agent [redacted]"
     assert record["request"]["auth"]["credential"] == fingerprint(token)
+
+
+# ─── 파일 쓰기 스레드 ──────────────────────────────────────────────────────
+
+
+def _lines(path) -> list[str]:
+    return path.read_text(encoding="utf-8").splitlines()
+
+
+def test_writer_keeps_order_across_rotation_and_flushes_on_close(tmp_path):
+    path = tmp_path / "requests.jsonl"
+    writer = request_log._JsonlWriter(str(path), 2000, 50)
+    expected = [f"line-{number:04d}" for number in range(900)]
+    for line in expected:
+        writer.write(line)
+    writer.close()
+    rotated = sorted(tmp_path.glob("requests.jsonl.*"), key=lambda p: -int(p.suffix[1:]))
+    assert rotated
+    assert [line for file in [*rotated, path] for line in _lines(file)] == expected
+    # 같은 앱을 다시 시작하면 이어서 쓴다.
+    writer.write("after-restart")
+    writer.close()
+    assert _lines(path)[-1] == "after-restart"
+    writer.close()
+
+
+def _blocked_writer(tmp_path, monkeypatch, **kwargs):
+    writer = request_log._JsonlWriter(str(tmp_path / "requests.jsonl"), 10**6, 1, **kwargs)
+    started, release, threads = threading.Event(), threading.Event(), []
+    handle = writer._handler.handle
+
+    def slow(record):
+        threads.append(threading.current_thread())
+        started.set()
+        assert release.wait(5)
+        return handle(record)
+
+    monkeypatch.setattr(writer._handler, "handle", slow)
+    return writer, started, release, threads
+
+
+def test_slow_disk_does_not_hold_up_the_caller(tmp_path, monkeypatch):
+    writer, started, release, threads = _blocked_writer(tmp_path, monkeypatch)
+    begin = time.perf_counter()
+    writer.write("first")
+    writer.write("second")
+    assert time.perf_counter() - begin < 1
+    assert started.wait(5)
+    release.set()
+    writer.close()
+    assert _lines(tmp_path / "requests.jsonl") == ["first", "second"]
+    assert threading.current_thread() not in threads
+
+
+def test_full_queue_drops_new_lines_and_reports_how_many(tmp_path, monkeypatch, caplog):
+    writer, started, release, _ = _blocked_writer(tmp_path, monkeypatch, queue_size=2)
+    writer.write("0")
+    assert started.wait(5)
+    for number in range(1, 6):
+        writer.write(str(number))
+    release.set()
+    writer.flush()
+    writer.write("later")
+    writer.close()
+    assert _lines(tmp_path / "requests.jsonl") == ["0", "1", "2", "later"]
+    assert "요청 로그 3건을 기록하지 못했습니다" in caplog.text
+
+
+def test_shutdown_is_reported_only_after_the_log_is_written(log_path):
+    order = []
+
+    async def app(scope, receive, send):
+        await receive()
+        await send({"type": "lifespan.startup.complete"})
+        middleware.writer.write("last request")
+        await receive()
+        await send({"type": "lifespan.shutdown.complete"})
+
+    middleware = request_log.RequestLogMiddleware(app)
+
+    async def receive():
+        return {"type": "lifespan"}
+
+    async def send(message):
+        written = Path(log_path).exists() and Path(str(log_path)).read_text() == "last request\n"
+        order.append((message["type"], written, middleware.writer._thread is None))
+
+    asyncio.run(middleware({"type": "lifespan"}, receive, send))
+    assert order[-1] == ("lifespan.shutdown.complete", True, True)
+
+
+def test_first_sse_chunk_is_sent_before_the_stream_ends(log_path):
+    from app.core.http import SecurityHeadersMiddleware
+
+    sent = []
+
+    async def app(scope, receive, send):
+        headers = [(b"content-type", b"text/event-stream")]
+        await send({"type": "http.response.start", "status": 200, "headers": headers})
+        await send({"type": "http.response.body", "body": b"data: 1\n\n", "more_body": True})
+        assert [message["type"] for message in sent] == [
+            "http.response.start",
+            "http.response.body",
+        ]
+        await send({"type": "http.response.body", "body": b"data: 2\n\n"})
+
+    async def receive():
+        return {"type": "http.request"}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {"type": "http", "method": "GET", "path": "/mcp", "headers": [], "client": None}
+    stack = request_log.RequestLogMiddleware(SecurityHeadersMiddleware(app))
+    asyncio.run(stack(scope, receive, send))
+    assert [message.get("body") for message in sent[1:]] == [b"data: 1\n\n", b"data: 2\n\n"]
+    assert (b"x-content-type-options", b"nosniff") in sent[0]["headers"]
+
+
+def test_log_uses_the_peer_when_the_proxy_is_not_trusted():
+    headers = {"x-real-ip": PUBLIC_IP}
+    assert request_log._client_ip({"client": ("172.18.0.1", 1)}, headers) == "172.18.0.1"
+    assert request_log._client_ip({"client": ("127.0.0.1", 1)}, headers) == PUBLIC_IP

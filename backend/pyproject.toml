@@ -52,6 +52,15 @@ files = [
     "app/api",
     "app/services",
     "app/wiki",
+    "app/main.py",
+    "app/cli/request_report.py",
+    "app/mcp_server/context.py",
+    "app/mcp_server/diagnostics.py",
+    "app/mcp_server/redaction.py",
+    "app/mcp_server/request_log.py",
+    "app/mcp_server/auth/login.py",
+    "app/mcp_server/auth/request_auth.py",
+    "app/mcp_server/auth/sessions.py",
 ]
 follow_imports = "silent"
 ignore_missing_imports = true

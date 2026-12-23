@@ -1,3 +1,4 @@
+from ipaddress import ip_network
 from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator
@@ -47,6 +48,19 @@ class Settings(BaseSettings):
             raise ValueError("WEB_PUBLIC_URL must be an HTTP(S) origin without a path")
         return value
 
+    # Reverse proxies whose X-Real-IP is believed, as comma-separated IPs or CIDRs. Loopback is
+    # always trusted; private ranges are not, because other containers live there too.
+    TRUSTED_PROXY_CIDRS: str = ""
+
+    @field_validator("TRUSTED_PROXY_CIDRS")
+    @classmethod
+    def validate_trusted_proxies(cls, value: str) -> str:
+        entries = [entry.strip() for entry in value.split(",") if entry.strip()]
+        for entry in entries:
+            # Strict parsing rejects 172.18.0.1/16, which would trust more than it appears to.
+            ip_network(entry)
+        return ",".join(entries)
+
     # ChatGPT MCP plugin — dedicated public origin is recommended so OAuth discovery
     # can live at the origin root without conflicting with the main wiki routes.
     # Required in deployment; /readyz fails while it is unset.
@@ -91,8 +105,6 @@ class Settings(BaseSettings):
     PHOTO_BACKFILL_BATCH: int = 5
     PHOTO_BACKFILL_RETRY_SEC: int = 3600
     SESSION_TTL_SEC: int = 30 * 24 * 3600
-    # Cache duration for Wiki groups such as pending and sysop.
-    USER_GROUPS_CACHE_SEC: int = 60
     # Template list and TemplateData cache duration; zero disables caching.
     TEMPLATEDATA_CACHE_SEC: int = 300
     # Comma-separated Wiki usernames with administrator access to imports and queues.
@@ -102,14 +114,22 @@ class Settings(BaseSettings):
     USER_JOB_RATE_LIMIT: int = 20
     ADMIN_JOB_RATE_LIMIT: int = 120
     JOB_RATE_WINDOW_SEC: int = 3600
+    # Unsaved draft previews change nothing, so they do not use up the document action limit.
+    PREVIEW_RATE_LIMIT: int = 120
+    PREVIEW_RATE_WINDOW_SEC: int = 3600
     LOGIN_IP_RATE_LIMIT: int = 10
     LOGIN_ACCOUNT_RATE_LIMIT: int = 8
     LOGIN_RATE_WINDOW_SEC: int = 600
 
     @property
     def web_public_url(self) -> str:
-        """Return the workspace origin, with the wiki origin as the default."""
+        """Return the workspace origin, with the wiki origin as the default.
+
+        Empty when no public URL is configured. Origin checks must refuse an empty value.
+        """
         parsed = urlsplit(self.WEB_PUBLIC_URL or self.MW_PUBLIC_URL or self.PLUGIN_PUBLIC_URL)
+        if not parsed.scheme or not parsed.netloc:
+            return ""
         return f"{parsed.scheme}://{parsed.netloc}"
 
     @property

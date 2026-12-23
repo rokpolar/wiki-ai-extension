@@ -549,3 +549,17 @@ def test_live_session_rejects_new_block(monkeypatch, field):
     info[field] = ""
     with pytest.raises(WikiSessionRejected):
         live_wiki_groups("Member", cookies)
+
+
+def test_oauth_page_reports_when_no_csrf_token_can_be_issued(oauth_client, monkeypatch):
+    from app.core.errors import ApiError
+
+    def fail(*args, **kwargs):
+        raise ApiError(503, "CSRF_UNAVAILABLE", "잠시 후 다시 시도하세요.")
+
+    transaction, _ = oauth_transaction(oauth_client)
+    monkeypatch.setattr("app.mcp_server.auth.login.issue_login_csrf", fail)
+    response = oauth_client.get(LOGIN_PATH, params={"transaction": transaction})
+    assert response.status_code == 503
+    assert "<form" not in response.text
+    assert provider.has_login_transaction(transaction)

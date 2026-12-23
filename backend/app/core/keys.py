@@ -18,10 +18,6 @@ def session(sid: str) -> str:
     return _key("session", sid)
 
 
-def user_groups_cache(username: str) -> str:
-    return _key("session", "groups", username)
-
-
 # Wiki metadata cache.
 
 

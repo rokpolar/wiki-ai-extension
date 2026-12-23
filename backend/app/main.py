@@ -14,6 +14,7 @@ from app.api import ROUTERS
 from app.api.errors import register_exception_handlers
 from app.api.spa import STATIC_DIR
 from app.core.config import settings
+from app.core.http import SecurityHeadersMiddleware
 
 logger = logging.getLogger("app")
 
@@ -56,6 +57,7 @@ def create_app() -> FastAPI:
     )
     register_exception_handlers(app)
     app.add_middleware(GZipMiddleware, minimum_size=1024)
+    app.add_middleware(SecurityHeadersMiddleware)
     app.mount("/static", CachedStaticFiles(directory=STATIC_DIR), name="static")
     for router in ROUTERS:
         app.include_router(router)

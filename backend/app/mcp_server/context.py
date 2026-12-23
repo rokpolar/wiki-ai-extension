@@ -16,6 +16,7 @@ from app.integrations.mediawiki.identity import _profile_identity as _profile_id
 from app.integrations.mediawiki.revisions import (
     PageSnapshot,
 )
+from app.mcp_server.auth import request_auth
 from app.mcp_server.auth.provider import READ_SCOPE, WRITE_SCOPE, provider
 from app.mcp_server.auth.sessions import WikiSessionRejected, live_wiki_groups
 from app.mcp_server.diagnostics import (
@@ -107,7 +108,9 @@ def _session(required_scope: str = READ_SCOPE) -> WikiSession:
     if not session:
         raise PermissionError("OAuth 세션이 만료되었습니다. SFFWiki를 다시 연결하세요.")
     try:
-        groups = live_wiki_groups(session["username"], session["wiki_cookies"])
+        groups = request_auth.take(access.token, session)
+        if groups is None:
+            groups = live_wiki_groups(session["username"], session["wiki_cookies"])
     except WikiSessionRejected as exc:
         raise PermissionError(str(exc)) from exc
     if groups is None:

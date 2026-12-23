@@ -119,9 +119,12 @@ async def _page(
     status_code: int = 200,
 ) -> Response:
     response = _response("", status_code)
-    csrf_token = await run_sync(
-        issue_login_csrf, request, response, oauth=True, transaction=transaction
-    )
+    try:
+        csrf_token = await run_sync(
+            issue_login_csrf, request, response, oauth=True, transaction=transaction
+        )
+    except ApiError as exc:
+        return _response(escape(exc.message), exc.status_code)
     # Native form POSTs under no-referrer serialize Origin as null (Fetch).
     # Keep the exact Origin/CSRF checks, while withholding URL paths and queries.
     response.headers.update(OAUTH_LOGIN_FORM_HEADERS)

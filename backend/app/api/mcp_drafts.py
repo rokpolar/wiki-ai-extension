@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-import secrets
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Literal, cast
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.config import settings
+from app.core.csrf import csrf_token_matches, issue_csrf_token
 from app.core.errors import ApiError
 from app.core.http import csrf_key
 from app.core.principal import DraftPrincipal
-from app.core.redis import get_redis
 from app.drafts import listing as draft_listing
 from app.drafts import management as draft_management
 from app.drafts import publish as publication
@@ -35,8 +34,14 @@ class Caller:
 
 
 def _caller(session: dict = Depends(require_approved_session)) -> Caller:
+    username, cookies = session["username"], session["wiki_cookies"]
+    # require_approved_session just read this from the wiki for this same request.
+    userinfo = session.get("userinfo")
     return Caller(
-        principal.resolve(session["username"], session["wiki_cookies"]), session["wiki_cookies"]
+        principal.from_userinfo(username, userinfo)
+        if userinfo
+        else principal.resolve(username, cookies),
+        cookies,
     )
 
 
@@ -47,20 +52,27 @@ def _csrf_key(request: Request) -> str:
     return csrf_key("mcp:draft:csrf", sid)
 
 
-def _write_caller(request: Request, session: dict = Depends(require_approved_session)) -> Caller:
+def _write_session(request: Request, session: dict = Depends(require_approved_session)) -> dict:
+    """Require this site's Origin and the session's CSRF token."""
     expected = settings.web_public_url
     if (
-        request.headers.get("origin") != expected
+        not expected
+        or request.headers.get("origin") != expected
         or request.headers.get("sec-fetch-site") == "cross-site"
     ):
         raise ApiError(403, "CSRF_ORIGIN_DENIED", "같은 SFFWiki 화면에서 작업을 다시 실행하세요.")
-    token = request.headers.get("x-csrf-token", "")
-    known = cast(str | bytes | None, get_redis().get(_csrf_key(request)))
-    if isinstance(known, bytes):
-        known = known.decode()
-    if not known or not token or not secrets.compare_digest(token, known):
+    if not csrf_token_matches(_csrf_key(request), request.headers.get("x-csrf-token", "")):
         raise ApiError(403, "CSRF_INVALID", "화면을 새로고침한 뒤 다시 실행하세요.")
+    return session
+
+
+def _write_caller(session: dict = Depends(_write_session)) -> Caller:
     rate_limit.check_job(session)
+    return _caller(session)
+
+
+def _preview_caller(session: dict = Depends(_write_session)) -> Caller:
+    rate_limit.check_preview(session)
     return _caller(session)
 
 
@@ -117,13 +129,9 @@ def _value_error(exc: ValueError) -> ApiError:
 
 @router.get("/csrf")
 def csrf(request: Request, response: Response, _session: dict = Depends(require_approved_session)):
-    key = _csrf_key(request)
-    client = get_redis()
-    token = secrets.token_urlsafe(32)
-    client.set(key, token, nx=True, ex=min(settings.SESSION_TTL_SEC, 3600))
     response.headers["Cache-Control"] = "no-store"
-    known = client.get(key)
-    return {"csrf_token": known.decode() if isinstance(known, bytes) else known}
+    ttl = min(settings.SESSION_TTL_SEC, 3600)
+    return {"csrf_token": issue_csrf_token(_csrf_key(request), ttl=ttl, refresh=True)}
 
 
 @router.get("/metadata")
@@ -223,7 +231,7 @@ def render_edit(
     draft_id: str,
     command: DraftTextCommand,
     response: Response,
-    caller: Caller = Depends(_write_caller),
+    caller: Caller = Depends(_preview_caller),
 ):
     response.headers["Cache-Control"] = "private, no-store"
     with _api_errors():

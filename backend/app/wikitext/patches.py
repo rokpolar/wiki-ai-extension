@@ -1,5 +1,6 @@
 """Revision-bound section-body edits preserving original text outside requested spans."""
 
+import re
 from collections import Counter
 
 import mwparserfromhell
@@ -7,6 +8,50 @@ from mwparserfromhell.nodes import Heading
 
 from app.core.errors import AppError
 from app.core.hashing import sha256_text as sha
+
+# New sections go before these closing sections.
+TAIL_SECTIONS = frozenset({"각주", "같이 보기", "외부 링크", "출처", "참고 문헌", "후기"})
+_CATEGORY_LINE = re.compile(r"(?:\[\[\s*(?:분류|category)\s*:[^\[\]]*\]\]\s*)+", re.IGNORECASE)
+
+
+def heading_key(text: str) -> str:
+    cleaned = str(text or "").strip().strip("=").strip()
+    return " ".join(mwparserfromhell.parse(cleaned).strip_code().split()).casefold()
+
+
+def heading_start(text: str, span: dict) -> int:
+    return text.rfind("\n", 0, span["body_start"]) + 1
+
+
+def trailing_block_start(text: str) -> int:
+    """Where trailing category links (and blank lines) at the very end of the text begin."""
+    lines = text.splitlines(keepends=True)
+    index = len(lines)
+    while index > 0:
+        line = lines[index - 1].strip()
+        if not line or _CATEGORY_LINE.fullmatch(line):
+            index -= 1
+            continue
+        break
+    return sum(len(line) for line in lines[:index])
+
+
+def insert_section(text: str, revision_id, heading: str, body: str) -> str:
+    """Add a level-2 section before the closing sections (각주, 같이 보기, 외부 링크 …), or
+    before the trailing categories when there are none.
+    """
+    tail = next(
+        (
+            span
+            for span in section_spans(text, revision_id)
+            if span["level"] <= 2 and heading_key(span["heading"]) in TAIL_SECTIONS
+        ),
+        None,
+    )
+    at = heading_start(text, tail) if tail else trailing_block_start(text)
+    head, rest = text[:at].rstrip("\n"), text[at:].lstrip("\n")
+    joined = (head + "\n\n" if head else "") + f"== {heading} ==\n{body}\n"
+    return joined + ("\n" + rest if rest.strip() else "")
 
 
 def section_spans(text, revision_id):

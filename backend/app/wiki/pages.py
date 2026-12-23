@@ -11,9 +11,11 @@ a save may already have landed.
 
 from __future__ import annotations
 
+import html
 import re
 from collections import Counter
 from typing import Any
+from urllib.parse import unquote
 
 import mwparserfromhell
 
@@ -40,14 +42,14 @@ from app.products.revision_boxes import name_key
 from app.products.rows import plain
 from app.products.search import product_title_index
 from app.wiki.infobox_normalize import normalize_product_infoboxes
-from app.wikitext.patches import section_spans
+from app.wikitext.patches import heading_key, heading_start, insert_section, section_spans
 
 HIDDEN_PARAMS = ("정규화 사양", "SKU 사양")
-# New sections go before these closing sections.
-TAIL_SECTIONS = frozenset({"각주", "같이 보기", "외부 링크", "출처", "참고 문헌", "후기"})
 _FILE_PREFIXES = frozenset({"파일", "file", "그림", "image"})
 _REDIRECT_PREFIXES = ("#redirect", "#넘겨주기")
-_CATEGORY_LINE = re.compile(r"(?:\[\[\s*(?:분류|category)\s*:[^\[\]]*\]\]\s*)+", re.IGNORECASE)
+_COMMENT_OR_NOWIKI = re.compile(
+    r"<!--.*?(?:-->|\Z)|<nowiki\b[^>]*(?<!/)>.*?</nowiki\s*>", re.DOTALL | re.IGNORECASE
+)
 _MAX_FILE_CHECKS = 20
 _MAX_GALLERY_FILES = 20
 _MAX_SIMILAR = 10
@@ -203,18 +205,9 @@ def _normalize_infobox_name(code, page_title: str) -> str:
 # Sections.
 
 
-def _heading_key(text: str) -> str:
-    cleaned = str(text or "").strip().strip("=").strip()
-    return " ".join(mwparserfromhell.parse(cleaned).strip_code().split()).casefold()
-
-
-def _heading_start(text: str, span: dict) -> int:
-    return text.rfind("\n", 0, span["body_start"]) + 1
-
-
 def _without_own_heading(body: str, title: str) -> str:
     lines = (body or "").strip().splitlines()
-    if lines and lines[0].strip().startswith("=") and _heading_key(lines[0]) == _heading_key(title):
+    if lines and lines[0].strip().startswith("=") and heading_key(lines[0]) == heading_key(title):
         lines = lines[1:]
     return "\n".join(lines).strip()
 
@@ -228,8 +221,8 @@ def replace_section(text: str, revision_id, section_title: str, body: str) -> st
     too; otherwise subsections stay as they are.
     """
     spans = section_spans(text, revision_id)
-    wanted = _heading_key(section_title)
-    matches = [i for i, span in enumerate(spans) if _heading_key(span["heading"]) == wanted]
+    wanted = heading_key(section_title)
+    matches = [i for i, span in enumerate(spans) if heading_key(span["heading"]) == wanted]
     if not matches:
         raise SaveRefused(
             "section_not_found",
@@ -250,24 +243,11 @@ def replace_section(text: str, revision_id, section_title: str, body: str) -> st
         end = len(text)
         for later in spans[index + 1 :]:
             if later["level"] <= span["level"]:
-                end = _heading_start(text, later)
+                end = heading_start(text, later)
                 break
     tail = text[end:]
     replacement = "\n" + new_body + "\n" + ("\n" if tail.strip() else "")
     return text[: span["body_start"]] + replacement + tail.lstrip("\n")
-
-
-def _trailing_block_start(text: str) -> int:
-    """Where trailing category links (and blank lines) at the very end of the page begin."""
-    lines = text.splitlines(keepends=True)
-    index = len(lines)
-    while index > 0:
-        line = lines[index - 1].strip()
-        if not line or _CATEGORY_LINE.fullmatch(line):
-            index -= 1
-            continue
-        break
-    return sum(len(line) for line in lines[:index])
 
 
 def append_section(text: str, revision_id, title: str, body: str) -> str:
@@ -276,25 +256,13 @@ def append_section(text: str, revision_id, title: str, body: str) -> str:
     if not heading:
         raise SaveRefused("invalid_request", "append_section에 새 섹션 제목을 주세요.")
     spans = section_spans(text, revision_id)
-    if any(_heading_key(span["heading"]) == _heading_key(heading) for span in spans):
+    if any(heading_key(span["heading"]) == heading_key(heading) for span in spans):
         raise SaveRefused(
             "section_exists",
             f"'{heading}' 섹션이 이미 있습니다. 내용을 바꾸려면 section_title을 쓰세요.",
             sections=[span["heading"] for span in spans],
         )
-    block = f"== {heading} ==\n{_without_own_heading(body, heading)}\n"
-    tail = next(
-        (
-            span
-            for span in spans
-            if span["level"] <= 2 and _heading_key(span["heading"]) in TAIL_SECTIONS
-        ),
-        None,
-    )
-    at = _heading_start(text, tail) if tail else _trailing_block_start(text)
-    head, rest = text[:at].rstrip("\n"), text[at:].lstrip("\n")
-    joined = (head + "\n\n" if head else "") + block
-    return joined + ("\n" + rest if rest.strip() else "")
+    return insert_section(text, revision_id, heading, _without_own_heading(body, heading))
 
 
 # Photo.
@@ -332,7 +300,24 @@ def apply_photo(text: str, filename: str, page_title: str, image_param: str | No
     return {"wikitext": text, "filename": name, "applied": False, "reason": "existing_photo_kept"}
 
 
-def _existing_file_keys(text: str, image_param: str | None) -> set[str]:
+def _gallery_files(code) -> list[str]:
+    """File names listed in live <gallery> tags, not in comments or nowiki."""
+    found = []
+    for tag in code.filter_tags():
+        if str(tag.tag).strip().casefold() != "gallery":
+            continue
+        for line in _COMMENT_OR_NOWIKI.sub("", str(tag.contents or "")).splitlines():
+            # MediaWiki decodes entities and percent escapes in gallery titles.
+            entry = unquote(html.unescape(line.split("|", 1)[0])).strip()
+            if ":" in entry and entry.split(":", 1)[0].strip().casefold() in _FILE_PREFIXES:
+                entry = entry.split(":", 1)[1]
+            if value := normalize_file_name(entry):
+                found.append(value)
+    return found
+
+
+def _file_names(text: str, image_param: str | None) -> set[str]:
+    """Every wiki file a page shows: links, infobox photo fields and galleries."""
     code = mwparserfromhell.parse(text or "")
     found = set(_body_files(code))
     for template in _top_templates(code):
@@ -341,14 +326,12 @@ def _existing_file_keys(text: str, image_param: str | None) -> set[str]:
             if key in PHOTO_PARAMS or (image_param and key == image_param):
                 if value := normalize_file_name(str(param.value)):
                     found.add(value)
-    for gallery in re.finditer(r"<gallery\b[^>]*>(.*?)</gallery>", text or "", re.DOTALL | re.I):
-        for line in gallery.group(1).splitlines():
-            entry = line.split("|", 1)[0].strip()
-            if ":" in entry and entry.split(":", 1)[0].strip().casefold() in _FILE_PREFIXES:
-                entry = entry.split(":", 1)[1]
-            if value := normalize_file_name(entry):
-                found.add(value)
-    return {name.replace("_", " ").casefold() for name in found}
+    found.update(_gallery_files(code))
+    return {name.replace("_", " ") for name in found}
+
+
+def _existing_file_keys(text: str, image_param: str | None) -> set[str]:
+    return {name.casefold() for name in _file_names(text, image_param)}
 
 
 def apply_gallery(
@@ -385,7 +368,7 @@ def apply_gallery(
     lines = "\n".join(f"파일:{name}" for name in verified)
     gallery_block = f'<gallery mode="packed" heights="200">\n{lines}\n</gallery>'
     spans = section_spans(text, revision_id)
-    photo_span = next((s for s in spans if _heading_key(s["heading"]) == "사진"), None)
+    photo_span = next((s for s in spans if heading_key(s["heading"]) == "사진"), None)
     if photo_span is not None:
         section_body = text[photo_span["body_start"] : photo_span["body_end"]]
         close_match = re.search(r"</gallery\s*>", section_body, re.IGNORECASE)
@@ -404,18 +387,7 @@ def apply_gallery(
 
 
 def _new_file_references(old: str, new: str, image_param: str | None) -> list[str]:
-    def names(text):
-        code = mwparserfromhell.parse(text or "")
-        found = set(_body_files(code))
-        for template in _top_templates(code):
-            for param in template.params:
-                key = str(param.name).strip()
-                if key in PHOTO_PARAMS or (image_param and key == image_param):
-                    if value := normalize_file_name(str(param.value)):
-                        found.add(value)
-        return {name.replace("_", " ") for name in found}
-
-    return sorted(names(new) - names(old))
+    return sorted(_file_names(new, image_param) - _file_names(old, image_param))
 
 
 # Validation and change summary.
@@ -486,7 +458,7 @@ def _check(
 def _sections_by_title(text: str) -> dict[str, list[str]]:
     found: dict[str, list[str]] = {}
     for span in section_spans(text, 0):
-        found.setdefault(_heading_key(span["heading"]), []).append(span["body_hash"])
+        found.setdefault(heading_key(span["heading"]), []).append(span["body_hash"])
     return found
 
 
@@ -501,7 +473,7 @@ def changes(old: str, new: str) -> dict:
         changed |= {k for k in set(before) | set(after) if before.get(k, "") != after.get(k, "")}
     changed -= set(HIDDEN_PARAMS)
     before_sections, after_sections = _sections_by_title(old), _sections_by_title(new)
-    titles = {span["heading"]: _heading_key(span["heading"]) for span in section_spans(new, 0)}
+    titles = {span["heading"]: heading_key(span["heading"]) for span in section_spans(new, 0)}
     added = [title for title, key in titles.items() if key not in before_sections]
     altered = [
         title
@@ -809,6 +781,22 @@ def _saved(snapshot: PageSnapshot, **fields) -> dict:
     }
 
 
+def _already_applied(snapshot: PageSnapshot, *, mode: str, dry_run: bool) -> dict:
+    """The latest revision already has this text. A dry run reports that without claiming a
+    save: this call wrote nothing.
+    """
+    if not dry_run:
+        return _saved(snapshot, already_applied=True)
+    clean, _ = strip_hidden_params(snapshot.wikitext)
+    return {
+        **_saved(snapshot, already_applied=True, mode=mode, wikitext=clean),
+        "saved": False,
+        "published": False,
+        "ok": True,
+        "dry_run": True,
+    }
+
+
 def _retry_already_applied(current: PageSnapshot, base_revision_id: int, session, **compose):
     """A retry after an uncertain save: base is older than the latest revision, and the latest
     revision is the connected account's save of exactly what this call would write.
@@ -916,7 +904,7 @@ def _save_page(
                 # A create retried after a lost response: the page is the one we created.
                 created = _compose("", None, **compose_args)["wikitext"]
                 if applied := _applied_by_us(title, created, session):
-                    return _saved(applied, already_applied=True)
+                    return _already_applied(applied, mode=mode, dry_run=dry_run)
             raise SaveRefused(
                 "base_revision_required",
                 "기존 문서 수정에는 get_wiki_page의 revision_id를 base_revision_id로 주세요.",
@@ -929,7 +917,7 @@ def _save_page(
         if base_revision_id != current.revision_id:
             applied = _retry_already_applied(current, base_revision_id, session, **compose_args)
             if applied:
-                return _saved(applied, already_applied=True)
+                return _already_applied(applied, mode=mode, dry_run=dry_run)
             raise SaveRefused(
                 "edit_conflict",
                 "문서를 읽은 뒤 다른 편집이 저장되었습니다. get_wiki_page로 다시 읽고 고친 뒤 저장하세요.",
@@ -965,10 +953,16 @@ def _save_page(
     known_photo = {(photo or {}).get("filename", "").replace("_", " ")} | {
         name.replace("_", " ") for name in (gallery or {}).get("filenames") or []
     }
+    # Files this save already verified must not use up the check limit.
+    unchecked = [
+        name
+        for name in _new_file_references(old, new, built["image_param"])
+        if name not in known_photo
+    ]
     missing_files = [
         name
-        for name in _new_file_references(old, new, built["image_param"])[:_MAX_FILE_CHECKS]
-        if name not in known_photo and verify_wiki_file(name).get("status") != "verified"
+        for name in unchecked[:_MAX_FILE_CHECKS]
+        if verify_wiki_file(name).get("status") != "verified"
     ]
     if missing_files:
         errors.append(

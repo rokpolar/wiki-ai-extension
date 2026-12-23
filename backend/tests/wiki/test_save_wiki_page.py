@@ -580,3 +580,89 @@ def test_create_general_article_with_photo_and_gallery_filenames(wiki):
 def test_gallery_filenames_refuses_missing_wiki_file(wiki):
     result = save(wikitext=INFOBOX + BODY, gallery_filenames=["Missing.png"])
     assert not result["saved"] and result["error_code"] == "photo_not_found"
+
+
+# Gallery references.
+
+
+def gallery(*lines):
+    return "사진.<ref>공식</ref>\n\n<gallery>\n" + "\n".join(lines) + "\n</gallery>"
+
+
+def test_new_gallery_files_must_exist(wiki):
+    base = existing(wiki)
+    wiki.files = {"Front.jpg", "A & B.jpg"}
+    body = gallery(
+        "파일:Front.jpg|앞", "File:Gone.jpg|뒤", "Bare gone.png", "파일:A%20&amp;%20B.jpg"
+    )
+    result = save(section_title="개요", wikitext=body, base_revision_id=base)
+    assert result["error_code"] == "validation_failed" and not wiki.edits()
+    error = next(e for e in result["errors"] if e["code"] == "file_not_found")
+    assert error["items"] == ["Bare gone.png", "Gone.jpg"]
+    wiki.files |= {"Gone.jpg", "Bare gone.png"}
+    assert save(section_title="개요", wikitext=body, base_revision_id=base)["saved"]
+
+
+def test_existing_commented_and_nowiki_gallery_files_are_not_checked(wiki, monkeypatch):
+    page = PAGE.replace("나무 전면.", gallery("파일:Old_gone.jpg|옛 사진"))
+    base = existing(wiki, page)
+    checked = []
+    monkeypatch.setattr(
+        pages, "verify_wiki_file", lambda name: checked.append(name) or wiki.verify(name)
+    )
+    body = (
+        "새 개요.<ref>공식</ref> <!-- <gallery>\nFile:Hidden1.jpg\n</gallery> -->\n"
+        "<nowiki><gallery>\nFile:Hidden2.jpg\n</gallery></nowiki>\n"
+        "<gallery>\n그림:Old gone.jpg\n<!-- File:Hidden3.jpg -->\n</gallery>"
+    )
+    assert save(section_title="개요", wikitext=body, base_revision_id=base)["saved"]
+    assert checked == []
+
+
+def test_file_checks_stop_at_the_limit_and_skip_files_this_save_verified(wiki, monkeypatch):
+    base = existing(wiki)
+    names = [f"A{n:02}.jpg" for n in range(20)]
+    wiki.files = set(names)
+    result = save(
+        section_title="개요",
+        wikitext="본문.<ref>공식</ref> [[파일:Z gone.jpg]]",
+        gallery_filenames=names,
+        base_revision_id=base,
+    )
+    assert result["errors"][0]["items"] == ["Z gone.jpg"]
+    checked = []
+    monkeypatch.setattr(
+        pages, "verify_wiki_file", lambda name: checked.append(name) or wiki.verify(name)
+    )
+    wiki.files = {f"B{n:02}.jpg" for n in range(30)}
+    save(section_title="개요", wikitext=gallery(*sorted(wiki.files)), base_revision_id=base)
+    assert len(checked) == pages._MAX_FILE_CHECKS == 20
+
+
+# Dry runs of an already applied save.
+
+
+def test_dry_run_of_an_applied_create_never_claims_a_save(wiki):
+    assert save(wikitext=INFOBOX + BODY)["saved"]
+    result = save(wikitext=INFOBOX + BODY, dry_run=True)
+    assert result["saved"] is False and result["published"] is False
+    assert result["dry_run"] and result["ok"] and result["already_applied"]
+    assert result["revision_id"] == wiki.latest(TITLE) and result["mode"] == "full"
+    assert "정규화 사양" not in result["wikitext"]
+    assert len(wiki.edits()) == 1
+    assert save(wikitext=INFOBOX + BODY)["saved"] is True
+
+
+def test_dry_run_of_an_applied_edit_never_claims_a_save(wiki):
+    base = existing(wiki)
+    edit = {
+        "section_title": "개요",
+        "wikitext": "새 개요.<ref>공식</ref>",
+        "base_revision_id": base,
+    }
+    assert save(**edit)["saved"]
+    result = save(**edit, dry_run=True)
+    assert result["saved"] is False and result["published"] is False
+    assert result["dry_run"] and result["already_applied"]
+    assert len(wiki.edits()) == 1
+    assert save(**edit)["already_applied"] is True

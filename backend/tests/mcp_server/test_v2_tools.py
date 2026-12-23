@@ -26,7 +26,7 @@ def test_exact_v2_tools_are_served():
     from tests.ops.test_retired_tool_references import RETIRED_TOOLS
 
     served = set(tool_registry(mcp))
-    assert len(V2_TOOLS) == 13 and served == set(V2_TOOLS)
+    assert len(V2_TOOLS) == 15 and served == set(V2_TOOLS)
     assert not RETIRED_TOOLS & served
     for legacy in (
         "prepare_document",
@@ -51,6 +51,8 @@ def test_exact_v2_tools_are_served():
         ("move_wiki_page", False, True, False),
         ("delete_wiki_page", False, True, False),
         ("upload_wiki_image", False, False, True),
+        ("get_3d_model_info", True, None, False),
+        ("create_model_upload_session", False, False, False),
     ],
 )
 def test_annotations(name, read_only, destructive, open_world):
@@ -97,6 +99,8 @@ def test_parameters_and_file_params():
     assert props["get_wiki_page"] == {"page_title"} and props["get_profile"] == set()
     assert props["find_page_images"] == {"urls", "product_name", "limit"}
     assert props["fetch_source_url"] == {"url", "max_chars"}
+    assert props["get_3d_model_info"] == {"title"}
+    assert props["create_model_upload_session"] == {"title", "category"}
     assert tool_definition(mcp, "upload_wiki_image").meta == {"openai/fileParams": ["photo"]}
     assert tool_definition(mcp, "submit_review").meta == {"openai/fileParams": ["photos"]}
     for name in ("move_wiki_page", "delete_wiki_page"):
@@ -622,3 +626,228 @@ def test_generate_3d_model_accepts_null_optional_shape_fields():
     )
     assert parsed.shapes[0]["tube_mm"] is None
     assert parsed.shapes[0]["target"] is None
+
+
+MODEL_DETAIL = {
+    "id": "rtx-5090-fe",
+    "name": "RTX 5090 FE",
+    "category": "gpu",
+    "wikiTitle": "RTX 5090",
+    "wikiUrl": "https://sffwiki.org/index.php/RTX_5090",
+    "glbUrl": "/api/studio/assets/community/a.glb",
+    "previewUrl": "https://cdn.test/a.webp",
+    "dimensionsMm": [304.0, 137.0, 40.0],
+    "mountInterface": "pcie.x16.v1",
+    "requiredNodes": ["mate_primary"],
+    "source": "community",
+    "owner": "alice",
+    "activeRevision": 7,
+    "revisionCount": 7,
+}
+
+
+def _fake_model_api(monkeypatch, studio, **overrides):
+    responses = {
+        "/asset-by-page": {"found": True, "id": "rtx-5090-fe"},
+        "/models/rtx-5090-fe": MODEL_DETAIL,
+        "/models/rtx-5090-fe/revisions": {
+            "revisions": [
+                {
+                    "revision": n,
+                    "active": n == 7,
+                    "author": "alice",
+                    "createdAt": "t",
+                    "sha256": "x",
+                }
+                for n in range(1, 8)
+            ]
+        },
+        "/spec-rules": {
+            "categories": {
+                "gpu": {"label": "그래픽카드", "originCheck": {}, "budgets": {"maxTris": 150000}},
+                "case": {"label": "케이스"},
+            }
+        },
+        **overrides,
+    }
+    sent = []
+
+    def fake_request(path, method="GET", **kwargs):
+        assert method == "GET" and "headers" not in kwargs  # public reads carry no credentials
+        sent.append((path, kwargs.get("params")))
+        return responses[path]
+
+    monkeypatch.setattr(studio, "request", fake_request)
+    return sent
+
+
+def test_get_3d_model_info(monkeypatch):
+    from app.mcp_server.tools import studio
+
+    _stub_tool_auth(monkeypatch)
+    monkeypatch.delenv("STUDIO_API_URL", raising=False)
+    monkeypatch.delenv("STUDIO_PUBLIC_API_URL", raising=False)
+    sent = _fake_model_api(monkeypatch, studio)
+    info = call("get_3d_model_info", title="RTX 5090")
+    assert sent[0] == ("/asset-by-page", {"title": "RTX 5090"})
+    assert info["found"] is True and info["title"] == "RTX 5090"
+    assert (
+        info["glbUrl"] == "https://sffwiki.org/build-studio/api/studio/assets/community/a.glb"
+        and info["previewUrl"] == "https://cdn.test/a.webp"
+    )
+    for key in set(MODEL_DETAIL) - {"glbUrl"}:
+        assert info[key] == MODEL_DETAIL[key]
+    assert [rev["revision"] for rev in info["recentRevisions"]] == [7, 6, 5, 4, 3]
+    assert "sha256" not in info["recentRevisions"][0]
+    assert info["specRules"] == {"label": "그래픽카드", "budgets": {"maxTris": 150000}}
+
+
+def test_get_3d_model_info_without_a_model_or_studio(monkeypatch):
+    from app.mcp_server.tools import studio
+
+    _stub_tool_auth(monkeypatch)
+    down = {"error": "studio_unavailable"}
+    sent = _fake_model_api(monkeypatch, studio, **{"/asset-by-page": {"found": False}})
+    assert call("get_3d_model_info", title="New Part") == {"found": False, "title": "New Part"}
+    assert len(sent) == 1
+    assert call("get_3d_model_info", title="File:X.png") == {"error": "invalid_page_title"}
+    assert len(sent) == 1
+    for path in ("/asset-by-page", "/models/rtx-5090-fe"):
+        _fake_model_api(monkeypatch, studio, **{path: down})
+        assert call("get_3d_model_info", title="RTX 5090") == down
+    # History and rules are extras: the model is still reported without them.
+    _fake_model_api(
+        monkeypatch, studio, **{"/models/rtx-5090-fe/revisions": down, "/spec-rules": down}
+    )
+    info = call("get_3d_model_info", title="RTX 5090")
+    assert info["found"] and info["recentRevisions"] is None and info["specRules"] is None
+
+
+@pytest.mark.parametrize(
+    "revisions,expected",
+    [
+        (
+            [
+                None,
+                "x",
+                {},
+                {"revision": None},
+                {"revision": "9"},
+                {"revision": 1},
+                {"revision": 2},
+            ],
+            [2, 1],
+        ),
+        ([], []),
+        (None, None),
+        ({"revision": 1}, None),
+    ],
+)
+def test_get_3d_model_info_survives_malformed_revisions(monkeypatch, revisions, expected):
+    from app.mcp_server.tools import studio
+
+    _stub_tool_auth(monkeypatch)
+    _fake_model_api(
+        monkeypatch, studio, **{"/models/rtx-5090-fe/revisions": {"revisions": revisions}}
+    )
+    recent = call("get_3d_model_info", title="RTX 5090")["recentRevisions"]
+    assert (recent and [rev["revision"] for rev in recent]) == expected
+
+
+def test_get_3d_model_info_needs_a_login(monkeypatch):
+    _stub_tool_auth(monkeypatch, rejected="다시 연결하세요")
+    with pytest.raises(PermissionError):
+        call("get_3d_model_info", title="RTX 5090")
+
+
+def _upload_session_response(**overrides):
+    return {
+        "sessionId": "s1",
+        "token": "sff_upl_secret",
+        "expiresAt": "2026-12-21T00:15:00+00:00",
+        "wikiTitle": "Noctua's Cooler",
+        "category": "cooler",
+        "validateUrl": "/api/studio/validate",
+        "convertUrl": "/api/studio/convert",
+        "submitUrl": "/api/studio/submissions",
+        **overrides,
+    }
+
+
+def test_create_model_upload_session(monkeypatch):
+    from app.mcp_server.tools import studio
+
+    session = _studio_session(monkeypatch, studio, username="홍길동", groups=["user"])
+    owners = []
+    monkeypatch.setattr(studio.context, "_account_owner", owners.append)
+    args = {"title": "noctua's_Cooler", "category": "cooler"}
+    monkeypatch.setenv("STUDIO_ADMIN_TOKEN", "admin")
+    session.is_admin = True  # even admins mint through the service token
+    assert call("create_model_upload_session", **args) == {"error": "studio_service_unconfigured"}
+
+    monkeypatch.setenv("STUDIO_SERVICE_TOKEN", "svc")
+    monkeypatch.setenv("STUDIO_API_URL", "http://studio:8000/api/studio/")
+    monkeypatch.setenv("STUDIO_PUBLIC_API_URL", "https://wiki.test/build-studio/api/studio")
+    sent = []
+
+    def fake_request(path, method="GET", **kwargs):
+        sent.append((path, method, kwargs))
+        return _upload_session_response()
+
+    monkeypatch.setattr(studio, "request", fake_request)
+    result = call("create_model_upload_session", **args)
+    assert sent == [
+        (
+            "/upload-sessions",
+            "POST",
+            {
+                "headers": {
+                    "X-Studio-Service-Token": "svc",
+                    "X-Studio-On-Behalf-Of": "%ED%99%8D%EA%B8%B8%EB%8F%99",
+                },
+                "json": {"wikiTitle": "noctua's_Cooler", "category": "cooler"},
+            },
+        )
+    ]
+    assert owners == [session, session]
+    hint = result.pop("cliHint")
+    root = "https://wiki.test/build-studio/api/studio"
+    assert result == _upload_session_response(
+        validateUrl=root + "/validate",
+        convertUrl=root + "/convert",
+        submitUrl=root + "/submissions",
+    )
+    # The hint is pasted into a shell: titles are quoted and the secret is not repeated.
+    assert "--title 'Noctua'\"'\"'s Cooler'" in hint and "sff_upl_secret" not in hint
+    assert "--url https://wiki.test/build-studio " in hint
+
+
+def test_create_model_upload_session_failures(monkeypatch):
+    from app.mcp_server.tools import studio
+
+    session = _studio_session(monkeypatch, studio, groups=["user"])
+    monkeypatch.setattr(studio.context, "_account_owner", lambda session: session.username)
+    monkeypatch.setenv("STUDIO_SERVICE_TOKEN", "svc")
+    response = {"error": "studio_request_failed", "status": 403, "detail": {"code": "x"}}
+    sent = []
+    monkeypatch.setattr(studio, "request", lambda *a, **kw: sent.append(a) or response)
+    args = {"title": "RTX 5090", "category": "gpu"}
+    assert call("create_model_upload_session", **args) == response
+    response = {"token": "sff_upl_secret"}
+    assert call("create_model_upload_session", **args) == {"error": "studio_invalid_response"}
+    sent.clear()
+    assert call("create_model_upload_session", title="Talk:X", category="gpu") == {
+        "error": "invalid_page_title"
+    }
+    session.groups = ["user", "pending"]
+    assert call("create_model_upload_session", **args)["error"] == "approval_pending"
+    assert not sent
+
+
+def test_create_model_upload_session_needs_the_write_scope(monkeypatch):
+    from app.mcp_server import context
+
+    _stub_tool_auth(monkeypatch)
+    context.get_access_token().scopes[:] = ["wiki:read"]
+    with pytest.raises(PermissionError):
+        call("create_model_upload_session", title="RTX 5090", category="gpu")

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from threading import BoundedSemaphore
+from typing import Optional
 
 from fastapi import APIRouter, Form, Header, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse
@@ -13,19 +14,33 @@ from pydantic import BaseModel, Field, ValidationError
 from ..adapters.converter import ConvertedGlbTooLarge, ConversionFailed, ConverterUnavailable, convert_to_glb
 from ..domain.glb_validator import RULES
 from ..adapters.model_jobs import CONVERT_EXTENSIONS, Design, enqueue, wait_for_job
+from ..adapters.storage import RateLimiter
 from ..domain.models import (
+    ApiTokenCreateRequest,
+    ApiTokenCreateResponse,
+    ApiTokenListResponse,
+    ApiTokenRevokeResponse,
     AssetCategory,
+    GlbValidateResponse,
+    ModelDetailResponse,
+    ModelRevisionListResponse,
+    ModelRollbackRequest,
+    ModelRollbackResponse,
     ModelSubmission,
+    SubmissionDiscardResponse,
     SubmissionListResponse,
     SubmissionReview,
     SubmissionSource,
     SubmissionStatus,
     SubmissionType,
+    UploadSessionCreateRequest,
+    UploadSessionCreateResponse,
     WikiModelAuditResponse,
     WikiPageVerification,
     WikiSearchResponse,
 )
-from .submission_auth import _ON_BEHALF_RE, AUTH_MESSAGES, Actor, SubmissionAuthContext
+from ..domain.ports import TokenRepository
+from .submission_auth import _ON_BEHALF_RE, AUTH_MESSAGES, Actor, SubmissionAuthContext, extract_bearer_token
 from ..services.submission_services import (
     LICENSES,
     SubmissionServices,
@@ -35,13 +50,15 @@ from ..services.submission_services import (
     _summarize_validation,
 )
 from ..adapters.submissions import FILE_RE, _atomic_write
-from ..adapters.wiki_auth import WikiPageCreator, WikiSessionAuth
+from ..adapters.tokens import TokenLimitExceeded, TokenStore
+from ..adapters.wiki_auth import WikiPageCreator, WikiSessionAuth, WikiUser
 
 # Re-exported for backwards compatibility with callers importing from this module.
 __all__ = [
     "AUTH_MESSAGES",
     "LICENSES",
     "Actor",
+    "DraftPublishRequest",
     "RegisterRenderRequest",
     "RenderRequest",
     "_ON_BEHALF_RE",
@@ -59,6 +76,7 @@ _MEDIA_BY_EXT = {
     ".png": "image/png",
     ".jpg": "image/jpeg",
 }
+_TOKEN_ID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _JOB_OWNER_MISMATCH = dict(code="job_owner_mismatch", message="다른 계정의 렌더 작업입니다.")
 
 
@@ -98,27 +116,157 @@ class RegisterRenderRequest(BaseModel):
     license: str = "CC-BY-4.0"
 
 
+class DraftPublishRequest(BaseModel):
+    note: Optional[str] = Field(default=None, max_length=2000)
+
+
 def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_ip=None, wiki_auth=None,
                   render_limiter=None, wiki_editor=None, converter=None,
-                  read_limiter=None, auth_miss_limiter=None):
+                  read_limiter=None, auth_miss_limiter=None, validate_limiter=None,
+                  token_store: TokenRepository | None = None,
+                  anon_hour_limiter: RateLimiter | None = None, anon_day_limiter: RateLimiter | None = None):
     router = APIRouter(prefix="/api/studio")
     wiki_auth = wiki_auth or WikiSessionAuth(settings)
     wiki_editor = wiki_editor or WikiPageCreator(settings)
+    tokens: TokenRepository = token_store or TokenStore(settings)
     convert_slots = BoundedSemaphore(2)
     converter = converter or convert_to_glb
+    anon_hour_limiter = anon_hour_limiter or RateLimiter(
+        settings.STUDIO_ANON_UPLOAD_RATE_LIMIT_PER_HOUR, window_sec=3600.0)
+    anon_day_limiter = anon_day_limiter or RateLimiter(
+        settings.STUDIO_ANON_UPLOAD_RATE_LIMIT_PER_DAY, window_sec=86400.0)
     auth = SubmissionAuthContext(
         settings, wiki_auth, client_ip=client_ip, wiki_limiter=wiki_limiter, read_limiter=read_limiter,
         auth_miss_limiter=auth_miss_limiter, render_limiter=render_limiter,
+        validate_limiter=validate_limiter, token_store=tokens,
+        anon_hour_limiter=anon_hour_limiter, anon_day_limiter=anon_day_limiter,
     )
     services = SubmissionServices(settings, adapter, store, verifier, auth, wiki_editor)
 
-    @router.get("/me")
-    def me(request: Request, response: Response) -> dict:
+    def read_glb(file: UploadFile) -> tuple[str, bytes]:
+        file_name = file.filename or ""
+        if not FILE_RE.fullmatch(file_name):
+            raise HTTPException(422, "invalid GLB filename")
+        return file_name, _read_upload(file, settings.STUDIO_MAX_UPLOAD_BYTES, 65536, "GLB too large")
+
+    def private_wiki_request(request: Request, response: Response) -> None:
         response.headers["Cache-Control"] = "no-store"
         auth.enforce_wiki_limit(request)
+
+    def session_reader(request: Request) -> Actor | None:
+        auth.enforce_auth_miss_limit(request, request.headers.get("cookie") or "")
+        return auth.resolve_session_actor(request)
+
+    def token_reader(request: Request, *, allow_upload_session: bool = False) -> Actor:
+        actor = auth.resolve_pat_actor(request, allow_upload_session=allow_upload_session)
+        auth.require_scope(actor, "models:read", "models:submit")
+        return actor
+
+    def require_submission_binding(actor: Actor | None, submission_id: str) -> None:
+        """Upload sessions may only touch submissions for their own page and category."""
+        if actor is not None and actor.kind == "upload_session":
+            record = services.load_submission(submission_id)
+            auth.require_upload_binding(actor, record.category, record.wikiTitle)
+
+    def draft_writer(request: Request, submission_id: str, admin: str, service: str, behalf: str) -> Actor:
+        actor = auth.resolve_actor(request, admin, service, behalf, browser=True, allow_upload_session=True)
+        auth.require_scope(actor, "models:submit")
+        require_submission_binding(actor, submission_id)
+        return actor
+
+    def readable_submission(request: Request, submission_id: str, admin_token: str) -> ModelSubmission:
+        """Authorize a GET of one submission. A bad Bearer token fails even for public records."""
+        auth.enforce_read_limit(request)
+        actor: Actor | None = None
+        if auth.has_valid_admin(admin_token):
+            actor = Actor("admin")
+        elif extract_bearer_token(request) is not None:
+            actor = token_reader(request, allow_upload_session=True)
+            if services.load_submission(submission_id).status != "approved":
+                require_submission_binding(actor, submission_id)
+        elif not admin_token and services.load_submission(submission_id).status != "approved":
+            # Public records never need the session, so they stay readable while the wiki is down.
+            actor = session_reader(request)
+        return services.get_submission_for_actor(submission_id, actor, admin_token)
+
+    @router.get("/me")
+    def me(request: Request, response: Response) -> dict:
+        private_wiki_request(request, response)
+        if extract_bearer_token(request) is not None:
+            return auth.pat_status(auth.resolve_pat_actor(request, allow_upload_session=True))
         cookie_header = request.headers.get("cookie") or ""
         auth.enforce_auth_miss_limit(request, cookie_header)
         return auth.session_status(cookie_header)
+
+    # --- personal access tokens (browser session only) ---------------------------------------
+
+    def token_manager(request: Request, response: Response, *, check_csrf: bool) -> WikiUser:
+        private_wiki_request(request, response)
+        auth.enforce_auth_miss_limit(request, request.headers.get("cookie") or "")
+        return auth.require_browser_token_manager(request, check_csrf=check_csrf)
+
+    @router.post("/tokens", response_model=ApiTokenCreateResponse, status_code=201)
+    def create_api_token(
+        request: Request, response: Response, body: ApiTokenCreateRequest
+    ) -> ApiTokenCreateResponse:
+        user = token_manager(request, response, check_csrf=True)
+        try:
+            raw_token, record = tokens.create_token(
+                user.username, user.user_id, body.name, list(body.scopes), body.expiresInDays,
+                max_per_user=settings.STUDIO_PAT_MAX_PER_USER,
+                default_ttl_days=settings.STUDIO_PAT_DEFAULT_TTL_DAYS,
+                max_ttl_days=settings.STUDIO_PAT_MAX_TTL_DAYS,
+            )
+        except TokenLimitExceeded as exc:
+            raise HTTPException(409, dict(code="token_limit_exceeded", message=str(exc))) from exc
+        except ValueError as exc:
+            raise HTTPException(422, dict(code="invalid_token_request", message=str(exc))) from exc
+        return ApiTokenCreateResponse(token=raw_token, record=record)
+
+    @router.get("/tokens", response_model=ApiTokenListResponse)
+    def list_api_tokens(request: Request, response: Response) -> ApiTokenListResponse:
+        user = token_manager(request, response, check_csrf=False)
+        return ApiTokenListResponse(tokens=tokens.list_tokens(user.username, user.user_id))
+
+    @router.delete("/tokens/{token_id}", response_model=ApiTokenRevokeResponse)
+    def revoke_api_token(token_id: str, request: Request, response: Response) -> ApiTokenRevokeResponse:
+        user = token_manager(request, response, check_csrf=True)
+        if not _TOKEN_ID_RE.fullmatch(token_id) or not tokens.revoke_token(user.username, token_id, user.user_id):
+            raise HTTPException(404, dict(
+                code="token_not_found", message="토큰을 찾을 수 없거나 이미 폐기되었습니다."))
+        return ApiTokenRevokeResponse(revoked=True, id=token_id)
+
+    # --- upload sessions ----------------------------------------------------------------------
+
+    @router.post("/upload-sessions", response_model=UploadSessionCreateResponse, status_code=201)
+    def create_upload_session(
+        request: Request,
+        response: Response,
+        body: UploadSessionCreateRequest,
+        x_studio_admin_token: str = Header(""),
+        x_studio_service_token: str = Header(""),
+        x_studio_on_behalf_of: str = Header(""),
+    ) -> UploadSessionCreateResponse:
+        """Mint a short-lived token that may only upload one category of model for one wiki page."""
+        private_wiki_request(request, response)
+        if not x_studio_admin_token and not x_studio_service_token:
+            auth.enforce_auth_miss_limit(request, request.headers.get("cookie") or "")
+        actor = auth.resolve_upload_session_creator(
+            request, x_studio_admin_token, x_studio_service_token, x_studio_on_behalf_of)
+        # Bind to the canonical title: drafts are stored under it and checked again when published.
+        page = services.lookup_page(body.wikiTitle, body.category)
+        raw_token, session = tokens.create_upload_session(
+            actor.username, actor.user_id, page.wikiTitle, body.category, body.ttlMinutes)
+        return UploadSessionCreateResponse(
+            sessionId=session["sessionId"],
+            token=raw_token,
+            expiresAt=session["expiresAt"],
+            wikiTitle=session["wikiTitle"],
+            category=session["category"],
+            validateUrl="/api/studio/validate",
+            convertUrl="/api/studio/convert",
+            submitUrl="/api/studio/submissions",
+        )
 
     @router.get("/spec-rules")
     def spec_rules() -> dict:
@@ -156,6 +304,56 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
             auth.check_admin(x_studio_admin_token)
         return verifier.audit_models(live)
 
+    @router.post("/validate", response_model=GlbValidateResponse)
+    def validate(
+        request: Request,
+        file: UploadFile,
+        category: AssetCategory = Form(...),
+        wikiTitle: str = Form("", max_length=160),
+        x_studio_admin_token: str = Header(""),
+        x_studio_service_token: str = Header(""),
+        x_studio_on_behalf_of: str = Header(""),
+    ) -> GlbValidateResponse:
+        """Dry run of the submission checks: nothing is stored or published."""
+        actor = auth.resolve_actor(request, x_studio_admin_token, x_studio_service_token,
+                                   x_studio_on_behalf_of, browser=True, allow_upload_session=True)
+        auth.require_scope(actor, "models:validate")
+        auth.require_upload_binding(actor, category, wikiTitle.strip() or None)
+        auth.enforce_validate_limit(request, actor)
+        file_name, data = read_glb(file)
+        return services.validate_glb(data, file_name=file_name, category=category, wiki_title=wikiTitle)
+
+    def authorize_model_read(request: Request) -> None:
+        """Models are public, but a bad or unscoped Bearer token still fails."""
+        auth.enforce_read_limit(request)
+        if extract_bearer_token(request) is not None:
+            auth.require_scope(auth.resolve_pat_actor(request, allow_upload_session=True), "models:read")
+
+    @router.get("/models/{part_id}", response_model=ModelDetailResponse)
+    def model_detail(part_id: str, request: Request) -> ModelDetailResponse:
+        authorize_model_read(request)
+        return services.get_model_detail(part_id)
+
+    @router.get("/models/{part_id}/revisions", response_model=ModelRevisionListResponse)
+    def model_revisions(part_id: str, request: Request) -> ModelRevisionListResponse:
+        authorize_model_read(request)
+        return services.list_model_revisions(part_id)
+
+    @router.post("/models/{part_id}/rollback", response_model=ModelRollbackResponse)
+    def rollback_model(
+        part_id: str,
+        request: Request,
+        body: ModelRollbackRequest,
+        x_studio_admin_token: str = Header(""),
+        x_studio_service_token: str = Header(""),
+        x_studio_on_behalf_of: str = Header(""),
+    ) -> ModelRollbackResponse:
+        actor = auth.resolve_actor(request, x_studio_admin_token, x_studio_service_token,
+                                   x_studio_on_behalf_of, browser=True)
+        auth.require_scope(actor, "models:submit")
+        auth.enforce_render_limit(request, actor)
+        return services.rollback_model_revision(part_id, body.targetRevision, actor, note=body.note)
+
     @router.post("/submissions", status_code=201)
     def submit(
         request: Request,
@@ -172,28 +370,42 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         autoApprove: bool = Form(False),
         submissionType: SubmissionType | None = Form(None),
         sourceChannel: SubmissionSource | None = Form(None),
+        draft: bool = Form(False),
         x_studio_admin_token: str = Header(""),
         x_studio_service_token: str = Header(""),
         x_studio_on_behalf_of: str = Header(""),
     ):
         actor = auth.resolve_actor(request, x_studio_admin_token, x_studio_service_token,
-                                   x_studio_on_behalf_of, browser=True)
-        if actor.kind == "anonymous" and autoApprove:
+                                   x_studio_on_behalf_of, browser=True, allow_upload_session=True,
+                                   allow_anon=True)
+        anonymous = actor.kind == "anonymous"
+        if not anonymous:
+            auth.require_scope(actor, "models:submit")
+        auth.require_upload_binding(actor, category, wikiTitle)
+        if anonymous and autoApprove:
             auth.check_admin(x_studio_admin_token)
+        if draft and anonymous:
+            raise auth.auth_error(401, "login_required")  # nobody could ever publish or discard it
+        if anonymous and settings.STUDIO_REQUIRE_AUTH:
+            # Logged-out uploads only ever reach the review queue.
+            # A full queue is refused before it can use up the caller's hourly and daily slots.
+            services.require_anonymous_queue_room()
+            auth.enforce_anon_upload_limit(request)
+            author = author.strip() or "anonymous"
         if actor.verified:
             author = actor.username
         if actor.kind in ("browser", "anonymous"):
             channel = "web_upload"
+        elif actor.kind in ("pat", "upload_session"):
+            channel = "api_token"
         else:
             channel = sourceChannel or ("gpt_plugin" if actor.username else "web_upload")
-        if not FILE_RE.fullmatch(file.filename or ""):
-            raise HTTPException(422, "invalid GLB filename")
-        data = _read_upload(file, settings.STUDIO_MAX_UPLOAD_BYTES, 65536, "GLB too large")
+        file_name, data = read_glb(file)
         return services.create_upload_submission(
-            actor, data, file_name=file.filename, category=category, wiki_title_in=wikiTitle,
+            actor, data, file_name=file_name, category=category, wiki_title_in=wikiTitle,
             author=author, note=note, license=license, part_id=partId, preview_thumbnail=previewThumbnail,
             suggested_rot=suggestedRotDeg, suggested_offset=suggestedOffsetMm, auto_approve=autoApprove,
-            submission_type=submissionType, channel=channel,
+            submission_type=submissionType, channel=channel, draft=draft,
         )
 
     @router.post("/convert")
@@ -205,7 +417,10 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         x_studio_admin_token: str = Header(""),
     ):
         """Convert .blend/.fbx/.obj/.stl/.ply/.gltf to GLB through the offline Blender worker."""
-        actor = auth.resolve_actor(request, x_studio_admin_token, "", "", browser=True)
+        actor = auth.resolve_actor(request, x_studio_admin_token, "", "", browser=True,
+                                   allow_upload_session=True)
+        auth.require_scope(actor, "models:convert")
+        auth.require_upload_binding(actor, category)
         name = file.filename or ""
         ext = ("." + name.rsplit(".", 1)[-1].lower()) if "." in name else ""
         if ext not in CONVERT_EXTENSIONS:
@@ -260,20 +475,89 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
     ) -> SubmissionListResponse:
         auth.enforce_read_limit(request)
         effective_status = status
-        if effective_status in ("pending", "rejected"):
+        if effective_status in ("draft", "pending", "rejected"):
             auth.check_admin(x_studio_admin_token)
         elif effective_status is None and not auth.has_valid_admin(x_studio_admin_token):
             effective_status = "approved"
         return store.list_submissions(effective_status, category, q, limit, offset)
 
+    # Must be declared before /submissions/{submission_id}.
+    @router.get("/submissions/mine", response_model=SubmissionListResponse)
+    def my_submissions(
+        request: Request,
+        response: Response,
+        status: SubmissionStatus | None = None,
+        limit: int = Query(20, ge=1, le=50),
+        offset: int = Query(0, ge=0),
+        x_studio_admin_token: str = Header(""),
+        x_studio_service_token: str = Header(""),
+        x_studio_on_behalf_of: str = Header(""),
+    ) -> SubmissionListResponse:
+        response.headers["Cache-Control"] = "no-store"
+        auth.enforce_read_limit(request)
+        actor: Actor | None
+        if x_studio_admin_token:
+            actor = auth.resolve_actor(request, x_studio_admin_token, "", x_studio_on_behalf_of, browser=False)
+        elif x_studio_service_token:
+            actor = auth.resolve_service_reader(request, x_studio_service_token, x_studio_on_behalf_of)
+        elif extract_bearer_token(request) is not None:
+            actor = token_reader(request)
+        else:
+            actor = session_reader(request)
+        if actor is None:
+            raise auth.auth_error(401, "login_required")
+        return store.list_submissions_by_owner(
+            actor.username, actor.user_id, status=status, limit=limit, offset=offset)
+
     @router.get("/submissions/{submission_id}")
-    def submission(submission_id: str, x_studio_admin_token: str = Header("")) -> ModelSubmission:
-        return services.get_submission(submission_id, x_studio_admin_token)
+    def submission(
+        submission_id: str, request: Request, response: Response, x_studio_admin_token: str = Header("")
+    ) -> ModelSubmission:
+        record = readable_submission(request, submission_id, x_studio_admin_token)
+        if record.status != "approved":
+            response.headers["Cache-Control"] = "no-store"
+        return record
 
     @router.get("/submissions/{submission_id}/file")
-    def download(submission_id: str, x_studio_admin_token: str = Header("")):
-        services.get_submission(submission_id, x_studio_admin_token)
-        return _file(store.get_submission_file_path(submission_id))
+    def download(submission_id: str, request: Request, x_studio_admin_token: str = Header("")):
+        record = readable_submission(request, submission_id, x_studio_admin_token)
+        response = _file(store.get_submission_file_path(submission_id))
+        if record.status != "approved":
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @router.post("/submissions/{submission_id}/publish", response_model=ModelSubmission)
+    def publish_draft(
+        submission_id: str,
+        request: Request,
+        body: DraftPublishRequest | None = None,
+        x_studio_admin_token: str = Header(""),
+        x_studio_service_token: str = Header(""),
+        x_studio_on_behalf_of: str = Header(""),
+    ) -> ModelSubmission:
+        actor = draft_writer(request, submission_id, x_studio_admin_token,
+                             x_studio_service_token, x_studio_on_behalf_of)
+        return services.publish_draft(submission_id, actor, note=body.note if body else None)
+
+    @router.delete("/submissions/{submission_id}", response_model=SubmissionDiscardResponse)
+    def discard_draft(
+        submission_id: str,
+        request: Request,
+        x_studio_admin_token: str = Header(""),
+        x_studio_service_token: str = Header(""),
+        x_studio_on_behalf_of: str = Header(""),
+    ) -> SubmissionDiscardResponse:
+        actor = draft_writer(request, submission_id, x_studio_admin_token,
+                             x_studio_service_token, x_studio_on_behalf_of)
+        return services.discard_draft(submission_id, actor)
+
+    def render_actor(request: Request, admin: str, service: str, behalf: str, *, read: bool = False) -> Actor:
+        actor = auth.resolve_actor(request, admin, service, behalf, browser=False)
+        if read:
+            auth.require_scope(actor, "models:read", "models:submit")
+        else:
+            auth.require_scope(actor, "models:submit")
+        return actor
 
     @router.post("/render")
     def render_model(
@@ -283,8 +567,7 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         x_studio_service_token: str = Header(""),
         x_studio_on_behalf_of: str = Header(""),
     ):
-        actor = auth.resolve_actor(request, x_studio_admin_token, x_studio_service_token,
-                                   x_studio_on_behalf_of, browser=False)
+        actor = render_actor(request, x_studio_admin_token, x_studio_service_token, x_studio_on_behalf_of)
         try:
             design = Design(
                 title=body.title,
@@ -325,8 +608,8 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         x_studio_service_token: str = Header(""),
         x_studio_on_behalf_of: str = Header(""),
     ):
-        actor = auth.resolve_actor(request, x_studio_admin_token, x_studio_service_token,
-                                   x_studio_on_behalf_of, browser=False)
+        auth.enforce_read_limit(request)
+        actor = render_actor(request, x_studio_admin_token, x_studio_service_token, x_studio_on_behalf_of, read=True)
         job = services.load_job(job_id)
         if (actor.kind != "admin" and services.read_owner(job) != actor.username
                 and not services.is_published_reference(job_id)):
@@ -351,8 +634,7 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         x_studio_service_token: str = Header(""),
         x_studio_on_behalf_of: str = Header(""),
     ) -> ModelSubmission:
-        actor = auth.resolve_actor(request, x_studio_admin_token, x_studio_service_token,
-                                   x_studio_on_behalf_of, browser=False)
+        actor = render_actor(request, x_studio_admin_token, x_studio_service_token, x_studio_on_behalf_of)
         job = services.load_job(job_id)
         if actor.kind != "admin" and services.read_owner(job) != actor.username:
             raise HTTPException(403, _JOB_OWNER_MISMATCH)

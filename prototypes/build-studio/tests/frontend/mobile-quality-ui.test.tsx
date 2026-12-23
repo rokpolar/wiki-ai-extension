@@ -56,7 +56,7 @@ it('opens and dismisses the mobile sheets and allows manual quality and RT overr
     const parts = host.querySelector('[aria-controls="parts-sheet"]')!;
     expect(parts.getAttribute('aria-expanded')).toBe('false');
     expect(parts.querySelector('.case-chip')?.textContent).toBeTruthy();
-    click('[aria-label="조립 · 설정 열기"]');
+    click('[aria-label="조립 / 설정 열기"]');
     expect(parts.getAttribute('aria-expanded')).toBe('true');
     expect(host.querySelector('#parts-sheet.mobile-open')).toBeTruthy();
     click('.mobile-drawer-backdrop');

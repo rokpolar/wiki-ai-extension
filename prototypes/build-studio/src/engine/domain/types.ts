@@ -91,6 +91,8 @@ export interface MountOptions {
   psuPosition: 'front' | 'side' | 'atx-adapter';
   psuFlip: boolean;
   gpuMountMode: 'horizontal' | 'vertical';
+  /** Optional explicit GPU socket ID when a case defines multiple `socket_gpu_*` mounting locations. */
+  gpuSocketId?: SocketId;
   fanTopDirection: 'exhaust' | 'intake';
   fanRearDirection: 'exhaust' | 'intake';
   fanRailOffsetMm: number;

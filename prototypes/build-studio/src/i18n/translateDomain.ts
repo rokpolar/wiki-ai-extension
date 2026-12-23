@@ -206,8 +206,8 @@ export function translateEngineWarning(message: string, locale: Locale): string 
   let m: RegExpExecArray | null;
 
   // Motherboard unsupported
-  if ((m = /^(.+?) 메인보드 미지원 · (.+)$/.exec(message))) {
-    return `${m[1]} motherboard not supported · ${m[2]}`;
+  if ((m = /^(.+?) 메인보드 미지원(?:\s*[,/\-\u00b7]\s*)(.+)$/.exec(message))) {
+    return `${m[1]} motherboard not supported - ${m[2]}`;
   }
   // Vertical GPU + air cooler conflict
   if ((m = /^수직 GPU 장착 시 (.+?)\((\d+(?:\.\d+)?)mm\) 공랭 쿨러와 간섭합니다 \(로우프로파일 또는 AIO 권장\)$/.exec(message))) {
@@ -243,12 +243,12 @@ export function translateEngineWarning(message: string, locale: Locale): string 
     return `${m[1]}mm radiator requires ${m[2]}mm fans (selected: ${m[3]}mm)`;
   }
   // AIO stack thickness exceeded
-  if ((m = /^AIO 라디\+팬 총 두께 ([\d.]+)mm 초과 \(라디 (.+?)mm \+ 팬 ([\d.]+)mm = ([\d.]+)mm > (.+?) 한도 ([\d.]+)mm · (.+?)\)$/.exec(message))) {
+  if ((m = /^AIO 라디\+팬 총 두께 ([\d.]+)mm 초과 \(라디 (.+?)mm \+ 팬 ([\d.]+)mm = ([\d.]+)mm > (.+?) 한도 ([\d.]+)mm(?:\s*[,/\-\u00b7]\s*)(.+?)\)$/.exec(message))) {
     const rad = m[2].replace('가정 ', 'est. ');
     const hint = m[7].includes('15mm')
       ? '15mm slim fans (e.g. NF-A12x15) or 20mm slim radiator recommended'
       : '20mm ultra-slim radiator (e.g. TX240) required';
-    return `AIO rad+fan stack exceeds limit by ${m[1]}mm (rad ${rad}mm + fan ${m[3]}mm = ${m[4]}mm > ${m[5]} max ${m[6]}mm · ${hint})`;
+    return `AIO rad+fan stack exceeds limit by ${m[1]}mm (rad ${rad}mm + fan ${m[3]}mm = ${m[4]}mm > ${m[5]} max ${m[6]}mm, ${hint})`;
   }
   // Cooler / AIO pump height exceeded
   if ((m = /^(AIO 펌프 높이|CPU 쿨러) ([\d.]+)mm 초과 \(지원 ([\d.]+)mm \/ 선택 ([\d.]+)mm\)$/.exec(message))) {
@@ -256,8 +256,8 @@ export function translateEngineWarning(message: string, locale: Locale): string 
     return `${prefix} exceeds limit by ${m[2]}mm (max ${m[3]}mm / selected ${m[4]}mm)`;
   }
   // AIO pump height unknown
-  if ((m = /^AIO 펌프 높이 스펙 미상 \(3D는 52mm 가정 · 지원 ([\d.]+)mm 확인 필요\)$/.exec(message))) {
-    return `AIO pump height unknown (3D assumes 52mm · verify ${m[1]}mm clearance)`;
+  if ((m = /^AIO 펌프 높이 스펙 미상 \(3D는 52mm 가정(?:\s*[,/\-\u00b7]\s*)지원 ([\d.]+)mm 확인 필요\)$/.exec(message))) {
+    return `AIO pump height unknown (3D assumes 52mm, verify ${m[1]}mm clearance)`;
   }
   // GPU height > maxHeight
   if ((m = /^GPU 높이 ([\d.]+)mm > ([\d.]+)mm$/.exec(message))) {

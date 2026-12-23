@@ -7,7 +7,7 @@
     "wikiAliases": [
       "Fractal Design Meshify 2 Dark 강화유리 (블랙)"
     ],
-    "subtitle": "ATX · Faceted mesh · 61.658L",
+    "subtitle": "ATX / Faceted mesh / 61.658L",
     "glbUrl": "/models/Meshify-2.glb",
     "layout": "direct",
     "volumeL": 61.658,
@@ -37,11 +37,48 @@
     },
     "fanSupport": {
       "top": [
-        120,
-        120
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ]
+      ],
+      "front": [
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ]
+      ],
+      "bottom": [
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ]
       ],
       "rear": [
-        120
+        [
+          120,
+          140
+        ]
       ]
     },
     "radSupportMm": [
@@ -140,9 +177,9 @@
     "brand": "Fractal Design",
     "wikiTitle": "Fractal Design Define 7",
     "wikiAliases": [
-      "Fractal Design Define 7 Dark 강화유리 (블랙)"
+      "Fractal Design Define 7 Black (FD-C-DEF7A-01)"
     ],
-    "subtitle": "ATX · Brushed aluminium · 62.358L",
+    "subtitle": "ATX / Brushed aluminium / 62.358L",
     "glbUrl": "/models/Define-7.glb",
     "layout": "direct",
     "volumeL": 62.358,
@@ -172,11 +209,48 @@
     },
     "fanSupport": {
       "top": [
-        120,
-        120
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ]
+      ],
+      "front": [
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ]
+      ],
+      "bottom": [
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ]
       ],
       "rear": [
-        120
+        [
+          120,
+          140
+        ]
       ]
     },
     "radSupportMm": [
@@ -274,7 +348,7 @@
         "https://img.danuri.io/catalog-image/196/910/010/2c8b4e2312b54c148cfa6b6d34091423.jpg?shrink=500:500",
         "https://img.danuri.io/catalog-image/196/910/010/bec6af7bdd084ebe9d4d2e18b387edc8.jpg?shrink=500:500"
       ],
-      "official": "https://www.fractal-design.com/products/cases/define-series/define-7/define-7-black-dark-tg/"
+      "official": "https://www.fractal-design.com/products/cases/define-series/define-7/black/"
     }
   },
   {
@@ -285,7 +359,7 @@
     "wikiAliases": [
       "Fractal Design North TG Dark Tint (차콜 블랙)"
     ],
-    "subtitle": "ATX · Walnut / Oak · 45.073L",
+    "subtitle": "ATX / Walnut, Oak / 45.073L",
     "glbUrl": "/models/North.glb",
     "layout": "direct",
     "volumeL": 45.073,
@@ -315,8 +389,28 @@
     },
     "fanSupport": {
       "top": [
-        120,
-        120
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ]
+      ],
+      "front": [
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ]
       ],
       "rear": [
         120
@@ -437,7 +531,7 @@
     "wikiAliases": [
       "Fractal Design North XL Clear 강화유리 (초크 화이트)"
     ],
-    "subtitle": "ATX · Oak · 61.446L",
+    "subtitle": "ATX / Oak / 61.446L",
     "glbUrl": "/models/North-XL.glb",
     "layout": "direct",
     "volumeL": 61.446,
@@ -467,11 +561,38 @@
     },
     "fanSupport": {
       "top": [
-        120,
-        120
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ]
+      ],
+      "front": [
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ],
+        [
+          120,
+          140
+        ]
       ],
       "rear": [
-        120
+        [
+          120,
+          140
+        ]
       ]
     },
     "radSupportMm": [

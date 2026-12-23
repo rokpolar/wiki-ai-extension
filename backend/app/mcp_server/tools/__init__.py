@@ -37,6 +37,8 @@ V2_TOOLS = (
     "get_profile",
     "generate_3d_model",
     "register_3d_model",
+    "get_3d_model_info",
+    "create_model_upload_session",
 )
 
 

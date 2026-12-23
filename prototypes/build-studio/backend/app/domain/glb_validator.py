@@ -248,7 +248,15 @@ def _origin(rule, m):
 
 
 MATE = RULES["datumNodes"]["mate"]
-INTERFACES = set(RULES["mountInterfaces"].values())
+FAN_INTERFACES = {f"fan.{mm}.v1" for mm in RULES["socketFanExtrasSchema"]["sizesMm"]}
+RAD_INTERFACES = {f"rad.{mm}.v1" for mm in RULES["socketFanExtrasSchema"]["radSupportMm"]}
+GPU_SOCKET_INTERFACES = set(RULES["datumNodes"]["gpuSocketInterfaces"])
+INTERFACES = (
+    set(RULES["mountInterfaces"].values())
+    | set(RULES["datumNodes"]["extraSocketInterfaces"])
+    | FAN_INTERFACES
+    | RAD_INTERFACES
+)
 
 
 def _datum(rule, positions, extras, worlds):
@@ -280,28 +288,56 @@ def _datum(rule, positions, extras, worlds):
         return "fail", "; ".join(problems)
     if unknown:
         return "warn", "소켓 extras.mountInterface 누락/미등록: " + ", ".join(unknown)
-    return "pass", f"{MATE} 원점 일치 · {mate['mountInterface']}"
+    return "pass", f"{MATE} 원점 일치 / {mate['mountInterface']}"
 
 
-def _fan(e):
+def _fan(e, name=""):
+    """Fan socket extras: mountInterface fan.<size>.v1 (or sizes_mm) is enough; optional fields are checked only if present."""
     s = RULES["socketFanExtrasSchema"]
     if not isinstance(e, dict):
         return False
-    if e.get("mountInterface") == RULES["mountInterfaces"]["fan"] and "zone" not in e:
-        return True  # datum v2 socket (legacy zone/size metadata is optional)
-    sizes = e.get("sizes_mm")
-    thickness = e.get("max_thickness_mm")
-    return (
-        e.get("zone") in s["zones"]
-        and e.get("default_dir") in s["defaultDirs"]
-        and isinstance(sizes, list)
-        and sizes
-        and all(v in s["sizesMm"] for v in sizes)
-        and type(thickness) in (int, float)
-        and math.isfinite(thickness)
-        and thickness > 0
-        and ("rad_support_mm" not in e or e["rad_support_mm"] in s["radSupportMm"])
-    )
+    has_iface = e.get("mountInterface") in FAN_INTERFACES
+    has_sizes = "sizes_mm" in e
+    if not has_iface and not has_sizes:
+        return False
+    if "zone" in e:
+        zone = e["zone"]
+        if zone not in s["zones"]:
+            return False
+        if name.startswith("socket_fan_"):
+            parts = name.split("_")
+            if len(parts) >= 4 and parts[2] in s["zones"] and zone != parts[2]:
+                return False
+    if has_sizes:
+        sizes = e["sizes_mm"]
+        if not (isinstance(sizes, list) and sizes and all(v in s["sizesMm"] for v in sizes)):
+            return False
+    if "default_dir" in e and e["default_dir"] not in s["defaultDirs"]:
+        return False
+    if "max_thickness_mm" in e:
+        thickness = e["max_thickness_mm"]
+        if not (type(thickness) in (int, float) and math.isfinite(thickness) and thickness > 0):
+            return False
+    if "rad_support_mm" in e and e["rad_support_mm"] not in s["radSupportMm"]:
+        return False
+    return True
+
+
+def _case_gpu_sockets_check(positions, extras):
+    gpu_nodes = sorted(n for n in positions if isinstance(n, str) and n.startswith("socket_gpu_"))
+    if not gpu_nodes:
+        return (
+            "fail",
+            "그래픽카드 장착 소켓(socket_gpu_*, mountInterface: pcie.x16.v1) 1개 이상 필수 - 슬롯 위치와 장착 방향을 지정하세요",
+        )
+    bad = [
+        n
+        for n in gpu_nodes
+        if not isinstance(extras.get(n), dict) or extras[n].get("mountInterface") not in GPU_SOCKET_INTERFACES
+    ]
+    if bad:
+        return "fail", "GPU 소켓 extras.mountInterface 확인 필요: " + ", ".join(bad)
+    return "pass", f"GPU 장착 위치 {len(gpu_nodes)}개 ({', '.join(gpu_nodes)})"
 
 
 def _case_motion_check(extras):
@@ -335,13 +371,13 @@ def _case_motion_check(extras):
         elif role != "internal" and (role != "fixed" or any(travel)):
             invalid += 1
     if invalid:
-        return "fail", f"패널 그룹과 분해 방향 확인 필요 · {invalid}개 노드 (part, label, panelRole, travelSpace, travel)"
+        return "fail", f"패널 그룹과 분해 방향 확인 필요 - {invalid}개 노드 (part, label, panelRole, travelSpace, travel)"
     if "shell" in roles.values():
         if roles.get(4) != "shell" or roles.get(5) != "rear" or {"left", "right"}.intersection(roles.values()):
             return "fail", "일체형 외피는 shell 4, rear 5 그룹을 지정하세요"
     elif not {"left", "right"}.issubset(roles.values()):
         return "fail", "독립된 좌우 측판이 필요합니다 (part, label, panelRole, travelSpace, travel)"
-    return "pass", f"패널 역할과 분해 방향 확인 · {len(roles)}개 그룹"
+    return "pass", f"패널 역할과 분해 방향 확인 - {len(roles)}개 그룹"
 
 
 def _case_scene_check(doc):
@@ -442,10 +478,11 @@ def _validate(data, category, target_dims, max_bytes, file_name):
         ", ".join(notes) or "정상",
     )
     if category == "case":
+        add("gpu-sockets", "GPU 소켓", *_case_gpu_sockets_check(positions, extras))
         fans = [n for n in extras if isinstance(n, str) and n.startswith("socket_fan_")]
         if fans:
-            bad = [n for n in fans if not _fan(extras[n])]
-            add("fan-sockets", "팬 소켓", "warn" if bad else "pass", ", ".join(bad) or "정상")
+            bad = [n for n in fans if not _fan(extras[n], n)]
+            add("fan-sockets", "팬 소켓", "warn" if bad else "pass", ", ".join(bad) or f"정상 ({len(fans)}개)")
         add("case-extras", "분해도", *_case_scene_check(doc))
     add("tris", "삼각형", _budget(m.triangles, budget["recTris"], budget["maxTris"]), str(m.triangles))
     add(

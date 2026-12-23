@@ -49,7 +49,7 @@ describe('CustomPaintControls', () => {
   });
 
   it('color input updates the matching field', () => {
-    setValue(host.querySelector<HTMLInputElement>('input[aria-label="서브·메쉬"]')!, '#abcdef');
+    setValue(host.querySelector<HTMLInputElement>('input[aria-label="서브/메쉬"]')!, '#abcdef');
     expect(latest).toMatchObject({ enabled: true, secondaryHex: '#abcdef' });
   });
 

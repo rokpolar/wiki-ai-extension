@@ -135,7 +135,7 @@ export async function accumulateView(p: AccumulateParams): Promise<void> {
       onProgress?.({
         phase: 'rendering',
         percent: Math.round(24 + ((view + doneSamples / targetSamples) / viewCount) * 66),
-        detail: `GPU 패스트레이싱 누적 중 (${view + 1}/${viewCount} 구역 · ${doneSamples} / ${targetSamples} 샘플 · ${ptW}×${ptH} · ${modeLabel})`,
+        detail: `GPU 패스트레이싱 누적 중 (${view + 1}/${viewCount} 구역 / ${doneSamples} / ${targetSamples} 샘플 / ${ptW}×${ptH} / ${modeLabel})`,
       });
     }
 

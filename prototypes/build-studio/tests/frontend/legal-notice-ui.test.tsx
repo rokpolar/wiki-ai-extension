@@ -46,7 +46,7 @@ describe('LegalNoticeModal', () => {
     expect(text).toContain('비공식');
     expect(text).toContain('근사');
     expect(text).toContain('상표');
-    expect(text).toContain('권리자 수정·삭제 요청');
+    expect(text).toContain('권리자 수정/삭제 요청');
     expect(text).toContain('대상 모델명');
 
     expect(host.querySelector(`a[href="mailto:${LEGAL_CONTACT_EMAIL}"]`)).not.toBeNull();

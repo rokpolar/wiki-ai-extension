@@ -80,23 +80,23 @@ tiles.set(
 const glass = mat('SFF_Glass_X50', '#dcebf5', 0.04, 0.06);
 Object.assign(glass, { transparent: true, opacity: 0.22, depthWrite: false, side: T.DoubleSide });
 
-function group(name, part, travel) {
+function group(name, part, panelRole, travel) {
   const g = new T.Group();
   g.name = name;
-  g.userData = { label: name, part, travel };
+  g.userData = { label: name, part, panelRole, travelSpace: 'gltf', travel };
   g.scale.setScalar(0.001);
   scene.add(g);
   return g;
 }
 
-const front = group('P01_Front', 1, [0, 0, 145]),
-  lid = group('P02_Top', 2, [0, 135, 0]),
-  floor = group('P03_Base', 3, [0, -90, 0]),
-  left = group('P04_Window_Glass', 4, [-160, 0, 0]),
-  right = group('P05_SidePanel_Right', 5, [160, 0, 0]),
-  rear = group('P07_Rear', 6, [0, 0, -120]),
-  tray = group('C05_ATX_Tray', 7, [0, 0, 0]),
-  psu = group('S01_PSU', 8, [0, 65, 45]);
+const front = group('P01_Front', 1, 'front', [0, 0, 145]),
+  lid = group('P02_Top', 2, 'top', [0, 135, 0]),
+  floor = group('P03_Base', 3, 'bottom', [0, -90, 0]),
+  left = group('P04_Window_Glass', 4, 'left', [-160, 0, 0]),
+  right = group('P05_SidePanel_Right', 5, 'right', [160, 0, 0]),
+  rear = group('P07_Rear', 6, 'rear', [0, 0, -120]),
+  tray = group('C05_ATX_Tray', 7, 'fixed', [0, 0, 0]),
+  psu = group('S01_PSU', 8, 'internal', [0, 65, 45]);
 
 function mesh(g, m, geo, x = 0, y = 0, z = 0, q = I, name = '') {
   let gOut = geo;
@@ -512,6 +512,40 @@ socket('fan_rear_1', [-46, 302, -251], X, 'fan.120.v1', {
   max_thickness_mm: 25,
   default_dir: 'exhaust',
   compatibleInterfaces: ['fan.120.v1'],
+});
+for (const [i, fy] of [131.5, 256.5, 381.5].entries()) {
+  socket('fan_front_' + (i + 1), [0, fy, 198], [-s, 0, 0, s], 'fan.120.v1', {
+    zone: 'front',
+    sizes_mm: [120, 140],
+    max_thickness_mm: 25,
+    default_dir: 'intake',
+    compatibleInterfaces: ['fan.120.v1', 'fan.140.v1'],
+  });
+}
+for (const [i, sy] of [132, 254, 376].entries()) {
+  socket('fan_side_' + (i + 1), [72, sy, 104], [0, 0, s, s], 'fan.120.v1', {
+    zone: 'side',
+    sizes_mm: [120],
+    max_thickness_mm: 25,
+    default_dir: 'intake',
+    exclusiveGroup: 'side_bay',
+    compatibleInterfaces: ['fan.120.v1'],
+  });
+}
+for (const [i, bzFan] of [-142, -22, 98].entries()) {
+  socket('fan_bottom_' + (i + 1), [0, 42.5, bzFan], I, 'fan.120.v1', {
+    zone: 'bottom',
+    sizes_mm: [120],
+    max_thickness_mm: 25,
+    default_dir: 'intake',
+    compatibleInterfaces: ['fan.120.v1'],
+  });
+}
+socket('rad_top', [72, 254, 104], [-0.5, 0.5, 0.5, 0.5], 'rad.240.v1', {
+  zone: 'side',
+  exclusiveGroup: 'side_bay',
+  rad_support_mm: 360,
+  compatibleInterfaces: ['rad.120.v1', 'rad.240.v1', 'rad.360.v1'],
 });
 
 // ============================================================================================

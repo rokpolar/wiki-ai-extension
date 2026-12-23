@@ -37,7 +37,8 @@
       80,
       92,
       120,
-      140
+      140,
+      180
     ],
     "defaultDirs": [
       "intake",
@@ -62,11 +63,11 @@
     },
     {
       "childCategory": "gpu",
-      "parentCategory": "mobo",
+      "parentCategory": "case",
       "parentNode": "socket_gpu_pcie",
       "mountInterface": "pcie.x16.v1",
-      "childOrigin": "PCIe 골드핑거 삽입 기준점 (브래킷 -Z, 길이 +Z, 카드 높이 -X, 두께 -Y)",
-      "description": "그래픽카드의 mate_primary를 메인보드(또는 라이저를 가진 케이스)의 socket_gpu_pcie에 일치시킵니다. 케이스의 socket_gpu_pcie가 우선합니다"
+      "childOrigin": "PCIe 골드핑거 삽입 기준점 (브래킷 -Z, 길이 +Z, 카드 높이 -X, 두께 -Y, 백플레이트 +Y)",
+      "description": "케이스는 GPU 장착 위치마다 6-DoF socket_gpu_* Empty(1개 이상, 슬롯 위치와 장착 방향)로 정의합니다"
     },
     {
       "childCategory": "cooler",
@@ -169,10 +170,14 @@
         "socket_psu_sfx",
         "socket_psu_atx",
         "socket_gpu_pcie",
+        "socket_gpu_vertical",
         "socket_fan_top_1",
         "socket_fan_top_2",
         "socket_fan_rear_1",
         "socket_fan_rear_2",
+        "socket_fan_front_1",
+        "socket_fan_bottom_1",
+        "socket_fan_side_1",
         "socket_rad_top"
       ],
       "mountInterface": "case.chassis.v1",
@@ -639,6 +644,7 @@
     "mate": "mate_primary",
     "socketExtras": [
       "role",
+      "label",
       "mountInterface",
       "exclusiveGroup",
       "followPartPrefix",
@@ -650,6 +656,21 @@
       "role",
       "mountInterface",
       "assetSpecVersion"
+    ],
+    "extraSocketInterfaces": [
+      "mobo.itx.v1",
+      "mobo.matx.v1",
+      "mobo.atx.v1",
+      "psu.tfx.v1",
+      "gpu.pcie.v1",
+      "gpu.vertical.v1",
+      "cooler.am5.v1",
+      "ram.ddr5.v1"
+    ],
+    "gpuSocketInterfaces": [
+      "pcie.x16.v1",
+      "gpu.pcie.v1",
+      "gpu.vertical.v1"
     ],
     "assetSpecVersion": "2.0"
   }

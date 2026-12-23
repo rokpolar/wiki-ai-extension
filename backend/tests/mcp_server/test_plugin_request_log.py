@@ -49,7 +49,7 @@ def _register(client, **overrides):
 
 
 def test_issuer_matches_the_configured_public_url_exactly(plugin_client):
-    """issuer·authorization_servers가 설정값과 문자 단위로 같아야 한다 (끝 "/" 없음)."""
+    """issuer와 authorization_servers가 설정값과 문자 단위로 같아야 한다 (끝 "/" 없음)."""
     metadata = plugin_client.get("/.well-known/oauth-authorization-server").json()
     resource = plugin_client.get("/.well-known/oauth-protected-resource/mcp").json()
 

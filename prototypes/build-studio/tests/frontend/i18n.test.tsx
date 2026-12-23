@@ -224,7 +224,7 @@ describe('I18nProvider, URL/localStorage sync & UI toggle', () => {
       );
     });
     const text = host.textContent ?? '';
-    expect(text).toContain('Unofficial Reference Models · Legal Notice');
+    expect(text).toContain('Unofficial Reference Models / Legal Notice');
     expect(text).toContain('Rights Holder Correction & Removal Requests');
     expect(text).not.toMatch(/[가-힣]/);
   });

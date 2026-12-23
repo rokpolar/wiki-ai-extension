@@ -190,10 +190,13 @@ const Q_FAN_REAR = q(Math.SQRT1_2,0,0,Math.SQRT1_2); // RotX(+90): body grows +Z
 // Side rail, longitudinal Z, stack grows inward along +X.
 const Q_RAD = q(0,0,-Math.SQRT1_2,Math.SQRT1_2);
 const psu = { exclusiveGroup:'psu_main', followPartPrefix:'S01', spineFactor:0, extraTravel:[0,-0.02,0.03] };
+const Q_FAN_BOTTOM = q(0,0,0,1);
 const sockets = [
   board,
+  { name:'socket_gpu_pcie', translation:[0.063,0.075,-0.0915], rotation:q(0,0,0,1),
+    extras:{ mountInterface:IF.gpu, exclusiveGroup:'gpu_main', label:'수평 직결' } },
   { name:'socket_gpu_vertical', translation:[.004,.009,-.105], rotation:q(0,0,0,1),
-    extras:{ mountInterface:'gpu.vertical.v1', exclusiveGroup:'gpu_main' } },
+    extras:{ mountInterface:'gpu.vertical.v1', exclusiveGroup:'gpu_main', label:'수직 라이저' } },
   { name:'socket_psu_sfx_side', translation:[-.04725,.244,.107], rotation:q(.5,.5,-.5,.5),
     extras:{ mountInterface:IF.psuSfx, ...psu } },
   // SFX / SFX-L: 125 x 63.5 face, flush to the right panel (X<=79) and the front inner face (Z<174)
@@ -203,11 +206,19 @@ const sockets = [
   { name:'socket_psu_atx', translation:[0.036,0.244,0.101], rotation:Q_PSU,
     extras:{ mountInterface:IF.psuAtx, ...psu } },
   { name:'socket_fan_top_1', translation:[0,0.259,-0.06], rotation:Q_FAN_TOP,
-    extras:{ mountInterface:IF.fan, compatibleInterfaces:['fan.140.v1'], rail_axis:[0,0,1], rail_min_mm:-30, rail_max_mm:30, followPartPrefix:'S04', spineFactor:0, extraTravel:[0,0.025,0] } },
+    extras:{ mountInterface:IF.fan, compatibleInterfaces:[IF.fan,'fan.140.v1'], zone:'top', sizes_mm:[120,140], max_thickness_mm:25, default_dir:'exhaust', rail_axis:[0,0,1], rail_min_mm:-30, rail_max_mm:30, followPartPrefix:'S04', spineFactor:0, extraTravel:[0,0.025,0] } },
+  { name:'socket_fan_side_1', translation:[-.078,.16,-0.07], rotation:Q_RAD,
+    extras:{ mountInterface:IF.fan, compatibleInterfaces:[IF.fan,'fan.140.v1'], zone:'side', sizes_mm:[120,140], max_thickness_mm:25, default_dir:'intake', exclusiveGroup:'side_bay', followPartPrefix:'P04', spineFactor:0, extraTravel:[-.025,0,0] } },
+  { name:'socket_fan_side_2', translation:[-.078,.16,0.07], rotation:Q_RAD,
+    extras:{ mountInterface:IF.fan, compatibleInterfaces:[IF.fan,'fan.140.v1'], zone:'side', sizes_mm:[120,140], max_thickness_mm:25, default_dir:'intake', exclusiveGroup:'side_bay', followPartPrefix:'P04', spineFactor:0, extraTravel:[-.025,0,0] } },
+  { name:'socket_fan_bottom_1', translation:[0,0.008,-0.07], rotation:Q_FAN_BOTTOM,
+    extras:{ mountInterface:IF.fan, compatibleInterfaces:[IF.fan,'fan.140.v1'], zone:'bottom', sizes_mm:[120,140], max_thickness_mm:25, default_dir:'intake', followPartPrefix:'P03', spineFactor:0, extraTravel:[0,-0.02,0] } },
+  { name:'socket_fan_bottom_2', translation:[0,0.008,0.07], rotation:Q_FAN_BOTTOM,
+    extras:{ mountInterface:IF.fan, compatibleInterfaces:[IF.fan,'fan.140.v1'], zone:'bottom', sizes_mm:[120,140], max_thickness_mm:25, default_dir:'intake', followPartPrefix:'P03', spineFactor:0, extraTravel:[0,-0.02,0] } },
   { name:'socket_rad_top', translation:[-.078,.16,0], rotation:Q_RAD,
-    extras:{ mountInterface:IF.rad, exclusiveGroup:'side_bay', followPartPrefix:'P04', spineFactor:0, extraTravel:[-.025,0,0] } },
+    extras:{ mountInterface:IF.rad, compatibleInterfaces:[IF.rad,'rad.280.v1'], zone:'side', rad_support_mm:280, exclusiveGroup:'side_bay', followPartPrefix:'P04', spineFactor:0, extraTravel:[-.025,0,0] } },
   { name:'socket_fan_rear_1', translation:[-0.031,0.16,-0.18], rotation:Q_FAN_REAR,
-    extras:{ mountInterface:IF.fan, rail_axis:[0,1,0], rail_min_mm:-30, rail_max_mm:30, followPartPrefix:'P07', spineFactor:0, extraTravel:[0,0,-0.03] } },
+    extras:{ mountInterface:IF.fan, compatibleInterfaces:['fan.92.v1',IF.fan], zone:'rear', sizes_mm:[92,120], max_thickness_mm:25, default_dir:'exhaust', rail_axis:[0,1,0], rail_min_mm:-30, rail_max_mm:30, followPartPrefix:'P07', spineFactor:0, extraTravel:[0,0,-0.03] } },
 ];
 const normalized = normalizeGlbBuffer(Buffer.from(bytes), { mountInterface: IF.case, sockets, mateExtras:{ category:'case' } });
 await writeFile(new URL('../../public/models/M2-Round.glb',import.meta.url),normalized);

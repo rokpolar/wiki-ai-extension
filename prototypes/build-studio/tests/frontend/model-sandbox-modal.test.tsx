@@ -18,7 +18,9 @@ const MEMBER = {
   signupUrl: 'https://sffwiki.org/index.php?title=Special:CreateAccount',
 };
 const ANON = { ...MEMBER, authenticated: false, username: null, userId: null, groups: [], canUpload: false,
-  canPublishImmediately: false, reason: 'login_required' };
+  canPublishImmediately: false, canConvert: false, anonymousUploadAllowed: false, reason: 'login_required' };
+const ANON_QUEUE = { ...ANON, canUpload: true, anonymousUploadAllowed: true, anonHourlyLimit: 10,
+  anonDailyLimit: 20, reason: null };
 const PENDING = { ...MEMBER, username: 'Newbie', groups: ['user', 'pending'], canUpload: true,
   canPublishImmediately: false, pending: true, reason: 'approval_pending' };
 let me: unknown = MEMBER;
@@ -100,6 +102,7 @@ async function upload() {
 
 const publish = '즉시 게시하기';
 const publishUpdate = '수정 모델 즉시 게시하기';
+const queueSubmit = '검수 대기열에 제출';
 
 async function verified(page: Record<string, unknown> = {}) {
   await render();
@@ -118,7 +121,7 @@ it('switches tabs and lets an approved member publish a product whose wiki page 
   reply({ items: [], total: 0 });
   await click('제출 현황');
   expect(request.mock.calls[0][0]).toContain('/api/studio/submissions');
-  await click('검수 · 직접 업로드');
+  await click('검수 / 직접 업로드');
   await input('Test');
   reply({ exists: false, wikiTitle: 'Test', createUrl: url + '?action=edit', hasExistingModel: false });
   await click('문서 존재 확인');
@@ -156,10 +159,10 @@ it('publishes the verified canonical title and binary file using multipart form 
   expect(init.body.get('submissionType')).toBe('new');
   expect(init.body.get('sourceChannel')).toBe('web_upload');
   expect(init.body.has('note')).toBe(false);
-  expect(init.credentials).toBe('same-origin');
+  expect(init.credentials).toBe('include');
   expect(new Headers(init.headers).get('X-Studio-Client')).toBe('web');
   expect(refresh).toHaveBeenCalledTimes(1);
-  expect(host.textContent).toContain('게시 완료 · sub123');
+  expect(host.textContent).toContain('게시 완료 / sub123');
   expect(host.querySelector('textarea')).toBeNull();
   await input('other');
   expect(button(publish).disabled).toBe(true);
@@ -229,7 +232,7 @@ it('copies the GPT plugin request and keeps the Codex prompt in sync with produc
   expect(codex).toContain('/models/Test.glb');
   expect(codex).toContain('× 30 mm');
   expect(codex).toContain('여기에 제품 사진');
-  await click('프롬프트 보기·편집');
+  await click('프롬프트 보기/편집');
   const preview = host.querySelector<HTMLTextAreaElement>('textarea[aria-label="표준 모델링 프롬프트"]');
   expect(preview?.value).toBe(codex);
 });
@@ -284,7 +287,7 @@ it('preserves structured 422 guidance and suppresses unsafe create links', async
   reply({ detail: { code: 'glb_validation_failed', message: '서버 검수 실패',
     validation: { checks: [{ severity: 'fail', detail: '서버 치수 오류' }] } } }, 422);
   await click(publish);
-  expect(host.textContent).toContain('서버 검수 실패 · 서버 치수 오류');
+  expect(host.textContent).toContain('서버 검수 실패 - 서버 치수 오류');
   reply({ detail: { code: 'model_already_exists', message: '이미 3D 모델이 등록된 제품입니다.',
     existingGlbUrl: '/models/Test.glb' } }, 422);
   await click(publish);
@@ -356,11 +359,86 @@ it('lets pending accounts submit to the review queue only', async () => {
   expect(banner.textContent).toContain('검수 제출만 가능합니다(관리자 승인 후 공개)');
   expect(banner.querySelector('a')).toBeNull();
   expect(host.querySelector('[data-testid="missing-page-notice"]')?.textContent).toContain('검수 대기열로 접수');
-  expect(host.querySelector('[data-testid="upload-methods"]')?.textContent).toContain('검수 대기열로 제출');
-  expect(button('검수 제출하기').disabled).toBe(false);
+  const methods = host.querySelector('[data-testid="upload-methods"]')?.textContent;
+  expect(methods).toContain('승인 회원 전용');
+  expect(methods).toContain('6면 검수 시트');
+  expect(button(queueSubmit).disabled).toBe(false);
   reply({ ...submission, wikiPageMissing: true }, 201);
-  await click('검수 제출하기');
-  expect(host.textContent).toContain('제출 완료 · sub123 · 검수 대기');
+  await click(queueSubmit);
+  expect(host.textContent).toContain('제출 완료 / sub123 / 검수 대기');
+});
+
+it('lets logged-out browsers queue .glb models but keeps conversion login-only', async () => {
+  me = ANON_QUEUE;
+  await render();
+  const banner = host.querySelector('[data-testid="studio-auth-banner"]')!;
+  expect(banner.className).toContain('warn');
+  expect(banner.textContent).toContain('로그인하지 않아도 .glb 모델을 검수 대기열에 제출');
+  expect(banner.textContent).toContain('시간당 10회, 하루 20회');
+  expect(banner.textContent).toContain('.blend/.fbx/.obj/.stl 자동 변환, API 토큰은 SFFWiki 로그인이 필요');
+  expect(Array.from(banner.querySelectorAll('a')).map(a => a.textContent)).toEqual(['SFFWiki 로그인 ↗', '회원가입 ↗']);
+  expect(Array.from(banner.querySelectorAll('button')).map(b => b.textContent)).toEqual(['로그인 상태 다시 확인']);
+
+  await input('alias');
+  reply({ exists: false, wikiTitle: 'New Cooler', specs: {}, hasExistingModel: false });
+  await click('문서 존재 확인');
+  expect(host.querySelector('[data-testid="missing-page-notice"]')?.textContent).toContain('검수 대기열로 접수');
+  await upload();
+  expect(host.querySelector('[data-testid="verified-author"]')).toBeNull();
+  await input('  Guest Builder ', 'input[data-testid="anonymous-author"]');
+  expect(button(queueSubmit).disabled).toBe(false);
+  reply({ ...submission, author: 'Guest Builder', wikiPageMissing: true }, 201);
+  await click(queueSubmit);
+  const [path, init] = request.mock.calls.at(-1)!;
+  expect(path).toMatch(/\/api\/studio\/submissions$/);
+  expect(init.body.get('author')).toBe('Guest Builder');
+  expect(init.body.has('draft')).toBe(false);
+  expect(host.textContent).toContain('제출 완료 / sub123 / 검수 대기');
+
+  const calls = request.mock.calls.length;
+  const field = host.querySelector('input[type=file]')!;
+  for (const name of ['part.stl', 'part.blend']) {
+    Object.defineProperty(field, 'files', { value: [new File(['x'], name)], configurable: true });
+    await act(async () => { field.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(host.textContent).toContain('.glb 파일은 로그인 없이 검수 대기열에 제출할 수 있지만');
+    expect(host.textContent).toContain(`${name.slice(name.lastIndexOf('.'))} 등 .glb가 아닌 파일의 자동 변환은 SFFWiki 로그인이 필요`);
+  }
+  expect(request.mock.calls.length).toBe(calls);
+  expect(request.mock.calls.some(([p]) => String(p).includes('/convert'))).toBe(false);
+
+  await click('API 토큰');
+  expect(host.textContent).toContain('API 토큰을 만들거나 관리하려면 SFFWiki에 로그인해 주세요.');
+});
+
+it('gives logged-out browsers a GPT request without MCP 3D tools', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  me = ANON_QUEUE;
+  await render();
+  await click('ChatGPT 요청 문구 복사');
+  const gpt = writeText.mock.calls.at(-1)![0] as string;
+  expect(gpt).not.toMatch(/generate_3d_model|register_3d_model|create_model_upload_session/);
+  expect(gpt).not.toContain('가입 승인 대기 중');
+  expect(gpt).toContain('아직 SFFWiki에 로그인하지 않은 상태야.');
+  expect(gpt).toContain('MCP 3D 도구를 호출하지 마');
+  expect(gpt).toContain('/build-studio/?mode=submit');
+  expect(gpt).toContain('검수 대기열');
+});
+
+it('keeps submission disabled for logged-out browsers when anonymous uploads are off', async () => {
+  me = ANON;
+  await render();
+  const banner = host.querySelector('[data-testid="studio-auth-banner"]')!;
+  expect(banner.className).toContain('failure');
+  expect(banner.textContent).toContain('3D 모델을 업로드하려면 SFFWiki 로그인이 필요합니다');
+  expect(banner.textContent).not.toContain('검수 대기열');
+  await input('alias');
+  reply({ exists: true, wikiTitle: 'Test', wikiUrl: url, specs: { heightMm: 30 } });
+  await click('문서 존재 확인');
+  await upload();
+  expect(button(submit).disabled).toBe(true);
+  expect(host.querySelector('[data-testid="anonymous-author"]')).toBeNull();
+  expect(request.mock.calls.some(([p]) => String(p).match(/\/api\/studio\/submissions$/))).toBe(false);
 });
 
 it('refreshes the login state when the session expires during submission', async () => {

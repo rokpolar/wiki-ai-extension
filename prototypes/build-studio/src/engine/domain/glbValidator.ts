@@ -100,7 +100,7 @@ export async function validateGlbBuffer(
       id: 'lights-cameras',
       label: '내장 조명/카메라 제거',
       severity: 'warn',
-      detail: `GLB 내부 조명·카메라 ${strippedLightsOrCameras}개를 프리뷰에서 자동 제외했습니다 (Export 시 조명·카메라 제외 권장).`,
+      detail: `GLB 내부 조명, 카메라 ${strippedLightsOrCameras}개를 프리뷰에서 자동 제외했습니다 (Export 시 조명, 카메라 제외 권장).`,
     });
   }
 

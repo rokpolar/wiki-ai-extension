@@ -3,6 +3,7 @@ import { ComparisonCoordinator, type ComparePeerUnit, type ComparisonHost } from
 import { EnvironmentController } from './rendering/environmentController';
 import { computeDeskCaseOffset, isDeskStudioPreset } from './rendering/studioRooms';
 import { AirflowAndMotionController } from './simulation/airflowAndMotionController';
+import type { ThermalSimulationConfig, ThermalSimulationSnapshot } from '../experimental/thermal/thermalTypes';
 import type { AirflowAnalysis } from './simulation/airflowAnalyzer';
 import { PointerInteractionController, type Disposable } from './core/pointerController';
 import { RenderLoopController } from './core/renderLoopController';
@@ -147,6 +148,7 @@ export interface StudioEngineCallbacks {
   onSocketSelect?: (info: SocketMarkerInfo | null) => void;
   /** Pointer entered / left a 3D socket pin. */
   onSocketHover?: (info: SocketMarkerInfo | null) => void;
+  onThermalSnapshot?: (snapshot: ThermalSimulationSnapshot | null) => void;
   /** Airflow analysis recomputed (fan topology / selection changed). */
   onAirflowAnalysis?: (analysis: AirflowAnalysis) => void;
   /** Screen-space anchor update for the active / hovered socket pin during camera orbit or layout shifts. */
@@ -392,10 +394,10 @@ export class StudioEngine {
     );
     this.intersectionObserver.observe(this.container);
 
-    // Apply initial preset + camera + default fallback sockets
-    this.syncRoomPosition();
-    this.envController?.applyPreset(this.config.preset);
-    this.setCameraAngle('hero', false);
+      // Apply initial preset + camera + default fallback sockets
+      this.syncRoomPosition();
+      this.envController?.applyPreset(this.config.preset);
+      this.setCameraAngle('hero', false);
     this.initSockets(new Map());
     this.setBuildSelection(this.selection);
   }
@@ -420,6 +422,7 @@ export class StudioEngine {
   }
 
   private createInteractiveHost(): InteractiveControllerHost {
+    let detachedCount = 0;
     const e = this;
     return {
       // Headless fixtures run without a renderer; the controller treats a missing canvas as "no cursor".
@@ -447,7 +450,13 @@ export class StudioEngine {
         e.callbacks.onInteractiveMountOptionsPatch?.(patch);
       },
       markLayoutDirty: () => { e.layoutDirty = true; },
-      onStateChange: (snapshot) => e.callbacks.onInteractiveStateChange?.(snapshot),
+      onStateChange: (snapshot) => {
+        if (snapshot.detachedPanels.length !== detachedCount) {
+          detachedCount = snapshot.detachedPanels.length;
+          e.motionController?.refreshThermalGeometry();
+        }
+        e.callbacks.onInteractiveStateChange?.(snapshot);
+      },
       invalidate: () => e.invalidate(),
     };
   }
@@ -479,6 +488,8 @@ export class StudioEngine {
         e.callbacks.onPowerToggle?.(next);
         e.invalidate();
       },
+      onThermalSnapshot: (snapshot) => e.callbacks.onThermalSnapshot?.(snapshot),
+      getDetachedPanelCount: () => e.interactiveController?.getSnapshot().detachedPanels.length ?? 0,
       onAirflowAnalysis: (analysis) => e.callbacks.onAirflowAnalysis?.(analysis),
       releaseAirflowCache: () => e.renderLoop?.releaseAirflowCache(),
       invalidate: () => e.invalidate(),
@@ -771,7 +782,6 @@ export class StudioEngine {
         this.syncRoomPosition();
         this.envController?.updateForCamera(this.camera.position);
       }
-
       this.initSockets(caseFrames);
       this.layoutDirty = true;
       this.setBuildSelection(this.selection);
@@ -926,6 +936,7 @@ export class StudioEngine {
     this.layoutSocketAnchors(this.currentExplode);
     this.refreshSocketOverlay();
     this.interactiveController?.onMountOptionsChanged();
+    this.motionController?.refreshThermalGeometry();
     this.markShadowDirty();
     const airflow = this.motionController?.getAirflowConfig();
     if (airflow && (airflow.showArrows || airflow.showParticles)) this.rebuildAirflow();
@@ -942,7 +953,7 @@ export class StudioEngine {
     const { mounts, warnings } = this.planMounts(this.selection);
     this.updateMountWarnings(warnings);
     const options = this.config.mountOptions;
-    this.motionController?.setFanDirections(options.fanTopDirection, options.fanRearDirection);
+    this.motionController?.setFanDirections(options.fanTopDirection, options.fanRearDirection, false);
     this.renderLoop?.releaseAirflowCache();
     applyCaseHardwareVisibility(this.caseDef, this.caseRoot, this.caseNodes, mounts, selection, options);
     const toFetch = mountAvailable(this.mountHost, mounts, this.glbFailedIds);
@@ -953,6 +964,7 @@ export class StudioEngine {
     this.recomputeHardwareMetrics();
     this.rebuildAirflow();
     this.refreshSocketOverlay();
+    this.motionController?.refreshThermalGeometry();
     this.interactiveController?.onSelectionChanged();
     this.invalidate();
 
@@ -1009,6 +1021,7 @@ export class StudioEngine {
           // Async mount finished (GLB, procedural fallback, or adapter failure): re-sync manipulation state.
           this.interactiveController?.onSelectionChanged();
           remaining = Math.max(0, remaining - 1);
+          if (!remaining) this.motionController?.refreshThermalGeometry();
           this.callbacks.onHardwareLoadingChange?.(remaining);
         });
     }
@@ -1217,6 +1230,26 @@ export class StudioEngine {
     }
   }
 
+  public setThermalConfig(config: ThermalSimulationConfig): void {
+    this.motionController?.setThermalConfig(config);
+  }
+
+  public resetThermalSimulation(): void {
+    this.motionController?.resetThermalSimulation();
+  }
+
+  public seekThermalSimulation(targetSec: number): void {
+    this.motionController?.seekThermalSimulation(targetSec);
+  }
+
+  public jumpThermalToSteadyState(): void {
+    this.motionController?.jumpThermalToSteadyState();
+  }
+
+  public getThermalSnapshot(): ThermalSimulationSnapshot | null {
+    return this.motionController?.getThermalSnapshot() ?? null;
+  }
+
   public setAirflowConfig(airflow: AirflowConfig): void {
     this.motionController?.setAirflowConfig(airflow);
   }
@@ -1380,6 +1413,9 @@ export class StudioEngine {
     }
     if (patch.spineSlotMode !== undefined && patch.spineSlotMode !== prev.spineSlotMode) {
       this.setSpineSlotMode(patch.spineSlotMode);
+    }
+    if (this.config.sidePanelOpen !== prev.sidePanelOpen || this.config.qualityTier !== prev.qualityTier) {
+      this.motionController?.refreshThermalGeometry();
     }
     const mountOptionsChanged =
       !!patch.mountOptions && JSON.stringify(patch.mountOptions) !== JSON.stringify(prev.mountOptions);
@@ -1795,6 +1831,7 @@ export class StudioEngine {
     this.spineAnimating = spineStillMoving;
     if (spineJustSettled) {
       // Cable routes depend on the final spine offset: rebuild once the slide has finished
+      this.motionController?.refreshThermalGeometry();
       this.rebuildPowerCables();
       this.recomputeHardwareMetrics();
       this.refreshSocketOverlay();
@@ -1975,7 +2012,7 @@ export class StudioEngine {
 }
 
 const FAN_RAIL_INVARIANT_KEYS = [
-  'psuPosition', 'psuFlip', 'gpuMountMode', 'fanTopDirection', 'fanRearDirection',
+  'psuPosition', 'psuFlip', 'gpuMountMode', 'gpuSocketId', 'fanTopDirection', 'fanRearDirection',
   'aioHoseOrientationDeg', 'coolerOrientationDeg',
 ] as const satisfies readonly (keyof MountOptions)[];
 

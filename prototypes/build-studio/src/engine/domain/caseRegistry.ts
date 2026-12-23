@@ -135,7 +135,7 @@ const CASE_SIDE_PANEL_LABELS: Partial<Record<CaseId, string>> = {
   'lp-p8': '양측 패널',
   'jonsplus-z20': '강화유리 측판',
   'fractal-design-meshify-2': '강화유리 측판',
-  'fractal-design-define-7': '강화유리 측판',
+  'fractal-design-define-7': '좌측 강판',
   'fractal-design-north': '양측 패널',
   'fractal-design-north-xl': '강화유리 측판',
   'fractal-design-mood': '패브릭 쉘',

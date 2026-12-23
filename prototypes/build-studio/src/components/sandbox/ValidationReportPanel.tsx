@@ -37,7 +37,7 @@ export function ValidationReportPanel({
                 {report.metrics.fileName}
               </div>
               <div className="sandbox-submeta">
-                {translateSandboxCategory(report.category, locale)} · {fmtBytes(report.metrics.fileBytes)}
+                {translateSandboxCategory(report.category, locale)} / {fmtBytes(report.metrics.fileBytes)}
               </div>
             </div>
             <span className={`verdict-pill ${report.verdict}`}>

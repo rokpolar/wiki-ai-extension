@@ -3,6 +3,7 @@ import { Check, X } from 'lucide-react';
 import { isAioCooler } from '../engine/assembly/aioBuilder';
 import { getCaseDefinition, getSeedCase } from '../engine/domain/caseRegistry';
 import { isPartCompatibleWithSocket } from '../engine/assembly/socketOverlay';
+import { isLegacyGpuPair, patchGpuSocketSelection, resolveActiveGpuSocketId } from '../engine/assembly/variableMounting';
 import { fanZoneOfSocket, patchFanSlot, resolveFanSlotDirection } from '../engine/assembly/fanSlotLayout';
 import { translateSocketLabel, useI18n } from '../i18n';
 import type {
@@ -21,6 +22,8 @@ const MARGIN = 8;
 
 interface Props {
   socket: SocketMarkerInfo;
+  /** Optional list of all GPU sockets on the active case (enables multi-slot GPU switching). */
+  gpuSockets?: readonly SocketMarkerInfo[];
   caseId: CaseId;
   /** Modeled catalog parts that can be offered in the picker. */
   parts: readonly HardwareCatalogItem[];
@@ -38,21 +41,24 @@ const isSfxPsu = (item: HardwareCatalogItem | undefined) =>
   item?.category === 'psu' && (item.mountInterface ?? 'psu.sfx.v1') === SFX;
 
 /** Mount option implied by plugging a part into this (alternate) socket. */
-function optionPatchForSocket(socketId: string, item: HardwareCatalogItem): Partial<MountOptions> | undefined {
+function optionPatchForSocket(
+  socketId: string,
+  item: HardwareCatalogItem,
+  gpuSockets?: readonly SocketMarkerInfo[],
+): Partial<MountOptions> | undefined {
   if (item.category === 'psu' && isSfxPsu(item)) {
     if (socketId === 'socket_psu_sfx_side') return { psuPosition: 'side' };
     if (socketId === 'socket_psu_sfx') return { psuPosition: 'front' };
     if (socketId === 'socket_psu_atx') return { psuPosition: 'atx-adapter' };
   }
   if (item.category === 'gpu') {
-    if (socketId === 'socket_gpu_vertical') return { gpuMountMode: 'vertical' };
-    if (socketId === 'socket_gpu_pcie') return { gpuMountMode: 'horizontal' };
+    return patchGpuSocketSelection(socketId, gpuSockets?.map((s) => s.socketId));
   }
   return undefined;
 }
 
 export function SocketPopover({
-  socket, caseId, parts, selection, mountOptions, viewportWidth, viewportHeight,
+  socket, gpuSockets, caseId, parts, selection, mountOptions, viewportWidth, viewportHeight,
   onSelectPart, onChangeMountOptions, onClose,
 }: Props) {
   const { locale, t } = useI18n();
@@ -97,11 +103,21 @@ export function SocketPopover({
     else if (socket.socketId === 'socket_psu_atx' && mountOptions.psuPosition !== 'atx-adapter')
       relocate = { label: t('socket.relocate.psuAtxAdapter'), patch: { psuPosition: 'atx-adapter' } };
   }
-  if (socket.category === 'gpu' && selection.gpu) {
-    if (socket.socketId === 'socket_gpu_vertical' && mountOptions.gpuMountMode === 'horizontal')
-      relocate = { label: t('socket.relocate.gpuVertical'), patch: { gpuMountMode: 'vertical' } };
-    else if (socket.socketId === 'socket_gpu_pcie' && mountOptions.gpuMountMode === 'vertical')
-      relocate = { label: t('socket.relocate.gpuHorizontal'), patch: { gpuMountMode: 'horizontal' } };
+  const gpuIds = gpuSockets?.map((s) => s.socketId);
+  const legacyGpuPair = !gpuIds || isLegacyGpuPair(gpuIds);
+  const hasMultiGpuSockets = Boolean(gpuSockets && gpuSockets.length >= 2);
+  if (socket.category === 'gpu' && selection.gpu && !socket.occupied) {
+    if (legacyGpuPair && socket.socketId === 'socket_gpu_vertical' && mountOptions.gpuMountMode === 'horizontal')
+      relocate = { label: t('socket.relocate.gpuVertical'), patch: patchGpuSocketSelection(socket.socketId, gpuIds) };
+    else if (legacyGpuPair && socket.socketId === 'socket_gpu_pcie' && mountOptions.gpuMountMode === 'vertical')
+      relocate = { label: t('socket.relocate.gpuHorizontal'), patch: patchGpuSocketSelection(socket.socketId, gpuIds) };
+    else if (hasMultiGpuSockets) {
+      const targetLabel = translateSocketLabel(socket.label, locale);
+      relocate = {
+        label: locale === 'en' ? `Move GPU to ${targetLabel}` : `현재 GPU를 ${targetLabel}(으)로 이동`,
+        patch: patchGpuSocketSelection(socket.socketId, gpuIds),
+      };
+    }
   }
 
   const aioCoolerMounted = isAioCooler(parts.find((p) => p.id === selection.cooler));
@@ -120,7 +136,7 @@ export function SocketPopover({
   };
   const onPick = (item: HardwareCatalogItem) => {
     if (isAnyFanSocket) onChangeMountOptions(patchFanSlot(mountOptions, socket.socketId, { partId: item.id }));
-    else onSelectPart(socket.category, item.id, optionPatchForSocket(socket.socketId, item));
+    else onSelectPart(socket.category, item.id, optionPatchForSocket(socket.socketId, item, gpuSockets));
   };
   const option = <K extends keyof MountOptions>(label: string, key: K, choices: [MountOptions[K], string][]) => (
     <label className="socket-option-row">
@@ -143,9 +159,28 @@ export function SocketPopover({
     if (m2 && sfxMounted) inlineOptions.push(<div key="pos">{option(t('mount.psuPosition'), 'psuPosition',
       [['front', t('mount.psuPos.front')], ['side', t('mount.psuPos.side')], ['atx-adapter', t('mount.psuPos.atxAdapter')]])}</div>);
   }
-  if (socket.category === 'gpu' && selection.gpu && !sandwich && supportsVerticalGpu) {
-    inlineOptions.push(<div key="gpu">{option(t('mount.gpuMount'), 'gpuMountMode',
-      [['horizontal', t('mount.gpuMount.horizontal')], ['vertical', t('mount.gpuMount.vertical')]])}</div>);
+  if (socket.category === 'gpu' && selection.gpu && (hasMultiGpuSockets || (!sandwich && supportsVerticalGpu))) {
+    if (hasMultiGpuSockets && !legacyGpuPair) {
+      inlineOptions.push(
+        <label key="gpu" className="socket-option-row">
+          <span>{t('mount.gpuMount')}</span>
+          <select
+            aria-label={t('mount.gpuMount')}
+            value={resolveActiveGpuSocketId(gpuSockets!, mountOptions)}
+            onChange={(event) => onChangeMountOptions(patchGpuSocketSelection(event.target.value, gpuIds))}
+          >
+            {gpuSockets!.map((sock) => (
+              <option key={sock.socketId} value={sock.socketId}>
+                {translateSocketLabel(sock.label, locale)}
+              </option>
+            ))}
+          </select>
+        </label>,
+      );
+    } else {
+      inlineOptions.push(<div key="gpu">{option(t('mount.gpuMount'), 'gpuMountMode',
+        [['horizontal', t('mount.gpuMount.horizontal')], ['vertical', t('mount.gpuMount.vertical')]])}</div>);
+    }
   }
   if (isAnyFanSocket && !fanTopBlockedByAio && socket.occupied) {
     const dirLabel = translateSocketLabel(socket.label, locale);
@@ -240,7 +275,7 @@ export function SocketPopover({
                       onClick={() => onPick(item)}>
                       <span className="socket-part-text">
                         <span className="socket-part-name">{item.name.replace(/^★\s*|\s*★$/g, '')}</span>
-                        <span className="socket-part-sub">{[item.brand, item.subtitle].filter(Boolean).join(' · ')}</span>
+                        <span className="socket-part-sub">{[item.brand, item.subtitle].filter(Boolean).join(' / ')}</span>
                       </span>
                       {active && <Check size={14} aria-label={t('socket.mountedAria')} />}
                     </button>

@@ -443,24 +443,43 @@ class RedisBuildStore(BuildStore):
 
 
 class RateLimiter:
-    """Sliding-window limiter keyed by client IP (in-process), bounded in memory."""
+    """Sliding-window limiter keyed by client IP (in-process), bounded in memory.
+
+    ``limit_per_min`` is the number of hits allowed per ``window_sec`` (one minute by default).
+    """
 
     def __init__(
         self,
         limit_per_min: int,
         clock: Callable[[], float] = time.monotonic,
         max_keys: int = 10_000,
+        window_sec: float = 60.0,
     ):
         self.limit, self._clock, self.max_keys = limit_per_min, clock, max(16, max_keys)
+        self.window = float(window_sec)
         self._hits: dict[str, deque] = defaultdict(deque)
         self._lock = threading.Lock()
+
+    def _retry_after(self, q: deque, now: float) -> Optional[int]:
+        while q and now - q[0] >= self.window:
+            q.popleft()
+        if len(q) >= self.limit:
+            return max(1, int(self.window - (now - q[0])) + 1)
+        return None
+
+    def peek(self, key: str) -> Optional[int]:
+        """Like :meth:`check`, but never records a hit."""
+        now = self._clock()
+        with self._lock:
+            q = self._hits.get(key)
+            return self._retry_after(q, now) if q else None
 
     def check(self, key: str) -> Optional[int]:
         """Return None if allowed, else seconds until retry."""
         now = self._clock()
         with self._lock:
             if len(self._hits) > 512:
-                stale_keys = [k for k, dq in self._hits.items() if not dq or now - dq[-1] >= 60]
+                stale_keys = [k for k, dq in self._hits.items() if not dq or now - dq[-1] >= self.window]
                 for k in stale_keys:
                     del self._hits[k]
             if key not in self._hits and len(self._hits) >= self.max_keys:
@@ -470,9 +489,7 @@ class RateLimiter:
                 for k, _ in oldest:
                     del self._hits[k]
             q = self._hits[key]
-            while q and now - q[0] >= 60:
-                q.popleft()
-            if len(q) >= self.limit:
-                return max(1, int(60 - (now - q[0])) + 1)
-            q.append(now)
-            return None
+            retry = self._retry_after(q, now)
+            if retry is None:
+                q.append(now)
+            return retry

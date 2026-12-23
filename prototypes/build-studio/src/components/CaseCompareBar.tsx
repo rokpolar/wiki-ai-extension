@@ -173,7 +173,7 @@ export function CaseCompareBar({
               {showDetails && (
                 <div className="compare-card-details">
                   <div>
-                    <small>{t('compare.maxCompat')}</small> GPU {def.summary.maxGpuLengthMm} · {t('compare.coolerShort')} {limits.maxCoolerHeightMm} mm
+                    <small>{t('compare.maxCompat')}</small> GPU {def.summary.maxGpuLengthMm} / {t('compare.coolerShort')} {limits.maxCoolerHeightMm} mm
                     {i > 0 && ` (${size.diff.map((n) => signed(n)).join('/')} mm)`}
                   </div>
                   {(['gpu', 'cooler', 'psu'] as const).map((key, j) => {

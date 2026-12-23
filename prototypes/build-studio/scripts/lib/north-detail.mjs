@@ -51,9 +51,13 @@ export function northDetail(
   }
   left.name = left.userData.label = 'P04_North';
   front.userData.travel = [0, -145, 0];
+  front.userData.travelSpace = 'blender';
   lid.userData.travel = [0, 0, 135];
+  lid.userData.travelSpace = 'blender';
   floor.userData.travel = [0, 0, -90];
+  floor.userData.travelSpace = 'blender';
   rear.userData.travel = [0, 120, 0];
+  rear.userData.travelSpace = 'blender';
   const bezel = rect(214, 451, 10);
   hole(bezel, 0, 0, 192, 430, 7);
   add(front, p, plate(bezel, 24, 0.5), 0, 243, 211.5);

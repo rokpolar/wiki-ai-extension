@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import base64
+from collections.abc import Iterator
+from contextlib import contextmanager
 import json
 from pathlib import Path
 
@@ -12,20 +14,35 @@ from ..domain.auth_types import Actor, SubmissionAuthPort
 from ..domain.glb_validator import MAX_BYTES, RULES, GlbParseError, validate_glb_bytes
 from ..domain.models import (
     AssetCategory,
+    CaseSpec,
+    HardwarePartSpec,
+    GlbValidateResponse,
+    GlbValidationCheck,
     GlbValidationMetrics,
     GlbValidationResult,
+    ModelDetailResponse,
+    ModelRevisionListResponse,
+    ModelRollbackResponse,
     ModelSubmission,
     PartSpecs,
+    SubmissionDiscardResponse,
     WikiPageVerification,
 )
 from ..adapters.sffwiki_parser import _norm
 from ..domain.errors import ServiceError
-from ..adapters.submissions import ID_RE, SubmissionConflict
+from ..adapters.submissions import (ID_RE, ActiveRevisionChanged, AnonymousQueueFull, SubmissionConflict,
+                                    is_owned_by)
 from ..adapters.wiki_auth import WikiEditFailed, WikiPageCreator
 from ..adapters.wiki_verifier import _UNAVAILABLE as WIKI_UNAVAILABLE, build_wiki_page_url
 
 LICENSES = {"CC-BY-4.0", "SFFWIKI-COMMUNITY", "CC0-1.0"}
 _MAX_PREVIEW_BYTES = 262144
+_MODEL_NOT_FOUND = dict(code="model_not_found", message="모델을 찾을 수 없습니다.")
+_NOT_OWNER = dict(code="not_submission_owner", message="다른 계정의 제출입니다.")
+_ANON_QUEUE_FULL = dict(
+    code="anon_queue_full",
+    message="비로그인 검수 대기열이 가득 찼습니다. SFFWiki 로그인 후 제출하거나 잠시 후 다시 시도하세요.",
+)
 
 
 # --- GLB validation helpers ----------------------------------------------------------------
@@ -37,6 +54,26 @@ def _dimensions(specs):
     return [value for value in PartSpecs.model_validate(specs).dimensions_wdh() if value]
 
 
+def _empty_metrics(file_name: str, file_bytes: int) -> GlbValidationMetrics:
+    return GlbValidationMetrics(
+        fileName=file_name,
+        fileBytes=file_bytes,
+        triangles=0,
+        meshes=0,
+        materialCount=0,
+        textureCount=0,
+        standardMaterialCount=0,
+        materialNames=[],
+        materialIssues=[],
+        dimensionsMm=(0.0, 0.0, 0.0),
+        bboxMinMm=(0.0, 0.0, 0.0),
+        bboxMaxMm=(0.0, 0.0, 0.0),
+        detectedNodes=[],
+        hasNegativeScale=False,
+        nonUnitScaleNodes=0,
+    )
+
+
 def _fallback_validation(data: bytes, category: AssetCategory, file_name: str) -> GlbValidationResult:
     try:
         return validate_glb_bytes(data, category, file_name=file_name)
@@ -45,23 +82,7 @@ def _fallback_validation(data: bytes, category: AssetCategory, file_name: str) -
             category=category,
             verdict="pass",
             eligibleForSubmission=True,
-            metrics=GlbValidationMetrics(
-                fileName=file_name,
-                fileBytes=len(data),
-                triangles=0,
-                meshes=0,
-                materialCount=0,
-                textureCount=0,
-                standardMaterialCount=0,
-                materialNames=[],
-                materialIssues=[],
-                dimensionsMm=(0.0, 0.0, 0.0),
-                bboxMinMm=(0.0, 0.0, 0.0),
-                bboxMaxMm=(0.0, 0.0, 0.0),
-                detectedNodes=[],
-                hasNegativeScale=False,
-                nonUnitScaleNodes=0,
-            ),
+            metrics=_empty_metrics(file_name, len(data)),
             checks=[],
         )
 
@@ -127,6 +148,18 @@ def _job_artifacts_payload(job: Path, category: AssetCategory, max_bytes: int | 
     return out
 
 
+@contextmanager
+def _storage_errors() -> Iterator[None]:
+    try:
+        yield
+    except SubmissionConflict as exc:
+        raise ServiceError(409, str(exc)) from exc
+    except ConnectionError as exc:
+        raise ServiceError(503, "model storage unavailable") from exc
+    except FileNotFoundError as exc:
+        raise ServiceError(404, "submission file missing") from exc
+
+
 def resolve_submission_type(requested, has_existing: bool, existing_glb: str | None):
     if requested == "new" and has_existing:
         raise ServiceError(422, dict(
@@ -142,8 +175,23 @@ def resolve_submission_type(requested, has_existing: bool, existing_glb: str | N
     return requested or ("update" if has_existing else "new")
 
 
+def _submission_change(requested, page: WikiPageVerification | None) -> tuple[str, str | None]:
+    """Resolve new vs update and retain a replaced URL only for updates."""
+    existing = page.existingGlbUrl if page is not None else None
+    kind = resolve_submission_type(requested, page is not None and page.hasExistingModel, existing)
+    return kind, existing if kind == "update" else None
+
+
+def _revision_key(item: CaseSpec | HardwarePartSpec | None, part_id: str) -> str:
+    return (item._revision_part_id if item else None) or part_id
+
+
 def _page_link(page: WikiPageVerification) -> tuple[str, str]:
     return page.wikiTitle, page.wikiUrl or build_wiki_page_url(page.wikiTitle)
+
+
+def _submission_link(page: WikiPageVerification | None, title: str) -> tuple[str, str]:
+    return _page_link(page) if page is not None else (title, build_wiki_page_url(title))
 
 
 class SubmissionServices:
@@ -251,74 +299,271 @@ class SubmissionServices:
         ):
             raise ServiceError(422, "partId does not match wiki page")
 
+    # --- dry-run validation and model lookup ------------------------------------------------
+
+    def validate_glb(self, data: bytes, *, file_name: str, category: AssetCategory,
+                     wiki_title: str = "") -> GlbValidateResponse:
+        """Run the submission checks without storing anything; an unreadable GLB is a normal "fail"."""
+        title: str | None = wiki_title.strip() or None
+        exists: bool | None = None
+        spec_dims: list[float] | None = None
+        if title:
+            page = self.lookup_page(title, category)
+            title = page.wikiTitle
+            if page.exists:
+                exists, spec_dims = True, _dimensions(page.specs) or None
+            elif page.reason != WIKI_UNAVAILABLE:
+                exists = False
+        try:
+            validation = validate_glb_bytes(
+                data, category, spec_dims, self.settings.STUDIO_MAX_UPLOAD_BYTES, file_name)
+        except GlbParseError as exc:
+            validation = GlbValidationResult(
+                category=category,
+                verdict="fail",
+                eligibleForSubmission=False,
+                metrics=_empty_metrics(file_name, len(data)),
+                checks=[GlbValidationCheck(id="parse", label="GLB", severity="fail", detail=str(exc))],
+            )
+        return GlbValidateResponse(
+            eligible=validation.eligibleForSubmission,
+            verdict=validation.verdict,
+            category=category,
+            wikiTitle=title,
+            wikiExists=exists,
+            specDimensionsMm=spec_dims,
+            validation=validation,
+        )
+
+    def get_model_detail(self, part_id: str) -> ModelDetailResponse:
+        item = self._catalog_item(part_id)
+        if item is None:
+            raise ServiceError(404, _MODEL_NOT_FOUND)
+        part = item if isinstance(item, HardwarePartSpec) else None
+        submission = self._serving_submission(item)
+        revisions = self.store.list_revisions(_revision_key(item, item.id))
+        category: AssetCategory = part.category if part else "case"
+        # The catalog files AIOs under "cooler", but they have their own datum rules (tube ports).
+        if part and category == "cooler" and (
+                part.specs.coolerStyle == "aio" or (submission is not None and submission.category == "aio")):
+            category = "aio"
+        rules = RULES["categories"][category]
+        preview_url = item.previewUrl
+        if not preview_url and item.glbUrl:
+            preview_url = self.adapter._resolve_asset_meta(item.glbUrl)[1]
+        return ModelDetailResponse(
+            id=item.id,
+            kind="part" if part else "case",
+            category=category,
+            name=item.name,
+            brand=item.brand,
+            wikiTitle=item.wikiTitle,
+            wikiUrl=item.wikiUrl,
+            glbUrl=item.glbUrl,
+            radiatorGlbUrl=part.radiatorGlbUrl if part else None,
+            previewUrl=preview_url,
+            dimensionsMm=_dimensions(item.specs.model_dump(exclude_none=True)) if isinstance(item, HardwarePartSpec)
+            else item.dimensionsMm,
+            mountInterface=item.mountInterface or rules.get("mountInterface"),
+            source="community" if submission else "seed",
+            # Unverified author names are free text (anyone logged out can type one), not an owner.
+            owner=(submission.author or None) if submission and (
+                submission.verifiedAuthor or submission.wikiUserId is not None) else None,
+            latestSubmissionId=submission.id if submission else None,
+            datumSpecVersion=RULES["specVersion"],
+            requiredNodes=rules["requiredNodes"],
+            activeRevision=next((rev.revision for rev in revisions if rev.active), None),
+            revisionCount=len(revisions),
+        )
+
+    # --- revisions and update protection ----------------------------------------------------
+
+    def _catalog_item(self, part_id: str) -> CaseSpec | HardwarePartSpec | None:
+        # Community chassis without an assembly profile are models too, as in /available-models.
+        catalog = self.adapter.get_catalog()
+        return next((i for i in [*catalog.cases, *catalog.parts] if i.id == part_id), None)
+
+    def _serving_submission(self, item: CaseSpec | HardwarePartSpec) -> ModelSubmission | None:
+        """The community submission whose GLB the catalog serves for ``item``; None for official models.
+
+        The overlay serves the active revision, so the GLB URL identifies it even when several SKUs
+        share one wiki page. Rolling back republishes the original submission, not a copy.
+        """
+        return next(
+            (sub for sub in reversed(self.store.list_approved_submissions())
+             if item.glbUrl and sub.publishedGlbUrl == item.glbUrl), None)
+
+    def _owns_model(self, actor: Actor, part_id: str, item: CaseSpec | HardwarePartSpec | None) -> bool:
+        """Whether ``actor`` submitted the active community model, whoever approved or rolled back to it.
+
+        Author names on unverified submissions are free text, so they never confer ownership.
+        """
+        active = self.store.get_active_revision(part_id)
+        owner = self.store.get_submission(active.submissionId) if active else (
+            self._serving_submission(item) if item is not None else None)
+        return owner is not None and owner.verifiedAuthor and self.is_submission_owner(owner, actor)
+
+    def _can_auto_publish_target(self, actor: Actor, existing_model_info: CaseSpec | HardwarePartSpec | None,
+                                 target_part_id: str | None) -> bool:
+        """Members publish new models and update their own; any other update needs an admin review."""
+        if actor.kind == "admin":
+            return True
+        if actor.pending or not actor.verified:
+            return False
+        item = existing_model_info
+        if item is None or not (item.glbUrl or getattr(item, "modelTier", None) == "glb"):
+            return True
+        return self._owns_model(actor, target_part_id or item.id, item)
+
+    def _may_publish(self, actor: Actor, category: AssetCategory, wiki_title: str, part_id: str | None) -> bool:
+        """The update policy for a caller who may otherwise publish; False queues the submission."""
+        key, item = self.adapter.resolve_model_target(category, wiki_title, part_id)
+        if self._can_auto_publish_target(actor, item, key):
+            return True
+        if actor.kind == "service":
+            # Queued instead of published, but blocked and pending accounts are still refused.
+            self.auth.require_service_publisher(actor.username)
+        return False
+
+    @staticmethod
+    def _require_wiki(page: WikiPageVerification) -> None:
+        if not page.exists and page.reason == WIKI_UNAVAILABLE:
+            raise ServiceError(503, dict(code="wiki_unavailable", message=WIKI_UNAVAILABLE))
+
+    def list_model_revisions(self, part_id: str) -> ModelRevisionListResponse:
+        item = self._catalog_item(part_id)
+        revisions = self.store.list_revisions(_revision_key(item, part_id))
+        if item is None and not revisions:
+            raise ServiceError(404, _MODEL_NOT_FOUND)
+        return ModelRevisionListResponse(
+            partId=part_id,
+            activeRevision=next((rev.revision for rev in revisions if rev.active), None),
+            revisions=revisions,
+        )
+
+    def rollback_model_revision(self, part_id: str, target_revision: int, actor: Actor,
+                                note: str = "") -> ModelRollbackResponse:
+        """Republish an older revision; for admins and the owner of the active community model."""
+        item = self._catalog_item(part_id)
+        key = _revision_key(item, part_id)
+        active = self.store.get_active_revision(key)
+        if item is None and active is None:
+            raise ServiceError(404, _MODEL_NOT_FOUND)
+        if actor.kind == "service":
+            self.auth.require_service_publisher(actor.username)
+        if actor.kind != "admin" and (
+                actor.pending or active is None or not self._owns_model(actor, key, item)):
+            raise ServiceError(403, dict(
+                code="not_model_owner", message="이 모델의 소유자나 관리자만 이전 버전으로 되돌릴 수 있습니다."))
+        with _storage_errors():
+            revision = self.store.rollback_revision(
+                key, target_revision, actor_name=actor.username or "admin", actor_user_id=actor.user_id, note=note,
+                expected_active=active.revision if active else 0)
+        if revision is None:
+            raise ServiceError(404, dict(code="revision_not_found", message="해당 버전을 찾을 수 없습니다."))
+        self.adapter.invalidate_cache()
+        return ModelRollbackResponse(partId=part_id, revision=revision)
+
     # --- persistence ----------------------------------------------------------------------
 
-    def publish_record(self, record: ModelSubmission, note: str) -> ModelSubmission:
-        record = self.store.approve_submission(record.id, note)
+    def publish_record(self, record: ModelSubmission, note: str, actor: Actor | None = None) -> ModelSubmission:
+        """Approve a pending submission; it stays pending if ``actor`` may not replace the current model.
+
+        Without an actor this is an admin review. The policy is checked again here, against the exact
+        revision being replaced, because the model may have been published since the request started.
+        """
+        part_id, _ = self.adapter.resolve_model_target(
+            record.category, record.wikiTitle, record.partId, record.id)
+        expected: int | None = None
+        if actor is not None and actor.kind != "admin":
+            active = self.store.get_active_revision(part_id)
+            expected = active.revision if active else 0
+            # Resolved again on purpose: anything published before ``active`` was read is seen here,
+            # and anything published after it makes the approval below fail.
+            if not self._may_publish(actor, record.category, record.wikiTitle, record.partId):
+                return record
+        try:
+            record = self.store.approve_submission(record.id, note, part_id=part_id, expected_active=expected)
+        except ActiveRevisionChanged:
+            if expected is None:
+                raise
+            return record
         self.adapter.invalidate_cache()
         return record
 
-    def _create(self, data: bytes, publish: bool, publish_note: str, **fields) -> ModelSubmission:
+    def _create(self, data: bytes, publish: bool, publish_note: str, actor: Actor | None = None,
+                **fields) -> ModelSubmission:
         try:
             record = self.store.create_submission(data, **fields)
             if publish:
-                record = self.publish_record(record, publish_note)
+                record = self.publish_record(record, publish_note, actor)
             return record
         except SubmissionConflict as exc:
             raise ServiceError(409, str(exc)) from exc
+        except AnonymousQueueFull as exc:
+            raise ServiceError(429, _ANON_QUEUE_FULL) from exc
         except ConnectionError as exc:
             raise ServiceError(503, "model storage unavailable") from exc
+
+    def require_anonymous_queue_room(self) -> None:
+        """Fast early reject; ``create_submission`` enforces the same cap atomically."""
+        if self.store.count_pending_anonymous() >= self.settings.STUDIO_ANON_MAX_PENDING_TOTAL:
+            raise ServiceError(429, _ANON_QUEUE_FULL)
+
+    def _upload_page(self, actor: Actor, title: str, category: AssetCategory,
+                     publish: bool) -> WikiPageVerification:
+        if publish:
+            return self.lookup_page(title, category)
+        if actor.kind == "anonymous" and not self.settings.STUDIO_REQUIRE_AUTH:
+            return self.require_page(title, category)
+        # Drafts and queued submissions may precede the page, but a wiki outage is an error.
+        page = self.lookup_page(title, category)
+        self._require_wiki(page)
+        return page
+
+    def _validate_submission(self, data: bytes, category: AssetCategory, page: WikiPageVerification,
+                             file_name: str) -> GlbValidationResult:
+        try:
+            validation = validate_glb_bytes(
+                data, category, _dimensions(page.specs) if page.exists else None,
+                self.settings.STUDIO_MAX_UPLOAD_BYTES, file_name,
+            )
+        except GlbParseError as exc:
+            raise _parse_failed(exc) from exc
+        if not validation.eligibleForSubmission:
+            raise _validation_failed(validation)
+        return validation
 
     def create_upload_submission(
         self, actor: Actor, data: bytes, *, file_name: str, category: AssetCategory, wiki_title_in: str,
         author: str, note: str, license: str, part_id: str | None, preview_thumbnail: str | None,
         suggested_rot: str | None, suggested_offset: str | None, auto_approve: bool,
-        submission_type, channel: str,
+        submission_type, channel: str, draft: bool = False,
     ) -> ModelSubmission:
+        """Validate and store an upload, publishing it if the caller may; drafts are only ever stored."""
+        auto_approve = auto_approve and not draft
         # Admin autoApprove bypasses validation; members publish only after Datum v2 validation.
         admin_bypass = actor.kind == "admin" and auto_approve and not actor.username
-        publish = (actor.kind in ("admin", "service") and auto_approve) or (
-            actor.kind == "browser" and not actor.pending)
+        publish = not draft and ((actor.kind in ("admin", "service") and auto_approve) or (
+            actor.kind in ("browser", "pat", "upload_session") and not actor.pending))
         page_missing = False
         page: WikiPageVerification | None = None
         wiki_url: str | None
         if admin_bypass:
             page = self.try_lookup_page(wiki_title_in, category)
-            if page is not None:
-                wiki_title, wiki_url = _page_link(page)
-                matched_id, has_existing, existing_glb = page.matchedId, page.hasExistingModel, page.existingGlbUrl
-            else:
-                wiki_title, wiki_url, matched_id = wiki_title_in, build_wiki_page_url(wiki_title_in), None
-                has_existing, existing_glb = False, None
             validation = _fallback_validation(data, category, file_name)
-            resolved_part_id = part_id or matched_id
         else:
-            if publish:
-                page = self.lookup_page(wiki_title_in, category)
-            elif actor.kind == "anonymous":
-                page = self.require_page(wiki_title_in, category)
-            else:
-                # Review-queue submissions (pending accounts, plugin drafts) may precede the page;
-                # pending accounts cannot edit the wiki, so the reviewer creates/links it later.
-                page = self.lookup_page(wiki_title_in, category)
-                if not page.exists and page.reason == WIKI_UNAVAILABLE:
-                    raise ServiceError(503, dict(code="wiki_unavailable", message=page.reason))
-                page_missing = not page.exists
+            page = self._upload_page(actor, wiki_title_in, category, publish)
+            page_missing = not publish and not page.exists
             self.check_part_id(part_id, page, category)
-            try:
-                validation = validate_glb_bytes(
-                    data, category, _dimensions(page.specs) if page.exists else None,
-                    self.settings.STUDIO_MAX_UPLOAD_BYTES, file_name,
-                )
-            except GlbParseError as exc:
-                raise _parse_failed(exc) from exc
-            if not validation.eligibleForSubmission:
-                raise _validation_failed(validation)
-            wiki_title, wiki_url = _page_link(page)
-            resolved_part_id = part_id or page.matchedId
-            has_existing, existing_glb = page.hasExistingModel, page.existingGlbUrl
-
-        resolved_type = resolve_submission_type(submission_type, has_existing, existing_glb)
+            validation = self._validate_submission(data, category, page, file_name)
+        wiki_title, wiki_url = _submission_link(page, wiki_title_in)
+        resolved_part_id = part_id or (page.matchedId if page is not None else None)
+        resolved_type, replaced_glb = _submission_change(submission_type, page)
+        if publish and not self._may_publish(actor, category, wiki_title, resolved_part_id):
+            assert page is not None  # only admins skip the page lookup, and they always may publish
+            self._require_wiki(page)
+            publish, page_missing = False, not page.exists
         if publish and not admin_bypass and license in LICENSES:
             assert page is not None  # set by the non-bypass branch above
             page = self.ensure_publish_page(actor, page, category)
@@ -328,6 +573,9 @@ class SubmissionServices:
                 raise ValueError("invalid license")
             fields = dict(
                 enforce_validation=not admin_bypass,
+                initial_status="draft" if draft else "pending",
+                max_pending_anonymous=self.settings.STUDIO_ANON_MAX_PENDING_TOTAL if (
+                    actor.kind == "anonymous" and self.settings.STUDIO_REQUIRE_AUTH) else None,
                 fileName=file_name,
                 category=category,
                 wikiTitle=wiki_title,
@@ -338,7 +586,7 @@ class SubmissionServices:
                 wikiUserId=actor.user_id,
                 submissionType=resolved_type,
                 sourceChannel=channel,
-                replacedGlbUrl=existing_glb if resolved_type == "update" else None,
+                replacedGlbUrl=replaced_glb,
                 wikiPageMissing=page_missing,
                 note=note,
                 license=license,
@@ -347,9 +595,71 @@ class SubmissionServices:
                 suggestedOffsetMm=json.loads(suggested_offset) if suggested_offset else None,
                 validation=validation,
             )
-            return self._create(data, publish, f"Direct publish ({author or 'admin'})", **fields)
+            return self._create(data, publish, f"Direct publish ({author or 'admin'})", actor, **fields)
         except (ValidationError, ValueError, RecursionError) as exc:
             raise ServiceError(422, "invalid submission metadata") from exc
+
+    # --- drafts ---------------------------------------------------------------------------
+
+    def is_submission_owner(self, record: ModelSubmission, actor: Actor) -> bool:
+        return actor.verified and is_owned_by(record, actor.username, actor.user_id)
+
+    def _require_own_draft(self, submission_id: str, actor: Actor) -> ModelSubmission:
+        record = self.load_submission(submission_id)
+        if record.status != "draft":
+            raise ServiceError(409, dict(code="not_a_draft", message="초안 상태의 제출만 처리할 수 있습니다."))
+        if actor.kind != "admin" and not self.is_submission_owner(record, actor):
+            raise ServiceError(403, _NOT_OWNER)
+        return record
+
+    def _can_publish(self, actor: Actor) -> bool:
+        if actor.kind == "service":
+            return self.auth.service_can_publish(actor.username)
+        return actor.kind == "admin" or (actor.kind in ("browser", "pat", "upload_session") and not actor.pending)
+
+    def publish_draft(self, submission_id: str, actor: Actor, *, note: str | None = None) -> ModelSubmission:
+        """Re-check a draft against the current wiki and rules, then publish it or queue it for review."""
+        record = self._require_own_draft(submission_id, actor)
+        category = record.category
+        publish = self._can_publish(actor)
+        page = self.lookup_page(record.wikiTitle, category)
+        self._require_wiki(page)
+        self.check_part_id(record.partId, page, category)
+        with _storage_errors():
+            path = self.store.get_submission_file_path(submission_id)
+            if path is None:
+                raise FileNotFoundError(submission_id)
+            data = path.read_bytes()
+        validation = self._validate_submission(data, category, page, record.fileName)
+        resolved_type = resolve_submission_type(record.submissionType, page.hasExistingModel, page.existingGlbUrl)
+        publish = publish and self._may_publish(
+            actor, category, page.wikiTitle, record.partId or page.matchedId)
+        # As in review_submission, admins may publish without a configured wiki API.
+        if publish and not (actor.kind == "admin" and not self.verifier.api):
+            page = self.ensure_publish_page(actor, page, category)
+        wiki_title, wiki_url = _page_link(page)
+        with _storage_errors():
+            promoted = self.store.promote_draft_to_pending(submission_id, note=note, updates=dict(
+                wikiTitle=wiki_title,
+                wikiUrl=wiki_url,
+                wikiPageMissing=not page.exists,
+                partId=record.partId or page.matchedId,
+                submissionType=resolved_type,
+                replacedGlbUrl=page.existingGlbUrl if resolved_type == "update" else None,
+                validation=validation.model_dump(),
+            ))
+            if promoted is None:
+                raise ServiceError(404, "submission not found")
+            if publish:
+                return self.publish_record(promoted, f"Direct publish ({actor.username or 'admin'})", actor)
+            return promoted
+
+    def discard_draft(self, submission_id: str, actor: Actor) -> SubmissionDiscardResponse:
+        self._require_own_draft(submission_id, actor)
+        with _storage_errors():
+            if not self.store.delete_draft(submission_id):
+                raise ServiceError(404, "submission not found")
+        return SubmissionDiscardResponse(deleted=True, id=submission_id)
 
     # --- render jobs ----------------------------------------------------------------------
 
@@ -401,42 +711,33 @@ class SubmissionServices:
                 preview_uri = "data:image/webp;base64," + base64.b64encode(raw_preview).decode()
         if license not in LICENSES:
             raise ServiceError(422, "invalid license")
-        member = actor is not None and (actor.kind == "service" or (publish and bool(actor.username)))
+        # Pending accounts always go through the review queue, whatever they asked for.
+        publish = publish and not (actor is not None and actor.pending)
+        member = actor is not None and (actor.kind in ("service", "pat") or (publish and bool(actor.username)))
         page_missing = False
         page: WikiPageVerification | None
         wiki_url: str | None
         if member:
             page = self.lookup_page(title, category)
             page_missing = not page.exists
-            wiki_title, wiki_url = _page_link(page)
-            part_id = page.matchedId
-            has_existing, existing_glb = page.hasExistingModel, page.existingGlbUrl
-            try:
-                validation = validate_glb_bytes(
-                    data, category, _dimensions(page.specs) if page.exists else None,
-                    self.settings.STUDIO_MAX_UPLOAD_BYTES, "model.glb",
-                )
-            except GlbParseError as exc:
-                raise _parse_failed(exc) from exc
-            if not validation.eligibleForSubmission:
-                raise _validation_failed(validation)
+            validation = self._validate_submission(data, category, page, "model.glb")
         else:
             page = self.try_lookup_page(title, category)
-            if page is not None:
-                wiki_title, wiki_url = _page_link(page)
-                part_id, has_existing, existing_glb = page.matchedId, page.hasExistingModel, page.existingGlbUrl
-            else:
-                wiki_title, wiki_url, part_id = title, build_wiki_page_url(title), None
-                has_existing, existing_glb = False, None
             validation = _fallback_validation(data, category, "model.glb")
-        resolved_type = resolve_submission_type(submission_type, has_existing, existing_glb)
+        wiki_title, wiki_url = _submission_link(page, title)
+        part_id = page.matchedId if page is not None else None
+        resolved_type, replaced_glb = _submission_change(submission_type, page)
+        if publish and actor is not None and not self._may_publish(actor, category, wiki_title, part_id):
+            assert page is not None  # as above
+            self._require_wiki(page)
+            publish = False
         if member and publish:
             assert actor is not None and page is not None  # member implies both
             page = self.ensure_publish_page(actor, page, category)
             wiki_title, wiki_url, page_missing = page.wikiTitle, page.wikiUrl, False
         author = actor.username if actor and actor.username else "Studio Blender"
         return self._create(
-            data, publish, f"Studio direct publish ({author})",
+            data, publish, f"Studio direct publish ({author})", actor,
             enforce_validation=member,
             fileName="model.glb",
             category=category,
@@ -445,10 +746,11 @@ class SubmissionServices:
             partId=part_id,
             author=author,
             verifiedAuthor=bool(actor and actor.username),
+            wikiUserId=actor.user_id if actor else None,
             submissionType=resolved_type,
-            sourceChannel="gpt_plugin",
+            sourceChannel="api_token" if actor and actor.kind == "pat" else "gpt_plugin",
             renderJobId=job_id,
-            replacedGlbUrl=existing_glb if resolved_type == "update" else None,
+            replacedGlbUrl=replaced_glb,
             wikiPageMissing=page_missing,
             note=note,
             license=license,
@@ -458,19 +760,32 @@ class SubmissionServices:
 
     # --- moderation -----------------------------------------------------------------------
 
-    def get_submission(self, submission_id: str, admin_token: str) -> ModelSubmission:
+    def load_submission(self, submission_id: str) -> ModelSubmission:
+        """Fetch without any access check; callers must authorize before returning the record."""
         if not ID_RE.fullmatch(submission_id):
             raise ServiceError(422, "invalid submission id")
         record = self.store.get_submission(submission_id)
         if not record:
             raise ServiceError(404, "submission not found")
-        if record.status != "approved":
-            self.auth.check_admin(admin_token)
         return record
+
+    def get_submission_for_actor(self, submission_id: str, actor: Actor | None,
+                                 admin_token: str = "") -> ModelSubmission:
+        """Approved submissions are public; anything else is for admins and its owner."""
+        record = self.load_submission(submission_id)
+        if record.status == "approved" or (
+                actor is not None and (actor.kind == "admin" or self.is_submission_owner(record, actor))):
+            return record
+        if admin_token:
+            self.auth.check_admin(admin_token)
+            return record
+        raise ServiceError(403, _NOT_OWNER)
 
     def review_submission(self, submission_id: str, token: str, body, approve: bool) -> ModelSubmission:
         self.auth.check_admin(token)
-        record = self.get_submission(submission_id, token)
+        record = self.load_submission(submission_id)
+        if record.status == "draft":
+            raise ServiceError(409, "draft submissions must be published before review")
         if record.status != "pending":
             raise ServiceError(409, "submission already reviewed")
         note = body.reviewNote if body else ""

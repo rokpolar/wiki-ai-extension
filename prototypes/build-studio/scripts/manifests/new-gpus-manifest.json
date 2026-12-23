@@ -5,7 +5,7 @@
       "category": "gpu",
       "brand": "이엠텍",
       "name": "GeForce RTX 3050 STORM X NANO",
-      "subtitle": "6GB GDDR6 · 162mm · 2슬롯 · 70W · 전원 없음",
+      "subtitle": "6GB GDDR6 / 162mm / 2슬롯 / 70W / 전원 없음",
       "modelTier": "glb",
       "socketId": "socket_gpu_pcie",
       "specs": {
@@ -29,7 +29,7 @@
       "category": "gpu",
       "brand": "MSI",
       "name": "GeForce RTX 5060 8G VENTUS 2X OC",
-      "subtitle": "8GB GDDR7 · 197mm · 2슬롯 · 145W · 8핀 × 1",
+      "subtitle": "8GB GDDR7 / 197mm / 2슬롯 / 145W / 8핀 × 1",
       "modelTier": "glb",
       "socketId": "socket_gpu_pcie",
       "specs": {
@@ -53,7 +53,7 @@
       "category": "gpu",
       "brand": "SAPPHIRE",
       "name": "PULSE Radeon RX 9060 XT OC",
-      "subtitle": "16GB GDDR6 · 240mm · 2.3슬롯 · 170W · 8핀 × 1",
+      "subtitle": "16GB GDDR6 / 240mm / 2.3슬롯 / 170W / 8핀 × 1",
       "modelTier": "glb",
       "socketId": "socket_gpu_pcie",
       "specs": {
@@ -77,7 +77,7 @@
       "category": "gpu",
       "brand": "GAINWARD",
       "name": "GeForce RTX 5070 Ti Phoenix-S",
-      "subtitle": "16GB GDDR7 · 331.9mm · 2.5슬롯 · 300W · 16핀(12VHPWR) × 1",
+      "subtitle": "16GB GDDR7 / 331.9mm / 2.5슬롯 / 300W / 16핀(12VHPWR) × 1",
       "modelTier": "glb",
       "socketId": "socket_gpu_pcie",
       "specs": {
@@ -101,7 +101,7 @@
       "category": "gpu",
       "brand": "SAPPHIRE",
       "name": "PULSE Radeon RX 9070 XT",
-      "subtitle": "16GB GDDR6 · 320mm · 3슬롯 · 304W · 8핀 × 2",
+      "subtitle": "16GB GDDR6 / 320mm / 3슬롯 / 304W / 8핀 × 2",
       "modelTier": "glb",
       "socketId": "socket_gpu_pcie",
       "specs": {
@@ -126,7 +126,7 @@
       "pcode": 46003205,
       "url": "https://prod.danawa.com/info/?pcode=46003205",
       "detailImage": "https://img.danuri.io/catalog-content/images/184/5395938_3e958fc11caa4b318e368c3ae62a2912.jpg",
-      "evidence": "POWER, 제품 크기 및 외형 · 40mm 2칸 브래킷, 노출 PCB",
+      "evidence": "POWER, 제품 크기 및 외형 - 40mm 2칸 브래킷, 노출 PCB",
       "dimensionsMm": [
         162,
         117,
@@ -147,7 +147,7 @@
       "pcode": 90956033,
       "url": "https://prod.danawa.com/info/?pcode=90956033",
       "detailImage": "https://img.danuri.io/catalog-content/images/2d5/4505395_1d2d52fab2554ac1b5547107ade461e5.jpg",
-      "evidence": "제품사양, 후면/측면, 트윈프로져 · 41mm 2칸 브래킷, 갤러리 후면 8핀",
+      "evidence": "제품사양, 후면/측면, 트윈프로져 - 41mm 2칸 브래킷, 갤러리 후면 8핀",
       "dimensionsMm": [
         197,
         120,
@@ -175,7 +175,7 @@
       "pcode": 91909571,
       "url": "https://prod.danawa.com/info/?pcode=91909571",
       "detailImage": "https://img.danuri.io/catalog-content/images/ec8/6002552_d1e452ceecee44908c9dcd3a835798f7.jpg",
-      "evidence": "상세정보, 전면부/측면포트, 측면부, 후면부 · 도면 두께 46.08mm, 사양표 46.1mm",
+      "evidence": "상세정보, 전면부/측면포트, 측면부, 후면부 - 도면 두께 46.08mm, 사양표 46.1mm",
       "dimensionsMm": [
         240,
         124,
@@ -203,7 +203,7 @@
       "pcode": 94445978,
       "url": "https://prod.danawa.com/info/?pcode=94445978",
       "detailImage": "https://img.danuri.io/catalog-content/images/f82/6974296_9001b125f90d47279907667953fb6ea0.jpg",
-      "evidence": "제품사양, 4면 치수도 NV 16핀 · 엔진 노드명 port_12v2x6",
+      "evidence": "제품사양, 4면 치수도 NV 16핀 - 엔진 노드명 port_12v2x6",
       "dimensionsMm": [
         331.9,
         127.1,
@@ -234,7 +234,7 @@
       "pcode": 77378039,
       "url": "https://prod.danawa.com/info/?pcode=77378039",
       "detailImage": "https://img.danuri.io/catalog-content/images/34e/8149000_0c7b41bf2b62454cade594d13401b86a.jpg",
-      "evidence": "상세정보, 전면부/측면포트, 측면부, 후면부 · 본체 120.25mm, 브래킷 포함 133mm",
+      "evidence": "상세정보, 전면부/측면포트, 측면부, 후면부 - 본체 120.25mm, 브래킷 포함 133mm",
       "dimensionsMm": [
         320,
         120.25,

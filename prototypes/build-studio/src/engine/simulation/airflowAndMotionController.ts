@@ -3,6 +3,8 @@ import type { Disposable } from '../core/pointerController';
 import { disposeObject3D } from '../core/disposeThree';
 import type { GpuOsProfile } from '../core/gpuProfile';
 import type { MountedHardwareEntry, SocketAnchor } from '../core/engineInternals';
+import type { ThermalSimulationHost, ThermalSimulationRuntime } from '../../experimental/thermal/ThermalSimulationController';
+import type { ThermalSimulationConfig, ThermalSimulationSnapshot } from '../../experimental/thermal/thermalTypes';
 import type { CaseDefinition } from '../domain/caseRegistry';
 import type { AirflowConfig, BuildSelection, CaseId, RgbZoneId, SocketId, StudioConfig } from '../domain/types';
 import { buildAirflowArrows } from '../assembly/proceduralHardware';
@@ -29,7 +31,7 @@ export interface MotionSystemHost {
   readonly mountedHardware: ReadonlyMap<SocketId, MountedHardwareEntry>;
   readonly sharedEngineTextures: ReadonlySet<THREE.Texture>;
   /** Optional: part ids per mounted socket. Enables per-fan airflow analysis (placement + direction). */
-  readonly mountMeta?: ReadonlyMap<SocketId, { partId: string }>;
+  readonly mountMeta?: ReadonlyMap<SocketId, { partId: string; category?: string }>;
   getCaseId(): CaseId;
   getCaseDef(): CaseDefinition;
   getCaseMaterials(): CaseMaterials | null;
@@ -42,6 +44,8 @@ export interface MotionSystemHost {
   onAirflowAnalysis(analysis: AirflowAnalysis): void;
   releaseAirflowCache(): void;
   invalidate(): void;
+  onThermalSnapshot?: (snapshot: ThermalSimulationSnapshot | null) => void;
+  getDetachedPanelCount?(): number;
   /** Optional: current animated spine offset (particles bend around the spine). Defaults to 0. */
   getSpineDeltaX?(): number;
   /** Optional: airflow visibility changed (camera layer 1 toggle / pixel-ratio resync). */
@@ -68,6 +72,9 @@ export function rgbZoneForSocket(socketId: string): RgbZoneId | null {
 }
 
 export class AirflowAndMotionController implements Disposable {
+  private thermalController: ThermalSimulationRuntime | null = null;
+  private thermalLoadPromise: Promise<void> | null = null;
+  private pendingThermalConfig: ThermalSimulationConfig | null = null;
   private airflow: AirflowConfig = { ...DEFAULT_AIRFLOW };
   private readonly airflowRoot: THREE.Group;
   private airflowArrowsGroup: THREE.Group | null = null;
@@ -136,9 +143,11 @@ export class AirflowAndMotionController implements Disposable {
   }
 
   /** Update top/rear fan directions only (from mount options), without visibility side-effects. */
-  setFanDirections(top: AirflowConfig['top'], rear: AirflowConfig['rear']): void {
+  setFanDirections(top: AirflowConfig['top'], rear: AirflowConfig['rear'], refreshThermal = true): void {
+    const changed = this.airflow.top !== top || this.airflow.rear !== rear;
     this.airflow.top = top;
     this.airflow.rear = rear;
+    if (changed && refreshThermal) this.refreshThermalGeometry();
   }
 
   setAirflowConfig(airflow: AirflowConfig): void {
@@ -146,6 +155,9 @@ export class AirflowAndMotionController implements Disposable {
     const clampedRpm = Math.max(600, Math.min(2400, Math.round(airflow.fanRpm || 1200)));
     this.airflow = { ...airflow, fanRpm: clampedRpm };
 
+    if (prev.top !== airflow.top || prev.rear !== airflow.rear || prev.fanRpm !== clampedRpm) {
+      this.refreshThermalGeometry();
+    }
     const showAny = this.airflow.showArrows || this.airflow.showParticles;
     const particlesToggled = prev.showParticles !== this.airflow.showParticles;
     const topologyChanged =
@@ -237,6 +249,71 @@ export class AirflowAndMotionController implements Disposable {
     return fans.sort((a, b) => (a.socketId < b.socketId ? -1 : a.socketId > b.socketId ? 1 : 0));
   }
 
+  private createThermalHost(): ThermalSimulationHost {
+    return {
+      caseRoot: this.host.caseRoot,
+      sockets: this.host.sockets,
+      mountedHardware: this.host.mountedHardware,
+      mountMeta: this.host.mountMeta,
+      getCaseId: () => this.host.getCaseId(),
+      getShellBounds: () => this.host.getShellBounds(),
+      getConfig: () => this.host.getConfig(),
+      getSelection: () => this.host.getSelection(),
+      getAirflowConfig: () => this.airflow,
+      resolveMountedFans: () => this.resolveMountedFans(),
+      getDetachedPanelCount: () => this.host.getDetachedPanelCount?.() ?? 0,
+      getSpineDeltaX: () => this.host.getSpineDeltaX?.() ?? 0,
+      onThermalSnapshot: (snapshot) => this.host.onThermalSnapshot?.(snapshot),
+      releaseAirflowCache: () => this.host.releaseAirflowCache(),
+      invalidate: () => this.host.invalidate(),
+    };
+  }
+
+  setThermalConfig(config: ThermalSimulationConfig): void {
+    if (this.disposed) return;
+    if (this.thermalController) {
+      this.thermalController.setConfig(config);
+      return;
+    }
+    this.pendingThermalConfig = { ...config };
+    if (!config.enabled || this.thermalLoadPromise) return;
+    this.thermalLoadPromise = import('../../experimental/thermal/ThermalSimulationController')
+      .then(({ ThermalSimulationController }) => {
+        if (this.disposed) return;
+        this.thermalController ??= new ThermalSimulationController(this.createThermalHost());
+        if (this.pendingThermalConfig) {
+          this.thermalController.setConfig(this.pendingThermalConfig);
+          this.pendingThermalConfig = null;
+        }
+      })
+      .catch(() => {
+        this.pendingThermalConfig = null;
+      })
+      .finally(() => {
+        this.thermalLoadPromise = null;
+      });
+  }
+
+  refreshThermalGeometry(): void {
+    if (!this.disposed) this.thermalController?.refreshGeometry();
+  }
+
+  resetThermalSimulation(): void {
+    this.thermalController?.reset();
+  }
+
+  seekThermalSimulation(targetSec: number): void {
+    this.thermalController?.seek(targetSec);
+  }
+
+  jumpThermalToSteadyState(): void {
+    this.thermalController?.jumpToSteadyState();
+  }
+
+  getThermalSnapshot(): ThermalSimulationSnapshot | null {
+    return this.thermalController?.getSnapshot() ?? null;
+  }
+
   applyRgbToggle(enabled: boolean): void {
     this.host.setRoomAccentLightsEnabled?.(enabled);
     this.rgbController.update(0, this.rgbDriveState());
@@ -323,12 +400,16 @@ export class AirflowAndMotionController implements Disposable {
       if (Math.abs(this.powerLedFactor - target) > 0.001) animating = true;
     }
 
+    if (this.thermalController?.animate(dtSec)) animating = true;
     return animating;
   }
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.pendingThermalConfig = null;
+    this.thermalController?.dispose();
+    this.thermalController = null;
     this.airflowParticleSystem = null;
     this.airflowArrowsGroup = null;
     this.airflowRoot.removeFromParent();

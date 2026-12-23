@@ -360,7 +360,7 @@
       }
 
       var titleEl = document.createElement('div');
-      titleEl.textContent = (asset.wikiTitle || asset.name || '3D 모델') + ' · 360° 3D 뷰어';
+      titleEl.textContent = (asset.wikiTitle || asset.name || '3D 모델') + ' - 360° 3D 뷰어';
       titleEl.style.cssText = 'font-size:14px;font-weight:650;';
       box.appendChild(titleEl);
 
@@ -375,7 +375,7 @@
 
         var btn = document.createElement('button');
         btn.type = 'button';
-        btn.textContent = '3D 보기' + (sizeText ? ' · ' + sizeText : '');
+        btn.textContent = '3D 보기' + (sizeText ? ' (' + sizeText + ')' : '');
         btn.style.cssText = [
           'padding:9px 18px',
           'border-radius:999px',

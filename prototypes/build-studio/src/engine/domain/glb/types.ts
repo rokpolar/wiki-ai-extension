@@ -84,7 +84,14 @@ export interface AssetCompatRules {
   standardMaterialPrefixes: string[];
   socketFanExtrasSchema: typeof assetCompatRules.socketFanExtrasSchema;
   mountInterfaces: Record<string, string>;
-  datumNodes: { mate: string; assetSpecVersion: string; socketExtras: string[]; mateExtras: string[] };
+  datumNodes: {
+    mate: string;
+    assetSpecVersion: string;
+    socketExtras: string[];
+    mateExtras: string[];
+    extraSocketInterfaces: string[];
+    gpuSocketInterfaces: string[];
+  };
   matingRelationships: MatingRelationshipRule[];
   categories: Record<SandboxAssetCategory, CategoryCompatRule>;
 }

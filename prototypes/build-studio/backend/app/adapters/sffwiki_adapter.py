@@ -20,19 +20,20 @@ from urllib.parse import quote
 import httpx
 
 from .case_appearance import AppearanceInput, CaseAppearanceExtractor, extract_appearance_rules
-from .submissions import PUBLIC_PREFIX, SubmissionStore
+from .submissions import PUBLIC_PREFIX, SubmissionStore, default_part_id
 from ..config import SEED_PATH, StudioSettings
 from ..domain.models import (
     PSU_INTERFACE_BY_FORM_FACTOR,
     AssetLookupResponse,
     AvailableModel,
     AvailableModelsResponse,
-    ModelSubmission,
     SeedCaseId,
     CaseFinishSpec,
     CaseSpec,
     CatalogResponse,
     HardwarePartSpec,
+    ModelRevision,
+    ModelSubmission,
     PartCategory,
     ResolvedProduct,
     ResolvePartsResponse,
@@ -120,6 +121,13 @@ class SffwikiAdapter:
             categories.append("fan_top")
         if any(n.startswith("socket_fan_rear_") for n in sockets):
             categories.append("fan_rear")
+        fan_support: dict[str, Any] = dict(live.get("fanSupport") or {})
+        if not fan_support:
+            for zone in ("top", "bottom", "front", "rear", "side"):
+                prefix = f"socket_fan_{zone}_"
+                count = sum(1 for n in sockets if n.startswith(prefix))
+                if count:
+                    fan_support[zone] = [120] * count
         appearance = extract_appearance_rules(
             common["id"], sub.wikiTitle, live.get("colorText", ""), live.get("descriptionText", ""))
         finishes = appearance.finishes or [CaseFinishSpec(
@@ -130,6 +138,7 @@ class SffwikiAdapter:
             volumeL=live.get("volumeL", dims[0] * dims[1] * dims[2] / 1_000_000),
             maxGpuLengthMm=live.get("maxGpuLengthMm", 0), maxGpuSlots=live.get("maxGpuSlots", 0),
             maxCoolerHeightMm=live.get("maxCoolerHeightMm", 0),
+            fanSupport=fan_support,
             supportedPsuFormFactors=factors,
             supportedPsuInterfaces=sorted({PSU_INTERFACE_BY_FORM_FACTOR[ff] for ff in factors}),
             supportedCategories=categories, finishes=finishes, defaultFinish=finishes[0].id,
@@ -142,7 +151,7 @@ class SffwikiAdapter:
             case.finishes = [CaseFinishSpec.model_validate(f) for f in apollo["finishes"]]
             case.defaultFinish = apollo["defaultFinish"]
             case.appearanceSource = "seed"
-            case.subtitle = "Inverted · 15.6L · Mini-ITX"
+            case.subtitle = "Inverted / 15.6L / Mini-ITX"
             case.dimensionsMm = [171.8, 357.6, 252.7]
             case.volumeL = 15.6
             case.maxGpuLengthMm = 330
@@ -163,12 +172,27 @@ class SffwikiAdapter:
     def _overlay(self, catalog: CatalogResponse) -> CatalogResponse:
         if not self.submission_store:
             return catalog
+        # Revisions first: an approval landing in between is then merely treated as not yet active.
+        revisions = self.submission_store.list_all_revisions()
         approved = self.submission_store.list_approved_submissions()
         if not approved:
             return catalog
+        active = {rev.partId: rev for rev in revisions if rev.active}
+        serving = {rev.submissionId: rev for rev in active.values()}
+        recorded = set()
+        titles_by_part: dict[str, list[str]] = {}
+        for rev in revisions:
+            recorded.add(rev.submissionId)
+            titles_by_part.setdefault(rev.partId, []).append(rev.wikiTitle)
+        # Models with a history serve exactly their active revision. Submissions approved before
+        # revisions existed follow, and only fill models without a history (newest wins).
+        queue: list[tuple[ModelSubmission, ModelRevision | None]] = [
+            (sub, serving[sub.id]) for sub in approved if sub.id in serving]
+        queue += [(sub, None) for sub in approved if sub.id not in recorded]
         catalog = catalog.model_copy(update={"cases": list(catalog.cases), "parts": list(catalog.parts)})
-        for sub in approved:
-            if not sub.publishedGlbUrl:
+        for sub, revision in queue:
+            glb_url = revision.publishedGlbUrl if revision else sub.publishedGlbUrl
+            if not glb_url:
                 continue
             category = "cooler" if sub.category == "aio" else sub.category
             records = cast(
@@ -176,18 +200,17 @@ class SffwikiAdapter:
                 catalog.cases if category == "case" else catalog.parts,
             )
             key = _norm(sub.wikiTitle)
-            match: CaseSpec | HardwarePartSpec | None = next((item for item in records if item.id == sub.partId
-                          and not item.isGeneric
-                          and getattr(item, "category", "case") == category), None)
-            if match is None:
-                match = self._title_index(
-                    item for item in records if getattr(item, "category", "case") == category
-                ).get(key)
+            match = self._match_model(catalog, category, sub.wikiTitle, revision.partId if revision else sub.partId)
+            if match is not None and (match.id in active or match._revision_part_id) and (
+                    revision is None or match.id != revision.partId):
+                # The matched model has its own history, which this submission is not part of.
+                if revision is None:
+                    continue
+                match = None
             if match is None:
                 live = catalog._live_products.get((category, key), {})
-                part_id = sub.partId or slugify(sub.wikiTitle) or key or sub.id
-                if any(item.id == part_id for item in catalog.cases) or any(item.id == part_id for item in catalog.parts):
-                    part_id += "-" + sub.id
+                part_id = self._new_part_id(
+                    catalog, sub.wikiTitle, revision.partId if revision else sub.partId, sub.id)
                 common: dict[str, Any] = dict(
                     id=part_id, name=sub.wikiTitle, brand=live.get("brand") or sub.wikiTitle.split()[0],
                     subtitle="SFFWiki Community", wikiTitle=sub.wikiTitle, wikiUrl=sub.wikiUrl,
@@ -198,7 +221,7 @@ class SffwikiAdapter:
                 else:
                     match = HardwarePartSpec(
                         **common, category=cast(PartCategory, category), socketId=SOCKETS[category],
-                        source="community", modelTier="glb", glbUrl=sub.publishedGlbUrl,
+                        source="community", modelTier="glb", glbUrl=glb_url,
                         specs=live.get("specs", {}),
                     )
                     catalog.parts.append(match)
@@ -207,10 +230,14 @@ class SffwikiAdapter:
                 match = match.model_copy(deep=True)
                 records[index] = match
 
-            if match.wikiTitle and key != _norm(match.wikiTitle) and sub.wikiTitle not in match.wikiAliases:
-                match.wikiAliases.append(sub.wikiTitle)
-            match.glbUrl = sub.publishedGlbUrl
-            match.previewUrl = sub.publishedPreviewUrl
+            # Every title the model was published under keeps resolving to it, whichever revision is active.
+            titles = titles_by_part[revision.partId] if revision else []
+            for title in dict.fromkeys([sub.wikiTitle, *titles]):
+                if match.wikiTitle and _norm(title) != _norm(match.wikiTitle) and title not in match.wikiAliases:
+                    match.wikiAliases.append(title)
+            match.glbUrl = glb_url
+            match.previewUrl = revision.publishedPreviewUrl if revision else sub.publishedPreviewUrl
+            match._revision_part_id = revision.partId if revision else None
             match.wikiTitle = match.wikiTitle or sub.wikiTitle
             match.wikiUrl = match.wikiUrl or sub.wikiUrl
             match.mountInterface = sub.validation.mount_interface or match.mountInterface
@@ -233,6 +260,33 @@ class SffwikiAdapter:
                     if known is None and measured > 0:
                         setattr(match.specs, field, measured)
         return catalog
+
+    def _match_model(self, catalog: CatalogResponse, category: str, title: str,
+                     part_id: str | None) -> CaseSpec | HardwarePartSpec | None:
+        """The catalog item a submission publishes onto: its part id, else its wiki title or alias."""
+        products: list[CaseSpec | HardwarePartSpec] = [*catalog.cases, *catalog.parts]
+        records = [item for item in products if getattr(item, "category", "case") == category]
+        match = next((item for item in records if item.id == part_id and not item.isGeneric), None)
+        return match or self._title_index(records).get(_norm(title))
+
+    def resolve_model_target(self, category: str, wiki_title: str, part_id: str | None = None,
+                             submission_id: str = "") -> tuple[str, CaseSpec | HardwarePartSpec | None]:
+        """Where a submission would publish: its revision history key and the current catalog item, if any.
+
+        The key of a brand-new model may need ``submission_id`` to be unique.
+        """
+        catalog = self.get_catalog()
+        match = self._match_model(catalog, "cooler" if category == "aio" else category, wiki_title, part_id)
+        if match is not None:
+            return match._revision_part_id or match.id, match
+        return self._new_part_id(catalog, wiki_title, part_id, submission_id), None
+
+    @staticmethod
+    def _new_part_id(catalog: CatalogResponse, wiki_title: str, part_id: str | None, submission_id: str) -> str:
+        new_id = default_part_id(wiki_title, part_id, submission_id)
+        if new_id in {item.id for item in catalog.cases} | {item.id for item in catalog.parts}:
+            new_id += "-" + submission_id
+        return new_id
 
     def _asset_root_dirs(self) -> list[Path]:
         roots: list[Path] = []

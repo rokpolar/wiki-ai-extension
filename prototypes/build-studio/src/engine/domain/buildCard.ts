@@ -119,7 +119,7 @@ export async function exportSnapshotBlob(
 
       // Case + Spine badge (right of the studio badge)
       const spineText =
-        context.spineSlotMode !== undefined ? ` · Spine ${context.spineSlotMode.toFixed(2).replace(/0$/, '')}` : '';
+        context.spineSlotMode !== undefined ? ` / Spine ${context.spineSlotMode.toFixed(2).replace(/0$/, '')}` : '';
       const badgeFont = `600 ${Math.round(16 * scale)}px -apple-system, BlinkMacSystemFont, sans-serif`;
       ctx.font = badgeFont;
       const caseBadgeText = fitText(ctx, `${context.caseName}${spineText}`, Math.round(360 * scale));
@@ -154,7 +154,7 @@ export async function exportSnapshotBlob(
       ctx.fillStyle = '#ffffff';
       ctx.font = `700 ${Math.round(26 * scale)}px -apple-system, BlinkMacSystemFont, sans-serif`;
       ctx.fillText(
-        fitText(ctx, `${context.caseName}${spineText} · ${finishLabel}`, cardW * 0.58 - pad),
+        fitText(ctx, `${context.caseName}${spineText} / ${finishLabel}`, cardW * 0.58 - pad),
         pad,
         footerY + Math.round(44 * scale)
       );
@@ -202,7 +202,7 @@ export async function exportSnapshotBlob(
       ctx.fillText(
         context.shareUrl
           ? fitText(ctx, context.shareUrl, cardW * 0.5)
-          : '시각적 참고용 프리뷰 · sffwiki.org',
+          : '시각적 참고용 프리뷰 / sffwiki.org',
         cardW - pad,
         footerY + footerH - Math.round(18 * scale)
       );

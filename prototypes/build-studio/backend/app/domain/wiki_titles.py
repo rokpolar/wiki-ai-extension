@@ -34,5 +34,11 @@ def clean_title(title: str) -> str:
     return title.strip()
 
 
+def title_key(title: str) -> str:
+    """Compare titles as MediaWiki does: underscores, spacing and first-letter case do not matter."""
+    name = " ".join(title.replace("_", " ").split())
+    return name[:1].upper() + name[1:]
+
+
 def build_wiki_page_url(title: str) -> str:
     return "https://sffwiki.org/index.php/" + quote(clean_title(title).replace(" ", "_"), safe=":")

@@ -83,6 +83,13 @@ def scene(category="gpu"):
         else:
             nodes.append(dict(name=n, translation=[i * 0.01, 0, 0]))
     if category == "case":
+        nodes.append(
+            dict(
+                name="socket_gpu_pcie",
+                translation=[0, 0.08, -0.05],
+                extras=dict(role="socket", mountInterface="pcie.x16.v1", assetSpecVersion="2.0"),
+            )
+        )
         nodes.append(dict(name="socket_fan_rear_1", translation=[0, 0.05, 0]))
         nodes[0]["translation"] = [-0.01, 0, 0]
         nodes[0]["extras"] = dict(part=1, label="Left", panelRole="left", travelSpace="gltf", travel=[-120, 0, 0])
@@ -423,6 +430,14 @@ def upload(c, title=CARD, category="gpu", data=None, filename="card.glb", header
             "file": (filename, pack(scene(category)) if data is None else data, "model/gltf-binary")
         },
     )
+
+
+def own_card(c, username, title=CARD, category="gpu"):
+    """An admin publishes a model for ``username``, who may then update it without a review."""
+    res = upload(c, title, category, data=pack(scene(category)) + b"\0" * 64, autoApprove="true",
+                 headers={**ADMIN, "X-Studio-On-Behalf-Of": username})
+    assert res.status_code == 201 and res.json()["status"] == "approved", res.text
+    return res.json()
 
 
 def test_upload_errors(client):
@@ -1116,7 +1131,7 @@ def test_design_rich_shapes_and_render_qa_response(settings, client, monkeypatch
 
 
 # --- SFFWiki account policy for community uploads -------------------------------------------
-#  anonymous → 401 · blocked → 403 · pending → review queue · approved → validated immediate publish
+#  anonymous → 401 / blocked → 403 / pending → review queue / approved → validated immediate publish
 
 PENDING = WikiUser(True, "Newbie", 7, ("*", "user", "pending"))
 BLOCKED = WikiUser(True, "Vandal", 9, ("*", "user"), blocked=True)
@@ -1163,6 +1178,7 @@ def invalidations(monkeypatch):
 
 
 def test_upload_requires_login(settings):
+    settings.STUDIO_ALLOW_ANON_SUBMISSIONS = False
     c, _ = auth_client(settings)
     with c:
         anonymous = {k: v for k, v in BROWSER.items() if k != "Cookie"}
@@ -1213,6 +1229,7 @@ def test_pending_account_submits_to_review_queue(settings, invalidations):
 def test_approved_member_publishes_immediately(settings, invalidations):
     c, _ = auth_client(settings)
     with c:
+        own_card(c, "Assembler")
         invalidations.clear()
         res = upload(c, headers=browser(), author="Someone Else", sourceChannel="gpt_plugin")
         assert res.status_code == 201, res.text
@@ -1263,7 +1280,7 @@ def test_submission_type_consistency(settings):
         assert res.status_code == 422
         detail = res.json()["detail"]
         assert detail["code"] == "model_already_exists" and detail["existingGlbUrl"] == "/models/RTX5090FE.glb"
-        first = upload(c, headers=browser()).json()
+        first = own_card(c, "Assembler")
         assert first["submissionType"] == "update" and first["replacedGlbUrl"] == "/models/RTX5090FE.glb"
         page = c.get(API + "/wiki/verify", params={"title": CARD, "category": "gpu"}).json()
         assert page["hasExistingModel"] and page["existingGlbUrl"] == first["publishedGlbUrl"]
@@ -1280,6 +1297,7 @@ def test_verify_reports_existing_render_job(settings):
     settings.STUDIO_SERVICE_TOKEN = "svc-token"
     c, _ = auth_client(settings)
     with c:
+        own_card(c, "Member")
         job = render_ready(c, settings, headers=SERVICE)
         reg = c.post(f"{API}/render/{job}/register", headers=SERVICE, json={"publish": True})
         assert reg.status_code == 200, reg.text
@@ -1349,6 +1367,7 @@ def test_admin_and_service_tokens(settings, invalidations):
         assert body["status"] == "pending" and body["author"] == "Member" and body["verifiedAuthor"]
         assert body["sourceChannel"] == "gpt_plugin" and body["wikiPageMissing"] is True
         # … immediate publish for approved members (validated, page must already exist).
+        own_card(c, "Member")
         invalidations.clear()
         published = upload(c, headers=SERVICE, autoApprove="true", data=pack(scene()) + b"\0" * 8)
         assert published.status_code == 201, published.text
@@ -1403,6 +1422,7 @@ def test_auth_can_be_disabled(settings):
 
 
 def test_me_endpoint(settings):
+    settings.STUDIO_ALLOW_ANON_SUBMISSIONS = False
     c, _ = auth_client(settings, pending=PENDING, blocked=BLOCKED, down=WikiAuthUnavailable("x"))
     with c:
         anon = c.get(API + "/me")
@@ -1514,6 +1534,7 @@ def test_member_render_owner_isolation_and_register(settings, invalidations):
         assert sub["sourceChannel"] == "gpt_plugin" and sub["renderJobId"] == job
         assert sub["submissionType"] == "update" and sub["replacedGlbUrl"] == "/models/RTX5090FE.glb"
 
+        own_card(c, "Member")
         job2 = render_ready(c, settings, SERVICE, glb=pack(scene()) + b"\0" * 4)
         invalidations.clear()
         published = c.post(f"{API}/render/{job2}/register", headers=SERVICE, json={"publish": True})

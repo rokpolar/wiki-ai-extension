@@ -1,3 +1,4 @@
+import { SubmissionStatusPill } from './SubmissionStatusPill';
 import { useEffect, useState } from 'react';
 import {
   listModelSubmissions, reviewModelSubmission, type ModelSubmission, type SubmissionStatus,
@@ -10,11 +11,6 @@ export function SubmissionQueue({ connected, refresh }: {
   connected: boolean; refresh: () => void | Promise<void>;
 }) {
   const { locale, t } = useI18n();
-  const statuses = {
-    pending: t('sandbox.queue.status.pending'),
-    approved: t('sandbox.queue.status.approved'),
-    rejected: t('sandbox.queue.status.rejected'),
-  } as const;
   const [filter, setFilter] = useState<SubmissionStatus | ''>('approved');
   const [offset, setOffset] = useState(0);
   const [revision, setRevision] = useState(0);
@@ -31,15 +27,14 @@ export function SubmissionQueue({ connected, refresh }: {
 
   useEffect(() => {
     if (!connected) return;
+    setItems([]);
     if ((filter === 'pending' || filter === 'rejected') && !token.trim()) {
-      setItems([]);
       setTotal(0);
       setError(t('sandbox.queue.adminTokenRequired'));
       return;
     }
     const controller = new AbortController();
     setError('');
-    setItems([]);
     listModelSubmissions(
       { status: filter || undefined, offset, limit },
       controller.signal,
@@ -98,18 +93,17 @@ export function SubmissionQueue({ connected, refresh }: {
       <div className="sandbox-row">
         <strong>{item.fileName}</strong>
         <span>{translateSandboxCategory(item.category, locale)}</span>
-        <span className={'verdict-pill ' + (item.status === 'pending' ? 'warn' : item.status === 'approved' ? 'pass' : 'fail')}>
-          {statuses[item.status]}
-        </span>
+        <SubmissionStatusPill status={item.status} />
         <span className={'verdict-pill ' + item.validation.verdict}>{item.validation.verdict.toUpperCase()}</span>
       </div>
       <WikiLink title={item.wikiTitle} url={item.wikiUrl} />
       <div className="gallery-parts-chips" data-testid="submission-badges">
         <span>{item.submissionType === 'update' ? t('sandbox.queue.typeUpdate') : t('sandbox.queue.typeNew')}</span>
-        <span>{item.sourceChannel === 'gpt_plugin' ? t('sandbox.queue.channelGpt') : t('sandbox.queue.channelWeb')}</span>
+        <span>{item.sourceChannel === 'gpt_plugin' ? t('sandbox.queue.channelGpt')
+          : item.sourceChannel === 'api_token' ? t('sandbox.queue.channelApiToken') : t('sandbox.queue.channelWeb')}</span>
         {item.wikiPageMissing && <span className="warn">{t('sandbox.queue.pageMissing')}</span>}
       </div>
-      <div>{item.author || t('sandbox.queue.anonymous')}{item.verifiedAuthor && t('sandbox.queue.verifiedSuffix')} · {new Date(item.createdAt).toLocaleString(locale === 'en' ? 'en-US' : 'ko-KR')} · {item.validation.metrics.triangles.toLocaleString()} tris · {fmtBytes(item.fileSizeBytes)}</div>
+      <div>{item.author || t('sandbox.queue.anonymous')}{item.verifiedAuthor && t('sandbox.queue.verifiedSuffix')} / {new Date(item.createdAt).toLocaleString(locale === 'en' ? 'en-US' : 'ko-KR')} / {item.validation.metrics.triangles.toLocaleString()} tris / {fmtBytes(item.fileSizeBytes)}</div>
       {item.reviewNote && <div>{t('sandbox.queue.reviewNote', { note: item.reviewNote })}</div>}
       {admin && item.status === 'pending' && <div className="sandbox-row">
         <button className="top-btn primary" disabled={!token || busy} onClick={() => review(item.id, 'approve')}>{t('sandbox.queue.approve')}</button>

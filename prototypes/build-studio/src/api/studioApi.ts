@@ -3,7 +3,7 @@
  * - client.ts       — fetch wrapper, errors, auth error codes
  * - catalogApi.ts   — catalog, compatibility, part resolution, asset lookup
  * - buildsApi.ts    — saved builds / gallery
- * - submissionsApi.ts — auth, wiki search/verify, spec rules, model submissions, conversion
+ * - submissionsApi.ts — auth, wiki search/verify, spec rules, model submissions, drafts, API tokens, conversion
  */
 export { STUDIO_AUTH_ERROR_CODES, StudioApiError } from './client';
 export type { StudioAuthReason } from './client';

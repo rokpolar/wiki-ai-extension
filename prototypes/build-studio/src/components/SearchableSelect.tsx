@@ -195,7 +195,7 @@ export function SearchableSelect({
                 <span className="searchable-select-option-copy">
                   <span>{option.label}</span>
                   {(option.brand || option.subtitle) && (
-                    <small>{[option.brand, option.subtitle].filter(Boolean).join(' · ')}</small>
+                    <small>{[option.brand, option.subtitle].filter(Boolean).join(' / ')}</small>
                   )}
                 </span>
                 {option.badge && <small className="searchable-select-badge">{option.badge}</small>}

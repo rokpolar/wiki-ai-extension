@@ -1,3 +1,4 @@
+import { uploadCapabilities } from './uploadCapabilities';
 import type { ReactNode } from 'react';
 import type { StudioAuthStatus } from '../../api/studioApi';
 import { isSafeHttpUrl } from '../../utils/studioConfig';
@@ -13,6 +14,7 @@ export function AuthBanner({ auth, loading, error, onRefresh }: {
   onRefresh: () => void;
 }) {
   const { t } = useI18n();
+  const { canPublish, pendingUploader, anonymousUploader } = uploadCapabilities(auth);
   const loginUrl = auth?.loginUrl && isSafeHttpUrl(auth.loginUrl) ? auth.loginUrl : DEFAULT_LOGIN_URL;
   const signupUrl = auth?.signupUrl && isSafeHttpUrl(auth.signupUrl) ? auth.signupUrl : DEFAULT_SIGNUP_URL;
   const refresh = <button type="button" className="top-btn" disabled={loading} onClick={onRefresh}>
@@ -26,12 +28,18 @@ export function AuthBanner({ auth, loading, error, onRefresh }: {
   let body: ReactNode;
   if (!auth) {
     body = loading ? t('sandbox.auth.checking') : error || t('sandbox.auth.checkFailed');
-  } else if (auth.authenticated && auth.canPublishImmediately) {
+  } else if (auth.authenticated && canPublish) {
     tone = 'success';
     body = <>{t('sandbox.auth.verifiedPre')}<strong>{auth.username}</strong>{t('sandbox.auth.verifiedPost')}</>;
-  } else if (auth.authenticated && auth.canUpload && auth.pending) {
+  } else if (pendingUploader) {
     tone = 'warn';
     body = <>{t('sandbox.auth.pendingPre')}<code>pending</code>{t('sandbox.auth.pendingMid')}<strong>{auth.username}</strong>{t('sandbox.auth.pendingPost')}<strong>upza</strong>{t('sandbox.auth.pendingTail')}</>;
+  } else if (anonymousUploader) {
+    tone = 'warn';
+    body = <>
+      {t('sandbox.auth.anonPre')}<strong>{t('sandbox.auth.anonStrong')}</strong>
+      {t('sandbox.auth.anonPost', { hour: auth.anonHourlyLimit ?? 10, day: auth.anonDailyLimit ?? 20 })}
+    </>;
   } else if (auth.canUpload) {
     return null;
   } else if (auth.authUnavailable) {
@@ -43,8 +51,8 @@ export function AuthBanner({ auth, loading, error, onRefresh }: {
   } else {
     body = t('sandbox.auth.cannotUpload');
   }
-  const showLinks = !auth || !auth.authenticated;
-  return <div className={`sandbox-message ${tone}`} role={tone === 'success' ? 'status' : 'alert'}
+  const showLinks = !auth?.authenticated;
+  return <div className={`sandbox-message ${tone}`} role={tone === 'failure' ? 'alert' : 'status'}
     data-testid="studio-auth-banner">
     <span>{body}</span>
     <div className="sandbox-row">{showLinks && links}{refresh}</div>

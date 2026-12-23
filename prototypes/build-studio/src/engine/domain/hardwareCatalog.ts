@@ -118,7 +118,7 @@ export function evaluateCompatibility(
   const board = getCatalogItem(selection.mobo);
   const ff = board?.formFactor ?? board?.specs.formFactor;
   if (ff && !getSeedCase(caseId).supportedMotherboards.includes(ff)) {
-    notices.push({ level: 'warn', message: ff + ' 메인보드 미지원 · ' + getCaseDefinition(caseId).name });
+    notices.push({ level: 'warn', message: ff + ' 메인보드 미지원 - ' + getCaseDefinition(caseId).name });
   }
   if (mountOptions?.gpuMountMode === 'vertical' && selection.gpu && getCaseDefinition(caseId).supportsVerticalGpu) {
     const cooler = getCatalogItem(selection.cooler);
@@ -238,7 +238,7 @@ function aioRadiatorNotices(
           : '20mm 초슬림 라디에이터(TX240 등) 필요';
       notices.push({
         level: 'warn',
-        message: `AIO 라디+팬 총 두께 ${Number((total - maxStack).toFixed(1))}mm 초과 (라디 ${radNote}mm + 팬 ${fanThk}mm = ${total}mm > ${caseDef.name} 한도 ${maxStack}mm · ${hint})`,
+        message: `AIO 라디+팬 총 두께 ${Number((total - maxStack).toFixed(1))}mm 초과 (라디 ${radNote}mm + 팬 ${fanThk}mm = ${total}mm > ${caseDef.name} 한도 ${maxStack}mm - ${hint})`,
       });
     } else {
       notices.push({
@@ -272,7 +272,7 @@ function evaluateDirect(selection: BuildSelection, caseId: CaseId): Compatibilit
   } else if (isAio) {
     notices.push({
       level: 'info',
-      message: `AIO 펌프 높이 스펙 미상 (3D는 52mm 가정 · 지원 ${limits.maxCoolerHeightMm}mm 확인 필요)`,
+      message: `AIO 펌프 높이 스펙 미상 (3D는 52mm 가정, 지원 ${limits.maxCoolerHeightMm}mm 확인 필요)`,
     });
   }
   aioRadiatorNotices(selection, notices, caseId);
@@ -342,7 +342,7 @@ function evaluateT1(selection: BuildSelection, mode: SpineSlotMode): Compatibili
 
   notices.push({
     level: 'info',
-    message: `스파인 ${limits.label}: GPU 두께 ≤${limits.maxGpuThicknessMm}mm · 쿨러 ≤${limits.maxCoolerHeightMm}mm · 램 ≤${limits.maxRamHeightMm}mm (추정)`,
+    message: `스파인 ${limits.label}: GPU 두께 ≤${limits.maxGpuThicknessMm}mm / 쿨러 ≤${limits.maxCoolerHeightMm}mm / 램 ≤${limits.maxRamHeightMm}mm (추정)`,
   });
 
   const gpu = getCatalogItem(selection.gpu);
@@ -406,7 +406,7 @@ function evaluateT1(selection: BuildSelection, mode: SpineSlotMode): Compatibili
   } else if (isAio) {
     notices.push({
       level: 'info',
-      message: `AIO 펌프 높이 스펙 미상 (3D는 52mm 가정 · 스파인 ${limits.label} 한도 ${limits.maxCoolerHeightMm}mm 확인 필요)`,
+      message: `AIO 펌프 높이 스펙 미상 (3D는 52mm 가정, 스파인 ${limits.label} 한도 ${limits.maxCoolerHeightMm}mm 확인 필요)`,
     });
   }
   aioRadiatorNotices(selection, notices, 'formd-t1');

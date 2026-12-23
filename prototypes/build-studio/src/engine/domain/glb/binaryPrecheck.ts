@@ -77,7 +77,7 @@ export function precheckGlbJsonChunk(buffer: ArrayBuffer): void {
         const uri = ((entry as { uri: string }).uri || '').trim();
         if (uri && !/^data:/i.test(uri)) {
           throw new Error(
-            '외부 URI를 참조하는 GLB는 보안 및 로컬 검수 정책상 허용되지 않습니다. 모든 버퍼·텍스처를 GLB 내부에 내장해 주세요.'
+            '외부 URI를 참조하는 GLB는 보안 및 로컬 검수 정책상 허용되지 않습니다. 모든 버퍼, 텍스처를 GLB 내부에 내장해 주세요.'
           );
         }
         if (uri) checkInlineDataUri(uri, listKey);

@@ -183,7 +183,7 @@ def _build_subtitle(category: str, specs: dict[str, Any], rec: dict[str, Any]) -
             bits.append(f"{specs['fanSizeMm']:g}mm")
         if specs.get("airflowCfm") is not None:
             bits.append(f"{specs['airflowCfm']:g} CFM")
-    return " · ".join(bits)
+    return " / ".join(bits)
 
 
 def parse_sffwiki_group_payload(template: str, payload: Any) -> list[dict]:

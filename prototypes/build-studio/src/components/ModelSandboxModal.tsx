@@ -3,6 +3,7 @@ import { AlertTriangle, Box, Copy, Upload, X } from 'lucide-react';
 import { ACCEPTED_MODEL_EXTENSIONS } from '../api/studioApi';
 import { getAiPromptTemplate, type SandboxAssetCategory } from '../engine/domain/glbValidator';
 import { buildGptPluginPrompt } from '../engine/domain/modelingPrompts';
+import { ApiTokensPanel } from './sandbox/ApiTokensPanel';
 import { AuthBanner } from './sandbox/AuthBanner';
 import { DatumGuideViewport } from './sandbox/DatumGuideViewport';
 import { ExistingModelCard, ExistingModelPicker, WikiLink } from './sandbox/ExistingModelSection';
@@ -23,6 +24,7 @@ const TABS: ReadonlyArray<{ id: SandboxTab; labelKey: TranslationKey }> = [
   { id: 'prompt', labelKey: 'sandbox.tab.prompt' },
   { id: 'rules', labelKey: 'sandbox.tab.rules' },
   { id: 'queue', labelKey: 'sandbox.tab.queue' },
+  { id: 'tokens', labelKey: 'sandbox.tab.tokens' },
 ];
 
 export function ModelSandboxModal(props: ModelSandboxModalProps) {
@@ -34,13 +36,14 @@ export function ModelSandboxModal(props: ModelSandboxModalProps) {
   const s = useModelSandbox(props);
   const {
     category, setCategory, tab, setTab, title, suggestions, page, wikiError, verifying,
-    author, setAuthor, license, setLicense, mode, setMode, converting, convertInfo,
-    submitting, submitted, setSubmitted, submitError, setSubmitError,
+    author, setAuthor, license, setLicense, mode, setMode, selectMode, converting, convertInfo,
+    submitting, submitted, submitError,
     auth, authLoading, authError, showAll, setShowAll,
     manualW, setManualW, manualH, setManualH, manualD, setManualD,
     dragOver, setDragOver, validating, error,
     fileInputRef, budget, targetTitle, promptDims, promptIfaceValue, modelingPrompt, localItems,
-    authRequired, verifiedUploader, canPublish, pendingUploader, pageUnavailable, hint, submitLabel,
+    authRequired, verifiedUploader, canPublish, accountState, anonymousUploader, queueUploader,
+    pageUnavailable, hint, submitLabel,
     resetPage, verify, refreshAuth, handleFile, submit, handleCopyReport, handleCopyPrompt,
   } = s;
 
@@ -102,6 +105,10 @@ export function ModelSandboxModal(props: ModelSandboxModalProps) {
             onCopy={s.copyModelingPrompt}
           />
         ) : tab === 'queue' ? <SubmissionQueue connected={apiConnected} refresh={onRefreshCatalog} />
+          : tab === 'tokens' ? (
+          <ApiTokensPanel connected={apiConnected} auth={auth} authLoading={authLoading} authError={authError}
+            onRefreshAuth={() => void refreshAuth()} />
+        )
           : tab === 'rules' ? (
           <div className="sandbox-col sandbox-panel">
             {selector}
@@ -117,7 +124,7 @@ export function ModelSandboxModal(props: ModelSandboxModalProps) {
         <div className="sandbox-mode-bar" role="group" aria-label={t('sandbox.modeGroupAria')}>
           {([['new', t('sandbox.mode.new')], ['update', t('sandbox.mode.update')]] as const).map(([value, label]) =>
             <button key={value} type="button" className="top-btn" aria-pressed={mode === value}
-              disabled={submitting} onClick={() => { setMode(value); setSubmitError(''); setSubmitted(null); }}>
+              disabled={submitting} onClick={() => selectMode(value)}>
               {label}
             </button>)}
           <span className="sandbox-mode-hint">
@@ -126,10 +133,11 @@ export function ModelSandboxModal(props: ModelSandboxModalProps) {
         </div>
         <UploadMethods
           mode={mode}
-          canPublish={Boolean(auth?.canPublishImmediately)}
+          canPublish={canPublish}
           gptPrompt={buildGptPluginPrompt({
             category, wikiTitle: targetTitle || undefined, mode, dimensionsMm: promptDims,
-            mountInterface: promptIfaceValue, canPublish: canPublish || !pendingUploader,
+            mountInterface: promptIfaceValue, canPublish,
+            accountState,
           })}
           codexPrompt={modelingPrompt}
           onCopyToast={onCopyToast}
@@ -168,7 +176,7 @@ export function ModelSandboxModal(props: ModelSandboxModalProps) {
               <strong>{page.wikiTitle}</strong>{t('sandbox.missingPagePrefix')}
               {canPublish
                 ? t('sandbox.missingPageAutoCreate')
-                : pendingUploader
+                : queueUploader
                   ? t('sandbox.missingPagePending')
                   : t('sandbox.missingPageLogin')}
               {isSafeHttpUrl(page.createUrl) && <a className="top-btn" target="_blank" rel="noopener noreferrer"
@@ -239,7 +247,7 @@ export function ModelSandboxModal(props: ModelSandboxModalProps) {
               <strong>{converting ? t('sandbox.converting') : t('sandbox.dropzoneTitle')}</strong>
               <span>
                 {t('sandbox.dropzoneDesc', {
-                  exts: ACCEPTED_MODEL_EXTENSIONS.join(' · '),
+                  exts: ACCEPTED_MODEL_EXTENSIONS.join(', '),
                   maxMb: MAX_CONVERT_BYTES / 1024 ** 2,
                   recTris: budget.recTris.toLocaleString(),
                   targetBytes: fmtBytes(budget.targetBytes),
@@ -290,8 +298,11 @@ export function ModelSandboxModal(props: ModelSandboxModalProps) {
                 <output className="text-input" aria-label={t('sandbox.author')} data-testid="verified-author">
                   {t('sandbox.authorVerified', { username: auth?.username ?? '' })}
                 </output>
-              </div> : !authRequired ? <label className="field-group">{t('sandbox.authorOptional')}
-                <input className="text-input" value={author} maxLength={80} onChange={e => setAuthor(e.target.value)} />
+              </div> : anonymousUploader || !authRequired ? <label className="field-group">
+                {t(anonymousUploader ? 'sandbox.authorAnonymous' : 'sandbox.authorOptional')}
+                <input className="text-input" value={author} maxLength={80} onChange={e => setAuthor(e.target.value)}
+                  data-testid={anonymousUploader ? 'anonymous-author' : undefined}
+                  placeholder={anonymousUploader ? t('sandbox.authorAnonymousPlaceholder') : undefined} />
               </label> : null}
               <label className="field-group">{t('sandbox.license')}
                 <select value={license} onChange={e => setLicense(e.target.value)}>

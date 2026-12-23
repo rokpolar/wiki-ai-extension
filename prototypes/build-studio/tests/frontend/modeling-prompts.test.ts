@@ -97,12 +97,103 @@ describe('buildModelingPrompt', () => {
   it('builds a short GPT plugin request that respects publish rights', () => {
     const approved = buildGptPluginPrompt({ category: 'cooler', wikiTitle: 'Noctua NH-L9a', dimensionsMm: [95, 95, 37] });
     expect(approved).toContain('"Noctua NH-L9a"');
-    expect(approved).toContain('generate_3d_model(publish=false)');
+    expect(approved).toContain('generate_3d_model(page_title="Noctua NH-L9a", category="cooler", shapes=[...], publish=false)');
     expect(approved).toContain('submission_type="new", publish=true');
     expect(approved).toContain('cooler.cpu.v1');
     expect(approved).toContain('95 × 95 × 37 mm');
-    const pending = buildGptPluginPrompt({ category: 'gpu', wikiTitle: 'X', mode: 'update', canPublish: false });
-    expect(pending).toContain('submission_type="update", publish=false');
-    expect(pending).toContain('renderJobId');
+    const update = buildGptPluginPrompt({ category: 'gpu', wikiTitle: 'X', mode: 'update' });
+    expect(update).toContain('submission_type="update", publish=true');
+    expect(update).toContain('renderJobId');
+  });
+
+  it.each(['new', 'update'] as const)('walks the agent through validate → self-fix → draft preview (%s)', (mode) => {
+    const text = buildModelingPrompt({ category: 'gpu', wikiTitle: 'RTX 5090 FE', mode });
+    const order = ['[검수]', '[제출]', '경로 A', 'create_model_upload_session(title="RTX 5090 FE", category="gpu")',
+      'POST /api/studio/validate', 'POST /api/studio/submissions', '경로 B', 'SFFWIKI_TOKEN 환경변수',
+      'sffwiki_studio_cli.py validate', 'sffwiki_studio_cli.py push', '경로 C', '3D 모델 올리기', REFERENCE_SLOT];
+    let last = -1;
+    for (const marker of order) {
+      const at = text.indexOf(marker, last + 1);
+      expect(at, marker).toBeGreaterThan(last);
+      last = at;
+    }
+    expect(text).toContain('eligible: true가 될 때까지 반복');
+    expect(text).toContain('validation.checks');
+    expect(text).toContain(`submissionType=${mode}, draft=true`);
+    expect(text).toContain('?preview=<id>');
+    expect(text).toContain("validate model.glb --category gpu --title 'RTX 5090 FE' --json");
+    expect(text).toContain(`push model.glb --category gpu --title 'RTX 5090 FE' --${mode} --draft --json`);
+    expect(text).toContain('종료 코드 0 = 통과, 2 = 검수 실패');
+    expect(text).toContain('Authorization: Bearer $SFFWIKI_TOKEN');
+    expect(text).toMatch(/sff_pat_\.\.\. \/ sff_upl_\.\.\.\)은 .*절대 출력하거나 저장하지 않는다/);
+    // Only an existing model can be looked up and downloaded first.
+    expect(text.includes('get_3d_model_info(title="RTX 5090 FE")')).toBe(mode === 'update');
+    expect(text.includes('pull <part_id> -o existing.glb')).toBe(mode === 'update');
+  });
+
+  it.each(['new', 'update'] as const)('keeps CLI commands copy-pasteable (%s)', (mode) => {
+    const text = buildModelingPrompt({ category: 'gpu', wikiTitle: 'RTX 5090 FE', mode });
+    const commands = [...text.matchAll(/`(python3 [^`]*)`/g)].map(match => match[1]);
+    const cli = 'python3 prototypes/build-studio/scripts/cli/sffwiki_studio_cli.py';
+    const target = "--category gpu --title 'RTX 5090 FE'";
+    expect(commands).toEqual([
+      ...(mode === 'update'
+        ? [`${cli} info --by-title 'RTX 5090 FE' --json`, `${cli} pull <part_id> -o existing.glb`]
+        : []),
+      `${cli} validate model.glb ${target} --json`,
+      `${cli} push model.glb ${target} --${mode} --draft --json`,
+    ]);
+    for (const command of commands) expect(command).not.toMatch(/[ㄱ-ㅎㅏ-ㅣ가-힣]/);
+    // No command may appear outside a code span.
+    expect(text.replace(/`[^`]*`/g, '')).not.toContain('sffwiki_studio_cli.py');
+  });
+
+  it('emits API categories and shell-safe titles in the submission commands', () => {
+    const fan = buildModelingPrompt({ category: 'fan', wikiTitle: "Bob's $(fan)" });
+    expect(fan).toContain(String.raw`--category fan_top --title 'Bob'\''s $(fan)'`);
+    expect(fan).not.toContain('--category fan ');
+    expect(buildModelingPrompt({ category: 'fan_rear' })).toContain("--category fan_rear --title '<SFFWiki 문서명>'");
+  });
+
+  it('offers the GPT plugin a local Blender draft path next to server rendering', () => {
+    for (const mode of ['new', 'update'] as const) {
+      const text = buildGptPluginPrompt({ category: 'fan', wikiTitle: 'X', mode });
+      expect(text).toContain('카테고리: fan_top /');
+      expect(text).toContain('create_model_upload_session(title="X", category="fan_top")');
+      expect(text).toContain('eligible: true');
+      expect(text).toContain('draft=true');
+      expect(text).toContain('previewUrl');
+      expect(text).toContain('generate_3d_model(page_title="X", category="fan_top", shapes=[...], publish=false)');
+      expect(text).toContain(
+        `register_3d_model(page_title="X", category="fan_top", job_id=..., submission_type="${mode}", publish=true)`);
+      expect(text.includes('get_3d_model_info(title="X")')).toBe(mode === 'update');
+    }
+  });
+
+  it.each(['new', 'update'] as const)('sends pending accounts to web upload instead of MCP tools (%s)', (mode) => {
+    const text = buildGptPluginPrompt({ category: 'fan', wikiTitle: 'X', mode, canPublish: false });
+    expect(text).not.toMatch(/generate_3d_model|register_3d_model|create_model_upload_session|get_3d_model_info/);
+    expect(text).toContain('승인된 SFFWiki 회원 전용');
+    expect(text).toContain('/build-studio/?mode=submit');
+    expect(text).toContain('검수 대기열');
+    expect(text).toContain('표준 모델링 프롬프트');
+    expect(text).toContain('DCinside upza 갤러리');
+    expect(text).toContain('카테고리: fan_top /');
+  });
+
+  it.each(['new', 'update'] as const)('sends logged-out users to anonymous web upload (%s)', (mode) => {
+    const text = buildGptPluginPrompt({ category: 'gpu', wikiTitle: 'X', mode, canPublish: false, accountState: 'logged_out' });
+    expect(text).not.toMatch(/generate_3d_model|register_3d_model|create_model_upload_session|get_3d_model_info/);
+    expect(text).not.toContain('가입 승인 대기 중');
+    expect(text).toContain('아직 SFFWiki에 로그인하지 않은 상태야.');
+    expect(text).toContain('SFFWiki MCP 3D 도구는 승인된 회원 전용이므로 MCP 3D 도구를 호출하지 마.');
+    expect(text).toContain('표준 모델링 프롬프트');
+    expect(text).toContain('로그인 없이 Build Studio 웹(https://sffwiki.org/build-studio/?mode=submit)');
+    expect(text).toContain('검수 대기열');
+    expect(text).toContain('SFFWiki에 로그인하고');
+    expect(text.includes('기존 모델의 원점, 소켓 규약을 유지')).toBe(mode === 'update');
+    // accountState alone is enough to withhold the MCP tools.
+    expect(buildGptPluginPrompt({ category: 'gpu', wikiTitle: 'X', accountState: 'logged_out' })).toBe(
+      buildGptPluginPrompt({ category: 'gpu', wikiTitle: 'X', canPublish: false, accountState: 'logged_out' }));
   });
 });

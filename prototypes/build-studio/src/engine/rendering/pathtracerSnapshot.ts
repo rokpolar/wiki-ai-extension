@@ -227,7 +227,7 @@ export async function capturePathtracedSnapshot(
     onProgress?.({
       phase: 'finishing',
       percent: 100,
-      detail: `패스트레이싱 촬영 완료 (${targetSamples} 샘플 · ${width}×${height})`,
+      detail: `패스트레이싱 촬영 완료 (${targetSamples} 샘플 / ${width}×${height})`,
     });
 
     checkCapture();

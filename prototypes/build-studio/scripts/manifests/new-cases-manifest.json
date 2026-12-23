@@ -3,7 +3,7 @@
     "id": "fractal-design-terra",
     "name": "Fractal Design Terra",
     "brand": "Fractal Design",
-    "subtitle": "Walnut sandwich · 10.4L",
+    "subtitle": "Walnut sandwich / 10.4L",
     "wikiTitle": "Fractal Design Terra",
     "wikiAliases": [
       "Terra",
@@ -138,7 +138,7 @@
     "id": "fractal-design-ridge",
     "name": "Fractal Design Ridge",
     "brand": "Fractal Design",
-    "subtitle": "Upright console · 16.267L",
+    "subtitle": "Upright console / 16.267L",
     "wikiTitle": "Fractal Design Ridge",
     "wikiAliases": [
       "Ridge",
@@ -275,7 +275,7 @@
     "id": "jonsplus-z20",
     "name": "JONSPLUS Z20",
     "brand": "JONSPLUS",
-    "subtitle": "Handle · tempered glass · mATX · 25.338L",
+    "subtitle": "Handle / tempered glass / mATX / 25.338L",
     "wikiTitle": "JONSPLUS Z20",
     "wikiAliases": [
       "Z20",
@@ -317,7 +317,7 @@
       ],
       "rear": [
         [
-          91,
+          92,
           120
         ]
       ]
@@ -417,7 +417,7 @@
     "id": "fractal-design-mood",
     "name": "Fractal Design Mood",
     "brand": "Fractal Design",
-    "subtitle": "Fabric vertical sandwich · 20.36L",
+    "subtitle": "Fabric vertical sandwich / 20.36L",
     "wikiTitle": "Fractal Design Mood",
     "wikiAliases": [
       "Mood",
@@ -551,7 +551,7 @@
     "id": "deepcool-ch170",
     "name": "DEEPCOOL CH170 DIGITAL",
     "brand": "DEEPCOOL",
-    "subtitle": "Vertical direct · digital base · 19L",
+    "subtitle": "Vertical direct / digital base / 19L",
     "wikiTitle": "DEEPCOOL CH170 DIGITAL",
     "wikiAliases": [
       "CH170 DIGITAL",

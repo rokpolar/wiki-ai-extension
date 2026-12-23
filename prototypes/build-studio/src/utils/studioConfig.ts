@@ -53,6 +53,7 @@ export function parseInitialStateFromUrl(
   buildId: string | null;
   openGallery: boolean;
   openSandbox: boolean;
+  enableThermalSim: boolean;
   hasExplicitTier: boolean;
 } {
   const params = new URLSearchParams(search);
@@ -78,6 +79,8 @@ export function parseInitialStateFromUrl(
   const buildId = params.get('build');
   const openGallery = params.get('gallery') === '1';
   const openSandbox = modeParam === 'submit';
+  const thermalParam = params.get('thermal')?.trim().toLowerCase();
+  const enableThermalSim = thermalParam === '1' || thermalParam === 'true';
   const tierParam = params.get('tier');
   const hasExplicitTier =
     tierParam === 'high' || tierParam === 'standard' || tierParam === 'mobile';
@@ -132,6 +135,7 @@ export function parseInitialStateFromUrl(
     buildId: buildId?.trim() || null,
     openGallery,
     openSandbox,
+    enableThermalSim,
     hasExplicitTier,
   };
 }
@@ -144,6 +148,9 @@ export function sanitizeMountOptions(raw: unknown): StudioConfig['mountOptions']
   if (v.psuPosition === 'side' || v.psuPosition === 'atx-adapter') out.psuPosition = v.psuPosition;
   if (v.psuFlip === true) out.psuFlip = true;
   if (v.gpuMountMode === 'vertical') out.gpuMountMode = 'vertical';
+  if (typeof v.gpuSocketId === 'string' && v.gpuSocketId.length <= 64 && GPU_SOCKET_KEY.test(v.gpuSocketId)) {
+    out.gpuSocketId = v.gpuSocketId;
+  }
   if (v.fanTopDirection === 'intake') out.fanTopDirection = 'intake';
   if (v.fanRearDirection === 'intake') out.fanRearDirection = 'intake';
   if (typeof v.fanRailOffsetMm === 'number' && Number.isFinite(v.fanRailOffsetMm))
@@ -157,6 +164,7 @@ export function sanitizeMountOptions(raw: unknown): StudioConfig['mountOptions']
 }
 
 const FAN_SLOT_KEY = /^socket_fan_(top|bottom|front|rear|side)_[a-z0-9_]+$/;
+const GPU_SOCKET_KEY = /^socket_gpu_[a-z0-9_]+$/;
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 function sanitizeFanSlots(raw: unknown): Record<string, FanSlotOverride> | undefined {
@@ -340,7 +348,13 @@ export function isRestorablePart(
   category: PartCategory,
   id: string,
 ): boolean {
-  return catalog.some((item) => item.id === id && item.category === category && (Boolean(item.glbUrl) || category === 'fan_rear'));
+  const isFan = category === 'fan_top' || category === 'fan_rear';
+  return catalog.some(
+    (item) =>
+      item.id === id &&
+      (isFan ? item.category === 'fan_top' || item.category === 'fan_rear' : item.category === category) &&
+      (Boolean(item.glbUrl) || category === 'fan_rear'),
+  );
 }
 
 /**

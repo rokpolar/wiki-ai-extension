@@ -122,7 +122,7 @@ def test_pending_account_cannot_use_tools(monkeypatch):
         tools._session()
 
 
-# ─── 회귀 테스트: 코드 리뷰 보안·무결성 수정 ───────────────────────────────
+# ─── 회귀 테스트: 코드 리뷰 보안/무결성 수정 ───────────────────────────────
 
 
 def test_authorization_code_cannot_be_redeemed_twice_concurrently(monkeypatch, fake_redis):

@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { loadGlb, bounds } from '../ops/inspect-glb.mjs';
 
 import { packCase } from '../lib/terra-detail.mjs';
+import { defineDetail } from '../lib/define-detail.mjs';
 import { northDetail } from '../lib/north-detail.mjs';
 const models = [
   [
@@ -33,7 +34,7 @@ const models = [
     [240, 547, 475],
     470,
     250,
-    'https://www.fractal-design.com/products/cases/define-series/define-7/define-7-black-dark-tg/',
+    'https://www.fractal-design.com/products/cases/define-series/define-7/black/',
     [
       'https://img.danuri.io/catalog-image/196/910/010/f828c311f9914bf488ca583da03963f6.jpg?shrink=500:500',
       'https://img.danuri.io/catalog-image/196/910/010/e04dc40b40674be4bf08fcbb71f0c540.jpg?shrink=500:500',
@@ -132,12 +133,12 @@ for (const [
           ? ' Clear 강화유리 (초크 화이트)'
           : north
             ? ' TG Dark Tint (차콜 블랙)'
-            : ' Dark 강화유리 (블랙)'),
+            : define ? ' Black (FD-C-DEF7A-01)' : ' Dark 강화유리 (블랙)'),
     ],
     subtitle:
-      'ATX · ' +
+      'ATX / ' +
       (white ? 'Oak' : north ? 'Walnut' : define ? 'Brushed aluminium' : 'Faceted mesh') +
-      ' · ' +
+      ' / ' +
       volumeL +
       'L',
     glbUrl: '/models/' + model.replaceAll(' ', '-') + '.glb',
@@ -145,7 +146,11 @@ for (const [
     volumeL,
     ...specs,
     specs,
-    fanSupport: { top: [120, 120], rear: [120] },
+    fanSupport: model === 'North'
+      ? { top: [[120, 140], [120, 140]], front: [[120, 140], [120, 140], [120, 140]], rear: [120] }
+      : model === 'North XL'
+        ? { top: [[120, 140], [120, 140], [120, 140]], front: [[120, 140], [120, 140], [120, 140]], rear: [[120, 140]] }
+        : { top: [[120, 140], [120, 140], [120, 140]], front: [[120, 140], [120, 140], [120, 140]], bottom: [[120, 140], [120, 140]], rear: [[120, 140]] },
     radSupportMm: [240],
     conditions: 'Open layout. SFX/SFX-L via adapter. Studio models the top 240 mm bay.',
     supportedMotherboards: ['Mini-ITX', 'Micro-ATX', 'ATX'],
@@ -172,7 +177,7 @@ for (const [
     },
   ];
   if(model==='North'){
-    c.subtitle='ATX · Walnut / Oak · '+volumeL+'L';
+    c.subtitle='ATX / Walnut, Oak / '+volumeL+'L';
     const base=c.finishes[0];
     c.finishes=['obsidian','snow','obsidian-mesh','snow-mesh'].map(id=>{
       const light=id.startsWith('snow'),hex=light?'#edece8':'#343537';
@@ -216,22 +221,22 @@ for (const [
       return [255, 255, 255, hole ? 0 : 255];
     }),
   );
-  function group(name, part, travel) {
+  function group(name, part, panelRole, travel) {
     const g = new T.Group();
     g.name = name;
-    g.userData = { label: name, part, travel };
+    g.userData = { label: name, part, panelRole, travelSpace: 'gltf', travel };
     g.scale.setScalar(0.001);
     scene.add(g);
     return g;
   }
-  const front = group('P01_Front', 1, [0, 0, 145]),
-    lid = group('P02_Top', 2, [0, 135, 0]),
-    floor = group('P03_Base', 3, [0, -90, 0]),
-    left = group('P04_Window_Glass', 4, [-160, 0, 0]),
-    right = group('P05_SidePanel_Right', 5, [160, 0, 0]),
-    rear = group('P07_Rear', 6, [0, 0, -120]),
-    tray = group('C05_ATX_Tray', 7, [0, 0, 0]),
-    psu = group('S01_PSU', 8, [0, 65, 45]);
+  const front = group('P01_Front', 1, 'front', [0, 0, 145]),
+    lid = group('P02_Top', 2, 'top', [0, 135, 0]),
+    floor = group('P03_Base', 3, 'bottom', [0, -90, 0]),
+    left = group(define ? 'P04_SidePanel_Left' : 'P04_Window_Glass', 4, 'left', [-160, 0, 0]),
+    right = group('P05_SidePanel_Right', 5, 'right', [160, 0, 0]),
+    rear = group('P07_Rear', 6, 'rear', [0, 0, -120]),
+    tray = group('C05_ATX_Tray', 7, 'fixed', [0, 0, 0]),
+    psu = group('S01_PSU', 8, 'internal', [0, 65, 45]);
   const rounded = new Map(),
     cube = new T.BoxGeometry(),
     plane = new T.PlaneGeometry();
@@ -301,36 +306,42 @@ for (const [
   });
   const fanX = bx - 110,
     fanY = by - 74;
-  for (const [zone, places, q] of [
-    [
-      'top',
-      [
-        [-20, topY, -50],
-        [-20, topY, 70],
-      ],
-      down,
-    ],
-    ['rear', [[fanX, fanY, 4 - d]], X],
-  ])
+  const frontZ = define ? 228 : model === 'North' ? 197.5 : white ? 224 : 236;
+  const frontYs = white ? [130, 255, 380] : model === 'North' ? [155, 275, 395] : [120, 245, 370];
+  const topPlaces = model === 'North'
+    ? [[-20, topY, -50], [-20, topY, 70]]
+    : white
+      ? [[-20, topY, -110], [-20, topY, 10], [-20, topY, 130]]
+      : [[-20, topY, -50], [-20, topY, 70], [-20, topY, 190]];
+  const fanConfigs = [
+    ['top', topPlaces, down, [120, 140], 'exhaust'],
+    ['rear', [[fanX, fanY, 4 - d]], X, model === 'North' ? [120] : [120, 140], 'exhaust'],
+    ['front', frontYs.map((fy) => [0, fy, frontZ]), [-s, 0, 0, s], [120, 140], 'intake'],
+    ...(!north ? [['bottom', [[0, 19, 35], [0, 19, 160]], I, [120, 140], 'intake']] : []),
+  ];
+  for (const [zone, places, q, sizes, dir] of fanConfigs)
     places.forEach((pos, i) =>
       socket('fan_' + zone + '_' + (i + 1), pos, q, 'fan.120.v1', {
         zone,
-        sizes_mm: [120],
+        sizes_mm: sizes,
         max_thickness_mm: 25,
-        default_dir: 'exhaust',
-        compatibleInterfaces: ['fan.120.v1'],
+        default_dir: dir,
+        compatibleInterfaces: sizes.map((mm) => `fan.${mm}.v1`),
       }),
     );
   let grain;
-  if(model==='North'){
+  if (define) {
+    const door = fixed('Door', 'Brushed aluminium', '#48494c', 0.82, 0.32);
+    const trim = fixed('Trim', 'Metal trim', '#a2a5aa', 0.85, 0.25);
+    defineDetail({front,lid,floor,left,right,rear,tray,psu},
+      {mat,primary,secondary,black,frame,door,trim,perf,png,tiles});
+  } else if(model==='North'){
     c.fixedParts.splice(0,1);
     northDetail({front,lid,floor,left,right,rear,tray,psu},{mat,primary,secondary,black,perf,png,tiles,led});
   } else {
   grain = north
     ? fixed('Timber', white ? 'Oak' : 'Walnut', white ? '#e1c08e' : '#a06341', 0.02, 0.56)
-    : define
-      ? fixed('Door', 'Brushed aluminium', '#48494c', 0.82, 0.32)
-      : null;
+    : null;
   if (grain)
     tiles.set(
       grain.name,
@@ -419,23 +430,16 @@ for (const [
   cyl(lid, gold, power, H - 1.4, d - 22, 8, 0.2);
   cyl(lid, black, power, H - 0.3, d - 22, 6, 0.6);
   for (const x of [-68, -53]) cyl(lid, black, x, H - 0.35, d - 22, 3.2, 0.7);
-  for (const x of north ? [-32, -10, 14] : define ? [-34, 25, 45, 65, 85] : [-34, 25, 45])
+  for (const x of north ? [-32, -10, 14] : [-34, 25, 45])
     box(lid, black, x, H - 0.4, d - 22, x === -34 || x === 14 ? 10 : 15, 0.8, 6);
   for (const a of [-1, 1]) {
     box(front, primary, 0, mid + a * (h / 2 - 6), d - 7, W - 21, 12, 14);
-    if (!define) box(front, primary, a * (w - 4), mid, d - 22, 5, h - 2, 22);
+    box(front, primary, a * (w - 4), mid, d - 22, 5, h - 2, 22);
   }
   if (north) {
     screen(front, 0, mid, d - 24, W - 22, h - 26);
     for (let i = -5; i <= 5; i++) box(front, grain, (i * (W - 36)) / 10, mid, d - 11, 9, h - 28, 16, 1.6);
     for (let i = -2; i <= 2; i++) box(front, black, 0, mid + (i * h) / 6, d - 21, W - 23, 4, 2);
-  } else if (define) {
-    box(front, grain, 0, mid, d - 6, W - 22, h - 26, 8, 1);
-    box(front, led, 0, H - 36, d - 0.5, 2, 16, 1);
-    for (const a of [-1, 1]) {
-      screen(front, a * (w - 8), mid, d - 23, 24, h - 10, [0, s, 0, s]);
-      for (let y = 25; y < H - 6; y += 7) box(front, primary, a * (w - 3), y, d - 23, 5, 2, 23);
-    }
   } else {
     // Irregular folded sheet. Split normals per triangle but share projected UV coordinates.
     const positions = [],
@@ -479,9 +483,9 @@ for (const [
     box(front, gold, 43 - w, 72, d - 2, 45, 16, 2, 1);
   }
   }
-  const raw = await new GLTFExporter().parseAsync(scene, { binary: true, trs:model==="North" });
+  const raw = await new GLTFExporter().parseAsync(scene, { binary: true, trs:define || model==="North" });
   const bytes=texture(Buffer.from(raw), tiles);
-  const data = normalizeGlbBuffer(model==="North"?await packCase(bytes):bytes, {
+  const data = normalizeGlbBuffer(define || model==="North"?await packCase(bytes):bytes, {
     mountInterface: c.mountInterface,
     sockets,
     mateExtras: { category: 'case' },

@@ -183,7 +183,7 @@ export function useBuildPersistence({
     const bits = [activeCaseName, pickName(selection.gpu), pickName(selection.cooler)].filter(
       Boolean
     );
-    return bits.slice(0, 3).join(' · ').slice(0, 120);
+    return bits.slice(0, 3).join(' / ').slice(0, 120);
   }, [activeCaseName, catalogParts, selection.gpu, selection.cooler]);
 
   const handleOpenSaveModal = () => {

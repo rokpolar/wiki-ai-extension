@@ -40,13 +40,17 @@ export function isFanSocket(socketId: SocketId): boolean {
   return fanZoneOfSocket(socketId) !== null;
 }
 
-export function resolveFanSlotDirection(socketId: SocketId, options: MountOptions): 'intake' | 'exhaust' {
+export function resolveFanSlotDirection(
+  socketId: SocketId,
+  options: MountOptions,
+  authoredDefaultDir?: 'intake' | 'exhaust',
+): 'intake' | 'exhaust' {
   const override = options.fanSlots?.[socketId]?.direction;
   if (override === 'intake' || override === 'exhaust') return override;
   const zone = fanZoneOfSocket(socketId);
   if (zone === 'rear') return options.fanRearDirection;
   if (zone === 'top') return options.fanTopDirection;
-  return 'intake';
+  return authoredDefaultDir ?? 'intake';
 }
 
 export interface EffectiveFanRail {

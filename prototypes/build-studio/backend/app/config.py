@@ -56,6 +56,18 @@ class StudioSettings(BaseSettings):
     STUDIO_READ_RATE_LIMIT_PER_MIN: int = 120
     # Cap uncached cookie lookups on /me per IP to prevent random-cookie upstream amplification.
     STUDIO_AUTH_MISS_RATE_LIMIT_PER_MIN: int = 15
+    # Personal access tokens (User API).
+    STUDIO_PAT_MAX_PER_USER: int = Field(default=10, ge=1)
+    STUDIO_PAT_MAX_TTL_DAYS: int = Field(default=365, ge=1)
+    STUDIO_PAT_DEFAULT_TTL_DAYS: int = Field(default=90, ge=1)
+    STUDIO_VALIDATE_RATE_LIMIT_PER_MIN: int = Field(default=30, ge=1)
+    # Logged-out browsers may submit .glb files to the review queue only (never published, never drafts).
+    STUDIO_ALLOW_ANON_SUBMISSIONS: bool = True
+    # Per IP; an hour covers one full PC build (7-9 parts) plus retries.
+    STUDIO_ANON_UPLOAD_RATE_LIMIT_PER_HOUR: int = Field(default=10, ge=1)
+    STUDIO_ANON_UPLOAD_RATE_LIMIT_PER_DAY: int = Field(default=20, ge=1)
+    # Global cap on unreviewed anonymous submissions, so many IPs together cannot flood the queue or disk.
+    STUDIO_ANON_MAX_PENDING_TOTAL: int = Field(default=100, ge=1)
     STUDIO_ENABLE_DOCS: bool = False
     STUDIO_MAX_PAYLOAD_BYTES: int = 65536
     # Directory of the built frontend (vite dist). Unset = API only.

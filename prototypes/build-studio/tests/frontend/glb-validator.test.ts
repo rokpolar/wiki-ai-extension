@@ -77,6 +77,7 @@ it('enforces the mate_primary contract: identity origin, known mountInterface, s
 it.each([true, false])('checks fan socket extras (valid=%s)', async valid => {
   const nodes = [
     mate('case.chassis.v1'), socket('socket_mobo_itx', 'mobo.atx_family.v1'),
+    socket('socket_gpu_pcie', 'pcie.x16.v1'),
     socket('socket_fan_top_1', 'fan.120.v1', valid ? {} : {
       zone: 'bad', sizes_mm: [121], default_dir: 'exhaust', max_thickness_mm: 25,
     }),
@@ -89,6 +90,39 @@ it.each([true, false])('checks fan socket extras (valid=%s)', async valid => {
   const report = await check('case', { nodes: [...nodes, ...sides], panels: true });
   expect(report.checks.find(c => c.id === 'fan-sockets')?.severity).toBe(valid ? 'pass' : 'warn');
   expect(report.verdict).toBe(valid ? 'pass' : 'warn');
+  // Partial optional extras (e.g. only sizes_mm for multi-size support) stay valid without boilerplate fields
+  const minimalMultiSize = await check('case', {
+    nodes: [
+      mate('case.chassis.v1'), socket('socket_mobo_itx', 'mobo.atx_family.v1'),
+      socket('socket_gpu_pcie', 'pcie.x16.v1'),
+      socket('socket_fan_rear_1', 'fan.120.v1', { sizes_mm: [120, 140] }),
+      ...sides,
+    ],
+    panels: true,
+  });
+  expect(minimalMultiSize.checks.find(c => c.id === 'fan-sockets')?.severity).toBe('pass');
+  expect(minimalMultiSize.verdict).toBe('pass');
+});
+
+it('requires at least one valid socket_gpu_* on cases and accepts multiple GPU mount sockets', async () => {
+  const sides = ['left', 'right'].map((label, i) => ({
+    mesh: 0, extras: { part: i + 1, label, panelRole: label, travelSpace: 'gltf', travel: [i ? 120 : -120, 0, 0] },
+  }));
+  const base = [mate('case.chassis.v1'), socket('socket_mobo_itx', 'mobo.atx_family.v1'), ...sides];
+  const noGpu = await check('case', { nodes: base, panels: true });
+  expect(noGpu.checks.find(c => c.id === 'gpu-sockets')?.severity).toBe('fail');
+  expect(noGpu.eligibleForSubmission).toBe(false);
+
+  const multiGpu = await check('case', {
+    nodes: [
+      ...base,
+      socket('socket_gpu_pcie', 'pcie.x16.v1', { label: '기본 수평', exclusiveGroup: 'gpu_main' }),
+      socket('socket_gpu_riser', 'pcie.x16.v1', { label: '후면 라이저', exclusiveGroup: 'gpu_main' }),
+    ],
+    panels: true,
+  });
+  expect(multiGpu.checks.find(c => c.id === 'gpu-sockets')?.severity).toBe('pass');
+  expect(multiGpu.verdict).toBe('pass');
 });
 
 it.each([[0.001, 'warn'], [0.002, 'pass'], [0.3, 'warn']])('checks port spacing and extent at %s m', async (x, severity) => {

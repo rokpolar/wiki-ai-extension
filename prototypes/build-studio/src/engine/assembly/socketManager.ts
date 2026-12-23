@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BOARD_SOCKET_DEFAULTS } from '../domain/datumDefaults';
 import { isAioCooler } from './aioBuilder';
 import { getCatalogItem } from '../domain/hardwareCatalog';
-import { RAD_SOCKET_PREFIX, categoryOfSocket, composeChildFrame, extractSocketFrames, useBoardPcieSlot, type SocketFrame } from './matingSystem';
+import { MOUNT_INTERFACES, RAD_SOCKET_PREFIX, categoryOfSocket, composeChildFrame, extractSocketFrames, isGpuSocket, socketAcceptsInterface, useBoardPcieSlot, type SocketFrame } from './matingSystem';
 import { formatSocketLabel, type SocketOverlayManager, type SocketPinState } from './socketOverlay';
 import { applyRailOffset } from './variableMounting';
 import {
@@ -96,8 +96,15 @@ export function syncSocketAnchors(host: SocketAnchorHost): void {
   const wanted = new Map<SocketId, { frame: SocketFrame; parentSocket?: SocketId }>();
   for (const [name, frame] of host.caseSocketFrames) wanted.set(name, { frame });
   const hasBoardAnchor = host.caseSocketFrames.has('socket_mobo_itx');
+  // A case with explicit direct GPU socket(s) (e.g. riser/sandwich or multi-slot chassis) owns GPU placement;
+  // only inherit the board's PCIe slot when the case authors no direct pcie.x16.v1 socket (or opt-in board override).
+  const caseOwnsDirectGpu = [...host.caseSocketFrames.values()].some(
+    (f) => isGpuSocket(f.name) && socketAcceptsInterface(f, MOUNT_INTERFACES.gpu),
+  );
   for (const [name, frame] of host.boardSocketFrames) {
-    if (hasBoardAnchor && (!wanted.has(name) || useBoardPcieSlot(host.caseSocketFrames, frame))) {
+    if (!hasBoardAnchor) continue;
+    const blockedByCaseGpu = isGpuSocket(name) && caseOwnsDirectGpu && !useBoardPcieSlot(host.caseSocketFrames, frame);
+    if (!blockedByCaseGpu && (!wanted.has(name) || useBoardPcieSlot(host.caseSocketFrames, frame))) {
       wanted.set(name, { frame, parentSocket: 'socket_mobo_itx' });
     }
   }
@@ -320,7 +327,7 @@ export function getSocketInfos(host: SocketPinHost): SocketMarkerInfo[] {
     infos.push({
       socketId: id,
       category,
-      label: formatSocketLabel(id, host.caseId),
+      label: formatSocketLabel(id, host.caseId, sock.frame.label),
       mountInterface: sock.frame.mountInterface,
       compatibleInterfaces: sock.frame.compatibleInterfaces,
       occupied: Boolean(host.mountedSocketIds?.has(id)),

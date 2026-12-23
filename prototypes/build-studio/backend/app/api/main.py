@@ -15,10 +15,12 @@ from .http_guards import UploadGuard, _client_ip, _is_trusted_proxy, _read_bound
 from ..adapters.r2 import r2_enabled
 from .submission_api import studio_router
 from ..adapters.submissions import SubmissionStore
+from ..adapters.tokens import TokenStore
 from ..adapters.wiki_auth import WikiPageCreator, WikiSessionAuth
 from ..adapters.wiki_verifier import WikiPageVerifier
 from ..domain import compatibility
 from ..domain.errors import ServiceError
+from ..domain.ports import TokenRepository
 from ..config import StudioSettings, get_settings
 from ..domain.models import (AssetLookupResponse, AvailableModelsResponse, BuildLikeResponse,
                      BuildListResponse, CaseAppearanceProfile, CaseId,
@@ -54,7 +56,11 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
                wiki_editor: Optional[WikiPageCreator] = None,
                converter=None,
                read_limiter: Optional[RateLimiter] = None,
-               auth_miss_limiter: Optional[RateLimiter] = None) -> FastAPI:
+               auth_miss_limiter: Optional[RateLimiter] = None,
+               validate_limiter: Optional[RateLimiter] = None,
+               token_store: Optional[TokenRepository] = None,
+               anon_hour_limiter: Optional[RateLimiter] = None,
+               anon_day_limiter: Optional[RateLimiter] = None) -> FastAPI:
     settings = settings or get_settings()
     store = store or _make_store(settings)
     adapter = adapter or SffwikiAdapter(settings)
@@ -72,6 +78,12 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
     list_limiter = list_limiter or RateLimiter(120)
     read_limiter = read_limiter or RateLimiter(settings.STUDIO_READ_RATE_LIMIT_PER_MIN)
     auth_miss_limiter = auth_miss_limiter or RateLimiter(settings.STUDIO_AUTH_MISS_RATE_LIMIT_PER_MIN)
+    validate_limiter = validate_limiter or RateLimiter(settings.STUDIO_VALIDATE_RATE_LIMIT_PER_MIN)
+    token_store = token_store or TokenStore(settings)  # opens SQLite on first use
+    anon_hour_limiter = anon_hour_limiter or RateLimiter(
+        settings.STUDIO_ANON_UPLOAD_RATE_LIMIT_PER_HOUR, window_sec=3600.0)
+    anon_day_limiter = anon_day_limiter or RateLimiter(
+        settings.STUDIO_ANON_UPLOAD_RATE_LIMIT_PER_DAY, window_sec=86400.0)
     wiki_limiter = RateLimiter(settings.STUDIO_WIKI_RATE_LIMIT_PER_MIN)
     view_limiter = RateLimiter(60)
 
@@ -108,15 +120,21 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
             converter=converter,
             read_limiter=read_limiter,
             auth_miss_limiter=auth_miss_limiter,
+            validate_limiter=validate_limiter,
+            token_store=token_store,
+            anon_hour_limiter=anon_hour_limiter,
+            anon_day_limiter=anon_day_limiter,
         )
     )
 
     app.add_middleware(UploadGuard, limiter=upload_limiter, max_bytes=settings.STUDIO_MAX_UPLOAD_BYTES,
-                       convert_max_bytes=settings.STUDIO_MAX_CONVERT_BYTES)
+                       convert_max_bytes=settings.STUDIO_MAX_CONVERT_BYTES,
+                       # Same limit but separate counters, so one request never uses two slots.
+                       validate_limiter=RateLimiter(validate_limiter.limit))
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["*"],
     )
 

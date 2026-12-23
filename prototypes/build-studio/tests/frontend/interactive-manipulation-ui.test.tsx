@@ -122,16 +122,16 @@ describe('PartManipulationBar', () => {
 
   it('shows the one-line guide, then hover hints for panels and parts', () => {
     render(snap());
-    expect(testId('interactive-mode-hint')?.textContent).toContain('직접 조작 · 패널 클릭 탈거 · 부품 클릭/드래그');
+    expect(testId('interactive-mode-hint')?.textContent).toContain('직접 조작 / 패널 클릭 탈거 / 부품 클릭/드래그');
 
     render(snap({ hovered: { kind: 'panel', uuid: 'p1', label: '좌측 패널' } }));
     expect(testId('interactive-mode-hint')).toBeNull();
-    expect(testId('interactive-hover-hint')?.textContent).toBe('좌측 패널 · 클릭해 탈거');
+    expect(testId('interactive-hover-hint')?.textContent).toBe('좌측 패널 - 클릭해 탈거');
 
     render(snap({
       hovered: { kind: 'part', socketId: 'socket_gpu', category: 'gpu', label: 'GPU', partName: '★ RTX 4080 SFF' },
     }));
-    expect(testId('interactive-hover-hint')?.textContent).toBe('RTX 4080 SFF · 클릭 선택 · 드래그 이동');
+    expect(testId('interactive-hover-hint')?.textContent).toBe('RTX 4080 SFF - 클릭 선택, 드래그 이동');
   });
 
   it('renders the selected-part toolbar with all actions wired', () => {
@@ -146,7 +146,7 @@ describe('PartManipulationBar', () => {
     expect(bar.querySelector('strong')?.textContent).toBe('RTX 4080 SFF');
     expect(bar.textContent).not.toContain('★');
     expect(bar.querySelector('.pmb-socket')?.textContent).toBe('그래픽카드 슬롯');
-    expect(bar.textContent).toContain('8mm · 드래그 이동');
+    expect(bar.textContent).toContain('8mm - 드래그 이동');
     expect(bar.textContent).toContain('드래그로 위치 이동');
 
     const pull = button('꺼내기')!;
@@ -184,15 +184,15 @@ describe('PartManipulationBar', () => {
     render(drag({ kind: 'rail', railOffsetMm: 12 }));
     expect(testId('part-manipulation-bar')).toBeNull();
     expect(badge()?.getAttribute('role')).toBe('status');
-    expect(badge()?.textContent).toBe('NF-A12x25 · 레일 이동 12 mm');
+    expect(badge()?.textContent).toBe('NF-A12x25 / 레일 이동 12 mm');
 
     render(drag({ kind: 'snap', snappedLabel: '상단 팬' }));
     expect(badge()?.textContent).toBe('NF-A12x25 → 상단 팬 스냅 준비');
     render(drag({ kind: 'snap', snappedLabel: null }));
-    expect(badge()?.textContent).toBe('NF-A12x25 · 호환 결착점으로 드래그');
+    expect(badge()?.textContent).toBe('NF-A12x25 - 호환 결착점으로 드래그');
 
     render(drag({ kind: 'pullout', pullOutRatio: 0.456 }));
-    expect(badge()?.textContent).toBe('NF-A12x25 · 당겨서 꺼내기 (46%)');
+    expect(badge()?.textContent).toBe('NF-A12x25 - 당겨서 꺼내기 (46%)');
   });
 });
 

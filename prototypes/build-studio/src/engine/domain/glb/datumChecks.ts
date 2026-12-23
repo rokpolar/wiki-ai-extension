@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { ASSET_COMPAT_RULES, SANDBOX_CATEGORY_BUDGETS, validFanExtras } from './rules';
+import { ASSET_COMPAT_RULES, GPU_SOCKET_INTERFACES, KNOWN_SOCKET_INTERFACES, SANDBOX_CATEGORY_BUDGETS, validFanExtras } from './rules';
 import type { SceneInspection } from './sceneInspection';
 import type { DatumBoundsCheck, GlbValidationCheck, SandboxAssetCategory } from './types';
 
@@ -26,8 +26,8 @@ export function datumChecks(
   });
   checks.push({
     id: 'origin', label: '원점 및 방향', severity: violated.length === 0 ? 'pass' : 'warn',
-    detail: `${budget.originSummary} · ${budget.orientationSummary} · 범위 [${minMm}] ~ [${maxMm}] mm` +
-      (violated.length ? ` · 벗어남: ${violated.map((c) => `${c.axis}.${c.bound}=${Number(axisValue(c).toFixed(1))}`).join(', ')}` : ''),
+    detail: `${budget.originSummary} / ${budget.orientationSummary} / 범위 [${minMm}] ~ [${maxMm}] mm` +
+      (violated.length ? ` / 벗어남: ${violated.map((c) => `${c.axis}.${c.bound}=${Number(axisValue(c).toFixed(1))}`).join(', ')}` : ''),
   });
 
   // mate_primary == local origin, identity rotation, unit scale, matching mountInterface (datum v2)
@@ -49,23 +49,24 @@ export function datumChecks(
       mateProblems.push(`assetSpecVersion ≠ ${datum.assetSpecVersion}`);
     }
   }
-  const knownInterfaces = new Set(Object.values(ASSET_COMPAT_RULES.mountInterfaces));
-  const unknownSockets = socketNodes.filter((obj) => !knownInterfaces.has(obj.userData.mountInterface)).map((obj) => obj.name);
+  const unknownSockets = socketNodes
+    .filter((obj) => !KNOWN_SOCKET_INTERFACES.has(obj.userData.mountInterface))
+    .map((obj) => obj.name);
   checks.push({
     id: 'datum',
     label: '메카니컬 데이텀 v2 (mate_primary)',
     severity: mateProblems.length ? 'fail' : unknownSockets.length ? 'warn' : 'pass',
     detail: mateProblems.join(' / ') || (unknownSockets.length
       ? `소켓 extras.mountInterface 누락/미등록: ${unknownSockets.join(', ')}`
-      : `${datum.mate} 원점 일치 · ${mateNode?.userData.mountInterface}`),
+      : `${datum.mate} 원점 일치 / ${mateNode?.userData.mountInterface}`),
   });
 
   const missing = budget.requiredNodes.filter(name => !positions.has(name));
   const expanded = bbox.clone().expandByScalar(0.08);
   const stray = [...positions].filter(([, pos]) => !expanded.containsPoint(pos)).map(([name]) => name);
   const notes: string[] = [];
-  if (missing.length) notes.push(`제출 불가 · Blender에서 필수 Empty를 추가하고 다시 내보내세요 (${missing.join(', ')})`);
-  if (stray.length) notes.push(`모델 범위에서 80mm 초과 이탈 · ${stray.join(', ')}`);
+  if (missing.length) notes.push(`제출 불가 - Blender에서 필수 Empty를 추가하고 다시 내보내세요 (${missing.join(', ')})`);
+  if (stray.length) notes.push(`모델 범위에서 80mm 초과 이탈 - ${stray.join(', ')}`);
   const first = positions.get('port_tube_1');
   const second = positions.get('port_tube_2');
   if (category === 'aio' && first && second && first.distanceTo(second) < 0.002) {
@@ -77,11 +78,26 @@ export function datumChecks(
     detail: notes.join(' / ') || budget.requiredNodes.join(', ') || '필수 노드 없음',
   });
 
+  if (category === 'case') {
+    const gpuSockets = socketNodes.filter((obj) => obj.name.startsWith('socket_gpu_'));
+    const badGpu = gpuSockets.filter((obj) => !GPU_SOCKET_INTERFACES.has(obj.userData.mountInterface));
+    checks.push({
+      id: 'gpu-sockets',
+      label: 'GPU 장착 소켓 (socket_gpu_*)',
+      severity: gpuSockets.length === 0 || badGpu.length > 0 ? 'fail' : 'pass',
+      detail: gpuSockets.length === 0
+        ? '그래픽카드 장착 소켓(socket_gpu_*, mountInterface: pcie.x16.v1) 1개 이상 필수 - 슬롯 위치와 장착 방향을 지정하세요'
+        : badGpu.length > 0
+          ? `GPU 소켓 extras.mountInterface 확인 필요: ${badGpu.map((o) => o.name).join(', ')}`
+          : `GPU 장착 위치 ${gpuSockets.length}개 (${gpuSockets.map((o) => o.name).join(', ')})`,
+    });
+  }
+
   if (category === 'case' && fanSockets.length) {
-    const invalid = fanSockets.filter(obj => !validFanExtras(obj.userData));
+    const invalid = fanSockets.filter(obj => !validFanExtras(obj.userData, obj.name));
     checks.push({
       id: 'fan-sockets', label: '팬 소켓 extras', severity: invalid.length ? 'warn' : 'pass',
-      detail: invalid.length ? `부품 호환성 규칙의 팬 메타데이터를 확인하세요 · ${invalid.map(o => o.name).join(', ')}` : '정상',
+      detail: invalid.length ? `부품 호환성 규칙의 팬 메타데이터를 확인하세요: ${invalid.map(o => o.name).join(', ')}` : `정상 (${fanSockets.length}개)`,
     });
   }
 
@@ -91,9 +107,9 @@ export function datumChecks(
       label: '케이스 분해도 메타데이터 (extras)',
       severity: scene.motionWarnings || !extraLabelCount ? 'fail' : 'pass',
       detail: scene.motionWarnings
-        ? `독립 좌우 측판과 각 메시의 그룹·분해 방향 확인 필요 · 오류 ${scene.motionWarnings}건 (part, label, panelRole, travelSpace, travel)`
+        ? `독립 좌우 측판과 각 메시의 그룹, 분해 방향 확인 필요 - 오류 ${scene.motionWarnings}건 (part, label, panelRole, travelSpace, travel)`
         : extraLabelCount > 0
-          ? `분해도 및 패널 개폐 정보 확인 · ${extraLabelCount}개 노드`
+          ? `분해도 및 패널 개폐 정보 확인 - ${extraLabelCount}개 노드`
           : '분해도 및 패널 개폐용 part, label, panelRole, travelSpace, travel 지정 필수',
     });
   }

@@ -64,7 +64,7 @@ def _login_html(
     callback = escape(details.get("redirect_uri", ""))
     host = escape(urlsplit(details.get("redirect_uri", "")).hostname or "")
     scopes = "".join(
-        f"<li>{escape(scope)} — {'위키 읽기' if scope == 'wiki:read' else '위키 문서·사진 쓰기'}</li>"
+        f"<li>{escape(scope)} — {'위키 읽기' if scope == 'wiki:read' else '위키 문서/사진 쓰기'}</li>"
         for scope in details.get("scopes", [])
     )
     csrf = escape(csrf_token, quote=True)
@@ -99,7 +99,7 @@ small{{color:#666}}
 <button type="submit" name="action" value="cancel" formnovalidate>취소</button>
 </form>
 <p><small>최초 연결 후 로그인은 자동 갱신됩니다. 비밀번호는 저장하지 않습니다.
-연결 해제·권한 취소·장기간 미사용 또는 위키 로그인 만료 시에는 다시 연결해야 합니다.</small></p>
+연결 해제, 권한 취소, 장기간 미사용 또는 위키 로그인 만료 시에는 다시 연결해야 합니다.</small></p>
 </body></html>"""
 
 

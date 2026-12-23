@@ -1,6 +1,7 @@
+import { patchGpuSocketSelection, resolveActiveGpuSocketId } from '../engine/assembly/variableMounting';
 import { getCaseDefinition, getSeedCase } from '../engine/domain/caseRegistry';
-import type { BuildSelection, CaseId, MountOptions } from '../engine/domain/types';
-import { useI18n } from '../i18n';
+import type { BuildSelection, CaseId, MountOptions, SocketMarkerInfo } from '../engine/domain/types';
+import { translateSocketLabel, useI18n } from '../i18n';
 
 interface Props {
   caseId: CaseId;
@@ -8,18 +9,21 @@ interface Props {
   sfx: boolean;
   aio: boolean;
   value: MountOptions;
+  /** Optional discovered GPU mount sockets from the loaded case GLB (supports 2+ arbitrary GPU slots). */
+  gpuSockets?: readonly SocketMarkerInfo[];
   showParticles?: boolean;
   onParticlesChange?: (show: boolean) => void;
   onChange: (options: MountOptions) => void;
 }
 
-export function MountControls({ caseId, selection, sfx, aio, value, onChange, showParticles, onParticlesChange }: Props) {
-  const { t } = useI18n();
+export function MountControls({ caseId, selection, sfx, aio, value, gpuSockets, onChange, showParticles, onParticlesChange }: Props) {
+  const { locale, t } = useI18n();
   const m2 = caseId === 'ncase-m2-round';
-  const sandwich = getSeedCase(caseId).layout === 'sandwich';
+  const sandwich = (() => { try { return getSeedCase(caseId).layout === 'sandwich'; } catch { return false; } })();
   const supportsVerticalGpu = Boolean(getCaseDefinition(caseId).supportsVerticalGpu);
   const top = selection.fan_top && !aio;
-  const rear = !sandwich && selection.fan_rear;
+  const rear = Boolean(selection.fan_rear);
+  const multiGpu = Boolean(gpuSockets && gpuSockets.length > 1);
   const change = (patch: Partial<MountOptions>) => onChange({ ...value, ...patch });
   function select<K extends keyof MountOptions>(label: string, key: K, choices: [MountOptions[K], string][]) {
     return <label className="toggle-row">
@@ -32,6 +36,8 @@ export function MountControls({ caseId, selection, sfx, aio, value, onChange, sh
       </select>
     </label>;
   }
+  const gpuIds = gpuSockets?.map((s) => s.socketId) ?? [];
+  const activeGpuSocketId = gpuSockets ? resolveActiveGpuSocketId(gpuSockets, value) : '';
   if (!(selection.psu || selection.gpu || selection.cooler || top || rear)) return null;
   return <details className="panel-section mount-controls">
     <summary>{t('mount.summary')}</summary>
@@ -43,7 +49,25 @@ export function MountControls({ caseId, selection, sfx, aio, value, onChange, sh
     {selection.psu && <label className="toggle-row">{t('mount.psuFlip')}
       <input type="checkbox" checked={value.psuFlip} onChange={e => change({ psuFlip: e.target.checked })}/>
     </label>}
-    {selection.gpu && (sandwich ? <p>{t('mount.gpuSandwichRiser')}</p> : supportsVerticalGpu ?
+    {selection.gpu && (multiGpu ? (
+      <label className="toggle-row">
+        {t('mount.gpuMount')}
+        <select
+          aria-label={t('mount.gpuMount')}
+          value={activeGpuSocketId}
+          onChange={(event) => {
+            const patch = patchGpuSocketSelection(event.target.value, gpuIds);
+            change(value.gpuSocketId && !('gpuSocketId' in patch) ? { ...patch, gpuSocketId: undefined } : patch);
+          }}
+        >
+          {gpuSockets!.map((sock) => (
+            <option key={sock.socketId} value={sock.socketId}>
+              {translateSocketLabel(sock.label, locale)}
+            </option>
+          ))}
+        </select>
+      </label>
+    ) : sandwich ? <p>{t('mount.gpuSandwichRiser')}</p> : supportsVerticalGpu ?
       select(t('mount.gpuMount'), 'gpuMountMode', [
         ['horizontal', t('mount.gpuMount.horizontal')],
         ['vertical', t('mount.gpuMount.vertical')],

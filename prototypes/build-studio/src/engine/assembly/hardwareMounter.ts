@@ -17,6 +17,7 @@ import {
   MOUNT_INTERFACES,
   RAD_SOCKET_PREFIX,
   deriveMountInterface,
+  isGpuSocket,
   matchSockets,
   mountToSocket,
   socketAcceptsInterface,
@@ -368,13 +369,14 @@ export function planMounts(
 
   const cooler = getCatalogItem(selection.cooler);
   const aioActive = isAioCooler(cooler);
+  const caseHasOwnGpuSocket = [...caseSocketFrames.keys()].some(isGpuSocket);
   const categories: PartCategory[] = ['mobo', 'ram', 'gpu', 'psu', 'cooler'];
   for (const category of categories) {
     const item = getCatalogItem(selection[category]);
     if (!item) continue;
     if (selection.mobo && !mounts.some(m => m.kind === 'mobo') &&
         (category === 'cooler' || category === 'ram' ||
-         (category === 'gpu' && !caseSocketFrames.has('socket_gpu_pcie') &&
+         (category === 'gpu' && !caseHasOwnGpuSocket &&
           mountOptions.gpuMountMode === 'horizontal'))) continue;
     const mountInterface = item.mountInterface ?? deriveMountInterface(category, item.formFactor ?? item.specs.formFactor);
     const limit = category === 'ram' ? Number.POSITIVE_INFINITY : 1;
@@ -411,6 +413,12 @@ export function applyCaseHardwareVisibility(
     const stock = caseRoot.getObjectByName('F01_Dynamic_180');
     const replaced = mounts.some(m => m.socketId === 'socket_fan_top_1');
     stock?.children.forEach(mesh => { mesh.visible = !replaced; });
+  }
+  if (caseDef.id === 'fractal-design-north') {
+    const hasCustomFront = mounts.some(m => m.socketId.startsWith('socket_fan_front_'));
+    caseRoot.traverse((obj) => {
+      if (obj.name.startsWith('Aspect_140_')) obj.visible = !hasCustomFront;
+    });
   }
   if (caseDef.id === 'fractal-design-ridge') {
     const gpu = mounts.find(m => m.kind === 'gpu')?.item;
@@ -463,7 +471,7 @@ export function seatHardware(host: HardwareMountHost, mount: PlannedMount, socke
   const plate = mount.adapter && host.glbHardwarePool.get(mount.adapter.glbUrl);
   if (mount.isAioRadiator) mountToSocket(socket.anchor, group);
   else seatPart(socket.anchor, group, mount.item, host.mountOptions,
-    isAioCooler(mount.item), mount.adapter, plate, mount.socketId);
+    isAioCooler(mount.item), mount.adapter, plate, mount.socketId, socket.frame.fanDefaultDir);
   host.mountedHardware.set(mount.socketId, { group, pooled, plate });
   host.mountMeta.set(mount.socketId, {
     category: mount.isAioRadiator ? 'aio_radiator' : mount.item.category,

@@ -723,7 +723,7 @@ function finishMeshes() {
       geometry.scale(.001, .001, .001);
       const mesh = new T.Mesh(geometry, materials[finish]);
       mesh.name = parent.name.startsWith('fan_rotor_') || parent.name === 'case_power_button'
-        ? parent.name : parent.name + ' · ' + finish;
+        ? parent.name : parent.name + ' / ' + finish;
       if (mesh.name === parent.name && finishes.size === 1) {
         mesh.position.copy(parent.position);
         mesh.quaternion.copy(parent.quaternion);

@@ -1,8 +1,9 @@
-"""Minimal Build Studio MCP tools: generate_3d_model and register_3d_model."""
+"""Build Studio MCP tools: look up, generate and register 3D models, and open upload sessions."""
 
 import json
 import os
 import re
+import shlex
 from typing import Literal, Required
 from urllib.parse import quote
 
@@ -16,9 +17,34 @@ from app.integrations.http import FetchError, fetch
 from app.integrations.mediawiki import MediaWikiError, WikiApi, WikiApiError
 from app.mcp_server import context
 
+_API_PATH = "/api/studio"
+Category = Literal["case", "mobo", "gpu", "cooler", "aio", "ram", "psu", "fan_top", "fan_rear"]
+
+
+def _api_url():
+    return os.getenv("STUDIO_API_URL", "https://sffwiki.org/build-studio/api/studio")
+
+
+def _public_root():
+    """The Build Studio address users can reach; differs from STUDIO_API_URL when that is internal."""
+    url = os.getenv("STUDIO_PUBLIC_API_URL") or _api_url()
+    return url.rstrip("/").removesuffix(_API_PATH)
+
+
+def _public_url(url):
+    return _public_root() + url if url and url.startswith("/") else url
+
+
+def _public_urls(payload, *keys):
+    return {key: _public_url(payload.get(key)) for key in keys}
+
+
+def _post(path, headers, **kwargs):
+    return request(path, "POST", headers=headers, **kwargs)
+
 
 def request(path, method="GET", timeout=60, **kwargs):
-    base = os.getenv("STUDIO_API_URL", "https://sffwiki.org/build-studio/api/studio")
+    base = _api_url()
     try:
         response = requests.request(
             method, base.rstrip("/") + path, timeout=timeout, allow_redirects=False, **kwargs
@@ -144,20 +170,31 @@ def _studio_headers(session):
     admin_token = os.getenv("STUDIO_ADMIN_TOKEN")
     if session.is_admin and admin_token:
         return {"X-Studio-Admin-Token": admin_token, **_on_behalf(session)}, None
+    return _service_headers(session)
+
+
+def _service_headers(session):
     token = os.getenv("STUDIO_SERVICE_TOKEN")
     if not token:
         return None, {"error": "studio_service_unconfigured"}
     return {"X-Studio-Service-Token": token, **_on_behalf(session)}, None
 
 
-def _submission_headers(session, publish):
+_APPROVAL_PENDING = {
+    "error": "approval_pending",
+    "message": "SFFWiki 가입 승인 대기(pending) 계정은 Build Studio 웹 업로드(/build-studio/?mode=submit)로 검수 제출하세요.",
+}
+
+
+def _approved_headers(session, *, service_only=False):
     """Approved members may publish immediately; pending accounts use the Build Studio web upload."""
     if _is_pending(session):
-        return None, {
-            "error": "approval_pending",
-            "message": "SFFWiki 가입 승인 대기(pending) 계정은 Build Studio 웹 업로드(/build-studio/?mode=submit)로 검수 제출하세요.",
-        }
-    return _studio_headers(session)
+        return None, dict(_APPROVAL_PENDING)
+    return _service_headers(session) if service_only else _studio_headers(session)
+
+
+def _publish_page(publish, page_title, category, headers):
+    return _verify_page(page_title, category, headers) if publish else {}
 
 
 def _verify_page(page_title, category, headers):
@@ -201,18 +238,42 @@ def _ensure_wiki_page(session, title):
 
 def _case_design_error(shapes):
     groups = {}
-    axes = {"shell": (1, 1), "left": (0, -1), "right": (0, 1), "front": (2, 1), "rear": (2, -1),
-            "top": (1, 1), "bottom": (1, -1)}
+    axes = {
+        "shell": (1, 1),
+        "left": (0, -1),
+        "right": (0, 1),
+        "front": (2, 1),
+        "rear": (2, -1),
+        "top": (1, 1),
+        "bottom": (1, -1),
+    }
+    gpu_interfaces = {"pcie.x16.v1", "gpu.pcie.v1", "gpu.vertical.v1"}
+    gpu_markers = 0
     for shape in shapes:
-        if shape["kind"] == "marker" or shape.get("operation") == "subtract":
+        if shape.get("operation") == "subtract":
+            continue
+        if shape["kind"] == "marker":
+            name = shape.get("name", "")
+            if isinstance(name, str) and name.startswith("socket_gpu_"):
+                e = shape.get("extras", {})
+                if not isinstance(e, dict) or e.get("mountInterface") not in gpu_interfaces:
+                    return f"{name}: require extras.mountInterface in {sorted(gpu_interfaces)}"
+                gpu_markers += 1
             continue
         e = shape.get("extras", {})
         part, role, t = e.get("part"), e.get("panelRole"), e.get("travel")
         name = shape["name"]
-        if (type(part) is not int or not 0 < part <= 9007199254740991 or not isinstance(role, str)
-                or not isinstance(e.get("label"), str) or not e["label"].strip()
-                or e.get("travelSpace") != "gltf" or not isinstance(t, list)
-                or len(t) != 3 or any(type(x) not in (int, float) or not abs(x) <= 5000 for x in t)):
+        if (
+            type(part) is not int
+            or not 0 < part <= 9007199254740991
+            or not isinstance(role, str)
+            or not isinstance(e.get("label"), str)
+            or not e["label"].strip()
+            or e.get("travelSpace") != "gltf"
+            or not isinstance(t, list)
+            or len(t) != 3
+            or any(type(x) not in (int, float) or not abs(x) <= 5000 for x in t)
+        ):
             return f"{name}: require part, label, panelRole, travelSpace=gltf, travel[3] mm"
         if groups.setdefault(part, (role, t)) != (role, t):
             return f"{name}: inconsistent role or travel for part {part}"
@@ -224,22 +285,27 @@ def _case_design_error(shapes):
             return f"{name}: invalid panelRole or fixed travel"
     roles = {part: role for part, (role, _) in groups.items()}
     if "shell" in roles.values():
-        if roles.get(4) != "shell" or roles.get(5) != "rear" or {"left", "right"}.intersection(roles.values()):
+        if (
+            roles.get(4) != "shell"
+            or roles.get(5) != "rear"
+            or {"left", "right"}.intersection(roles.values())
+        ):
             return "Lift-off enclosure requires shell part 4 and rear part 5 instead of side panels"
     elif not {"left", "right"}.issubset(roles.values()):
         return "Separate left (-X) and right (+X) panel groups are required"
+    if gpu_markers < 1:
+        return "At least one GPU mount marker (socket_gpu_*, mountInterface=pcie.x16.v1) with slot position and orientation is required"
 
 
 def _render(session, page_title, category, shapes, publish, mount_interface=None):
     if _invalid_title(page_title):
         return {"error": "invalid_page_title"}
-    headers, err = _submission_headers(session, publish)
+    headers, err = _approved_headers(session)
     if err:
         return err
-    if publish:
-        page = _verify_page(page_title, category, headers)
-        if page.get("error"):
-            return page
+    page = _publish_page(publish, page_title, category, headers)
+    if page.get("error"):
+        return page
     if category == "case" and (issue := _case_design_error(shapes)):
         return {"error": "invalid_case_motion", "detail": issue}
     payload = {
@@ -251,7 +317,7 @@ def _render(session, page_title, category, shapes, publish, mount_interface=None
     }
     if mount_interface:
         payload["mount_interface"] = mount_interface
-    rendered = request("/render", "POST", headers=headers, json=payload)
+    rendered = _post("/render", headers, json=payload)
     if publish and rendered.get("status") == "ready":
         if not (rendered.get("validation") or {}).get("eligible"):
             rendered["publish_blocked"] = True
@@ -266,11 +332,10 @@ def _render(session, page_title, category, shapes, publish, mount_interface=None
 
 
 def _submit(session, page_title, category, headers, publish, path, **kwargs):
-    if publish:
-        page = _verify_page(page_title, category, headers)
-        if page.get("error"):
-            return page
-    result = request(path, "POST", headers=headers, **kwargs)
+    page = _publish_page(publish, page_title, category, headers)
+    if page.get("error"):
+        return page
+    result = _post(path, headers, **kwargs)
     # Only this response proves Studio checked ownership, GLB and submission type before edit.
     detail = result.get("detail")
     if (
@@ -286,7 +351,7 @@ def _submit(session, page_title, category, headers, publish, path, **kwargs):
         page = _verify_page(page_title, category, headers)
         if not page.get("exists"):
             return {"error": "wiki_unavailable"}
-        result = request(path, "POST", headers=headers, **kwargs)
+        result = _post(path, headers, **kwargs)
     result.pop("previewThumbnail", None)
     return result
 
@@ -310,7 +375,7 @@ def _register(
         return {"error": "invalid_job_id"}
     if _invalid_title(page_title):
         return {"error": "invalid_page_title"}
-    headers, err = _submission_headers(session, publish)
+    headers, err = _approved_headers(session)
     if err:
         return err
     if job_id:
@@ -363,6 +428,100 @@ def _register(
     )
 
 
+_RECENT_REVISIONS = 5
+_RULE_FIELDS = (
+    "label",
+    "originSummary",
+    "orientationSummary",
+    "optionalNodes",
+    "mountInterfaces",
+    "budgets",
+)
+
+
+def _recent_revisions(history):
+    """Newest first; entries without a usable revision number are dropped."""
+    revisions = history.get("revisions")
+    if history.get("error") or not isinstance(revisions, list):
+        return None
+    usable = [r for r in revisions if isinstance(r, dict) and isinstance(r.get("revision"), int)]
+    usable.sort(key=lambda r: r["revision"], reverse=True)
+    return [
+        {key: r.get(key) for key in ("revision", "active", "author", "createdAt", "note")}
+        for r in usable[:_RECENT_REVISIONS]
+    ]
+
+
+def _model_info(title):
+    if _invalid_title(title):
+        return {"error": "invalid_page_title"}
+    asset = request("/asset-by-page", params={"title": title})
+    if asset.get("error"):
+        return asset
+    if not asset.get("found") or not asset.get("id"):
+        return {"found": False, "title": title}
+    path = f"/models/{quote(asset['id'], safe='')}"
+    detail = request(path)
+    if detail.get("error"):
+        return detail
+    # The model itself is known by now; history and rules only add context.
+    history = request(path + "/revisions")
+    rules = request("/spec-rules")
+    category = detail.get("category")
+    rule = (rules.get("categories") or {}).get(category) or {}
+    return {
+        "found": True,
+        "title": title,
+        "id": detail.get("id"),
+        "name": detail.get("name"),
+        "category": category,
+        "wikiTitle": detail.get("wikiTitle"),
+        "wikiUrl": detail.get("wikiUrl"),
+        **_public_urls(detail, "glbUrl", "previewUrl"),
+        "dimensionsMm": detail.get("dimensionsMm"),
+        "mountInterface": detail.get("mountInterface"),
+        "requiredNodes": detail.get("requiredNodes"),
+        "source": detail.get("source"),
+        "owner": detail.get("owner"),
+        "activeRevision": detail.get("activeRevision"),
+        "revisionCount": detail.get("revisionCount"),
+        "recentRevisions": _recent_revisions(history),
+        "specRules": {key: rule[key] for key in _RULE_FIELDS if key in rule} or None,
+    }
+
+
+def _upload_session(session, title, category):
+    if _invalid_title(title):
+        return {"error": "invalid_page_title"}
+    headers, err = _approved_headers(session, service_only=True)
+    if err:
+        return err
+    created = _post(
+        "/upload-sessions",
+        headers,
+        json={"wikiTitle": title, "category": category},
+    )
+    if created.get("error"):
+        return created
+    fields = ("sessionId", "token", "expiresAt", "wikiTitle", "category")
+    urls = ("validateUrl", "convertUrl", "submitUrl")
+    if not all(isinstance(created.get(key), str) for key in fields + urls):
+        return {"error": "studio_invalid_response"}
+    options = (
+        f"--category {category} --title {shlex.quote(created['wikiTitle'])}"
+        f" --url {shlex.quote(_public_root())}"
+    )
+    return {
+        **{key: created[key] for key in fields},
+        **_public_urls(created, *urls),
+        "cliHint": (
+            "export SFFWIKI_TOKEN='<token>'; "
+            f"python3 sffwiki_studio_cli.py validate model.glb {options} && "
+            f"python3 sffwiki_studio_cli.py push model.glb {options} --draft"
+        ),
+    }
+
+
 class ShapeSpec(TypedDict, total=False):
     kind: Required[Literal["box", "cylinder", "torus", "cone", "extrude", "marker"]]
     name: Required[str]
@@ -399,11 +558,11 @@ def register_tools(mcp):
     ):
         """Approved SFFWiki members (and admins). Render a Mechanical Datum v2 GLB + hero & 6-view WebP inspection sheet in Blender from mm shapes (glTF axes: +Y up, +Z front, -X window).
         Purpose: Build Studio is an interactive 3D SFF PC assembly simulator. Model ONLY the single standalone part (or EMPTY case chassis) with high visual craftsmanship and faithful detail across every visible surface and visible interior structure—it snaps onto other real parts at runtime.
-        Quality & pacing: Take sufficient time—do NOT rush or cut corners to finish quickly. Research multi-angle official photos and manuals (never guess from a single thumbnail; if a source page is blocked or yields no images, check alternate official sources) and capture full detail across EVERY visible surface (curves, contours, seams, recesses, cutouts, alignment, proportions, surface finishes). Avoid crude blockouts, flat stand-ins for curved surfaces, misaligned seams, or coplanar/Z-fighting overlaps.
+        Quality & detail: Take sufficient time and prioritize rich, faithful craftsmanship—do NOT rush or settle for crude blockouts or flat stand-ins. Research multi-angle official photos and manuals (never guess from a single thumbnail; if a source page is blocked or yields no images, check alternate official sources) and sculpt fine physical details across EVERY visible surface and angle: curved profiles, chamfers/bevels, panel seams/gaps, recesses, I/O ports/buttons, cutouts, feet, trim/fasteners, vents, heatsink fins, heatpipes, fan blades, and visible interior chassis/brackets, with zero misaligned seams or coplanar/Z-fighting overlaps.
         STRICTLY FORBIDDEN (do NOT model): power/PCIe/24-pin/fan/internal cables, AIO hoses/radiator/fans (aio = CPU waterblock/pump ONLY), other hardware inside a case (no mobo/GPU/PSU/cooler/RAM/fans), hidden internal PCB/capacitors/wiring, or 3D-punched mesh hole arrays (use flat SFF_Perf_Mesh / SFF_Case_Fixed_Mesh).
         Categories & datum origins (0,0,0 = mate_primary, auto-embedded with mount_interface):
         - Case motion is mandatory from the first design, including externally uploaded GLBs. Model each removable panel as an independent visible mesh group, carrying its trim, fasteners and I/O with it. Never bake the sides into the frame. On EVERY additive case shape (or the enclosing GLB node) set extras {part:1,label:"Left panel",panelRole:"left",travelSpace:"gltf",travel:[-140,0,0]} (example in mm). Share a positive integer part and identical motion only within a rigid assembly. Use left -X and right +X (both required for ordinary cases; only a one-piece lift-off enclosure uses shell +Y part 4 with rear -Z part 5 instead), front +Z, rear -Z, top +Y, bottom -Y, fixed [0,0,0] for stationary structure, internal for brackets. Use only the outward axis per panel (>1 to 5000 mm). Preserve actual construction and use the same groups across finishes. Verify bilateral opening, closing, exploded travel and return before publishing.
-        - case: minY=0, empty chassis/panels/frame/feet/I/O + socket_mobo_itx, socket_psu_sfx/atx, socket_fan_*.
+        - case: minY=0, detailed empty chassis (sculpted/beveled panels, visible interior spine/tray/brackets, PCIe slot bay, front/rear I/O & power button, feet, panel seams/trim/cutouts) + socket_mobo_itx, 1+ socket_gpu_* (REQUIRED: one per physical GPU mount position/orientation—direct, riser, vertical, or multi-slot—with mountInterface "pcie.x16.v1" and optional label; GPU axes: -Z bracket, +Z length, -X height, -Y fans, +Y backplate), socket_psu_sfx/atx, every physical fan mount as socket_fan_<zone>_<n> (top|bottom|front|rear|side, +Y inward, mountInterface "fan.<size>.v1", optional sizes_mm/default_dir/max_thickness_mm) + socket_rad_top when radiator-capable.
         - gpu: PCIe goldfinger (-Z bracket, +Z length, -X height, -Y fan/shroud thickness, +Y backplate); include sculpted shroud with fan cutouts, fan hubs+blades, fin stack, heatpipes, I/O bracket, backplate vents, port_12v2x6/port_pcie8.
         - mobo: rear-I/O standoff corner (Y=0, +X front, +Z slots); PCB, VRM/M.2 heatsinks, rear I/O, slots + socket_cooler_cpu, socket_dimm_1, socket_gpu_pcie, port_atx24.
         - cooler: IHS contact Y=0 (+Y height, -Z exhaust); coldplate, heatpipes, fin stack, fan.
@@ -463,3 +622,25 @@ def register_tools(mcp):
                 license,
             )
         )
+
+    @mcp.tool(annotations=context.READ_ONLY)
+    async def get_3d_model_info(title: str) -> dict:
+        """Look up the Build Studio 3D model of a product by its SFFWiki page title or alias.
+        Use before generating or uploading to see whether a model exists (update) or not (new).
+        Returns found, glbUrl, previewUrl, dimensionsMm, mountInterface, requiredNodes, source (seed|community), owner, activeRevision, revisionCount, recentRevisions and specRules (origin, orientation and size budgets for the category), or {found: false, title} when the product has no 3D model yet."""
+        await run_sync(context._session)
+        return await run_sync(_model_info, title)
+
+    @mcp.tool(annotations=context.WRITE_NEW)
+    async def create_model_upload_session(title: str, category: Category) -> dict:
+        """Open a 15-minute upload session so a local .glb/.blend file can be validated, converted and submitted directly to Build Studio over HTTP, without passing the file through chat.
+        Approved SFFWiki members and admins. The returned token acts as the user's account but only for this wiki page and category; it is a secret, so use it only for these uploads and never publish it.
+        Send multipart/form-data with "Authorization: Bearer <token>": validateUrl (file=.glb, category), convertUrl (file=.blend/.fbx/.obj/.stl/.ply/.gltf, category; returns a GLB), submitUrl (file=.glb, category, wikiTitle exactly as returned here, draft=true for a private draft). Validate and fix as often as needed before the session expires; cliHint shows the same with the SFFWiki Studio CLI.
+        Submitting without draft=true publishes immediately, except that replacing another member's model goes to review. The wiki page must exist before publishing (save_wiki_page)."""
+
+        def create():
+            session = context._write_session()
+            context._account_owner(session)
+            return _upload_session(session, title, category)
+
+        return await run_sync(create)

@@ -1,8 +1,10 @@
+import { useSandboxAuth } from './useSandboxAuth';
+import { uploadCapabilities } from './uploadCapabilities';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ACCEPTED_MODEL_EXTENSIONS, CONVERTIBLE_MODEL_EXTENSIONS, convertModelFile, fetchStudioMe,
+  ACCEPTED_MODEL_EXTENSIONS, CONVERTIBLE_MODEL_EXTENSIONS, convertModelFile,
   modelFileExtension, searchWikiPages, submitCommunityModel, verifyWikiPage, StudioApiError,
-  type ModelSubmission, type StudioAuthStatus, type SubmissionType, type WikiPageVerification,
+  type ModelSubmission, type SubmissionType, type WikiPageVerification,
   type WikiSearchItem,
 } from '../../api/studioApi';
 import {
@@ -19,7 +21,7 @@ import { translateSandboxCategory, useI18n } from '../../i18n';
 import { MAX_CONVERT_BYTES, wikiLink } from './sandboxUtils';
 import type { ModelSandboxModalProps } from './types';
 
-export type SandboxTab = 'upload' | 'prompt' | 'rules' | 'queue';
+export type SandboxTab = 'upload' | 'prompt' | 'rules' | 'queue' | 'tokens';
 
 /** All state, effects and handlers of the model sandbox modal. */
 export function useModelSandbox({
@@ -45,10 +47,11 @@ export function useModelSandbox({
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState<ModelSubmission | null>(null);
   const [submitError, setSubmitError] = useState('');
-  const [auth, setAuth] = useState<StudioAuthStatus | null>(null);
-  const [authLoading, setAuthLoading] = useState(false);
-  const [authError, setAuthError] = useState('');
-  const authRequest = useRef<AbortController | null>(null);
+  const { auth, authLoading, authError, refreshAuth, authHint } = useSandboxAuth(open, apiConnected);
+  const {
+    authRequired, verifiedUploader, canPublish, pendingUploader, anonymousUploader, queueUploader,
+    canConvert, accountState,
+  } = uploadCapabilities(auth);
   const [showAll, setShowAll] = useState(false);
   const [manualW, setManualW] = useState('');
   const [manualH, setManualH] = useState('');
@@ -119,14 +122,29 @@ export function useModelSandbox({
     return () => { controller.abort(); window.clearTimeout(timer); };
   }, [open, title, category, page, verifying, apiConnected, localItems, tab, t]);
 
+  // A report opened from elsewhere (`?preview=<id>`) brings its own category; follow it so the
+  // report is not shown against, or mounted into, another category's socket.
+  useEffect(() => {
+    if (report && !selectedFile) setCategory(report.category);
+  }, [report, selectedFile]);
+
+  function resetSubmission() {
+    setSubmitError('');
+    setSubmitted(null);
+  }
+
+  function selectMode(value: SubmissionType) {
+    setMode(value);
+    resetSubmission();
+  }
+
   function resetPage(value: string) {
     verification.current?.abort();
     setVerifying(false);
     setTitle(value);
     setPage(null);
     setWikiError('');
-    setSubmitError('');
-    setSubmitted(null);
+    resetSubmission();
     setManualW('');
     setManualH('');
     setManualD('');
@@ -171,30 +189,6 @@ export function useModelSandbox({
   }, []);
   useEffect(() => { resetPage(''); }, [apiConnected]);
 
-  async function refreshAuth() {
-    authRequest.current?.abort();
-    const controller = new AbortController();
-    authRequest.current = controller;
-    setAuthLoading(true);
-    setAuthError('');
-    try {
-      const status = await fetchStudioMe(controller.signal);
-      if (!controller.signal.aborted) setAuth(status);
-    } catch (err) {
-      if (controller.signal.aborted) return;
-      setAuth(null);
-      setAuthError(t('sandbox.auth.checkFailed'));
-    } finally {
-      if (!controller.signal.aborted) setAuthLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    if (!open || !apiConnected) return;
-    void refreshAuth();
-    return () => authRequest.current?.abort();
-  }, [open, apiConnected]);
-
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -204,26 +198,21 @@ export function useModelSandbox({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
-  const computeTargetDims = (
-    wStr = manualW,
-    hStr = manualH,
-    dStr = manualD
-  ): TargetDimensionsMm => {
+  function computeTargetDims(): TargetDimensionsMm {
     const parsePos = (s: string): number | undefined => {
       const n = Number(s);
       return Number.isFinite(n) && n > 0 ? n : undefined;
     };
     return {
-      widthMm: parsePos(wStr),
-      heightMm: parsePos(hStr),
-      depthMm: parsePos(dStr),
+      widthMm: parsePos(manualW),
+      heightMm: parsePos(manualH),
+      depthMm: parsePos(manualD),
     };
-  };
+  }
 
   async function handleFile(file: File) {
     convertRequest.current?.abort();
-    setSubmitted(null);
-    setSubmitError('');
+    resetSubmission();
     setError(null);
     setConvertInfo(null);
     setConverting(false);
@@ -237,7 +226,7 @@ export function useModelSandbox({
       setValidating(false);
       setError(t('sandbox.hook.fileLimitError', {
         maxMb: convertible ? 30 : MAX_SANDBOX_GLB_BYTES / 1024 ** 2,
-        exts: ACCEPTED_MODEL_EXTENSIONS.join(' · '),
+        exts: ACCEPTED_MODEL_EXTENSIONS.join(', '),
       }));
       return;
     }
@@ -245,14 +234,17 @@ export function useModelSandbox({
       setSelectedFile(file);
       return;
     }
+    setSelectedFile(null);
     if (!apiConnected) {
-      setSelectedFile(null);
       setError(t('sandbox.hook.offlineConvertError', { ext }));
+      return;
+    }
+    if (auth && !canConvert) {
+      setError(auth.authenticated ? t('sandbox.auth.cannotUpload') : t('sandbox.hook.convertLoginRequired', { ext }));
       return;
     }
     const controller = new AbortController();
     convertRequest.current = controller;
-    setSelectedFile(null);
     setConverting(true);
     try {
       const converted = await convertModelFile(file, category, promptIfaceValue, controller.signal);
@@ -305,45 +297,39 @@ export function useModelSandbox({
     return () => { cancelled = true; };
   }, [selectedFile, category, manualW, manualH, manualD]);
 
-  const authRequired = auth?.authRequired !== false;
-  const verifiedUploader = !!auth?.authenticated && auth.canUpload;
-  // Approved members publish immediately; pending accounts submit to the review queue.
-  const canPublish = !!auth?.canPublishImmediately;
-  const pendingUploader = verifiedUploader && !canPublish && !!auth?.pending;
   const pageUnavailable = !!page && !page.exists && !!page.reason?.includes('확인할 수 없습니다');
   const modeConflict = page && mode === 'new' && page.hasExistingModel ? t('sandbox.hook.switchToUpdateHint')
     : page && mode === 'update' && !page.hasExistingModel ? t('sandbox.hook.switchToNewHint') : '';
   const submitLabel = canPublish ? (mode === 'update' ? t('sandbox.hook.submitPublishUpdate') : t('sandbox.hook.submitPublishNew'))
-    : pendingUploader ? t('sandbox.hook.submitPending') : t('sandbox.hook.submitDefault');
-  const authHint = !apiConnected ? '' : authLoading && !auth ? t('sandbox.hook.authChecking')
-    : !auth ? t('sandbox.hook.authNeedCheck')
-    : auth.canUpload ? ''
-    : auth.authUnavailable ? t('sandbox.hook.authUnavailable')
-    : !auth.authenticated ? t('sandbox.hook.authLoginNeeded')
-    : auth.blocked ? t('sandbox.hook.authBlocked')
-    : auth.pending ? t('sandbox.hook.authPending') : t('sandbox.hook.authLoginNeeded');
+    : queueUploader ? t('sandbox.hook.submitPending') : t('sandbox.hook.submitDefault');
 
-  // A missing wiki page no longer blocks: approved members get an auto-created draft page and
-  // pending accounts reach the review queue. Only an unreachable wiki (or no lookup yet) blocks.
-  const hint = !apiConnected ? t('sandbox.queue.apiRequired') : authHint ? authHint
-    : !page ? t('sandbox.hook.needWikiVerify') : pageUnavailable ? t('sandbox.hook.needWikiExists')
-    : !page.exists && !authRequired ? t('sandbox.hook.needWikiExists')
-    : modeConflict ? modeConflict
-    : converting ? t('sandbox.hook.convertingHint') : validating ? t('sandbox.hook.validatingHint') : !lastFileRef.current || !report ? t('sandbox.hook.needGlb')
-    : !report.eligibleForSubmission || report.category !== category ? t('sandbox.hook.fixFails')
-    : submitting ? t('sandbox.hook.submittingHint') : '';
+  // The first unmet requirement determines both the button hint and whether submit can run.
+  function submissionHint() {
+    if (!apiConnected) return t('sandbox.queue.apiRequired');
+    if (authHint) return authHint;
+    if (!page) return t('sandbox.hook.needWikiVerify');
+    if (pageUnavailable || (!page.exists && !authRequired)) return t('sandbox.hook.needWikiExists');
+    if (modeConflict) return modeConflict;
+    if (converting) return t('sandbox.hook.convertingHint');
+    if (validating) return t('sandbox.hook.validatingHint');
+    if (!lastFileRef.current || !report) return t('sandbox.hook.needGlb');
+    if (!report.eligibleForSubmission || report.category !== category) return t('sandbox.hook.fixFails');
+    return submitting ? t('sandbox.hook.submittingHint') : '';
+  }
+  const hint = submissionHint();
 
   async function submit() {
     const file = lastFileRef.current;
     if (hint || !file || !page) return;
     setSubmitting(true);
-    setSubmitError('');
-    setSubmitted(null);
+    resetSubmission();
     try {
       const result = await submitCommunityModel({
         file, category, wikiTitle: page.wikiTitle,
-        // The server records the verified SFFWiki account; free-form author is only for auth-off setups.
-        author: verifiedUploader ? auth?.username ?? '' : authRequired ? '' : author, license,
+        // The server records the verified SFFWiki account; a free-form author is an unverified display
+        // name for logged-out review-queue submissions and auth-off setups.
+        author: verifiedUploader ? auth?.username ?? '' : anonymousUploader || !authRequired ? author.trim() : '',
+        license,
         suggestedRotDeg: previewActive ? sandboxRotDeg : [0, 0, 0],
         suggestedOffsetMm: sandboxOffsetMm,
         submissionType: mode,
@@ -366,44 +352,35 @@ export function useModelSandbox({
         }
         if (err.code === 'existing_model_required') setPage({ ...page, hasExistingModel: false });
         const details = err.validation?.checks?.filter(c => c.severity === 'fail').map(c => c.detail) ?? [];
-        setSubmitError([err.message, ...details].join(' · '));
+        setSubmitError([err.message, ...details].join(' - '));
       } else setSubmitError(String(err));
     } finally {
       setSubmitting(false);
     }
   }
 
+  async function copyText(text: string, onSuccess: () => void) {
+    try {
+      await navigator.clipboard.writeText(text);
+      onSuccess();
+    } catch {
+      onCopyToast(t('common.clipboardFailed'));
+    }
+  }
+
   const handleCopyReport = async () => {
-    if (!report) return;
-    const md = formatReportMarkdown(report);
-    try {
-      await navigator.clipboard.writeText(md);
-      onCopyToast(t('sandbox.hook.reportCopied'));
-    } catch {
-      onCopyToast(t('common.clipboardFailed'));
-    }
+    if (report) await copyText(formatReportMarkdown(report), () => onCopyToast(t('sandbox.hook.reportCopied')));
   };
 
-  const handleCopyPrompt = async () => {
-    const tpl = getAiPromptTemplate(category);
-    try {
-      await navigator.clipboard.writeText(tpl);
-      onCopyToast(t('sandbox.hook.promptCopied', { label: translateSandboxCategory(category, locale) }));
-    } catch {
-      onCopyToast(t('common.clipboardFailed'));
-    }
-  };
+  const handleCopyPrompt = async () => copyText(getAiPromptTemplate(category), () => {
+    onCopyToast(t('sandbox.hook.promptCopied', { label: translateSandboxCategory(category, locale) }));
+  });
 
-  const copyModelingPrompt = async () => {
-    try {
-      await navigator.clipboard.writeText(modelingPrompt);
-      setPromptCopied(true);
-      if (promptCopiedTimer.current) window.clearTimeout(promptCopiedTimer.current);
-      promptCopiedTimer.current = window.setTimeout(() => setPromptCopied(false), 1600);
-    } catch {
-      onCopyToast(t('common.clipboardFailed'));
-    }
-  };
+  const copyModelingPrompt = () => copyText(modelingPrompt, () => {
+    setPromptCopied(true);
+    if (promptCopiedTimer.current) window.clearTimeout(promptCopiedTimer.current);
+    promptCopiedTimer.current = window.setTimeout(() => setPromptCopied(false), 1600);
+  });
 
   return {
     category, setCategory, tab, setTab, title, suggestions, page, wikiError, verifying,
@@ -415,7 +392,8 @@ export function useModelSandbox({
     promptName, setPromptName, promptW, setPromptW, promptD, setPromptD, promptH, setPromptH,
     promptNotes, setPromptNotes, promptIface, setPromptIface, promptCopied,
     fileInputRef, budget, targetTitle, promptDims, promptIfaceValue, modelingPrompt, localItems,
-    authRequired, verifiedUploader, canPublish, pendingUploader, pageUnavailable, hint, submitLabel,
-    resetPage, verify, refreshAuth, handleFile, submit, handleCopyReport, handleCopyPrompt, copyModelingPrompt,
+    authRequired, verifiedUploader, canPublish, pendingUploader, anonymousUploader, queueUploader,
+    pageUnavailable, hint, submitLabel,
+    accountState, selectMode, resetPage, verify, refreshAuth, handleFile, submit, handleCopyReport, handleCopyPrompt, copyModelingPrompt,
   };
 }

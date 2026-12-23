@@ -366,7 +366,7 @@ export function BuildGalleryModal({
                         </div>
                         <div className="gallery-card-meta">
                           <span>{item.author || t('gallery.anonymous')}</span>
-                          <span>·</span>
+                          <span>/</span>
                           <span>{formatRelativeTime(item.createdAt, locale, t)}</span>
                         </div>
                         {item.note && (

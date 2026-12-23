@@ -23,8 +23,10 @@ function isSandwichCase(caseId: CaseId): boolean {
 
 const numberSuffix = (socketId: string): string => /_(\d+)$/.exec(socketId)?.[1] ?? '';
 
-/** Friendly Korean label of a `socket_*` Empty. Unknown community sockets fall back to their category. */
-export function formatSocketLabel(socketId: SocketId, caseId: CaseId): string {
+/** Friendly Korean label of a `socket_*` Empty. Prefers authored `extras.label` when provided. */
+export function formatSocketLabel(socketId: SocketId, caseId: CaseId, authoredLabel?: string): string {
+  const custom = authoredLabel?.trim();
+  if (custom) return custom;
   const n = numberSuffix(socketId);
   const numbered = (base: string) => (n ? `${base} #${n}` : base);
   if (socketId.startsWith('socket_mobo_')) return '메인보드';
@@ -33,12 +35,18 @@ export function formatSocketLabel(socketId: SocketId, caseId: CaseId): string {
   switch (socketId) {
     case 'socket_gpu_pcie': return isSandwichCase(caseId) ? '그래픽카드 (라이저)' : '그래픽카드 (PCIe)';
     case 'socket_gpu_vertical': return '그래픽카드 (수직 라이저)';
+    case 'socket_gpu_riser': return '그래픽카드 (라이저)';
     case 'socket_psu_sfx': return getCaseProfile(caseId).getPsuSocketLabel();
     case 'socket_psu_sfx_side': return '파워 (측면 SFX)';
     case 'socket_psu_atx': return '파워 (ATX 브래킷)';
     case 'socket_psu_flex': return '파워 (Flex ATX)';
     case 'socket_cooler_cpu': return 'CPU 쿨러';
     default: break;
+  }
+  if (socketId.startsWith('socket_gpu_')) {
+    const suffix = socketId.slice('socket_gpu_'.length);
+    if (/^\d+$/.test(suffix)) return `그래픽카드 위치 #${suffix}`;
+    return `그래픽카드 (${suffix.replace(/_/g, ' ')})`;
   }
   if (socketId.startsWith('socket_dimm_')) return numbered('RAM 슬롯');
   if (socketId.startsWith('socket_fan_top_')) return numbered(getCaseProfile(caseId).getTopFanLabel());

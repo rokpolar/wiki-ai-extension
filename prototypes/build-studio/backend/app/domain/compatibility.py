@@ -74,7 +74,7 @@ def evaluate(req: CompatibilityRequest, case: CaseSpec,
     if board:
         ff = board.specs.formFactor
         if ff and ff not in case.supportedMotherboards:
-            add("warn", f"{ff} 메인보드 미지원 · {case.name}")
+            add("warn", f"{ff} 메인보드 미지원 - {case.name}")
 
     cooler, gpu, psu = chosen.get("cooler"), chosen.get("gpu"), chosen.get("psu")
     fan_top, fan_rear = chosen.get("fan_top"), chosen.get("fan_rear")
@@ -101,7 +101,7 @@ def evaluate(req: CompatibilityRequest, case: CaseSpec,
             ok_prefix = "AIO 펌프 높이" if is_aio else "CPU 쿨러"
             add("ok", f"{ok_prefix} 여유 {_fmt(max_cooler - cooler_h)}mm ({_fmt(cooler_h)} / {_fmt(max_cooler)}mm)")
     elif is_aio and cooler is not None:
-        add("info", f"AIO 펌프 높이 스펙 미상 (3D는 52mm 가정 · {spine_label} 한도 {_fmt(max_cooler)}mm 확인 필요)")
+        add("info", f"AIO 펌프 높이 스펙 미상 (3D는 52mm 가정, {spine_label} 한도 {_fmt(max_cooler)}mm 확인 필요)")
 
     # --- AIO radiator size & rad+fan total stack thickness (2nd compatibility axis)
     if is_aio and cooler is not None:
@@ -135,7 +135,7 @@ def evaluate(req: CompatibilityRequest, case: CaseSpec,
                 add(
                     "warn",
                     f"AIO 라디+팬 총 두께 {_fmt(total_stack - case.maxRadiatorStackMm)}mm 초과 "
-                    f"(라디 {rad_note}mm + 팬 {_fmt(fan_thk)}mm = {_fmt(total_stack)}mm > {case.name} 한도 {_fmt(case.maxRadiatorStackMm)}mm · {hint})",
+                    f"(라디 {rad_note}mm + 팬 {_fmt(fan_thk)}mm = {_fmt(total_stack)}mm > {case.name} 한도 {_fmt(case.maxRadiatorStackMm)}mm - {hint})",
                 )
             else:
                 add(
@@ -177,7 +177,7 @@ def evaluate(req: CompatibilityRequest, case: CaseSpec,
             )
             msg = f"GPU 두께 {_slot(eff_slots)}슬롯 (최대 {_slot(max_slots)}슬롯, {spine_label})"
             if thickness_limit and gpu_thick and gpu_thick > thickness_limit:
-                msg += f" · {_fmt(gpu_thick)}mm > {_fmt(thickness_limit)}mm"
+                msg += f" ({_fmt(gpu_thick)}mm > {_fmt(thickness_limit)}mm)"
             if spine:
                 alt = _suggest_spine(case, cooler_h, gpu_slots, gpu_thick)
                 if alt:

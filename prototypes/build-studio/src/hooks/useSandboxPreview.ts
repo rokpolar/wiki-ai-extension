@@ -1,7 +1,9 @@
-import { useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import { parts as seedParts } from '../../backend/data/sffwiki_seed.json';
 import type { StudioEngine } from '../engine/StudioEngine';
-import type { GlbValidationReport } from '../engine/domain/glbValidator';
+import {
+  SANDBOX_CATEGORY_BUDGETS, validateGlbBuffer, type GlbValidationReport, type SandboxAssetCategory,
+} from '../engine/domain/glbValidator';
 import type { HardwareCatalogItem, PartCategory, StudioConfig } from '../engine/domain/types';
 import { useI18n } from '../i18n';
 
@@ -28,6 +30,12 @@ export interface SandboxPreview {
   handleSandboxReportChange: (next: GlbValidationReport | null) => void;
   handleMountSandboxPreview: (partCategory: PartCategory) => void;
   handleClearSandboxPreview: () => void;
+  /** Validates a GLB fetched from the server and mounts it, exactly like a file picked in the modal. */
+  previewModelFile: (file: File, category: SandboxAssetCategory, isCancelled: () => boolean) => Promise<void>;
+  /** Drops the report opened by `previewModelFile`, unless another file has replaced it since. */
+  closeModelFile: () => void;
+  /** Mounts the current report again after a case or part change cleared it; null when it has no socket. */
+  remountSandboxPreview: (() => void) | null;
   nudgeSandboxRot: (axis: 0 | 1 | 2) => void;
   nudgeSandboxOffset: (axis: 0 | 1 | 2, deltaMm: number) => void;
   resetSandboxTransform: () => void;
@@ -94,6 +102,40 @@ export function useSandboxPreview({
     showToast(t('toast.sandboxCleared'));
   };
 
+  const fileReportRef = useRef<GlbValidationReport | null>(null);
+  // Bumped by every start, close and unmount, so a validation still in flight never mounts afterwards.
+  const previewSeqRef = useRef(0);
+  useEffect(() => () => { previewSeqRef.current++; }, []);
+  const mountTargetOf = (report: GlbValidationReport | null) =>
+    report && !report.metrics.hasNegativeScale ? SANDBOX_CATEGORY_BUDGETS[report.category].targetPartCategory : null;
+
+  const previewModelFile = async (file: File, category: SandboxAssetCategory, isCancelled: () => boolean) => {
+    const seq = ++previewSeqRef.current;
+    const isStale = () => seq !== previewSeqRef.current || isCancelled();
+    const buffer = await file.arrayBuffer();
+    if (isStale()) return;
+    const report = await validateGlbBuffer(
+      buffer, file.name, category, undefined, engineRef.current?.getKtx2Loader() ?? null,
+    );
+    if (isStale()) {
+      report.dispose();
+      return;
+    }
+    handleSandboxReportChange(report);
+    fileReportRef.current = report;
+    const target = mountTargetOf(report);
+    if (target) handleMountSandboxPreview(target);
+  };
+
+  const closeModelFile = () => {
+    previewSeqRef.current++;
+    if (fileReportRef.current && fileReportRef.current === sandboxReportRef.current) handleSandboxReportChange(null);
+    fileReportRef.current = null;
+  };
+
+  const remountTarget = mountTargetOf(sandboxReport);
+  const remountSandboxPreview = remountTarget ? () => handleMountSandboxPreview(remountTarget) : null;
+
   const nudgeSandboxRot = (axis: 0 | 1 | 2) => {
     const next: Vec3 = [...sandboxRotDeg];
     next[axis] = (next[axis] + 90) % 360;
@@ -127,6 +169,9 @@ export function useSandboxPreview({
     handleSandboxReportChange,
     handleMountSandboxPreview,
     handleClearSandboxPreview,
+    previewModelFile,
+    closeModelFile,
+    remountSandboxPreview,
     nudgeSandboxRot,
     nudgeSandboxOffset,
     resetSandboxTransform,

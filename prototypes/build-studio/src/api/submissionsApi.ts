@@ -1,3 +1,4 @@
+import { timedSignal } from './timedSignal';
 import type { AssetCompatRules, SandboxAssetCategory } from '../engine/domain/glbValidator';
 import { assetUrl } from '../engine/core/assetUrl';
 import {
@@ -54,9 +55,9 @@ export interface WikiModelAuditResponse {
   }>;
 }
 
-export type SubmissionStatus = 'pending' | 'approved' | 'rejected';
+export type SubmissionStatus = 'draft' | 'pending' | 'approved' | 'rejected';
 export type SubmissionType = 'new' | 'update';
-export type SubmissionSource = 'web_upload' | 'gpt_plugin';
+export type SubmissionSource = 'web_upload' | 'gpt_plugin' | 'api_token';
 
 export interface ModelSubmission {
   id: string;
@@ -65,6 +66,8 @@ export interface ModelSubmission {
   reviewedAt?: string | null;
   reviewNote: string;
   publishedGlbUrl?: string | null;
+  /** Studio link (`/build-studio/?preview=<id>`) for checking a draft in 3D. */
+  previewUrl?: string | null;
   sha256: string;
   fileName: string;
   fileSizeBytes: number;
@@ -95,6 +98,112 @@ export interface SubmissionListResponse {
   offset: number;
 }
 
+export interface SubmissionDiscardResponse {
+  deleted: boolean;
+  id: string;
+}
+
+export interface GlbValidateResponse {
+  eligible: boolean;
+  verdict: ServerValidation['verdict'];
+  category: SandboxAssetCategory;
+  wikiTitle?: string | null;
+  wikiExists?: boolean | null;
+  specDimensionsMm?: number[] | null;
+  validation: ServerValidation;
+}
+
+export interface ModelDetailResponse {
+  id: string;
+  kind: 'case' | 'part';
+  category?: SandboxAssetCategory | null;
+  name: string;
+  brand?: string | null;
+  wikiTitle?: string | null;
+  wikiUrl?: string | null;
+  glbUrl?: string | null;
+  radiatorGlbUrl?: string | null;
+  previewUrl?: string | null;
+  dimensionsMm?: number[];
+  mountInterface?: string | null;
+  source: 'seed' | 'community';
+  owner?: string | null;
+  latestSubmissionId?: string | null;
+  datumSpecVersion?: string;
+  requiredNodes?: string[];
+  activeRevision?: number | null;
+  revisionCount?: number;
+}
+
+/** One entry of a model's append-only publication history. */
+export interface ModelRevision {
+  partId: string;
+  revision: number;
+  submissionId: string;
+  wikiTitle: string;
+  category: SandboxAssetCategory;
+  /** The submitter, or whoever rolled back to an older revision. */
+  author: string;
+  wikiUserId?: number | null;
+  publishedGlbUrl: string;
+  publishedPreviewUrl?: string | null;
+  sha256: string;
+  createdAt: string;
+  active: boolean;
+  rolledBackFrom?: number | null;
+  note?: string;
+}
+
+export interface ModelRevisionListResponse {
+  partId: string;
+  activeRevision?: number | null;
+  /** Newest first. */
+  revisions: ModelRevision[];
+}
+
+export interface ModelRollbackRequest {
+  targetRevision: number;
+  note?: string;
+}
+
+export interface ModelRollbackResponse {
+  partId: string;
+  revision: ModelRevision;
+}
+
+export const API_TOKEN_SCOPES = ['models:read', 'models:validate', 'models:convert', 'models:submit'] as const;
+export type ApiTokenScope = (typeof API_TOKEN_SCOPES)[number];
+
+export interface ApiTokenSummary {
+  id: string;
+  name: string;
+  prefix: string;
+  scopes: ApiTokenScope[];
+  createdAt: string;
+  expiresAt?: string | null;
+  lastUsedAt?: string | null;
+  revokedAt?: string | null;
+}
+
+export interface ApiTokenCreateRequest {
+  name: string;
+  scopes: ApiTokenScope[];
+  expiresInDays?: number | null;
+}
+
+export interface ApiTokenCreateResponse {
+  /** Plaintext token. The server only stores its hash, so it is returned exactly once. */
+  token: string;
+  record: ApiTokenSummary;
+}
+
+export interface ApiTokenListResponse { tokens: ApiTokenSummary[] }
+
+export interface ApiTokenRevokeResponse {
+  revoked: boolean;
+  id: string;
+}
+
 export interface SubmitCommunityModelParams {
   file: File;
   category: SandboxAssetCategory;
@@ -108,6 +217,8 @@ export interface SubmitCommunityModelParams {
   suggestedOffsetMm?: Vector;
   submissionType?: SubmissionType;
   sourceChannel?: SubmissionSource;
+  /** Store as a private draft to check with `?preview=<id>` before publishing. */
+  draft?: boolean;
 }
 
 /** SFFWiki login state for the current browser (GET /api/studio/me). */
@@ -116,10 +227,18 @@ export interface StudioAuthStatus {
   username: string | null;
   userId: number | null;
   groups: string[];
-  /** Logged in and not blocked (pending accounts may submit to the review queue). */
+  /** Logged in and not blocked (pending accounts may submit to the review queue), or a logged-out
+   * browser when anonymous review-queue submissions are allowed. */
   canUpload: boolean;
   /** Approved member: validated uploads are published immediately. */
   canPublishImmediately?: boolean;
+  /** Server-side non-GLB → GLB conversion (/convert); login-only when auth is required. */
+  canConvert?: boolean;
+  /** Logged-out browsers may submit .glb files to the pending review queue. */
+  anonymousUploadAllowed?: boolean;
+  /** Per-IP caps for logged-out submissions. */
+  anonHourlyLimit?: number;
+  anonDailyLimit?: number;
   pending: boolean;
   blocked: boolean;
   reason: StudioAuthReason | null;
@@ -127,6 +246,17 @@ export interface StudioAuthStatus {
   authUnavailable?: boolean;
   loginUrl: string;
   signupUrl: string;
+}
+
+const SESSION = { credentials: 'include' } as const;
+const UPLOAD_TIMEOUT_MS = 30_000;
+const CONVERSION_TIMEOUT_MS = 90_000;
+
+function modelForm(file: File, category: SandboxAssetCategory) {
+  const body = new FormData();
+  body.append('file', file);
+  body.append('category', category);
+  return body;
 }
 
 export function fetchStudioMe(signal?: AbortSignal) {
@@ -145,12 +275,15 @@ export function fetchSpecRules(signal?: AbortSignal) {
   return fetchJson<AssetCompatRules>('/api/studio/spec-rules', { signal });
 }
 
-export function submitCommunityModel(params: SubmitCommunityModelParams) {
+export function submitCommunityModel({ draft, ...params }: SubmitCommunityModelParams) {
   const body = new FormData();
   for (const [key, value] of Object.entries(params)) {
     if (value != null) body.append(key, Array.isArray(value) ? JSON.stringify(value) : value);
   }
-  return fetchJson<ModelSubmission>('/api/studio/submissions', { method: 'POST', body }, 30000);
+  if (draft) body.append('draft', 'true');
+  return fetchJson<ModelSubmission>('/api/studio/submissions', {
+    method: 'POST', ...SESSION, body,
+  }, UPLOAD_TIMEOUT_MS);
 }
 
 export function listModelSubmissions(params: {
@@ -165,6 +298,76 @@ export function reviewModelSubmission(id: string, action: 'approve' | 'reject', 
     method: 'POST',
     headers: { 'X-Studio-Admin-Token': adminToken },
     body: JSON.stringify({ reviewNote }),
+  });
+}
+
+export function listMySubmissions(
+  params: { status?: SubmissionStatus; limit?: number; offset?: number } = {}, signal?: AbortSignal,
+) {
+  return fetchJson<SubmissionListResponse>('/api/studio/submissions/mine' + query(params), { ...SESSION, signal });
+}
+
+export function getSubmission(submissionId: string, signal?: AbortSignal) {
+  return fetchJson<ModelSubmission>(`/api/studio/submissions/${encodeURIComponent(submissionId)}`, { ...SESSION, signal });
+}
+
+/** GLB download URL. Drafts are owner-only, so fetch it with `credentials: 'include'`. */
+export function submissionFileUrl(submissionId: string): string {
+  return assetUrl(`/api/studio/submissions/${encodeURIComponent(submissionId)}/file`);
+}
+
+/** Publishes a draft right away, or queues it for review when the account is still pending. */
+export function publishDraftSubmission(submissionId: string, note?: string) {
+  return fetchJson<ModelSubmission>(`/api/studio/submissions/${encodeURIComponent(submissionId)}/publish`, {
+    method: 'POST', ...SESSION, body: JSON.stringify({ note: note ?? null }),
+  }, UPLOAD_TIMEOUT_MS);
+}
+
+export function discardDraftSubmission(submissionId: string) {
+  return fetchJson<SubmissionDiscardResponse>(`/api/studio/submissions/${encodeURIComponent(submissionId)}`, {
+    method: 'DELETE', ...SESSION,
+  });
+}
+
+export function getModelDetail(partId: string, signal?: AbortSignal) {
+  return fetchJson<ModelDetailResponse>(`/api/studio/models/${encodeURIComponent(partId)}`, { ...SESSION, signal });
+}
+
+export function listModelRevisions(partId: string, signal?: AbortSignal) {
+  return fetchJson<ModelRevisionListResponse>(`/api/studio/models/${encodeURIComponent(partId)}/revisions`, { ...SESSION, signal });
+}
+
+/** Republishes an older revision as a new one; only the model's owner or an admin may do this. */
+export function rollbackModelRevision(partId: string, body: ModelRollbackRequest) {
+  return fetchJson<ModelRollbackResponse>(`/api/studio/models/${encodeURIComponent(partId)}/rollback`, {
+    method: 'POST', ...SESSION, body: JSON.stringify(body),
+  });
+}
+
+/** Server-side dry run of the submission checks; nothing is stored. */
+export function validateGlbFile(file: File, category: SandboxAssetCategory, wikiTitle?: string) {
+  const body = modelForm(file, category);
+  if (wikiTitle) body.append('wikiTitle', wikiTitle);
+  return fetchJson<GlbValidateResponse>('/api/studio/validate', {
+    method: 'POST', ...SESSION, body,
+  }, UPLOAD_TIMEOUT_MS);
+}
+
+export function listApiTokens(signal?: AbortSignal) {
+  return fetchJson<ApiTokenListResponse>('/api/studio/tokens', {
+    signal, ...SESSION, cache: 'no-store',
+  });
+}
+
+export function createApiToken(request: ApiTokenCreateRequest) {
+  return fetchJson<ApiTokenCreateResponse>('/api/studio/tokens', {
+    method: 'POST', ...SESSION, body: JSON.stringify(request),
+  });
+}
+
+export function revokeApiToken(tokenId: string) {
+  return fetchJson<ApiTokenRevokeResponse>(`/api/studio/tokens/${encodeURIComponent(tokenId)}`, {
+    method: 'DELETE', ...SESSION,
   });
 }
 
@@ -183,36 +386,32 @@ export interface ConvertedModel {
   autoMatePrimary: boolean;
 }
 
+async function conversionError(response: Response): Promise<StudioApiError> {
+  const fallback = `${response.status} ${response.statusText}`;
+  let detail: unknown;
+  try {
+    detail = (await response.json()).detail;
+  } catch {
+    // Non-JSON failures use the HTTP status.
+  }
+  const structured = detail && typeof detail === 'object' ? detail as ErrorDetail : undefined;
+  const message = typeof detail === 'string' ? detail : structured?.message || fallback;
+  return new StudioApiError(message, structured, response.status);
+}
+
 /** POST /api/studio/convert → converted .glb as a File named after the source. */
 export async function convertModelFile(
   file: File, category: SandboxAssetCategory, mountInterface?: string, signal?: AbortSignal,
 ): Promise<ConvertedModel> {
-  const body = new FormData();
-  body.append('file', file);
-  body.append('category', category);
+  const body = modelForm(file, category);
   if (mountInterface) body.append('mountInterface', mountInterface);
-  const controller = new AbortController();
-  const onAbort = () => controller.abort();
-  if (signal?.aborted) controller.abort();
-  signal?.addEventListener('abort', onAbort, { once: true });
-  const timer = window.setTimeout(() => controller.abort(), 90000);
+  const request = timedSignal(signal, CONVERSION_TIMEOUT_MS);
   try {
     const res = await fetch(assetUrl('/api/studio/convert'), {
-      method: 'POST', body, credentials: 'same-origin', signal: controller.signal,
+      method: 'POST', body, credentials: 'same-origin', signal: request.signal,
       headers: { 'X-Studio-Client': 'web' },
     });
-    if (!res.ok) {
-      let detail: ErrorDetail | undefined;
-      let message = `${res.status} ${res.statusText}`;
-      try {
-        const payload = (await res.json()) as { detail?: unknown };
-        if (typeof payload.detail === 'string') message = payload.detail;
-        else if (payload.detail && typeof payload.detail === 'object') detail = payload.detail as ErrorDetail;
-      } catch {
-        // ignore
-      }
-      throw new StudioApiError(detail?.message || message, detail, res.status);
-    }
+    if (!res.ok) throw await conversionError(res);
     const blob = await res.blob();
     const stem = file.name.replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 80) || 'model';
     return {
@@ -221,7 +420,6 @@ export async function convertModelFile(
       autoMatePrimary: res.headers.get('X-Auto-Mate-Primary') === 'true',
     };
   } finally {
-    window.clearTimeout(timer);
-    signal?.removeEventListener('abort', onAbort);
+    request.dispose();
   }
 }

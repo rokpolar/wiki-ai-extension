@@ -1,0 +1,196 @@
+# SFFWiki 3D Build Studio API 가이드
+
+3D 모델을 스크립트, AI 코딩 에이전트, Blender에서 직접 검수하고 올리는 방법을 설명합니다. 모델 자체의 제작 규격은 [커뮤니티 에셋 제작 표준](sffwiki-3d-asset-spec.md)을 따르세요.
+
+## 1. 어떤 API를 써야 하나
+
+| 시스템 | 담당 | 인증 | 이런 때 사용 |
+|---|---|---|---|
+| **MediaWiki API** (`https://sffwiki.org/api.php`) | 위키 문서의 본문, 분류, 편집 이력 | 위키 로그인 세션 | 문서를 읽거나 편집할 때 |
+| **Build Studio API** (`https://sffwiki.org/build-studio/api/studio`) | `.glb` 검수, 변환, 제출, 버전 관리 | 개인 API 토큰, 업로드 세션 토큰, 브라우저 세션 | 3D 모델을 만들고 올릴 때 |
+| **SFFWiki MCP** (GPT 플러그인) | 대화형 도구. 모델 생성은 Build Studio API를 대신 호출 | 플러그인 로그인 | ChatGPT 안에서 작업할 때 |
+
+모델과 문서는 위키 문서 제목(`wikiTitle`)으로 연결됩니다. 공식 CLI와 Blender 애드온은 Build Studio API만 사용합니다.
+
+## 2. 인증
+
+### 2.1 개인 API 토큰 (`sff_pat_...`)
+
+1. SFFWiki에 로그인한 브라우저로 [Build Studio](https://sffwiki.org/build-studio/?mode=submit)를 엽니다.
+2. **3D 모델 올리기** 창의 API 토큰 화면에서 이름, 스코프, 만료 기간을 정해 발급합니다.
+3. 토큰 원문은 **발급 직후 한 번만** 표시됩니다. 바로 비밀번호 관리자 등에 보관하세요.
+
+요청에는 `Authorization: Bearer <토큰>` 헤더로 보냅니다. 기본 만료는 90일, 최대 365일이며 계정당 10개까지 만들 수 있습니다(서버 기본 설정 기준).
+
+| 스코프 | 허용 작업 |
+|---|---|
+| `models:read` | 모델 정보와 버전 기록 조회, 내 제출 조회 |
+| `models:validate` | 저장하지 않는 검수 |
+| `models:convert` | `.blend`, `.fbx`, `.obj`, `.stl`, `.ply`, `.gltf` → `.glb` 변환 |
+| `models:submit` | 제출, 초안 게시와 삭제, 롤백, 내 제출 조회 |
+
+모델 조회는 토큰 없이도 됩니다. 다만 토큰을 보냈다면 유효해야 하고 `models:read`가 있어야 합니다.
+
+### 2.2 업로드 세션 토큰 (`sff_upl_...`)
+
+문서 하나와 카테고리 하나에만 쓸 수 있는 단기 토큰입니다. 유효 시간은 5~60분(기본 15분)입니다. 외부 에이전트에 개인 토큰을 맡기기 싫을 때 사용하세요.
+
+- 발급: `POST /upload-sessions`에 `{ "wikiTitle", "category", "ttlMinutes" }`. 로그인한 브라우저 세션, 서비스 계정, 관리자 토큰으로 발급할 수 있습니다(서비스 계정과 관리자는 `X-Studio-On-Behalf-Of`로 대상 계정 지정). 개인 API 토큰이나 업로드 세션 토큰으로는 발급할 수 없습니다.
+- 가능: 지정된 문서와 카테고리의 검수, 변환, 제출, 초안 게시와 삭제, 모델 정보 조회
+- 불가: 내 제출 목록(`mine`), 롤백, 토큰 관리 (`403 upload_session_not_allowed`)
+- 다른 문서나 카테고리로 요청하면 `403 upload_session_mismatch`입니다. 응답의 `wikiTitle`을 그대로 사용하세요.
+
+CLI와 애드온에서는 개인 토큰과 똑같이 `SFFWIKI_TOKEN`에 넣으면 됩니다.
+
+### 2.3 비로그인 웹 제출 (검수 대기열)
+
+로그인하지 않은 브라우저도 Build Studio 웹 화면에서 `.glb` 파일을 `POST /submissions`로 제출할 수 있습니다. 항상 검수 대기(`pending`)로 접수되고 관리자 승인 후에 공개됩니다.
+
+- 제한: 접속 IP당 시간당 10건, 하루 20건(`429 anon_upload_rate_limited`, `Retry-After` 포함). 비로그인 제출 대기열이 100건 차면 `429 anon_queue_full`입니다. 검수에 실패하거나 중복인 제출도 횟수에 포함됩니다.
+- 작성자 이름은 미인증 표시명으로만 기록되며(`verifiedAuthor: false`) 모델 소유권을 주지 않습니다.
+- 변환(`/convert`), 서버 검수(`/validate`), 초안(`draft=true`), `mine`, 토큰 관리, MCP는 로그인이 필요합니다(`401 login_required`).
+- `GET /me`의 `anonymousUploadAllowed`, `anonHourlyLimit`, `anonDailyLimit`, `canConvert`로 현재 설정을 확인할 수 있습니다. 서버에서 `STUDIO_ALLOW_ANON_SUBMISSIONS=false`로 끌 수 있습니다.
+
+스크립트, CLI, 애드온은 이 경로 대신 개인 API 토큰을 사용하세요.
+
+### 2.4 보안 주의사항
+
+- 토큰은 내 계정으로 모델을 게시할 수 있는 비밀번호입니다. 채팅, 이슈, 커밋, 스크린샷, `.blend` 파일에 넣지 마세요.
+- `--token` 인자는 셸 기록과 프로세스 목록에 남습니다. 환경 변수 `SFFWIKI_TOKEN`을 권장합니다.
+- 필요한 스코프만, 짧은 만료로, 용도별로 따로 발급하세요.
+- 유출이 의심되면 API 토큰 화면에서 즉시 폐기하세요. 계정이 차단되면 토큰도 거부됩니다.
+- CLI와 애드온은 토큰을 출력하지 않고, 암호화되지 않은 `http://` 주소(로컬 제외)나 리디렉션된 주소로는 보내지 않습니다.
+
+## 3. 엔드포인트 요약
+
+모든 경로 앞에 `https://sffwiki.org/build-studio/api/studio`를 붙입니다.
+
+| 메서드와 경로 | 기능 | 필요한 권한 |
+|---|---|---|
+| `GET /me` | 현재 계정, 스코프, 즉시 게시 가능 여부 | 브라우저 세션 또는 유효한 토큰. 토큰 없이 로그아웃 상태여도 200 (`authenticated: false`) |
+| `GET·POST /tokens`, `DELETE /tokens/{id}` | 토큰 목록, 발급, 폐기 | 브라우저 세션만 (토큰 불가) |
+| `POST /upload-sessions` | 업로드 세션 발급 | 브라우저 세션, 서비스 계정, 관리자 토큰 (개인·업로드 세션 토큰 불가) |
+| `POST /validate` | 저장 없는 검수. `file`, `category`, `wikiTitle`(선택) | `models:validate` |
+| `POST /convert` | GLB 변환. `file`, `category`, `mountInterface`(선택). 응답은 GLB 바이너리 | `models:convert` |
+| `GET /asset-by-page?title=` | 위키 문서에 연결된 모델 찾기 | 공개 |
+| `GET /models/{id}` | 치수, `mountInterface`, `requiredNodes`, 현재 버전, `glbUrl` | 공개 |
+| `GET /models/{id}/revisions` | 버전 기록 | 공개 |
+| `POST /models/{id}/rollback` | `{ "targetRevision", "note" }`로 이전 버전 복원 | `models:submit` + 승인된 모델 소유자, 또는 관리자 |
+| `POST /submissions` | 제출. `draft=true`면 비공개 초안 | `models:submit`. 비로그인 브라우저는 `.glb`를 검수 대기로만 제출 가능 (2.3 참고) |
+| `GET /submissions/mine` | 내 제출 목록. `status`, `limit`, `offset` | `models:read` 또는 `models:submit` |
+| `POST /submissions/{id}/publish` | 초안 게시. `{ "note" }`(선택) | `models:submit` + 제출자 |
+| `DELETE /submissions/{id}` | 초안 삭제 | `models:submit` + 제출자 |
+
+`glbUrl`과 `previewUrl`은 `/models/...`처럼 도메인 없는 경로일 수 있습니다. `/build-studio`로 시작하지 않는 경로에는 `https://sffwiki.org/build-studio`를 앞에 붙이세요.
+
+### 오류 응답
+
+본문은 `{ "detail": { "code", "message", ... } }`이거나 `{ "detail": "설명" }` 형식입니다.
+
+| 상태 | 흔한 원인 |
+|---|---|
+| 401 | 토큰이 틀렸거나 만료 또는 폐기됨 (`invalid_token`) |
+| 403 | 스코프 부족 (`insufficient_scope`), 차단 계정, 소유자 아님 |
+| 404 | 모델, 버전, 제출이 없음 |
+| 409 | 이미 처리된 초안 (`not_a_draft`), 같은 파일의 중복 제출 |
+| 413 | 용량 초과. 기본 제한은 GLB 15 MiB, 변환 원본 30 MiB |
+| 422 | 검수 불합격 (`glb_validation_failed`), 잘못된 입력 |
+| 429 | 요청 과다. `Retry-After` 헤더가 있으면 그만큼 기다린 뒤 재시도. 비로그인 제출은 `anon_upload_rate_limited`, `anon_queue_full` |
+| 503 | 위키나 변환 서버의 일시 장애 |
+
+## 4. AI 코딩 에이전트 워크플로우
+
+Codex, Claude Code, Cursor처럼 셸을 쓸 수 있는 에이전트라면 **검수 → 수정 반복 → 초안 → 사람이 3D로 확인 → 게시** 순서를 권장합니다.
+
+```bash
+CLI=prototypes/build-studio/scripts/cli/sffwiki_studio_cli.py
+TITLE="NVIDIA GeForce RTX 5090 Founders Edition"
+
+# 1. 검수: 종료 코드 0이면 제출 가능, 2면 모델 수정 필요, 그 밖은 요청 오류
+python3 "$CLI" --json validate card.glb --category gpu --title "$TITLE"
+
+# 2. 통과하면 비공개 초안으로 업로드하고 previewUrl 확인
+python3 "$CLI" --json push card.glb --category gpu --title "$TITLE" --draft
+
+# 3. 사람이 https://sffwiki.org/build-studio/?preview=<id> 에서 확인한 뒤 게시 또는 삭제
+python3 "$CLI" publish <id> --note "초기 모델"
+python3 "$CLI" discard <id>
+```
+
+`?preview=` 화면은 **제출한 계정으로 SFFWiki에 로그인한 브라우저**에서만 열립니다. 실제 케이스에 장착된 모습을 보고 그 자리에서 게시하거나 삭제할 수 있습니다.
+
+에이전트에게 줄 지시문 예시입니다.
+
+```text
+docs/sffwiki-3d-asset-spec.md 규격으로 card.glb를 만들어라.
+sffwiki_studio_cli.py --json validate를 실행해 종료 코드가 2면 validation.checks의 fail 항목을 고치고 다시 검수하라.
+종료 코드가 1이나 64면 모델이 아니라 요청 문제이므로 error.message를 확인하고, 429면 retryAfter초를 기다려라.
+0이 되면 push --draft로 올리고 previewUrl을 나에게 알려라. publish는 내가 확인하기 전에 실행하지 마라.
+토큰은 SFFWIKI_TOKEN 환경 변수에 있다. 값을 출력하거나 파일에 저장하지 마라.
+```
+
+## 5. 공식 CLI
+
+[`sffwiki_studio_cli.py`](../prototypes/build-studio/scripts/cli/sffwiki_studio_cli.py) 파일 하나만 있으면 됩니다. Python 3.11 이상이 필요하고 추가로 설치할 패키지는 없습니다.
+
+```bash
+read -rs SFFWIKI_TOKEN && export SFFWIKI_TOKEN   # 셸 기록에 남기지 않고 붙여넣기
+python3 sffwiki_studio_cli.py me
+```
+
+| 명령 | 설명 |
+|---|---|
+| `me` | 계정과 권한 확인 |
+| `info <part_id 또는 문서 제목> [--by-title]` | 모델 정보. ID로 못 찾으면 문서 제목으로 다시 찾음 |
+| `pull <part_id> [-o out.glb]` | 현재 게시된 GLB 다운로드 |
+| `convert <file> --category <cat> [--mount-interface <iface>] [-o out.glb]` | GLB로 변환 |
+| `validate <file.glb> --category <cat> [--title <제목>]` | 검수 |
+| `push <file.glb> --category <cat> --title <제목> [--draft] [--part-id <id>] [--update 또는 --new] [--note <메모>] [--license <라이선스>]` | 제출 |
+| `publish <id> [--note <메모>]`, `discard <id>` | 초안 게시, 삭제 |
+| `mine [--status draft/pending/approved/rejected] [--limit N] [--offset N]` | 내 제출 목록. `--limit`은 최대 50(기본 20) |
+| `revisions <part_id>`, `rollback <part_id> --to <버전> [--note <메모>]` | 버전 기록, 복원 |
+
+- **카테고리**: `case`, `mobo`, `gpu`, `cooler`, `aio`, `ram`, `psu`, `fan_top`, `fan_rear`
+- **라이선스**: `CC-BY-4.0`(기본), `SFFWIKI-COMMUNITY`, `CC0-1.0`
+- **공통 옵션**: `--url`(`SFFWIKI_STUDIO_URL`), `--token`(`SFFWIKI_TOKEN`), `--json`, `--timeout`. 명령 앞뒤 어디에 써도 됩니다.
+- **`--json`**: 결과를 stdout에 JSON으로 출력합니다. 실패하면 `{ "error": { "status", "code", "message", "detail", "retryAfter" } }`입니다.
+- **종료 코드**: `0` 성공, `1` 요청 실패, `2` 검수 부적합(`validate`만), `64` 잘못된 인자
+- **덮어쓰기**: `pull`과 `convert`는 `-o` 없이 실행하면 기존 파일을 덮어쓰지 않습니다. `--force`로 허용할 수 있습니다.
+- `push`에 `--draft`를 빼면 권한에 따라 **즉시 게시**될 수 있습니다.
+
+## 6. Blender 애드온
+
+### 설치
+
+1. [`sffwiki_studio_addon.py`](../prototypes/build-studio/scripts/blender/sffwiki_studio_addon.py)를 내려받습니다.
+2. Blender의 **편집 > 환경설정 > 애드온 > 디스크에서 설치**(Install from Disk, 4.0~4.1은 Install)로 파일을 고르고 활성화합니다.
+3. Blender 4.2 이상에서는 **환경설정 > 시스템 > 네트워크**의 온라인 액세스를 허용합니다.
+4. 3D 뷰포트에서 `N`을 눌러 **SFFWiki Studio** 탭을 열고 API 토큰을 입력합니다.
+
+토큰을 비워 두면 `SFFWIKI_TOKEN` 환경 변수를 사용합니다. 입력한 토큰은 `.blend`가 아니라 Blender 환경설정 파일에 **평문으로** 저장되므로 공용 PC에서는 환경 변수를 쓰세요.
+
+### 사용
+
+1. **모델 가져오기**: 부품 ID를 넣으면 게시된 모델을 현재 씬에 추가하고 문서 제목과 카테고리를 채웁니다. **빈 씬에서 시작하세요.** `mate_primary`가 이미 있으면 새 노드가 `mate_primary.001`로 바뀌어 검수에 실패하며, 이 경우 경고가 표시됩니다.
+2. **검수**: 씬을 표준 옵션(GLB, +Y Up, extras 포함, 모디파이어 적용, 조명과 카메라 제외)으로 내보내 서버에서 검사하고 결과를 패널에 표시합니다.
+3. **초안 업로드**: 기본값은 초안입니다. **3D 프리뷰 열기**로 확인한 뒤 브라우저에서 게시하세요. 초안 옵션을 끄면 확인 창을 거쳐 바로 제출합니다.
+
+**선택한 것만 내보내기**를 켜면 메시와 함께 `mate_primary`, `socket_*`, `port_*` Empty도 선택해야 합니다.
+
+게시된 모델은 대부분 Meshopt로 압축되어 있습니다. 이 압축을 읽지 못하는 Blender 버전에서는 가져오기가 안내 메시지와 함께 실패하므로 최신 버전을 사용하세요(5.3에서 동작 확인). 다시 내보낸 파일은 압축이 풀려 게시본보다 커지므로 업로드 용량 제한에 유의하세요.
+
+## 7. 게시, 수정 보호, 버전 관리
+
+`push`(초안 제외)와 `publish`의 결과는 계정과 대상 모델에 따라 달라집니다. 응답의 `status`로 확인하세요.
+
+| 대상 | 승인된 회원 | 가입 승인 대기 회원 |
+|---|---|---|
+| 모델이 없는 부품 (신규) | 즉시 게시 (`approved`) | 검수 대기 (`pending`) |
+| 현재 버전을 내가 올린 모델 | 즉시 게시 | 검수 대기 |
+| 공식 시드 모델, 다른 회원의 모델 | 관리자 검수 대기 (`pending`) | 검수 대기 |
+
+- 어떤 경우든 검수를 통과하지 못한 파일은 제출할 수 없습니다.
+- 게시할 때마다 모델의 버전 번호가 1씩 늘어나고 이전 버전은 보존됩니다. `revisions`로 확인할 수 있습니다.
+- `rollback --to 2`는 기록을 지우지 않습니다. 2번 버전의 내용을 **새 버전으로 다시 게시**합니다.
+- 롤백은 현재 버전의 소유자 중 가입이 승인된 회원(승인 대기 제외)과 관리자만 할 수 있습니다. 아니면 `403 not_model_owner`입니다.
+- 초안은 카탈로그와 공개 목록에 나타나지 않으며 제출자와 관리자만 볼 수 있습니다.

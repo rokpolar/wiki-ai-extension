@@ -9,7 +9,12 @@ from urllib.parse import unquote
 
 from fastapi import HTTPException, Request
 
-from ..domain.auth_types import Actor
+from ..domain.auth_types import UPLOAD_SESSION_SCOPES, Actor
+from ..domain.models import ApiTokenScope
+from ..domain.ports import TokenRepository
+from ..domain.wiki_titles import title_key
+from .http_guards import ANON_UPLOAD_RATE_LIMITED, VALIDATE_RATE_LIMITED, check_all_limits
+from ..adapters.tokens import UPLOAD_SESSION_PREFIX
 from ..adapters.wiki_auth import (
     WikiAuthUnavailable,
     WikiSessionAuth,
@@ -21,7 +26,7 @@ from ..adapters.wiki_auth import (
     wiki_cookies,
 )
 
-__all__ = ["Actor", "AUTH_MESSAGES", "SubmissionAuthContext"]
+__all__ = ["Actor", "AUTH_MESSAGES", "SubmissionAuthContext", "extract_bearer_token"]
 
 _ON_BEHALF_RE = re.compile(r"^[^\x00-\x1f\x7f-\x9f#<>\[\]|{}/]{1,80}$")
 AUTH_MESSAGES = {
@@ -33,6 +38,14 @@ AUTH_MESSAGES = {
     "account_blocked": "차단된 SFFWiki 계정은 3D 모델을 업로드할 수 없습니다.",
     "auth_unavailable": "SFFWiki 로그인 상태를 확인할 수 없습니다. 잠시 후 다시 시도하세요.",
     "csrf_failed": "허용되지 않은 출처의 업로드 요청입니다. Build Studio 화면에서 다시 시도하세요.",
+    "invalid_token": "API 토큰이 올바르지 않거나 만료 또는 폐기되었습니다.",
+    "insufficient_scope": "API 토큰에 이 작업에 필요한 권한이 없습니다.",
+    "pat_cannot_manage_tokens": (
+        "API 토큰으로는 API 토큰을 생성, 조회, 폐기할 수 없습니다. SFFWiki에 로그인한 브라우저에서 관리하세요."
+    ),
+    "token_cannot_create_upload_session": "API 토큰이나 업로드 세션 토큰으로는 업로드 세션을 만들 수 없습니다.",
+    "upload_session_not_allowed": "업로드 세션 토큰으로는 이 작업을 할 수 없습니다.",
+    "upload_session_mismatch": "업로드 세션에 지정된 문서 및 카테고리와 요청이 일치하지 않습니다.",
 }
 
 
@@ -40,7 +53,21 @@ def _token_matches(secret: str, token: str) -> bool:
     return bool(secret and token and hmac.compare_digest(secret.encode(), token.encode()))
 
 
-def _check_limit(limiter, key: str, detail="too many requests") -> None:
+def extract_bearer_token(request: Request) -> str | None:
+    """Return the bearer credential, or None when the request does not use the Bearer scheme.
+
+    A malformed Bearer header yields an unusable string rather than None, so callers reject it
+    instead of falling back to cookies or anonymous access.
+    """
+    headers = request.headers.getlist("authorization")
+    for value in headers:
+        scheme, *rest = value.split(None, 1) or [""]
+        if scheme.casefold() == "bearer":
+            return rest[0].strip() if rest and len(headers) == 1 else ""
+    return None
+
+
+def _check_limit(limiter, key: str, detail: str | dict ="too many requests") -> None:
     retry = limiter.check(key)
     if retry is not None:
         raise HTTPException(429, detail, headers={"Retry-After": str(retry)})
@@ -50,7 +77,9 @@ class SubmissionAuthContext:
     """Bundles the settings, wiki session auth, and limiters the routes need to authorize callers."""
 
     def __init__(self, settings, wiki_auth: WikiSessionAuth, *, client_ip: Callable[[Request], str] | None = None,
-                 wiki_limiter=None, read_limiter=None, auth_miss_limiter=None, render_limiter=None):
+                 wiki_limiter=None, read_limiter=None, auth_miss_limiter=None, render_limiter=None,
+                 validate_limiter=None, token_store: TokenRepository | None = None,
+                 anon_hour_limiter=None, anon_day_limiter=None):
         self.settings = settings
         self.wiki_auth = wiki_auth
         self._client_ip = client_ip
@@ -58,10 +87,13 @@ class SubmissionAuthContext:
         self.read_limiter = read_limiter
         self.auth_miss_limiter = auth_miss_limiter
         self.render_limiter = render_limiter
+        self.validate_limiter = validate_limiter
+        self.token_store = token_store
+        self.anon_limiters = [lim for lim in (anon_hour_limiter, anon_day_limiter) if lim is not None]
 
     # --- errors / origin ------------------------------------------------------------------
 
-    def auth_error(self, status: int, code: str) -> HTTPException:
+    def auth_error(self, status: int, code: str, **extra) -> HTTPException:
         return HTTPException(
             status,
             dict(
@@ -69,6 +101,7 @@ class SubmissionAuthContext:
                 message=AUTH_MESSAGES[code],
                 loginUrl=login_url(self.settings),
                 signupUrl=signup_url(self.settings),
+                **extra,
             ),
         )
 
@@ -95,39 +128,70 @@ class SubmissionAuthContext:
         except WikiAuthUnavailable as exc:
             raise self.auth_error(503, "auth_unavailable") from exc
 
-    def require_uploader(self, request: Request) -> WikiUser:
-        self.check_csrf(request)
+    def _require_browser_user(self, request: Request) -> WikiUser:
         user = self.resolve_user(request)
         if not user.authenticated:
             raise self.auth_error(401, "login_required")
         if user.blocked:
             raise self.auth_error(403, "account_blocked")
+        return user
+
+    def require_uploader(self, request: Request) -> WikiUser:
+        self.check_csrf(request)
+        user = self._require_browser_user(request)
         if user.pending:
             raise self.auth_error(403, "approval_pending")
         return user
 
-    def require_service_publisher(self, username: str) -> None:
+    def require_browser_token_manager(self, request: Request, *, check_csrf: bool = True) -> WikiUser:
+        """Only a logged-in wiki browser session may manage tokens, even when STUDIO_REQUIRE_AUTH is off.
+
+        Pending accounts are allowed: their status is re-checked whenever the token is used.
+        """
+        if extract_bearer_token(request) is not None:
+            raise self.auth_error(403, "pat_cannot_manage_tokens")
+        if check_csrf:
+            self.check_csrf(request)
+        return self._require_browser_user(request)
+
+    def _service_user(self, username: str) -> WikiUser:
         try:
-            user = self.wiki_auth.service_user(username)
+            return self.wiki_auth.service_user(username)
         except WikiAuthUnavailable as exc:
             raise self.auth_error(503, "auth_unavailable") from exc
+
+    def service_can_publish(self, username: str) -> bool:
+        """False sends the submission to the review queue; blocked accounts are refused outright."""
+        user = self._service_user(username)
+        if user.blocked:
+            raise self.auth_error(403, "account_blocked")
+        return user.can_upload
+
+    def require_service_publisher(self, username: str) -> None:
+        user = self._service_user(username)
         if not user.can_upload:
             raise self.auth_error(403, "account_blocked" if user.blocked else "approval_pending")
 
     def session_status(self, cookie_header: str) -> dict:
         """Payload for GET /me: who the browser session is and what it may do."""
+        require_auth = self.settings.STUDIO_REQUIRE_AUTH
+        anon_allowed = bool(self.settings.STUDIO_ALLOW_ANON_SUBMISSIONS)
         result = dict(
             authenticated=False,
             username=None,
             userId=None,
             groups=[],
-            canUpload=not self.settings.STUDIO_REQUIRE_AUTH,
-            canPublishImmediately=not self.settings.STUDIO_REQUIRE_AUTH,
+            canUpload=not require_auth,
+            canPublishImmediately=not require_auth,
+            canConvert=not require_auth,
             pending=False,
             blocked=False,
             reason=None,
-            authRequired=self.settings.STUDIO_REQUIRE_AUTH,
+            authRequired=require_auth,
             authUnavailable=False,
+            anonymousUploadAllowed=anon_allowed or not require_auth,
+            anonHourlyLimit=self.settings.STUDIO_ANON_UPLOAD_RATE_LIMIT_PER_HOUR,
+            anonDailyLimit=self.settings.STUDIO_ANON_UPLOAD_RATE_LIMIT_PER_DAY,
             loginUrl=login_url(self.settings),
             signupUrl=signup_url(self.settings),
         )
@@ -135,12 +199,15 @@ class SubmissionAuthContext:
             user = self.wiki_auth.resolve(cookie_header)
         except WikiAuthUnavailable:
             result.update(authUnavailable=True, reason="auth_unavailable")
-            if self.settings.STUDIO_REQUIRE_AUTH:
-                result["canUpload"] = result["canPublishImmediately"] = False
+            if require_auth:
+                # Same rule as submit: only a request without wiki cookies may fall back to anonymous.
+                result["canUpload"] = anon_allowed and not wiki_cookies(cookie_header)
+                result["canPublishImmediately"] = False
             return result
         if not user.authenticated:
-            if self.settings.STUDIO_REQUIRE_AUTH:
-                result["reason"] = "login_required"
+            if require_auth:
+                result.update(canUpload=anon_allowed, canPublishImmediately=False, canConvert=False,
+                              reason=None if anon_allowed else "login_required")
             return result
         reason = "account_blocked" if user.blocked else "approval_pending" if user.pending else None
         result.update(
@@ -152,10 +219,39 @@ class SubmissionAuthContext:
             blocked=user.blocked,
             reason=reason,
             # Pending accounts may submit to the review queue; approved members publish immediately.
-            canUpload=not user.blocked or not self.settings.STUDIO_REQUIRE_AUTH,
-            canPublishImmediately=user.can_upload or not self.settings.STUDIO_REQUIRE_AUTH,
+            canUpload=not user.blocked or not require_auth,
+            canPublishImmediately=user.can_upload or not require_auth,
+            canConvert=not user.blocked or not require_auth,
         )
         return result
+
+    def pat_status(self, actor: Actor) -> dict:
+        """Payload for GET /me when the caller authenticated with a Bearer token."""
+        binding = {} if actor.kind != "upload_session" else dict(
+            boundWikiTitle=actor.bound_wiki_title, boundCategory=actor.bound_category)
+        return dict(
+            authenticated=True,
+            authType=actor.kind,
+            username=actor.username,
+            userId=actor.user_id,
+            groups=[],
+            tokenId=actor.token_id,
+            scopes=list(actor.scopes),
+            canUpload=True,
+            canPublishImmediately=not actor.pending,
+            canConvert=actor.has_scope("models:convert"),
+            pending=actor.pending,
+            blocked=False,
+            reason="approval_pending" if actor.pending else None,
+            authRequired=self.settings.STUDIO_REQUIRE_AUTH,
+            authUnavailable=False,
+            anonymousUploadAllowed=bool(self.settings.STUDIO_ALLOW_ANON_SUBMISSIONS),
+            anonHourlyLimit=self.settings.STUDIO_ANON_UPLOAD_RATE_LIMIT_PER_HOUR,
+            anonDailyLimit=self.settings.STUDIO_ANON_UPLOAD_RATE_LIMIT_PER_DAY,
+            loginUrl=login_url(self.settings),
+            signupUrl=signup_url(self.settings),
+            **binding,
+        )
 
     # --- tokens ---------------------------------------------------------------------------
 
@@ -179,9 +275,94 @@ class SubmissionAuthContext:
             raise HTTPException(422, "invalid X-Studio-On-Behalf-Of")
         return name
 
+    def _live_token_owner(self, username: str, user_id: int | None) -> WikiUser:
+        """Re-check a token owner's wiki account on every use."""
+        user = self._service_user(username)
+        # The account no longer exists, or its name now belongs to somebody else.
+        if not user.authenticated or (
+                user_id is not None and user.user_id is not None and user.user_id != user_id):
+            raise self.auth_error(401, "invalid_token")
+        if user.blocked:
+            raise self.auth_error(403, "account_blocked")
+        return user
+
+    def resolve_pat_actor(self, request: Request, *, allow_upload_session: bool = False) -> Actor:
+        """Authenticate a Bearer token and re-check its owner's live wiki account.
+
+        Upload sessions are refused unless the route opts in; such a route must also enforce their
+        binding with ``require_upload_binding``.
+        """
+        raw_token = extract_bearer_token(request)
+        if raw_token and raw_token.startswith(UPLOAD_SESSION_PREFIX):
+            return self._resolve_upload_session(raw_token, allowed=allow_upload_session)
+        found = self.token_store.authenticate(raw_token) if self.token_store is not None and raw_token else None
+        if found is None:
+            raise self.auth_error(401, "invalid_token")
+        username, token_user_id, summary = found
+        user = self._live_token_owner(username, token_user_id)
+        return Actor(
+            "pat", username[:80], user_id=user.user_id if user.user_id is not None else token_user_id,
+            pending=user.pending, token_id=summary.id, scopes=tuple(summary.scopes),
+        )
+
+    def _resolve_upload_session(self, raw_token: str, *, allowed: bool) -> Actor:
+        session = self.token_store.authenticate_upload_session(raw_token) if self.token_store is not None else None
+        if session is None:
+            raise self.auth_error(401, "invalid_token")
+        if not allowed:
+            raise self.auth_error(403, "upload_session_not_allowed")
+        user = self._live_token_owner(session["username"], session["userId"])
+        return Actor(
+            "upload_session", session["username"][:80],
+            user_id=user.user_id if user.user_id is not None else session["userId"],
+            pending=user.pending, token_id=session["sessionId"], scopes=UPLOAD_SESSION_SCOPES,
+            bound_wiki_title=session["wikiTitle"], bound_category=session["category"],
+        )
+
+    def require_upload_binding(self, actor: Actor, category: str, wiki_title: str | None = None) -> None:
+        """Keep an upload session on its own category and, when a title is given, its own wiki page."""
+        if actor.kind != "upload_session":
+            return
+        if category != actor.bound_category or (
+                wiki_title is not None and title_key(wiki_title) != title_key(actor.bound_wiki_title or "")):
+            raise self.auth_error(403, "upload_session_mismatch", wikiTitle=actor.bound_wiki_title,
+                                  category=actor.bound_category)
+
+    def resolve_upload_session_creator(self, request: Request, admin_token: str, service_token: str,
+                                       behalf_raw: str) -> Actor:
+        """The wiki account a new upload session will act as. Tokens can never mint further tokens."""
+        if extract_bearer_token(request) is not None:
+            raise self.auth_error(403, "token_cannot_create_upload_session")
+        if not admin_token and not service_token:
+            user = self.require_browser_token_manager(request)
+            return Actor("browser", user.username, user_id=user.user_id, pending=user.pending)
+        actor = self.resolve_actor(request, admin_token, service_token, behalf_raw, browser=False)
+        if not actor.username:
+            raise HTTPException(422, "X-Studio-On-Behalf-Of required")
+        user = self._service_user(actor.username)
+        if not user.authenticated:
+            raise HTTPException(422, dict(
+                code="wiki_user_not_found", message="X-Studio-On-Behalf-Of 계정을 SFFWiki에서 찾을 수 없습니다."))
+        if user.blocked:
+            raise self.auth_error(403, "account_blocked")
+        actor.user_id, actor.pending = user.user_id, user.pending
+        return actor
+
+    def require_scope(self, actor: Actor, *scopes: ApiTokenScope) -> None:
+        """Require any one of ``scopes``; only Bearer tokens are ever limited by them."""
+        if actor.kind == "anonymous" and not self.settings.STUDIO_REQUIRE_AUTH:
+            return
+        if not any(actor.has_scope(scope) for scope in scopes):
+            raise self.auth_error(403, "insufficient_scope", requiredScope=scopes[0])
+
     def resolve_actor(self, request: Request, admin_token: str, service_token: str, behalf_raw: str,
-                      *, browser: bool) -> Actor:
-        """Admin token > service token (+On-Behalf-Of) > browser SFFWiki session."""
+                      *, browser: bool, allow_pat: bool = True, allow_upload_session: bool = False,
+                      allow_anon: bool = False) -> Actor:
+        """Admin token > service token (+On-Behalf-Of) > Bearer token > browser SFFWiki session.
+
+        ``allow_anon`` lets a logged-out browser through as ``Actor("anonymous")`` when
+        STUDIO_ALLOW_ANON_SUBMISSIONS is on; the route must then keep it to the review queue.
+        """
         behalf = self.on_behalf_name(behalf_raw)
         if admin_token:
             self.check_admin(admin_token)
@@ -192,20 +373,55 @@ class SubmissionAuthContext:
             if not behalf:
                 raise HTTPException(422, "X-Studio-On-Behalf-Of required")
             return Actor("service", behalf)
+        if extract_bearer_token(request) is not None:
+            # Browsers never attach this header on their own, so no CSRF check is needed.
+            if not allow_pat:
+                raise self.auth_error(403, "pat_cannot_manage_tokens")
+            return self.resolve_pat_actor(request, allow_upload_session=allow_upload_session)
         if not browser:
             self.check_admin("")
             raise HTTPException(403, "invalid admin token")
         if not self.settings.STUDIO_REQUIRE_AUTH:
             return Actor("anonymous")
         self.check_csrf(request)
-        user = self.resolve_user(request)
-        if not user.authenticated:
+        actor = self.resolve_session_actor(
+            request, allow_anon=allow_anon and bool(self.settings.STUDIO_ALLOW_ANON_SUBMISSIONS))
+        if actor is None:
             raise self.auth_error(401, "login_required")
+        return actor
+
+    def resolve_service_reader(self, request: Request, service_token: str, behalf_raw: str) -> Actor:
+        """Service caller plus the account's live user id; matches by name alone if the lookup fails."""
+        actor = self.resolve_actor(request, "", service_token, behalf_raw, browser=False)
+        try:
+            user = self.wiki_auth.service_user(actor.username)
+        except WikiAuthUnavailable:
+            return actor
+        if user.blocked:
+            raise self.auth_error(403, "account_blocked")
+        actor.user_id = user.user_id
+        return actor
+
+    def resolve_session_actor(self, request: Request, *, allow_anon: bool = False) -> Actor | None:
+        """The logged-in wiki user, else None (or ``Actor("anonymous")`` with ``allow_anon``).
+
+        Does not check CSRF, so only safe methods may call it directly.
+        """
+        cookie_header = request.headers.get("cookie") or ""
+        try:
+            user = self.wiki_auth.resolve(cookie_header)
+        except WikiAuthUnavailable as exc:
+            # With wiki cookies the caller may be a blocked account, so an outage must not let it in.
+            if allow_anon and not wiki_cookies(cookie_header):
+                return Actor("anonymous")
+            raise self.auth_error(503, "auth_unavailable") from exc
+        if not user.authenticated:
+            return Actor("anonymous") if allow_anon else None
         if user.blocked:
             raise self.auth_error(403, "account_blocked")
         return Actor(
             "browser", user.username[:80], user_id=user.user_id, pending=user.pending,
-            cookies=wiki_cookies(request.headers.get("cookie") or ""),
+            cookies=wiki_cookies(cookie_header),
         )
 
     # --- rate limits ----------------------------------------------------------------------
@@ -233,10 +449,24 @@ class SubmissionAuthContext:
             return
         _check_limit(self.auth_miss_limiter, self.client_ip(request), "too many auth checks")
 
-    def enforce_render_limit(self, request: Request, actor: Actor) -> None:
-        if self.render_limiter is None or actor.kind == "admin":
+    def _enforce_actor_limit(self, limiter, request: Request, actor: Actor, detail: dict) -> None:
+        if limiter is None or actor.kind == "admin":
             return
-        ip = self.client_ip(request)
-        for key in (f"user:{actor.username.casefold()}", f"ip:{ip}"):
-            _check_limit(self.render_limiter, key, dict(
-                code="render_rate_limited", message="렌더/변환 요청이 너무 많습니다. 잠시 후 다시 시도하세요."))
+        keys = [f"user:{actor.username.casefold()}", f"ip:{self.client_ip(request)}"]
+        if actor.token_id:
+            keys.append(f"token:{actor.token_id}")
+        for key in keys:
+            _check_limit(limiter, key, detail)
+
+    def enforce_render_limit(self, request: Request, actor: Actor) -> None:
+        self._enforce_actor_limit(self.render_limiter, request, actor, dict(
+            code="render_rate_limited", message="렌더/변환 요청이 너무 많습니다. 잠시 후 다시 시도하세요."))
+
+    def enforce_validate_limit(self, request: Request, actor: Actor) -> None:
+        self._enforce_actor_limit(self.validate_limiter, request, actor, VALIDATE_RATE_LIMITED)
+
+    def enforce_anon_upload_limit(self, request: Request) -> None:
+        """Hourly and daily per-IP caps for logged-out submissions; a refused request uses no slot."""
+        retry = check_all_limits(self.anon_limiters, f"anon_ip:{self.client_ip(request)}")
+        if retry is not None:
+            raise HTTPException(429, ANON_UPLOAD_RATE_LIMITED, headers={"Retry-After": str(retry)})

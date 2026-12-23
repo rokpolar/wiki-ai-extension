@@ -408,3 +408,64 @@
   border: 1px solid rgba(255, 255, 255, 0.25);
 }
 
+
+/* ---- `?preview=<id>` draft banner: above .camera-bar, clear of the top-center sandbox HUD ---- */
+.draft-preview-banner {
+  position: absolute;
+  bottom: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 22;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  width: max-content;
+  max-width: min(760px, calc(100% - 28px));
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(16, 20, 24, 0.94);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+  font-size: 12px;
+}
+
+/* Both bars share the slot above .camera-bar; the draft decision takes priority. */
+.viewport-area:has(.draft-preview-banner) .part-manipulation-bar {
+  display: none;
+}
+
+.draft-preview-info,
+.draft-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.draft-preview-info strong {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-strong);
+}
+
+.draft-preview-info .verdict-pill { padding: 2px 8px; font-size: 10.5px; }
+.draft-preview-note { color: var(--muted); }
+.draft-preview-note.error { color: #fca5a5; overflow-wrap: anywhere; }
+
+/* Matches the mobile offset of .camera-bar (74px above .mobile-drawer-bar). */
+@media (max-width: 900px) {
+  .draft-preview-banner {
+    bottom: calc(132px + env(safe-area-inset-bottom, 0px));
+    width: calc(100% - 16px);
+    max-width: 560px;
+    padding: 8px 10px;
+  }
+
+  .draft-preview-actions .top-btn { min-height: 36px; }
+}

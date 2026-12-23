@@ -47,7 +47,7 @@ export function EmbedInfoHud({ asset, isLight, sizeText, dimsText }: {
           <span style={{ fontSize: 11, opacity: 0.72, fontWeight: 500 }}>{asset.brand}</span>
         )}
         {sizeText && (
-          <span style={{ fontSize: 10, opacity: 0.52 }}>· {sizeText}</span>
+          <span style={{ fontSize: 10, opacity: 0.52 }}>/ {sizeText}</span>
         )}
       </div>
       <div
@@ -266,7 +266,7 @@ export function EmbedLoadGate({ reason, previewUrl, isLight, sizeText, onApprove
           boxShadow: '0 6px 18px rgba(37,99,235,0.35)',
         }}
       >
-        {t('embed.viewModel')}{sizeText ? ` · ${sizeText}` : ''}
+        {t('embed.viewModel')}{sizeText ? ` (${sizeText})` : ''}
       </button>
     </div>
   );

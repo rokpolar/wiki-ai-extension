@@ -63,6 +63,8 @@ class CaseAppearanceProfile(BaseModel):
 
 class WikiLinkedModel(BaseModel):
     _community_asset: bool = PrivateAttr(default=False)
+    # Key of the revision history behind this item, when it has one (normally its own id).
+    _revision_part_id: Optional[str] = PrivateAttr(default=None)
     previewUrl: Optional[str] = None
     wikiTitle: Optional[str] = None
     wikiUrl: Optional[str] = None
@@ -297,6 +299,7 @@ _STUDIO_BOOL_KEYS = frozenset({
 
 
 _FAN_SLOT_KEY_RE = re.compile(r"^socket_fan_(top|bottom|front|rear|side)_[a-z0-9_]+$")
+_GPU_SOCKET_KEY_RE = re.compile(r"^socket_gpu_[a-z0-9_]+$")
 MAX_FAN_SLOT_KEY_LEN = 64
 MAX_FAN_SLOTS = 24
 
@@ -336,12 +339,22 @@ class MountOptions(BaseModel):
     psuPosition: Literal["front", "side", "atx-adapter"] = "front"
     psuFlip: bool = False
     gpuMountMode: Literal["horizontal", "vertical"] = "horizontal"
+    gpuSocketId: Optional[str] = None
     fanTopDirection: Literal["exhaust", "intake"] = "exhaust"
     fanRearDirection: Literal["exhaust", "intake"] = "exhaust"
     fanRailOffsetMm: float = Field(default=0, ge=-30, le=30)
     aioHoseOrientationDeg: Literal[0, 90, 180, 270] = 0
     coolerOrientationDeg: Literal[0, 90] = 0
     fanSlots: Optional[dict[str, FanSlotOverride]] = None
+
+    @field_validator("gpuSocketId", mode="before")
+    @classmethod
+    def _validate_gpu_socket_id(cls, v: Any) -> Optional[str]:
+        if v is None or v == "":
+            return None
+        if isinstance(v, str) and len(v) <= MAX_FAN_SLOT_KEY_LEN and _GPU_SOCKET_KEY_RE.fullmatch(v):
+            return v
+        return None
 
     @field_validator("fanSlots", mode="before")
     @classmethod
@@ -365,8 +378,10 @@ class MountOptions(BaseModel):
         return kept or None
 
     def to_storage(self) -> dict[str, Any]:
-        """Serialize for persistence: omit ``fanSlots`` when absent; keep unset-vs-null distinction per slot."""
-        data = self.model_dump(exclude={"fanSlots"})
+        """Serialize for persistence: omit ``fanSlots`` / ``gpuSocketId`` when absent; keep unset-vs-null distinction per slot."""
+        data = self.model_dump(exclude={"fanSlots", "gpuSocketId"})
+        if self.gpuSocketId:
+            data["gpuSocketId"] = self.gpuSocketId
         if self.fanSlots:
             data["fanSlots"] = {k: slot.model_dump(exclude_unset=True) for k, slot in self.fanSlots.items()}
         return data
@@ -490,9 +505,9 @@ class BuildLikeResponse(BaseModel):
 
 
 AssetCategory = Literal["case", "aio", PartCategory]
-SubmissionStatus = Literal["pending", "approved", "rejected"]
+SubmissionStatus = Literal["draft", "pending", "approved", "rejected"]
 SubmissionType = Literal["new", "update"]
-SubmissionSource = Literal["web_upload", "gpt_plugin"]
+SubmissionSource = Literal["web_upload", "gpt_plugin", "api_token"]
 RENDER_JOB_ID_PATTERN = r"^[A-Za-z0-9_-]{8,24}$"
 Vector = tuple[FiniteFloat, FiniteFloat, FiniteFloat]
 
@@ -537,8 +552,79 @@ class GlbValidationResult(BaseModel):
         # Older approved records stored the verified interface in the datum check.
         datum = next((check for check in self.checks if check.id == "datum" and check.severity == "pass"), None)
         if datum:
-            return datum.detail.partition(" · ")[2] or None
+            return (datum.detail.partition(" / ")[2] or datum.detail.partition(" \u00b7 ")[2]) or None
         return None
+
+
+class GlbValidateResponse(BaseModel):
+    """Dry-run validation result; nothing is stored."""
+
+    eligible: bool
+    verdict: Literal["pass", "warn", "fail"]
+    category: AssetCategory
+    wikiTitle: Optional[str] = None
+    # None when no title was given or the wiki could not be reached.
+    wikiExists: Optional[bool] = None
+    specDimensionsMm: Optional[list[float]] = None
+    validation: GlbValidationResult
+
+
+class ModelDetailResponse(BaseModel):
+    id: str
+    kind: Literal["case", "part"]
+    category: Optional[AssetCategory] = None
+    name: str
+    brand: Optional[str] = None
+    wikiTitle: Optional[str] = None
+    wikiUrl: Optional[str] = None
+    glbUrl: Optional[str] = None
+    radiatorGlbUrl: Optional[str] = None
+    previewUrl: Optional[str] = None
+    dimensionsMm: list[float] = Field(default_factory=list)
+    mountInterface: Optional[str] = None
+    source: Literal["seed", "community"]
+    owner: Optional[str] = None
+    latestSubmissionId: Optional[str] = None
+    datumSpecVersion: str = "2.0"
+    requiredNodes: list[str] = Field(default_factory=list)
+    activeRevision: Optional[int] = None
+    revisionCount: int = 0
+
+
+class ModelRevision(BaseModel):
+    """One entry of a model's append-only publication history."""
+
+    partId: str
+    revision: int
+    submissionId: str
+    wikiTitle: str
+    category: AssetCategory
+    # Who made this revision: the submitter, or whoever rolled back to an older one.
+    author: str
+    wikiUserId: Optional[int] = None
+    publishedGlbUrl: str
+    publishedPreviewUrl: Optional[str] = None
+    sha256: str
+    createdAt: str
+    active: bool
+    rolledBackFrom: Optional[int] = None
+    note: str = ""
+
+
+class ModelRevisionListResponse(BaseModel):
+    partId: str
+    activeRevision: Optional[int] = None
+    revisions: list[ModelRevision]
+
+
+class ModelRollbackRequest(BaseModel):
+    targetRevision: int = Field(ge=1)
+    note: str = Field(default="", max_length=500)
+
+
+class ModelRollbackResponse(BaseModel):
+    partId: str
+    revision: ModelRevision
 
 
 class WikiPageVerification(BaseModel):
@@ -610,6 +696,7 @@ class ModelSubmission(BaseModel):
     reviewNote: str = ""
     publishedGlbUrl: Optional[str] = None
     publishedPreviewUrl: Optional[str] = None
+    previewUrl: Optional[str] = None
     optimization: Optional[GlbOptimization] = None
     sha256: str
     fileName: str
@@ -651,3 +738,77 @@ class SubmissionListResponse(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class SubmissionDiscardResponse(BaseModel):
+    deleted: bool
+    id: str
+
+
+ApiTokenScope = Literal["models:read", "models:validate", "models:convert", "models:submit"]
+ALL_API_TOKEN_SCOPES: tuple[ApiTokenScope, ...] = (
+    "models:read", "models:validate", "models:convert", "models:submit")
+
+
+class ApiTokenCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    scopes: list[ApiTokenScope] = Field(min_length=1)
+    expiresInDays: Optional[int] = Field(default=None, ge=1, le=365)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _strip_name(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("scopes")
+    @classmethod
+    def _dedupe_scopes(cls, value):
+        return list(dict.fromkeys(value))
+
+
+class ApiTokenSummary(BaseModel):
+    """Token metadata safe to show its owner; never carries the token or its hash."""
+
+    id: str
+    name: str
+    prefix: str
+    scopes: list[ApiTokenScope]
+    createdAt: str
+    expiresAt: Optional[str] = None
+    lastUsedAt: Optional[str] = None
+    revokedAt: Optional[str] = None
+
+
+class ApiTokenCreateResponse(BaseModel):
+    token: str
+    record: ApiTokenSummary
+
+
+class ApiTokenListResponse(BaseModel):
+    tokens: list[ApiTokenSummary]
+
+
+class ApiTokenRevokeResponse(BaseModel):
+    revoked: bool
+    id: str
+
+
+class UploadSessionCreateRequest(BaseModel):
+    wikiTitle: str = Field(..., min_length=1, max_length=160)
+    category: AssetCategory
+    ttlMinutes: int = Field(default=15, ge=5, le=60)
+
+
+class UploadSessionCreateResponse(BaseModel):
+    """A short-lived credential for one wiki page and category; the token is only ever shown here."""
+
+    sessionId: str
+    token: str
+    expiresAt: str
+    # The canonical page title: uploads must use exactly this one.
+    wikiTitle: str
+    category: AssetCategory
+    # Root-relative, like every asset URL this API returns.
+    validateUrl: str
+    convertUrl: str
+    submitUrl: str

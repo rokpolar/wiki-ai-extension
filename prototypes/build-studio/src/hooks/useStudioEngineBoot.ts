@@ -1,3 +1,5 @@
+import type { AirflowAnalysis } from '../engine/simulation/airflowAnalyzer';
+import type { ThermalSimulationSnapshot } from '../experimental/thermal/thermalTypes';
 import { useEffect, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from 'react';
 import { cases as seedCases } from '../../backend/data/sffwiki_seed.json';
 import { getCaseDefinition, getCaseFinishes } from '../engine/domain/caseRegistry';
@@ -45,6 +47,8 @@ export interface StudioEngineBootOptions {
   applySavedBuildRecord: BuildPersistence['applySavedBuildRecord'];
   showToast: (msg: string) => void;
   addRestoreNotices: (...messages: Array<string | null>) => void;
+  setAirflowAnalysis?: Dispatch<SetStateAction<AirflowAnalysis | null>>;
+  setThermalSnapshot?: Dispatch<SetStateAction<ThermalSimulationSnapshot | null>>;
   setInteractiveSnapshot?: Dispatch<SetStateAction<InteractiveSnapshot>>;
   onInteractiveMountOptionsPatch?: (patch: Partial<MountOptions>) => void;
 }
@@ -59,7 +63,7 @@ export function useStudioEngineBoot({
   setLoading, setMountWarnings, setSocketTick, setSocketInfo, setHoveredSocket, setSelectedPart,
   setSandboxPreviewActive, setContextLost, setError, setConfig, setSelection, setFilterTemplate,
   setSavedBuildId, setShareUrl, refreshCatalog, applySavedBuildRecord, showToast, addRestoreNotices,
-  setInteractiveSnapshot, onInteractiveMountOptionsPatch,
+  setAirflowAnalysis, setThermalSnapshot, setInteractiveSnapshot, onInteractiveMountOptionsPatch,
 }: StudioEngineBootOptions): void {
   const { locale, t } = useI18n();
   // Boot 3D engine + fetch remote catalog + optionally restore shared `?build=<id>`
@@ -77,6 +81,12 @@ export function useStudioEngineBoot({
     }
 
     const engine = new StudioEngine(container, init.config, {
+      onAirflowAnalysis: analysis => {
+        if (!cancelled) setAirflowAnalysis?.(analysis);
+      },
+      onThermalSnapshot: (snapshot: ThermalSimulationSnapshot | null) => {
+        if (!cancelled) setThermalSnapshot?.(snapshot);
+      },
       onLoaded: () => {
         if (!cancelled) {
           setLoading(false);

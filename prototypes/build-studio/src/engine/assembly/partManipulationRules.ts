@@ -3,6 +3,7 @@ import { isAioCooler } from './aioBuilder';
 import {
   canonicalMountInterface,
   deriveMountInterface,
+  gpuSocketFrames,
   MOUNT_INTERFACES,
   socketAcceptsInterface,
   type SocketFrame,
@@ -16,6 +17,7 @@ import {
   resolveFanSlotDirection,
 } from './fanSlotLayout';
 import { formatSocketLabel, isPartCompatibleWithSocket } from './socketOverlay';
+import { isLegacyGpuPair, patchGpuSocketSelection } from './variableMounting';
 import { getCaseDefinition, getSeedCase } from '../domain/caseRegistry';
 import type { SnapTargetCandidate } from '../domain/interactionTypes';
 import type { CaseId, HardwareCatalogItem, MountOptions, PartCategory, SocketId } from '../domain/types';
@@ -53,6 +55,19 @@ function isSfxPsu(item: HardwareCatalogItem | null): item is HardwareCatalogItem
 const flipDirection = (d: 'exhaust' | 'intake'): 'exhaust' | 'intake' => (d === 'exhaust' ? 'intake' : 'exhaust');
 const directionLabel = (d: 'exhaust' | 'intake') => (d === 'exhaust' ? '흡기로 반전' : '배기로 반전');
 
+function selectableGpuSockets(
+  sockets: ReadonlyMap<SocketId, { frame: SocketFrame }>,
+  caseId: CaseId,
+): SocketFrame[] {
+  const frameMap = new Map<SocketId, SocketFrame>();
+  for (const [sid, s] of sockets) frameMap.set(sid, s.frame);
+  const all = gpuSocketFrames(frameMap);
+  if (isSandwichCase(caseId)) {
+    return all.filter((f) => socketAcceptsInterface(f, MOUNT_INTERFACES.gpu));
+  }
+  return all;
+}
+
 /** The next rotate/flip step for the part, or `null` when the part has no rotation affordance. */
 export function computeNextRotateSpec(
   category: ManipulatedCategory,
@@ -60,9 +75,10 @@ export function computeNextRotateSpec(
   caseId: CaseId,
   mountOptions: MountOptions,
   socketId?: SocketId,
+  sockets?: ReadonlyMap<SocketId, { frame: SocketFrame }>,
 ): RotateSpec | null {
   if (socketId && isFanSocket(socketId)) {
-    const current = resolveFanSlotDirection(socketId, mountOptions);
+    const current = resolveFanSlotDirection(socketId, mountOptions, sockets?.get(socketId)?.frame.fanDefaultDir);
     return {
       label: directionLabel(current),
       patch: patchFanSlot(mountOptions, socketId, { direction: flipDirection(current) }),
@@ -75,6 +91,18 @@ export function computeNextRotateSpec(
         patch: { psuFlip: !mountOptions.psuFlip },
       };
     case 'gpu': {
+      if (sockets) {
+        const gpuSockets = selectableGpuSockets(sockets, caseId);
+        if (gpuSockets.length >= 2) {
+          const ids = gpuSockets.map((f) => f.name);
+          const idx = socketId ? ids.indexOf(socketId) : -1;
+          const next = gpuSockets[(idx + 1) % gpuSockets.length];
+          const label = isLegacyGpuPair(ids)
+            ? (next.name === 'socket_gpu_vertical' ? 'GPU 수직 장착' : 'GPU 수평 장착')
+            : `${formatSocketLabel(next.name, caseId, next.label)}(으)로 이동`;
+          return { label, patch: patchGpuSocketSelection(next.name, ids) };
+        }
+      }
       if (!canToggleGpuMount(caseId)) return null;
       const vertical = mountOptions.gpuMountMode === 'vertical';
       return {
@@ -174,9 +202,17 @@ export function findSnapTargetsForSocket(params: {
       compatibleInterfaces: atx.frame.compatibleInterfaces,
       isRadiatorSocket: false,
     })) wanted.push(['socket_psu_atx', { psuPosition: 'atx-adapter' }]);
-  } else if (category === 'gpu' && canToggleGpuMount(caseId)) {
-    if (sockets.has('socket_gpu_pcie')) wanted.push(['socket_gpu_pcie', { gpuMountMode: 'horizontal' }]);
-    if (sockets.has('socket_gpu_vertical')) wanted.push(['socket_gpu_vertical', { gpuMountMode: 'vertical' }]);
+  } else if (category === 'gpu') {
+    const gpuSockets = selectableGpuSockets(sockets, caseId);
+    if (gpuSockets.length >= 2) {
+      const ids = gpuSockets.map((f) => f.name);
+      for (const frame of gpuSockets) {
+        wanted.push([frame.name, patchGpuSocketSelection(frame.name, ids)]);
+      }
+    } else if (canToggleGpuMount(caseId)) {
+      if (sockets.has('socket_gpu_pcie')) wanted.push(['socket_gpu_pcie', { gpuMountMode: 'horizontal' }]);
+      if (sockets.has('socket_gpu_vertical')) wanted.push(['socket_gpu_vertical', { gpuMountMode: 'vertical' }]);
+    }
   }
 
   const world = new THREE.Vector3();
@@ -198,7 +234,7 @@ export function findSnapTargetsForSocket(params: {
       anchor.getWorldQuaternion(quat);
       return {
         socketId,
-        label: formatSocketLabel(socketId, caseId),
+        label: formatSocketLabel(socketId, caseId, sock.frame.label),
         position: [world.x, world.y, world.z] as [number, number, number],
         quaternion: [quat.x, quat.y, quat.z, quat.w] as [number, number, number, number],
         mountOptionPatch: patch,

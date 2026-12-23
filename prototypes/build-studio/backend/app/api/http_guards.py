@@ -2,20 +2,43 @@
 from __future__ import annotations
 
 import ipaddress
-from typing import Optional
+import threading
+from typing import Optional, Sequence
 
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from ..adapters.storage import RateLimiter
 
-__all__ = ["UploadGuard", "_client_ip", "_is_trusted_proxy", "_read_bounded_body", "enforce_rate_limit"]
+__all__ = ["UploadGuard", "_client_ip", "_is_trusted_proxy", "_read_bounded_body", "check_all_limits",
+           "enforce_rate_limit"]
+
+
+VALIDATE_PATH = "/api/studio/validate"
+VALIDATE_RATE_LIMITED = dict(
+    code="validate_rate_limited", message="검증 요청이 너무 많습니다. 잠시 후 다시 시도하세요.")
+ANON_UPLOAD_RATE_LIMITED = dict(
+    code="anon_upload_rate_limited",
+    message="비로그인 제출 한도를 초과했습니다. 로그인하면 더 넉넉하게 업로드할 수 있습니다.")
+
+
+_MULTI_CHECK_LOCK = threading.Lock()
 
 
 def enforce_rate_limit(limiter: RateLimiter, key: str) -> None:
     retry = limiter.check(key)
     if retry is not None:
         raise HTTPException(429, "too many requests", headers={"Retry-After": str(retry)})
+
+
+def check_all_limits(limiters: Sequence[RateLimiter], key: str) -> Optional[int]:
+    """Record a hit in every limiter, or in none of them when any is full; returns the longest wait."""
+    with _MULTI_CHECK_LOCK:
+        waits = [retry for limiter in limiters if (retry := limiter.peek(key)) is not None]
+        if waits:
+            return max(waits)
+        waits = [retry for limiter in limiters if (retry := limiter.check(key)) is not None]
+        return max(waits) if waits else None
 
 
 def _is_trusted_proxy(peer_host: str) -> bool:
@@ -60,12 +83,16 @@ async def _read_bounded_body(request: Request, max_bytes: int) -> bytes:
 class UploadGuard:
     """Rate limit before multipart parsing and bound the entire stream, including chunked uploads."""
 
-    def __init__(self, app, limiter: RateLimiter, max_bytes: int, convert_max_bytes: Optional[int] = None):
+    def __init__(self, app, limiter: RateLimiter, max_bytes: int, convert_max_bytes: Optional[int] = None,
+                 validate_limiter: Optional[RateLimiter] = None):
         self.app = app
         self.limiter = limiter
+        # Dry runs must not use up the upload budget.
+        self.limiters = {VALIDATE_PATH: validate_limiter or limiter}
         # multipart headers and metadata on top of the file budget
         self.limits = {
             "/api/studio/submissions": max_bytes + min(384 * 1024, max(128 * 1024, max_bytes)),
+            VALIDATE_PATH: max_bytes + 128 * 1024,
             "/api/studio/convert": (convert_max_bytes or max_bytes) + 128 * 1024,
         }
 
@@ -80,9 +107,10 @@ class UploadGuard:
         if scope["type"] != "http" or scope["method"] != "POST" or path not in self.limits:
             return await self.app(scope, receive, send)
         request = Request(scope)
-        retry = self.limiter.check(_client_ip(request))
+        retry = self.limiters.get(path, self.limiter).check(_client_ip(request))
         if retry is not None:
-            response = JSONResponse({"detail": "too many requests"}, status_code=429,
+            detail = VALIDATE_RATE_LIMITED if path == VALIDATE_PATH else "too many requests"
+            response = JSONResponse({"detail": detail}, status_code=429,
                                     headers={"Retry-After": str(retry)})
             return await response(scope, receive, send)
         remaining = self.limits[path]

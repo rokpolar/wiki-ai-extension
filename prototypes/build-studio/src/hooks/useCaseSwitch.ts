@@ -22,7 +22,16 @@ function retainModeledParts(
   const next = { ...selection };
   for (const category of Object.keys(next) as PartCategory[]) {
     const id = next[category];
-    if (id && !catalog.some((item) => item.id === id && item.category === category && (item.glbUrl || category === 'fan_rear'))) {
+    const isFan = category === 'fan_top' || category === 'fan_rear';
+    if (
+      id &&
+      !catalog.some(
+        (item) =>
+          item.id === id &&
+          (isFan ? item.category === 'fan_top' || item.category === 'fan_rear' : item.category === category) &&
+          (item.glbUrl || category === 'fan_rear'),
+      )
+    ) {
       next[category] = fallback?.[category] ?? null;
     }
   }

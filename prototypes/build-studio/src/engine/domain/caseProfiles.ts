@@ -133,7 +133,7 @@ export class FormdT1Profile extends CaseProfile {
         level: 'ok',
         title: 'FormD T1 권장 부압 구성',
         detail:
-          '하단 듀얼 팬 배기로 양측 메쉬에서 GPU·CPU 챔버로 차가운 외부 공기가 독립 유입됩니다.',
+          '하단 듀얼 팬 배기로 양측 메쉬에서 GPU, CPU 챔버로 차가운 외부 공기가 독립 유입됩니다.',
       });
     } else if ((hasTopFan || isAio) && airflowTop === 'intake') {
       diagnostics.push({

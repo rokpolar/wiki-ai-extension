@@ -37,6 +37,18 @@ export const SCHEMA_MAP = {
   WikiModelAuditResponse: 'WikiModelAuditResponse',
   ModelSubmission: 'ModelSubmission',
   SubmissionListResponse: 'SubmissionListResponse',
+  SubmissionDiscardResponse: 'SubmissionDiscardResponse',
+  GlbValidateResponse: 'GlbValidateResponse',
+  ModelDetailResponse: 'ModelDetailResponse',
+  ModelRevision: 'ModelRevision',
+  ModelRevisionListResponse: 'ModelRevisionListResponse',
+  ModelRollbackRequest: 'ModelRollbackRequest',
+  ModelRollbackResponse: 'ModelRollbackResponse',
+  ApiTokenSummary: 'ApiTokenSummary',
+  ApiTokenCreateRequest: 'ApiTokenCreateRequest',
+  ApiTokenCreateResponse: 'ApiTokenCreateResponse',
+  ApiTokenListResponse: 'ApiTokenListResponse',
+  ApiTokenRevokeResponse: 'ApiTokenRevokeResponse',
 };
 
 export function resolvePython() {

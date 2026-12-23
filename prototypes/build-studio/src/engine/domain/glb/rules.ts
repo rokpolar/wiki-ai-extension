@@ -9,15 +9,43 @@ export const SANDBOX_CATEGORY_BUDGETS = Object.fromEntries(
   Object.entries(ASSET_COMPAT_RULES.categories).map(([id, rule]) => [id, { ...rule, ...rule.budgets }])
 ) as Record<SandboxAssetCategory, CategoryCompatRule & CategoryCompatRule['budgets']>;
 
-export function validFanExtras(data: THREE.Object3D['userData']) {
+const FAN_SOCKET_INTERFACES = new Set<string>(
+  ASSET_COMPAT_RULES.socketFanExtrasSchema.sizesMm.map((mm) => `fan.${mm}.v1`),
+);
+const RAD_SOCKET_INTERFACES = new Set<string>(
+  ASSET_COMPAT_RULES.socketFanExtrasSchema.radSupportMm.map((mm) => `rad.${mm}.v1`),
+);
+
+export const KNOWN_SOCKET_INTERFACES = new Set<string>([
+  ...Object.values(ASSET_COMPAT_RULES.mountInterfaces),
+  ...ASSET_COMPAT_RULES.datumNodes.extraSocketInterfaces,
+  ...FAN_SOCKET_INTERFACES,
+  ...RAD_SOCKET_INTERFACES,
+]);
+
+export const GPU_SOCKET_INTERFACES = new Set<string>(ASSET_COMPAT_RULES.datumNodes.gpuSocketInterfaces);
+
+/** Fan socket extras: mountInterface fan.<size>.v1 (or sizes_mm) is enough; optional fields are checked only if present. */
+export function validFanExtras(data: THREE.Object3D['userData'], socketName = '') {
   const schema = ASSET_COMPAT_RULES.socketFanExtrasSchema;
-  // Datum v2 fan sockets only need their interface; the legacy zone/size metadata is optional
-  if (data.mountInterface === ASSET_COMPAT_RULES.mountInterfaces.fan && !('zone' in data)) return true;
-  return schema.zones.includes(data.zone) && schema.defaultDirs.includes(data.default_dir)
-    && Array.isArray(data.sizes_mm) && data.sizes_mm.length > 0
-    && data.sizes_mm.every((size: number) => schema.sizesMm.includes(size))
-    && Number.isFinite(data.max_thickness_mm) && data.max_thickness_mm > 0
-    && (!('rad_support_mm' in data) || schema.radSupportMm.includes(data.rad_support_mm));
+  const hasIface = FAN_SOCKET_INTERFACES.has(data.mountInterface);
+  const hasSizes = 'sizes_mm' in data;
+  if (!hasIface && !hasSizes) return false;
+  if ('zone' in data) {
+    if (!schema.zones.includes(data.zone)) return false;
+    if (socketName.startsWith('socket_fan_')) {
+      const zoneToken = socketName.split('_')[2];
+      if (schema.zones.includes(zoneToken) && data.zone !== zoneToken) return false;
+    }
+  }
+  if (hasSizes) {
+    if (!Array.isArray(data.sizes_mm) || data.sizes_mm.length === 0
+      || !data.sizes_mm.every((size: number) => schema.sizesMm.includes(size))) return false;
+  }
+  if ('default_dir' in data && !schema.defaultDirs.includes(data.default_dir)) return false;
+  if ('max_thickness_mm' in data && !(Number.isFinite(data.max_thickness_mm) && data.max_thickness_mm > 0)) return false;
+  if ('rad_support_mm' in data && !schema.radSupportMm.includes(data.rad_support_mm)) return false;
+  return true;
 }
 
 export function isStandardMaterialName(name: string): boolean {

@@ -60,7 +60,7 @@ const FAN_ZONE_LABEL: Readonly<Record<FanZoneId, string>> = {
   rear: '후면',
 };
 
-/** e.g. "팬 5개 · 전면 흡기 2 · 상단 배기 2 · 후면 배기 1" */
+/** e.g. "팬 5개 / 전면 흡기 2 / 상단 배기 2 / 후면 배기 1" */
 function describeMountedFans(fans: readonly ResolvedFanMount[]): string {
   const parts: string[] = [];
   for (const zone of FAN_ZONE_ORDER) {
@@ -73,7 +73,7 @@ function describeMountedFans(fans: readonly ResolvedFanMount[]): string {
     if (exhaust > 0) dirs.push(`배기 ${exhaust}`);
     parts.push(`${FAN_ZONE_LABEL[zone]} ${dirs.join('/')}`);
   }
-  return [`팬 ${fans.length}개`, ...parts].join(' · ');
+  return [`팬 ${fans.length}개`, ...parts].join(' / ');
 }
 
 /**
@@ -245,7 +245,7 @@ export function analyzeAirflow(
         level: 'ok',
         title: `AIO ${aioRadSize}mm 라디에이터 집중 배기`,
         detail:
-          'CPU 발열이 수랭 루프를 통해 라디에이터에서 외부로 직접 배출되어 GPU·메인보드 챔버 열간섭이 크게 줄어듭니다.',
+          'CPU 발열이 수랭 루프를 통해 라디에이터에서 외부로 직접 배출되어 GPU, 메인보드 챔버 열간섭이 크게 줄어듭니다.',
       });
     } else {
       diagnostics.push({
@@ -257,7 +257,7 @@ export function analyzeAirflow(
     }
     diagnostics.push({
       level: 'info',
-      title: 'AIO 구성 시 VRM·RAM 주변 풍량 참고',
+      title: 'AIO 구성 시 VRM, RAM 주변 풍량 참고',
       detail:
         '워터블록은 공랭 탑다운 쿨러와 달리 보드 전원부 직풍이 없으므로 라디에이터 배기 기류를 꾸준히 유지하는 것이 좋습니다.',
     });
@@ -312,7 +312,7 @@ export function analyzeAirflow(
         level: 'info',
         title: '탑다운 CPU 쿨러 (방사 확산)',
         detail:
-          '메인보드·VRM 방향으로 수직 분사 후 사방으로 퍼지므로 상단·후면 배기 조합과 궁합이 좋습니다.',
+          '메인보드, VRM 방향으로 수직 분사 후 사방으로 퍼지므로 상단, 후면 배기 조합과 궁합이 좋습니다.',
       });
     } else if (coolerRole === 'tower' && hasRearExhaust) {
       diagnostics.push({
@@ -330,7 +330,7 @@ export function analyzeAirflow(
       roleText: (() => {
         const base = totalCfm === 0 ? '미장착' : `${pressureLabel} (${intakeCfm}/${exhaustCfm} CFM)`;
         if (!resolvedFans || resolvedFans.length === 0) return base;
-        return `${base} · ${describeMountedFans(resolvedFans)}`;
+        return `${base} / ${describeMountedFans(resolvedFans)}`;
       })(),
       badgeTone:
         totalCfm === 0 || exhaustCfm === 0

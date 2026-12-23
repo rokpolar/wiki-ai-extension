@@ -1,8 +1,10 @@
 {
+  "create_model_upload_session": "a9894ab9feebf1aac8016cd200fb4cc30e6a1543865fe00b444171ad8ec8c0a8",
   "delete_wiki_page": "103e456f261ef4d9c67d41b44bd89718b147e09c3483458d0d567481323db8ed",
   "fetch_source_url": "5ac6e9954f43bfcdd9a7241b18e03443e86e16d02335c06b1105e53ce854114d",
   "find_page_images": "3fc590d61f483cc54ae9870542aac51ee68438a3c383e8744f0b5a48d53933b7",
-  "generate_3d_model": "f32a000cdebde4f0fea1c5194155dbbd213b0b05ed8b7bbd442e07d8aa1e13df",
+  "generate_3d_model": "8cf66e85475e66f78ddb4a8e51db98e9133e2dd097de84ebe208273df2872f7a",
+  "get_3d_model_info": "f4621dc19d0dedea5bf607a88a8f528bd58a1033ef49c8f368caa62ba04dba5a",
   "get_profile": "6b897376f1ef183c9cfb8b88f794587688cd204b1f0db1a66321f9979660a544",
   "get_wiki_page": "8f5733b9e0650ea784dedc3b54eda1d84264d7d504e120de101541658132099d",
   "get_wiki_template": "1de7e6d83f4f402445befe4bfb2ea7d885f77e3aac6a6298f924ba9cbf94ee3c",

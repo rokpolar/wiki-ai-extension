@@ -2,11 +2,11 @@
 
 MCP(ChatGPT 플러그인)는 승인된 SFFWiki 회원 전용이며 pending 계정은 Build Studio 웹 업로드(`/build-studio/?mode=submit`)로 검수 대기열에 제출합니다.
 
-> **목적**: SFFWiki 기여자가 AI(GPT/Claude 등) 또는 Blender/CAD로 제작한 3D 부품·케이스(`.glb`)를 업로드했을 때, **수동 좌표 보정 없이 자동 결착**되고 **누가 만든 부품이든 동일한 실사 스튜디오 톤**을 유지하도록 하기 위한 공식 표준입니다.
+> **목적**: SFFWiki 기여자가 AI(GPT/Claude 등) 또는 Blender/CAD로 제작한 3D 부품, 케이스(`.glb`)를 업로드했을 때, **수동 좌표 보정 없이 자동 결착**되고 **누가 만든 부품이든 동일한 실사 스튜디오 톤**을 유지하도록 하기 위한 공식 표준입니다.
 
 ---
 
-## 1. 좌표계·단위·Export 기본 규약
+## 1. 좌표계, 단위, Export 기본 규약
 
 | 항목 | 표준 규약 | 비고 |
 |---|---|---|
@@ -15,19 +15,19 @@ MCP(ChatGPT 플러그인)는 승인된 SFFWiki 회원 전용이며 pending 계�
 | **축 변환** | Blender Z-Up → glTF Exporter 기본 `+Y Up` 활성화 | Three.js `(X, Y, Z)`에서 `+Z = 전면`, `+Y = 상단`, `-X = 창/GPU 측면` |
 | **트랜스폼 적용** | Export 전 모든 오브젝트 `Apply Scale (1,1,1)` 필수 | 음수 스케일(`-1`) 금지 (법선/면 뒤집힘 유발) |
 | **면 방향 (Winding)** | 모든 외부 면 노멀 바깥쪽(CCW) | 양면(`DoubleSide`) 남발 금지 |
-| **압축 파이프라인** | 업로드/승인 시 `optimize-hardware.mjs` (Meshopt `-cc -kn -km -ke` + 무손실 WebP) 자동 적용 | 노드명·재질명·`extras` 보존 |
+| **압축 파이프라인** | 업로드/승인 시 `optimize-hardware.mjs` (Meshopt `-cc -kn -km -ke` + 무손실 WebP) 자동 적용 | 노드명, 재질명, `extras` 보존 |
 
 ---
 
 ## 2. 카테고리별 원점(Origin) & 필수 기준 Empty 규약
 
-[asset_compat_rules.json](../prototypes/build-studio/backend/data/asset_compat_rules.json)이 브라우저와 서버가 함께 사용하는 규격 원본입니다. `GET /api/studio/spec-rules` 또는 **부품 호환성 규칙** 탭에서 확인할 수 있습니다. `requiredNodes`에 지정된 Empty 이름은 대소문자까지 일치해야 하며 하나라도 빠지면 **FAIL · 제출 불가**입니다. `optionalNodes`는 생략할 수 있습니다.
+[asset_compat_rules.json](../prototypes/build-studio/backend/data/asset_compat_rules.json)이 브라우저와 서버가 함께 사용하는 규격 원본입니다. `GET /api/studio/spec-rules` 또는 **부품 호환성 규칙** 탭에서 확인할 수 있습니다. `requiredNodes`에 지정된 Empty 이름은 대소문자까지 일치해야 하며 하나라도 빠지면 **FAIL - 제출 불가**입니다. `optionalNodes`는 생략할 수 있습니다.
 
 Mechanical Datum Contract v2에서 부품 원점은 곧 `mate_primary`입니다. 장착은 그 원점(항등 회전, 단위 스케일)을 부모의 6-DoF `socket_*` 프레임에 일치시키는 한 번의 강체 결합이며, 치수나 별도의 장착 회전으로 위치를 보정하지 않습니다. 메인보드가 없으면 `socket_cooler_cpu` / `socket_dimm_*` / `socket_gpu_pcie` 기본 프레임을 쓰고, 보드 GLB에 같은 이름의 Empty가 있으면 그 포즈가 우선합니다. AIO는 모델의 `port_tube_*`를 우선 사용하고, 없는 쪽에만 기본 연결점을 만듭니다.
 
-| 카테고리 | 원점 `(0, 0, 0)` = `mate_primary` | 성장·방향 | 필수 Empty | `mountInterface` |
+| 카테고리 | 원점 `(0, 0, 0)` = `mate_primary` | 성장, 방향 | 필수 Empty | `mountInterface` |
 |---|---|---|---|---|
-| **케이스 (`case`)** | 발바닥 접지면 중심 (`min Y = 0`) | 전면 `+Z`, 창/좌측 `-X`, 후면 `-Z` | `mate_primary`, `socket_mobo_itx` | `case.chassis.v1` |
+| **케이스 (`case`)** | 발바닥 접지면 중심 (`min Y = 0`) | 전면 `+Z`, 창/좌측 `-X`, 후면 `-Z` | `mate_primary`, `socket_mobo_itx`, 1개 이상 `socket_gpu_*` | `case.chassis.v1` |
 | **메인보드 (`mobo`)** | 후면 I/O 스탠드오프 기준점 (PCB 밑면 `Y = 0`) | 부품면 `+Y`, 전면 `+X`, 확장 `+Z` | `mate_primary`, `socket_cooler_cpu`, `socket_dimm_1`, `socket_gpu_pcie` | `mobo.atx_family.v1` |
 | **그래픽카드 (`gpu`)** | PCIe x16 골드핑거 삽입 기준점 | 브래킷 `-Z`, 길이 `+Z`, 카드 높이 `-X`, 두께 `-Y`, 백플레이트 `+Y` | `mate_primary` | `pcie.x16.v1` |
 | **CPU 공랭 (`cooler`)** | 히트스프레더 접촉면 중심 (`Y = 0`) | 높이 `+Y`, 송풍 `-Z` | `mate_primary` | `cooler.cpu.v1` |
@@ -36,25 +36,31 @@ Mechanical Datum Contract v2에서 부품 원점은 곧 `mate_primary`입니다.
 | **파워 (`psu`)** | AC 인렛 나사면 중심 (`Z = 0`) | 본체 `+Z`, 상단 `+Y`, 팬 그릴 `-Y` | `mate_primary` | `psu.sfx.v1` / `psu.atx.v1` / `psu.flex_atx.v1` |
 | **시스템 팬 (`fan_top`, `fan_rear`)** | 장착 나사면 중심 (`Y = 0`) | 본체 `+Y` `0..27mm`, 배기 `+Y` | `mate_primary` | `fan.120.v1` |
 
-`mate_primary` extras는 `role: "mate"`, `mountInterface`, `assetSpecVersion: "2.0"` 입니다. `socket_*` / `port_*` 는 위치만이 아니라 회전을 가진 6-DoF Empty이며, extras에 `role`, `mountInterface`, `exclusiveGroup`, `extraTravel`(분해도, 미터), `followPartPrefix`, `spineFactor`를 둘 수 있습니다. 케이스의 선택 소켓은 `socket_psu_sfx`, `socket_psu_atx`, `socket_gpu_pcie`, 팬 소켓 `socket_fan_top_<n>` / `socket_fan_bottom_<n>` / `socket_fan_front_<n>` / `socket_fan_rear_<n>` / `socket_fan_side_<n>`(아래 2.1 참고), `socket_rad_top` 입니다. 메인보드 선택 노드는 `socket_dimm_2`, `port_atx24` 입니다. GPU 전원은 `port_12v2x6` 또는 `port_pcie8`, 파워 모듈러는 `port_atx24` / `port_gpu_pwr`, AIO 라디에이터는 `port_rad_1` / `port_rad_2`(`rad.240.v1`)입니다. **튜브·라디에이터 본체는 워터블록 GLB에 넣지 않습니다.** 엔진이 포트를 동적 튜브로 잇습니다.
+`mate_primary` extras는 `role: "mate"`, `mountInterface`, `assetSpecVersion: "2.0"` 입니다. `socket_*` / `port_*` 는 위치만이 아니라 회전을 가진 6-DoF Empty이며, extras에 `role`, `label`, `mountInterface`, `compatibleInterfaces`, `exclusiveGroup`, `extraTravel`(분해도, 미터), `followPartPrefix`, `spineFactor`를 둘 수 있습니다. 케이스는 최소 1개 이상의 GPU 소켓(`socket_gpu_*`, 아래 2.0 참고)이 필수이며, 선택 소켓으로 `socket_psu_sfx`, `socket_psu_atx`, 팬 소켓 `socket_fan_top_<n>` / `socket_fan_bottom_<n>` / `socket_fan_front_<n>` / `socket_fan_rear_<n>` / `socket_fan_side_<n>`(아래 2.1 참고), `socket_rad_top`을 둡니다. 메인보드 선택 노드는 `socket_dimm_2`, `port_atx24` 입니다. GPU 전원은 `port_12v2x6` 또는 `port_pcie8`, 파워 모듈러는 `port_atx24` / `port_gpu_pwr`, AIO 라디에이터는 `port_rad_1` / `port_rad_2`(`rad.240.v1`)입니다. **튜브, 라디에이터 본체는 워터블록 GLB에 넣지 않습니다.** 엔진이 포트를 동적 튜브로 잇습니다.
 
-### 2.1 케이스 팬·라디에이터 소켓(`socket_fan_*`) 메타데이터 규약
+### 2.0 케이스 그래픽카드 장착 소켓(`socket_gpu_*`) 규약
 
-케이스 `.glb` 안에 팬 장착면 중심으로 Empty를 둡니다. `extras`를 넣을 경우 `zone`, `sizes_mm`(80, 92, 120, 140 중 하나 이상), 양수인 `max_thickness_mm`, `default_dir`를 함께 지정하세요.
+케이스 모델링에서 그래픽카드 장착은 직결, 라이저, 수직, 역방향 여부와 무관하게 **슬롯 위치(PCIe 골드핑거 기준점)와 장착 방향(6-DoF 회전)**만 `socket_gpu_*` Empty로 정의합니다.
+- **필수**: 모든 케이스 `.glb`에는 최소 1개의 `socket_gpu_*` Empty(`mountInterface: "pcie.x16.v1"`)가 있어야 합니다. GPU 로컬 축은 **브래킷(I/O) `-Z`, 길이 `+Z`, 카드 높이 `-X`, 팬/슈라우드 두께 `-Y`, 백플레이트 `+Y`**입니다.
+- **복수 장착 위치**: 장착 위치가 2곳 이상이면 각 위치마다 `socket_gpu_pcie`, `socket_gpu_vertical`, `socket_gpu_2` 등 별도의 `socket_gpu_*` Empty를 두고 필요 시 `extras.label`(예: `"기본 수평"`, `"후면 라이저"`)을 적습니다. 엔진과 UI가 자동으로 위치 전환과 드래그 스냅을 제공합니다.
+
+### 2.1 케이스 팬, 라디에이터 소켓(`socket_fan_*`) 메타데이터 규약
+
+케이스 `.glb` 안에 실물 팬 장착면 중심마다 `socket_fan_<zone>_<n>` Empty를 두고 `mountInterface: "fan.<size>.v1"`만 지정하면 됩니다(로컬 `+Y`가 케이스 안쪽). 다중 규격 팬을 지원할 때는 `sizes_mm`만 추가하면 엔진이 호환 인터페이스를 자동 인식하며, `default_dir`, `max_thickness_mm`, `rad_support_mm`는 필요할 때만 선택 지정합니다(`zone`은 노드명에서 자동 판별되므로 생략 가능).
 
 **명명 규칙 (5개 존).** 팬 소켓 이름은 `socket_fan_<zone>_<n>` 형식이며 `<zone>`은 다음 다섯 개 중 하나입니다. `<n>`은 1부터 시작하는 슬롯 번호입니다. 엔진은 `^socket_fan_(top|bottom|front|rear|side)_` 패턴으로 존을 판별합니다.
 
 | 존 | 소켓 이름 | 결착점 팝오버 동작 |
 |---|---|---|
-| 상단 | `socket_fan_top_<n>` | 슬롯별 팬·방향·offset (`fanSlots`, 안전 범위 적용). AIO 장착 시 단독 팬 슬롯 비활성 |
-| 후면 | `socket_fan_rear_<n>` | 슬롯별 팬·방향·offset (`fanSlots`, 안전 범위 적용) |
-| 하단 | `socket_fan_bottom_<n>` | 슬롯별 팬·방향·offset (`fanSlots`, 안전 범위 적용), AIO와 무관 |
-| 전면 | `socket_fan_front_<n>` | 슬롯별 팬·방향·offset (`fanSlots`, 안전 범위 적용), AIO와 무관 |
-| 측면 | `socket_fan_side_<n>` | 슬롯별 팬·방향·offset (`fanSlots`, 안전 범위 적용), AIO와 무관 |
+| 상단 | `socket_fan_top_<n>` | 슬롯별 팬, 방향, offset (`fanSlots`, 안전 범위 적용). AIO 장착 시 단독 팬 슬롯 비활성 |
+| 후면 | `socket_fan_rear_<n>` | 슬롯별 팬, 방향, offset (`fanSlots`, 안전 범위 적용) |
+| 하단 | `socket_fan_bottom_<n>` | 슬롯별 팬, 방향, offset (`fanSlots`, 안전 범위 적용), AIO와 무관 |
+| 전면 | `socket_fan_front_<n>` | 슬롯별 팬, 방향, offset (`fanSlots`, 안전 범위 적용), AIO와 무관 |
+| 측면 | `socket_fan_side_<n>` | 슬롯별 팬, 방향, offset (`fanSlots`, 안전 범위 적용), AIO와 무관 |
 
-`직접 조작` 모드에서는 다섯 존 모두 장착된 팬을 슬롯 단위로 선택해 offset 슬라이드·`빼기`·빈 슬롯으로 드래그 이동할 수 있습니다.
+`직접 조작` 모드에서는 다섯 존 모두 장착된 팬을 슬롯 단위로 선택해 offset 슬라이드, `빼기`, 빈 슬롯으로 드래그 이동할 수 있습니다.
 
-팬 장착 구역(소켓의 개수·위치·장착면)은 **케이스 모델링 단계에서 미리 정의**합니다. 사용자는 정의된 슬롯마다 팬을 넣거나 빼고, 흡기/배기 방향과 레일 위 offset만 바꿀 수 있습니다. 장착 구역을 새로 만들거나 옮길 수는 없습니다. 슬롯별 선택은 빌드의 `mountOptions.fanSlots[socketId] = { partId, direction, railOffsetMm }`에 저장됩니다. `partId: null`은 해당 슬롯만 비운다는 뜻입니다. 방향을 지정하지 않으면 상단·후면 슬롯은 존 전역 방향을, 나머지 슬롯은 `intake`를 씁니다.
+팬 장착 구역(소켓의 개수, 위치, 장착면)은 **케이스 모델링 단계에서 미리 정의**합니다. 사용자는 정의된 슬롯마다 팬을 넣거나 빼고, 흡기/배기 방향과 레일 위 offset만 바꿀 수 있습니다. 장착 구역을 새로 만들거나 옮길 수는 없습니다. 슬롯별 선택은 빌드의 `mountOptions.fanSlots[socketId] = { partId, direction, railOffsetMm }`에 저장됩니다. `partId: null`은 해당 슬롯만 비운다는 뜻입니다. 방향을 지정하지 않으면 상단, 후면 슬롯은 존 전역 방향을, 나머지 슬롯은 `intake`를 씁니다.
 
 **레일 슬라이드 메타데이터 (선택).** 실물 케이스에 팬 슬라이드 레일(장공 브래킷)이 있으면 소켓 `extras`에 아래 세 값을 **모두** 지정하세요. 하나라도 빠지거나 숫자가 아니면 명시적 레일로 인식하지 않습니다.
 
@@ -64,7 +70,7 @@ Mechanical Datum Contract v2에서 부품 원점은 곧 `mate_primary`입니다.
 | `rail_min_mm` | number | 저작 위치 기준 최소 이동량(mm, 보통 0 이하) |
 | `rail_max_mm` | number | 저작 위치 기준 최대 이동량(mm, 보통 0 이상) |
 
-**레일 자동 추론.** 명시적 레일이 없어도 같은 존·같은 장착면(법선 차이 약 16° 이내, 면 간 거리 15mm 이내)에 **2칸 이상 일직선(선 이탈 20mm 이내)으로 나란히 놓인 브래킷**이면, 엔진이 배열 축과 범위를 자동으로 추론합니다. 이동 범위는 해당 열의 양 끝 소켓 사이로 제한됩니다. 명시적 레일이든 추론된 레일이든 엔진은 슬롯마다 offset 슬라이드를 따로 지원하고, 이웃 팬과 겹치지 않도록 범위를 `(내 팬 크기 + 이웃 팬 크기) / 2` 간격으로 자동 제한합니다. 이웃 팬 때문에 움직일 여유가 없으면 해당 슬롯의 offset은 현재 값에 고정됩니다. 따라서 여러 칸짜리 브래킷은 칸마다 소켓을 같은 평면·같은 직선 위에 두는 것만으로 슬라이드가 지원됩니다. 실물 이동 범위가 열 양 끝과 다를 때만 `rail_*`를 명시하세요.
+**레일 자동 추론.** 명시적 레일이 없어도 같은 존, 같은 장착면(법선 차이 약 16° 이내, 면 간 거리 15mm 이내)에 **2칸 이상 일직선(선 이탈 20mm 이내)으로 나란히 놓인 브래킷**이면, 엔진이 배열 축과 범위를 자동으로 추론합니다. 이동 범위는 해당 열의 양 끝 소켓 사이로 제한됩니다. 명시적 레일이든 추론된 레일이든 엔진은 슬롯마다 offset 슬라이드를 따로 지원하고, 이웃 팬과 겹치지 않도록 범위를 `(내 팬 크기 + 이웃 팬 크기) / 2` 간격으로 자동 제한합니다. 이웃 팬 때문에 움직일 여유가 없으면 해당 슬롯의 offset은 현재 값에 고정됩니다. 따라서 여러 칸짜리 브래킷은 칸마다 소켓을 같은 평면, 같은 직선 위에 두는 것만으로 슬라이드가 지원됩니다. 실물 이동 범위가 열 양 끝과 다를 때만 `rail_*`를 명시하세요.
 
 ```python
 empty = bpy.data.objects.new("socket_fan_top_1", None)
@@ -85,36 +91,36 @@ empty["rail_max_mm"] = 25           # 선택: rail_axis 지정 시 함께 필수
 
 ## 3. 표준 PBR 재질 팔레트 (비주얼 톤 통일)
 
-서로 다른 기여자가 만든 모델이 같은 조명 아래에서 이질감 없이 어울리도록 **재질명 프리픽스**와 **물리 파라미터 범위**를 통일합니다. 엔진 로드 시 표준 프리픽스 재질에는 공통 미세 알루미늄 결·환경 반사 계수가 자동 적용됩니다.
+서로 다른 기여자가 만든 모델이 같은 조명 아래에서 이질감 없이 어울리도록 **재질명 프리픽스**와 **물리 파라미터 범위**를 통일합니다. 엔진 로드 시 표준 프리픽스 재질에는 공통 미세 알루미늄 결, 환경 반사 계수가 자동 적용됩니다.
 
 | 표준 재질명 프리픽스 | 용도 | 권장 Base Color | Metalness | Roughness | 비고 |
 |---|---|---|---:|---:|---|
 | `SFF_Case_Primary` | 케이스 메인 외장 바디 (색상 변경 반응) | 케이스 기본색 | `0.76 ~ 0.90` | `0.24 ~ 0.36` | 출시 색상(`finishes[]`) 선택 시 자동 변경 + 미세 아노다이징 결 적용 |
 | `SFF_Case_Secondary` | 투톤 보조 외장 패널 (색상 변경 반응) | 보조색 | `0.76 ~ 0.90` | `0.26 ~ 0.38` | 투톤 마감 시 `secondaryHex` 반영 |
-| `SFF_Case_Fixed_*` | **고정 색상 파츠** (T1 측면 블랙 메쉬, 원목 전면, 내부 섀시·나사·고무발) | 실물 고유색 | 실물 기준 | 실물 기준 | **색상 변경에 반응하지 않고 실물 그대로 고정** |
-| `SFF_Alu_Anodized_*` | CNC 알루미늄 프레임·패널·방열판 | `#1c2026` / `#c8cdd4` / `#8b9099` | `0.85 ~ 0.95` | `0.24 ~ 0.38` | 엔진 미세 브러시드 노멀 자동 부여 |
-| `SFF_Steel_Powder_*` | 분체도장 강판·내부 레일 | `#181a1e` / `#e8ebef` | `0.15 ~ 0.30` | `0.48 ~ 0.65` | 과도한 광택 금지 |
-| `SFF_Heatsink_Fin_*` | 쿨러·GPU 알루미늄/니켈 핀 | `#b8bec7` / `#22252b` | `0.88 ~ 0.96` | `0.20 ~ 0.34` | |
+| `SFF_Case_Fixed_*` | **고정 색상 파츠** (T1 측면 블랙 메쉬, 원목 전면, 내부 섀시, 나사, 고무발) | 실물 고유색 | 실물 기준 | 실물 기준 | **색상 변경에 반응하지 않고 실물 그대로 고정** |
+| `SFF_Alu_Anodized_*` | CNC 알루미늄 프레임, 패널, 방열판 | `#1c2026` / `#c8cdd4` / `#8b9099` | `0.85 ~ 0.95` | `0.24 ~ 0.38` | 엔진 미세 브러시드 노멀 자동 부여 |
+| `SFF_Steel_Powder_*` | 분체도장 강판, 내부 레일 | `#181a1e` / `#e8ebef` | `0.15 ~ 0.30` | `0.48 ~ 0.65` | 과도한 광택 금지 |
+| `SFF_Heatsink_Fin_*` | 쿨러, GPU 알루미늄/니켈 핀 | `#b8bec7` / `#22252b` | `0.88 ~ 0.96` | `0.20 ~ 0.34` | |
 | `SFF_Copper_Pipe` | 구리 히트파이프 | `#c77c52` | `0.95` | `0.22 ~ 0.30` | |
-| `SFF_PCB_Matte` | 메인보드·GPU 기판 | `#16191f` | `0.05` | `0.55 ~ 0.72` | |
-| `SFF_Plastic_Matte_*` | 팬 프레임·슈라우드·커넥터 | `#1b1d21` / `#4f3a2e` | `0.0` | `0.45 ~ 0.68` | |
+| `SFF_PCB_Matte` | 메인보드, GPU 기판 | `#16191f` | `0.05` | `0.55 ~ 0.72` | |
+| `SFF_Plastic_Matte_*` | 팬 프레임, 슈라우드, 커넥터 | `#1b1d21` / `#4f3a2e` | `0.0` | `0.45 ~ 0.68` | |
 | `SFF_Glass_Smoke` | 스모크 강화유리 | `#9fb4c4` | `0.0` | `0.05` | 투명도 `0.14~0.18`, 엔진 유리 재질로 자동 업그레이드 |
 | `SFF_Perf_Mesh` | 타공 메쉬 패널 (색상 변경 가능) | 케이스 색상 | `0.6 ~ 0.85` | `0.35 ~ 0.50` | **실제 구멍 지오메트리 금지** — 2트라이 평면 + UV 타공 알파맵 사용 (고정색 메쉬는 `SFF_Case_Fixed_Mesh` 사용) |
 | `SFF_LED_Fixed_*` | **고정 단색 LED** (ROG 로고, RTX FE 로고, 전원 LED 등) | 출고 고유 발광색 | `0.0` | `0.20` | 출고 기본 색상 고정 보존 (`rgbEnabled` 토글 연동) |
-| `SFF_LED_ARGB` / `SFF_LED_RGB_*` | 주소지정 RGB 디퓨저·팬·워터블록 | 발광색 지정 | `0.0` | `0.20` | 반드시 0이 아닌 `emissive` 지정 (엔진 RGB 토글 및 프로필 연동) |
+| `SFF_LED_ARGB` / `SFF_LED_RGB_*` | 주소지정 RGB 디퓨저, 팬, 워터블록 | 발광색 지정 | `0.0` | `0.20` | 반드시 0이 아닌 `emissive` 지정 (엔진 RGB 토글 및 프로필 연동) |
 
 ### 3.1 엔진 Material Normalizer (재질 자동 정규화 레이어)
-기여자·AI 툴 간 재질 편차를 제거하기 위해 `StudioEngine` 로드 시 모든 실물 GLB 재질에 아래 정규화를 자동 적용합니다.
+기여자, AI 툴 간 재질 편차를 제거하기 위해 `StudioEngine` 로드 시 모든 실물 GLB 재질에 아래 정규화를 자동 적용합니다.
 1. **순수 검정 클램프**: Base Color가 `#14161a` 미만인 완전 검정은 AgX 톤매핑 하에서 입체감이 사라지므로 `#14161a` 이상으로 자동 보정
-2. **환경 반사·포그 통일**: 모든 하드웨어 재질 `fog = false`, 표준 `envMapIntensity` 정규화
+2. **환경 반사, 포그 통일**: 모든 하드웨어 재질 `fog = false`, 표준 `envMapIntensity` 정규화
 3. **표준 프리픽스 강화**: `SFF_Alu_*` / `SFF_Case_Primary`에는 공통 미세 아노다이징 알루미늄 그레인(`aluGrain`) 자동 적용, `SFF_Case_Fixed_*`는 어떤 케이스 색상을 선택해도 고유 색상을 유지
-4. **LED 계층 분리**: `SFF_LED_Fixed_*`는 제품 고유의 출고 단색 발광을 보존하고, `SFF_LED_ARGB` / `SFF_LED_RGB_*`는 스튜디오 RGB 토글·프로필에 연동
+4. **LED 계층 분리**: `SFF_LED_Fixed_*`는 제품 고유의 출고 단색 발광을 보존하고, `SFF_LED_ARGB` / `SFF_LED_RGB_*`는 스튜디오 RGB 토글, 프로필에 연동
 
 > **금지 사항**: `Roughness < 0.04` 완전 거울(유리 제외), `Base Color = #000000` 순수 검정(최소 `#14161a` 이상 권장 — AgX 하에서 디테일 유지), `Unlit` 재질 남용.
 
 ---
 
-## 4. 폴리곤·텍스처·용량 예산
+## 4. 폴리곤, 텍스처, 용량 예산
 
 | 카테고리 | 권장 삼각형 수 | 상한(초과 시 FAIL) | 압축 후 `.glb` 목표 | 내장 텍스처 |
 |---|---:|---:|---:|---|
@@ -124,7 +130,7 @@ empty["rail_max_mm"] = 25           # 선택: rail_axis 지정 시 함께 필수
 | **RAM / 시스템 팬** | 5,000 ~ 25,000 | 50,000 | ≤ 600 KB | 최대 512px |
 
 - **필수 경량화 원칙**:
-  - 케이스 타공판·PSU 벌집 그릴을 실제 3D 구멍으로 파지 말 것 (수십만 트라이 유발) → 평면 + 알파/노멀맵 사용
+  - 케이스 타공판, PSU 벌집 그릴을 실제 3D 구멍으로 파지 말 것 (수십만 트라이 유발) → 평면 + 알파/노멀맵 사용
   - 조립 시 외부에서 전혀 보이지 않는 내부 커패시터/나사산/PCB 뒷면 부품은 과감히 생략
   - 베벨(Bevel) 세그먼트는 1~2단으로 제한
 
@@ -132,20 +138,20 @@ empty["rail_max_mm"] = 25           # 선택: rail_axis 지정 시 함께 필수
 
 ## 5. 카테고리별 기본 AI 프롬프트 템플릿 (복붙용)
 
-Web Plugin을 쓰지 않는 기여자는 Build Studio **3D 모델 올리기 → 표준 모델링 프롬프트** 탭에서 같은 규약의 프롬프트를 제품명·치수와 함께 복사할 수 있습니다. 아래 템플릿은 Mechanical Datum Contract v2(`mate_primary`, `assetSpecVersion: "2.0"`, `mountInterface`, 6-DoF `socket_*` / `port_*`)와 같습니다. `[대괄호]`만 제품 값으로 바꿉니다.
+Web Plugin을 쓰지 않는 기여자는 Build Studio **3D 모델 올리기 → 표준 모델링 프롬프트** 탭에서 같은 규약의 프롬프트를 제품명, 치수와 함께 복사할 수 있습니다. 아래 템플릿은 Mechanical Datum Contract v2(`mate_primary`, `assetSpecVersion: "2.0"`, `mountInterface`, 6-DoF `socket_*` / `port_*`)와 같습니다. `[대괄호]`만 제품 값으로 바꿉니다.
 
 ### 5.1 공통 시스템 블록 (모든 카테고리 앞부분에 포함)
 
 ```text
 너는 SFFWiki 3D Build Studio용 Blender 4.x Python 모델링 엔지니어다.
 Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 수동 좌표 보정 없이 결착된다.
-실제 제품 스펙(mm)에 기반한 포토리얼 로우~미드폴리 모델의 단일 build.py를 작성하고 .glb로 내보내라.
+실제 다각도 사진과 스펙(mm)을 바탕으로 단순 박스 형태가 아닌 곡면, 베벨, 단차, 패널 이음새, 컷아웃, I/O, 고무발, 히트싱크/팬, 보이는 내부 구조까지 디테일을 최대한 정밀하게 살린 단일 build.py를 작성하고 .glb로 내보내라.
 
-[좌표계 · Mechanical Datum Contract v2]
+[좌표계 / Mechanical Datum Contract v2]
 - assetSpecVersion: "2.0"
 - 1 unit = 1m (mm × 0.001). +Y Up, +Z Front, -X Window/Left, -Z Rear. 오른손 좌표계.
 - 외부 면 노멀은 CCW. Export 전 Apply Scale (1,1,1). 음수 스케일 금지.
-- bpy.ops.export_scene.gltf(..., export_format='GLB', export_yup=True, export_extras=True, export_apply=True). 조명·카메라 제외.
+- bpy.ops.export_scene.gltf(..., export_format='GLB', export_yup=True, export_extras=True, export_apply=True). 조명, 카메라 제외.
 - mate_primary Empty는 로컬 원점 (0,0,0), 항등 회전, 단위 스케일이다.
 - mate_primary extras: {"role":"mate","mountInterface":"[인터페이스]","assetSpecVersion":"2.0"}
 - socket_* / port_* 는 6-DoF Empty(translation + quaternion)다. 장착은 mate_primary를 그 프레임에 일치시키는 한 번의 강체 결합이다.
@@ -159,7 +165,7 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 
 [검수]
 - node scripts/ops/normalize-datum.mjs --audit
-- Build Studio 브라우저 검증기에서 필수 Empty 누락·음수 스케일은 FAIL.
+- Build Studio 브라우저 검증기에서 필수 Empty 누락, 음수 스케일은 FAIL.
 ```
 
 ### 5.2 그래픽카드(GPU) 프롬프트 템플릿
@@ -167,7 +173,7 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 ```text
 [공통 필수 규약 포함]
 
-[대상] 그래픽카드 gpu · 제품명 [예: ASUS ProArt RTX 4080 SUPER OC]
+[대상] 그래픽카드 gpu / 제품명 [예: ASUS ProArt RTX 4080 SUPER OC]
 - 치수 W×D×H mm: [두께 × 길이 × 높이]
 - mountInterface: "pcie.x16.v1"
 - mate_primary = PCIe x16 골드핑거 삽입 기준점.
@@ -181,27 +187,18 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 ```text
 [공통 필수 규약 포함]
 
-[대상] 케이스 case · 제품명 [예: NCASE M2 Grater]
+[대상] 케이스 case / 제품명 [예: NCASE M2 Grater]
 - 외곽 W×D×H mm: [166 × 366 × 259]
 - mountInterface: "case.chassis.v1"
 - mate_primary = 발바닥 접지면 중심, min Y = 0. 전면 +Z, 창/좌측 -X, 후면 -Z.
-- 필수 Empty: mate_primary, socket_mobo_itx (mountInterface "mobo.atx_family.v1").
-- 선택 6-DoF 소켓: socket_psu_sfx ("psu.sfx.v1"), socket_psu_atx ("psu.atx.v1"), socket_gpu_pcie ("pcie.x16.v1"), socket_rad_top ("rad.240.v1").
-- 선택 팬 소켓 ("fan.120.v1"): 실물 장착 위치마다 socket_fan_top_<n>, socket_fan_bottom_<n>, socket_fan_front_<n>, socket_fan_rear_<n>, socket_fan_side_<n> (n = 1부터). 사용자는 정의된 슬롯에만 팬을 넣고 뺄 수 있으므로 실물에 있는 장착 구역은 빠짐없이 정의.
-- 소켓 extras: role, mountInterface, assetSpecVersion "2.0", exclusiveGroup, extraTravel [x,y,z] 미터, followPartPrefix, spineFactor.
-- 팬 소켓 extras: zone, sizes_mm, max_thickness_mm, default_dir, rad_support_mm, rad_max_stack_mm.
-- 선택 레일 extras (실물 슬라이드 레일이 있을 때 세 값 모두): rail_axis [x,y,z] (케이스 공간 단위 벡터), rail_min_mm, rail_max_mm. 생략해도 같은 존·같은 장착면에 2칸 이상 일직선으로 놓인 브래킷은 엔진이 축·범위를 추론.
-- MCP의 최초 설계부터 모든 양각 형상에 그룹 정보를 넣는다. 마커와 절삭 도구는 제외한다. 동일한 part를 공유하는 장식·나사와 패널은 Blender에서 한 그룹으로 내보낸다.
-- 신규 일반 케이스는 좌우 측판이 모두 필요하다. 양쪽을 덮는 일체형 외피만 shell(+Y, part 4)과 rear(−Z, part 5)로 지정한다. 각 메시는 하나의 그룹에 속하며 같은 part는 역할과 이동 벡터가 같아야 한다. 패널 이동은 외향 단일 축으로 1 mm 초과 5000 mm 이하이다.
-- 승인 직전에 최종 GLB를 다시 읽고 실제 엔진으로 개폐와 분해·복귀를 검사한다. 오류·시간 초과·검사기 누락은 승인 실패로 처리한다. 로컬 API 실행 전 Build Studio에서 `npm ci && npm run build`를 실행한다.
-- 분리되는 패널마다 독립된 루트 그룹을 만들고 extras에 표시명 `label`, 고유 양의 정수 `part`, `panelRole`, `travelSpace`, 이동 벡터 `travel`(mm)을 지정한다. 타공은 SFF_Perf_Mesh 2트라이 평면.
-- `travelSpace="gltf"`에서 `left`는 −X, `right`는 +X, `front`는 +Z, `rear`는 −Z, `top`은 +Y, `bottom`은 −Y로 이동한다. 고정 프레임은 `fixed`와 [0,0,0], 내부 브래킷은 `internal`로 구분한다. 좌우 측판에 서로 다른 part를 부여한다.
-- 정규화 도구는 glTF [x,y,z]를 Blender [x,−z,y]로 저장하고 `travelSpace="blender"`를 기록한다. 이미 변환한 벡터를 다시 변환하지 않는다.
-- 배포용 GLB에서 양쪽 측판 열기·닫기, 앞판과 뒷판의 전후 분리, 상판의 위쪽 이동, 원위치 복귀를 검사한다. 소켓과 고정 프레임은 움직이지 않아야 한다.
+- 필수 Empty: mate_primary, socket_mobo_itx ("mobo.atx_family.v1"), 1개 이상 socket_gpu_* ("pcie.x16.v1", 선택 label — 슬롯 위치와 장착 방향을 6-DoF로 지정하며 장착 위치가 여러 곳이면 모두 정의).
+- 선택 6-DoF 소켓: socket_psu_sfx ("psu.sfx.v1"), socket_psu_atx ("psu.atx.v1"), socket_rad_top ("rad.240.v1").
+- 선택 팬 소켓: 실물 장착 위치마다 socket_fan_<zone>_<n> (top|bottom|front|rear|side, 로컬 +Y는 케이스 안쪽, mountInterface "fan.<size>.v1"). 다중 크기 지원 시 sizes_mm만 추가하면 자동 인식. default_dir, max_thickness_mm, rad_support_mm, 레일(rail_axis / rail_min_mm / rail_max_mm)은 필요 시 선택.
+- 분해도, 패널 개폐: 모든 케이스 메시는 하나의 그룹에 속하며, 좌우 측판은 서로 다른 part의 독립 그룹으로 분리한다(일체형 외피만 shell +Y part 4, rear -Z part 5). 각 그룹 extras에 label, 고유 양의 정수 part, panelRole(left -X | right +X | front +Z | rear -Z | top +Y | bottom -Y | fixed [0,0,0] | internal), travelSpace="gltf", travel(mm, 외향 단일 축 >1..5000) 지정. 타공은 SFF_Perf_Mesh 2트라이 평면.
 - 삼각형 상한 180000. GLB 목표 1572864 bytes.
 ```
 
-### 5.4 쿨러 · 파워 · 메모리 · 팬 · 메인보드 프롬프트 템플릿
+### 5.4 쿨러, 파워, 메모리, 팬, 메인보드 프롬프트 템플릿
 
 ```text
 [공통 필수 규약 포함]
@@ -238,10 +235,10 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 ```text
 [공통 필수 규약 포함]
 
-[대상] AIO 워터블록 aio · 제품명 [예: Cooler Master MasterLiquid 240 Atmos]
+[대상] AIO 워터블록 aio / 제품명 [예: Cooler Master MasterLiquid 240 Atmos]
 - mountInterface: "cooler.cpu.v1"
 - mate_primary = 콜드플레이트 밑면 중심 (Y=0), 높이 +Y.
-- 워터블록만 모델링한다. 라디에이터·팬·튜브는 넣지 않는다.
+- 워터블록만 모델링한다. 라디에이터, 팬, 튜브는 넣지 않는다.
 - 필수 6-DoF 포트: port_tube_1, port_tube_2 (간격 2mm 이상).
 - 선택: port_rad_1, port_rad_2 (라디에이터 mountInterface "rad.240.v1").
 - RGB는 SFF_LED_ARGB 또는 SFF_LED_RGB_* 와 0이 아닌 emissive.
@@ -252,26 +249,28 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 
 ## 6. 커뮤니티 모델 업로드 및 위키 연동
 
-### 6.1 업로드 권한 · 2가지 업로드 경로 · 자동 변환 · 위키 문서 자동 생성
+### 6.1 업로드 권한, 2가지 업로드 경로, 자동 변환, 위키 문서 자동 생성
 
 > **업로드 권한 체계 (웹 Build Studio + GPT 플러그인 공통)**:
-> - **비로그인**: 3D 모델 업로드·파일 변환 불가 (`HTTP 401 login_required`, `loginUrl`/`signupUrl` 반환).
-> - **`pending` 계정** (가입 완료 · DCinside `upza` 갤러리 승인 대기): **검수 대기열(`pending`) 제출만 허용** (관리자 승인 후 공개). 아직 SFFWiki 문서가 없는 제품도 `wikiPageMissing=true`로 접수 가능.
-> - **승인된 일반 회원** (`pending` 해제 · 미차단): **즉시 게시 허용** (데이텀 v2 검증 통과 시 자동 Meshopt 압축·프리뷰 생성·R2 승격·카탈로그 즉시 반영). 대상 SFFWiki 일반 문서가 없으면 **본인 MediaWiki 세션으로 `createonly=1` 최소 초안 문서를 자동 생성**한 뒤 게시합니다.
+> - **비로그인 (브라우저)**: `.glb` 파일만 **검수 대기열(`pending`)로 웹 제출 가능** (관리자 승인 후 공개, 즉시 게시 불가). 접속 IP당 시간당 10건, 하루 20건(초과 시 `HTTP 429 anon_upload_rate_limited` + `Retry-After`), 대기열 전체의 비로그인 제출이 100건이면 `HTTP 429 anon_queue_full`입니다. CSRF 검사는 그대로 적용되고, 입력한 작성자 이름은 미인증 표시명(`verifiedAuthor=false`, `wikiUserId=null`)으로만 기록되어 소유권을 주지 않습니다. 파일 변환(`/convert`), 서버 검수(`/validate`), 초안(`draft=true`), 내 제출 목록, 개인 API 토큰, GPT 플러그인(MCP)은 계속 로그인이 필요합니다(`HTTP 401 login_required`, `loginUrl`/`signupUrl` 반환). `STUDIO_ALLOW_ANON_SUBMISSIONS=false`로 끄면 비로그인 업로드도 `401 login_required`입니다.
+> - **`pending` 계정** (가입 완료, DCinside `upza` 갤러리 승인 대기): **검수 대기열(`pending`) 제출만 허용** (관리자 승인 후 공개). 아직 SFFWiki 문서가 없는 제품도 `wikiPageMissing=true`로 접수 가능.
+> - **승인된 일반 회원** (`pending` 해제, 미차단): **즉시 게시 허용** (데이텀 v2 검증 통과 시 자동 Meshopt 압축, 프리뷰 생성, R2 승격, 카탈로그 즉시 반영). 대상 SFFWiki 일반 문서가 없으면 **본인 MediaWiki 세션으로 `createonly=1` 최소 초안 문서를 자동 생성**한 뒤 게시합니다.
+> - **수정 보호 정책**: 승인 회원의 즉시 게시는 **신규 모델과 본인이 올린 모델의 수정**에만 적용됩니다. 공식 시드 모델이나 다른 회원의 모델을 수정하면 관리자 검수 대기열(`pending`)을 거칩니다.
+> - **개인 API 토큰(PAT) / 공식 CLI / Blender 애드온**: 브라우저 없이 `Authorization: Bearer sff_pat_...`로 검수, 변환, 초안 업로드, 게시할 수 있습니다. 발급과 사용법은 [Build Studio API 가이드](build-studio-api-guide.md)를 참고하세요.
 > - **차단(`blocked`) 계정**: `HTTP 403 account_blocked`. 위키 세션 확인 장애 시 fail-closed `HTTP 503 auth_unavailable`.
-> - 인증된 업로드는 클라이언트가 보낸 `author`를 무시하고 위키 계정명(`author`), `verifiedAuthor=true`, `wikiUserId`를 서버가 기록합니다. 빌드 저장·공유(`POST /api/studio/builds`)는 계속 익명으로 사용할 수 있습니다.
+> - 인증된 업로드는 클라이언트가 보낸 `author`를 무시하고 위키 계정명(`author`), `verifiedAuthor=true`, `wikiUserId`를 서버가 기록합니다. 빌드 저장/공유(`POST /api/studio/builds`)는 계속 익명으로 사용할 수 있습니다.
 >
-> - **로그인 상태 확인** — `GET /api/studio/me`는 브라우저의 SFFWiki 세션 쿠키로 `{ authenticated, username, userId, groups, canUpload, canPublishImmediately, pending, blocked, reason, authRequired, authUnavailable, loginUrl, signupUrl }`을 돌려줍니다(`Cache-Control: no-store`, 미로그인도 HTTP 200).
+> - **로그인 상태 확인** — `GET /api/studio/me`는 브라우저의 SFFWiki 세션 쿠키로 `{ authenticated, username, userId, groups, canUpload, canPublishImmediately, canConvert, anonymousUploadAllowed, anonHourlyLimit, anonDailyLimit, pending, blocked, reason, authRequired, authUnavailable, loginUrl, signupUrl }`을 돌려줍니다(`Cache-Control: no-store`, 미로그인도 HTTP 200). 비로그인 제출이 켜져 있으면 미로그인 응답은 `canUpload=true`, `canPublishImmediately=false`, `canConvert=false`, `reason=null`이며, Build Studio는 로그인 링크와 함께 `.glb` 검수 제출 안내, 제한 횟수를 표시하고 비-`.glb` 파일은 변환 요청 없이 로그인을 안내합니다.
 > - **CSRF 방어** — 쿠키 인증 POST(`/api/studio/submissions`, `/api/studio/convert`)는 `Origin`(없으면 `Referer`)이 허용 출처와 일치하고 `X-Studio-Client: web`(또는 `X-Requested-With`) 헤더가 있어야 합니다. 아니면 403 `csrf_failed`입니다.
 > - **2가지 업로드 경로 × 신규/기존 모델 수정**:
 >   1. **SFFWiki GPT 플러그인(MCP)**: 승인된 일반 회원도 `generate_3d_model` → `register_3d_model`로 신규 생성 및 기존 모델 수정(`submission_type="new"|"update"`)과 즉시 게시(`publish=true`)가 가능합니다(렌더 레이트 리밋 `STUDIO_RENDER_RATE_LIMIT_PER_MIN`, `job_id` 소유자 검증, `X-Studio-Service-Token` + `X-Studio-On-Behalf-Of` 사용).
->   2. **Codex / AI 코딩 에이전트 프롬프트 + 웹 직접 업로드**: **3D 모델 올리기**에서 `[신규 모델 제출]` / `[기존 모델 수정]`을 고르면 선택한 제품·치수가 외부 Codex 독립 실행용 표준 프롬프트(`buildModelingPrompt`)에 자동 반영됩니다. 수정 모드에서는 현재 모델 프리뷰·치수·현재 `.glb` 다운로드 링크를 제공합니다.
-> - **비-`.glb` 모델링 파일 자동 변환 (`POST /api/studio/convert`)**: `.blend`, `.fbx`, `.obj`, `.stl`, `.ply`, `.gltf` 파일을 올리면 격리된 오프라인 Blender 워커(`studio_renderer`, `network_mode: none`, `read_only: true`, `--factory-startup --disable-autoexec`)가 `.glb`로 자동 변환한 뒤 브라우저 데이텀 v2 검수·장착 프리뷰로 연결합니다. 메시 전용 포맷(`.obj`/`.stl`/`.ply`)에는 원점 `mate_primary`를 자동 보완하며, 소켓이 필요한 `case`/`mobo`/`aio`는 `.glb`/`.blend`/`.fbx` 사용을 권장합니다.
-> - **설정** — `STUDIO_REQUIRE_AUTH`(기본 `true`), `SFFWIKI_AUTH_API_URL`(공개 HTTPS 기본), `SFFWIKI_SITE_URL`(기본 `https://sffwiki.org`), `STUDIO_SERVICE_TOKEN`, `STUDIO_RENDER_RATE_LIMIT_PER_MIN`(기본 `6`), `STUDIO_MAX_CONVERT_BYTES`(기본 `30 MiB`).
+>   2. **Codex / AI 코딩 에이전트 프롬프트 + 웹 직접 업로드**: **3D 모델 올리기**에서 `[신규 모델 제출]` / `[기존 모델 수정]`을 고르면 선택한 제품, 치수가 외부 Codex 독립 실행용 표준 프롬프트(`buildModelingPrompt`)에 자동 반영됩니다. 수정 모드에서는 현재 모델 프리뷰, 치수, 현재 `.glb` 다운로드 링크를 제공합니다.
+> - **비-`.glb` 모델링 파일 자동 변환 (`POST /api/studio/convert`)**: `.blend`, `.fbx`, `.obj`, `.stl`, `.ply`, `.gltf` 파일을 올리면 격리된 오프라인 Blender 워커(`studio_renderer`, `network_mode: none`, `read_only: true`, `--factory-startup --disable-autoexec`)가 `.glb`로 자동 변환한 뒤 브라우저 데이텀 v2 검수, 장착 프리뷰로 연결합니다. 메시 전용 포맷(`.obj`/`.stl`/`.ply`)에는 원점 `mate_primary`를 자동 보완하며, 소켓이 필요한 `case`/`mobo`/`aio`는 `.glb`/`.blend`/`.fbx` 사용을 권장합니다.
+> - **설정** — `STUDIO_REQUIRE_AUTH`(기본 `true`), `STUDIO_ALLOW_ANON_SUBMISSIONS`(기본 `true`), `STUDIO_ANON_UPLOAD_RATE_LIMIT_PER_HOUR`(기본 `10`), `STUDIO_ANON_UPLOAD_RATE_LIMIT_PER_DAY`(기본 `20`), `STUDIO_ANON_MAX_PENDING_TOTAL`(기본 `100`), `SFFWIKI_AUTH_API_URL`(공개 HTTPS 기본), `SFFWIKI_SITE_URL`(기본 `https://sffwiki.org`), `STUDIO_SERVICE_TOKEN`, `STUDIO_RENDER_RATE_LIMIT_PER_MIN`(기본 `6`), `STUDIO_MAX_CONVERT_BYTES`(기본 `30 MiB`).
 
 1. **작업 유형 & 대상 선택** — `/build-studio/?mode=submit` 또는 **3D 모델 올리기**에서 `[신규 모델 제출]` 또는 `[기존 모델 수정]`을 선택하고 카테고리와 제품 문서를 지정합니다. 신규 모드에서 아직 위키 문서가 없어도 승인 회원은 업로드 시 최소 초안 문서가 자동 생성됩니다.
-2. **모델 제작 · 자동 변환 · 검수** — 방법 1(GPT 플러그인 요청 복사)로 ChatGPT에서 바로 생성·게시하거나, 방법 2(Codex용 표준 프롬프트 복사)로 제작한 `.glb` 또는 `.blend`/`.fbx`/`.obj`/`.stl`/`.ply`/`.gltf` 파일을 올립니다. 비-`.glb` 파일은 `POST /api/studio/convert`로 자동 변환되며, 브라우저 검증기가 문서 치수 오차(≤5mm PASS, ≤15mm WARN, >15mm FAIL)·원점/소켓·음수 스케일을 검사합니다.
-3. **제출 / 즉시 게시** — PASS 또는 WARN 파일만 `POST /api/studio/submissions`로 전송합니다(`file`, `category`, `wikiTitle`, `submissionType`, `license` 등). 승인된 회원은 검증 통과 + 문서 존재/자동 생성 후 즉시 게시(`status="approved"`)되어 카탈로그 캐시가 즉시 갱신되며, `pending` 회원은 검수 대기열(`status="pending"`)에 등록됩니다.
+2. **모델 제작, 자동 변환, 검수** — 방법 1(GPT 플러그인 요청 복사)로 ChatGPT에서 바로 생성/게시하거나, 방법 2(Codex용 표준 프롬프트 복사)로 제작한 `.glb` 또는 `.blend`/`.fbx`/`.obj`/`.stl`/`.ply`/`.gltf` 파일을 올립니다. 비-`.glb` 파일은 `POST /api/studio/convert`로 자동 변환되며, 브라우저 검증기가 문서 치수 오차(≤5mm PASS, ≤15mm WARN, >15mm FAIL), 원점/소켓, 음수 스케일을 검사합니다.
+3. **제출 / 즉시 게시** — PASS 또는 WARN 파일만 `POST /api/studio/submissions`로 전송합니다(`file`, `category`, `wikiTitle`, `submissionType`, `license` 등). 승인된 회원은 검증 통과 + 문서 존재/자동 생성 후 즉시 게시(`status="approved"`)되어 카탈로그 캐시가 즉시 갱신되며, `pending` 회원과 비로그인 브라우저(`.glb`만)는 검수 대기열(`status="pending"`)에 등록됩니다.
 4. **검수 및 현황** — **제출 현황**(`GET /api/studio/submissions`)에는 `[신규]`/`[기존 모델 수정]`, `[GPT 플러그인]`/`[직접 업로드]`, `[문서 미생성]` 배지가 표시됩니다. 관리자는 `X-Studio-Admin-Token`으로 `pending` 제출물을 승인/반려하며, 승인 시 카탈로그와 위키 턴테이블 캐시가 즉시 무효화됩니다.
 
 ### 6.2 위키 문서 양방향 연동 (`wikiTitle`) & 케이스 외관 자동 추출
@@ -280,14 +279,14 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
   - `GET /api/studio/asset-by-page?title=<문서명>`으로 임의의 위키 문서에 연결된 3D 모델 정보를 O(1) 조회합니다.
 - **케이스별 공식 출시 색상(`finishes[]`) & 고정 파츠(`fixedParts[]`) 자동 추출**:
   - 전역 공통 색상 팔레트 대신 **케이스별 실제 출시 색상만** 노출합니다.
-  - SFFWiki 케이스 문서/필터 데이터에서 **1차 규칙 파싱 + 2차 경량 LLM 1회 분석(SQLite 캐싱)** 하이브리드 파이프라인으로 출시 색상·고정 파츠(예: FormD T1 측면 블랙 메쉬, 전면 원목 등)·기본 LED 정보를 JSON으로 추출·저장합니다.
+  - SFFWiki 케이스 문서/필터 데이터에서 **1차 규칙 파싱 + 2차 경량 LLM 1회 분석(SQLite 캐싱)** 하이브리드 파이프라인으로 출시 색상, 고정 파츠(예: FormD T1 측면 블랙 메쉬, 전면 원목 등), 기본 LED 정보를 JSON으로 추출, 저장합니다.
 
 ### 6.3 위키 문서 스마트 자동 3D 턴테이블 임베드
-- **경량 단일 부품 뷰어 (`?embed=part&title=<문서명>`)**: 스튜디오와 동일한 AgX 조명·Material Normalizer를 유지하면서 UI 없이 360° 턴테이블 + 실측 치수 + `[3D 빌드 스튜디오에서 조립해보기 ↗]` 링크만 제공
+- **경량 단일 부품 뷰어 (`?embed=part&title=<문서명>`)**: 스튜디오와 동일한 AgX 조명, Material Normalizer를 유지하면서 UI 없이 360° 턴테이블 + 실측 치수 + `[3D 빌드 스튜디오에서 조립해보기 ↗]` 링크만 제공
 - **Zero-Egress & 데이터 보호 가드**:
   1. `IntersectionObserver`로 뷰포트 진입 시에만 R2에서 GLB 1개 로드, 화면 이탈 시 렌더 루프 정지(GPU 0%)
   2. 로딩 중 정적 WebP 프리뷰(~30KB) 선표시로 레이아웃 시프트 방지
-  3. 브라우저 데이터 절약 모드(`navigator.connection.saveData`) 또는 모바일에서 **2.5MB 초과 대형 모델**인 경우에만 클릭 투 로드(`[3D 보기 · X.XMB]`)로 자동 전환
+  3. 브라우저 데이터 절약 모드(`navigator.connection.saveData`) 또는 모바일에서 **2.5MB 초과 대형 모델**인 경우에만 클릭 투 로드(`[3D 보기 / X.XMB]`)로 자동 전환
 
 ### 6.4 모델 추가 시 원커맨드 통합 동기화 (`npm run publish:models`)
 로컬 또는 외부 AI 에이전트가 `prototypes/build-studio/public/models/<이름>.glb`(+ 선택 `public/previews/<이름>.webp`)를 생성하고 `sffwiki_seed.json`에 등록한 뒤에는 **반드시 통합 파이프라인 1회 실행**으로 Build Studio와 개별 위키 턴테이블을 동시에 반영합니다.
@@ -296,8 +295,8 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 cd prototypes/build-studio
 npm run sync:models        # 드라이런 감사 (GLB 검증 + pytest + Vitest + 빌드 + R2 diff)
 npm run publish:models     # R2 증분 업로드 → 서버 배포 → MediaWiki:Common.js 확인 → 전 모델 라이브 E2E 검증
-npm run verify:models:live # 운영 Build Studio · R2 · 개별 위키 asset-by-page 상태만 재검증
+npm run verify:models:live # 운영 Build Studio, R2, 개별 위키 asset-by-page 상태만 재검증
 ```
 
-- **로컬/에이전트 추가 경로**: `npm run publish:models` 1회로 **R2 CDN(`models.sffwiki.org`) → Build Studio 카탈로그 → 개별 위키 문서 3D 턴테이블(`embed-loader.js` + `asset-by-page`)**이 일괄 동기화·검증됩니다.
-- **웹 커뮤니티 업로드 경로**: `/build-studio/?mode=submit`으로 제출 후 관리자가 `POST /api/studio/submissions/{id}/approve` 승인 시, 재배포 없이 GLB와 프리뷰 이미지가 `/api/studio/assets/community/`에 즉시 공개되고 카탈로그·위키 턴테이블 캐시가 자동 무효화되어 실시간 반영됩니다.
+- **로컬/에이전트 추가 경로**: `npm run publish:models` 1회로 **R2 CDN(`models.sffwiki.org`) → Build Studio 카탈로그 → 개별 위키 문서 3D 턴테이블(`embed-loader.js` + `asset-by-page`)**이 일괄 동기화/검증됩니다.
+- **웹 커뮤니티 업로드 경로**: `/build-studio/?mode=submit`으로 제출 후 관리자가 `POST /api/studio/submissions/{id}/approve` 승인 시, 재배포 없이 GLB와 프리뷰 이미지가 `/api/studio/assets/community/`에 즉시 공개되고 카탈로그, 위키 턴테이블 캐시가 자동 무효화되어 실시간 반영됩니다.

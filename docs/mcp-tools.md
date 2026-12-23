@@ -2,7 +2,7 @@
 
 MCP(ChatGPT 플러그인)는 승인된 SFFWiki 회원 전용이며 pending 계정은 Build Studio 웹 업로드(`/build-studio/?mode=submit`)로 검수 대기열에 제출합니다.
 
-V2는 13개 도구를 제공합니다. 등록 코드는 `backend/app/mcp_server/tools/__init__.py`의 `register_tools`, 정확한 입력·설명·annotation 계약은 `backend/tests/fixtures/mcp_*contracts.json`, 작성 지침은 `backend/app/mcp_server/instructions.py`에 있습니다.
+V2는 15개 도구를 제공합니다. 등록 코드는 `backend/app/mcp_server/tools/__init__.py`의 `register_tools`, 정확한 입력·설명·annotation 계약은 `backend/tests/fixtures/mcp_*contracts.json`, 작성 지침은 `backend/app/mcp_server/instructions.py`에 있습니다.
 
 | 도구 | 종류 | 하는 일 |
 |---|---|---|
@@ -22,6 +22,8 @@ V2는 13개 도구를 제공합니다. 등록 코드는 `backend/app/mcp_server/
 
 - `generate_3d_model`: 승인된 SFFWiki 회원과 관리자가 mm 단위 형상 목록을 Blender로 렌더링해 GLB와 4면 검수 시트(WebP)를 생성합니다. 응답의 `existing_model`로 신규/수정 여부를 알 수 있습니다. `publish=true`면 검증 통과 시 바로 Studio 카탈로그에 공개합니다.
 - `register_3d_model`: 업로드한 GLB(+ 선택 프리뷰) 또는 본인이 만든 `job_id`를 Studio에 등록합니다. `submission_type`은 `new`(모델 없는 제품) / `update`(기존 모델 수정·교체) / 생략(자동 판별), `license`는 `CC-BY-4.0`·`CC0-1.0`·`SFFWIKI-COMMUNITY`입니다.
+- `get_3d_model_info`: 위키 문서 제목(또는 별칭)으로 기존 3D 모델의 GLB·프리뷰 URL, 치수, 마운트 인터페이스, 필수 노드, 출처, 최근 버전 이력과 카테고리 규칙을 조회합니다. 모델이 없으면 `{found: false, title}`을 반환합니다.
+- `create_model_upload_session`: 승인된 회원과 관리자에게 문서 하나와 카테고리 하나에만 쓸 수 있는 15분짜리 토큰(`sff_upl_...`)과 검증·변환·제출 URL을 발급합니다. 로컬 `.glb`/`.blend` 파일을 채팅에 올리지 않고 Build Studio API나 CLI로 직접 보낼 때 사용합니다. 제출할 때는 응답의 `wikiTitle`을 그대로 써야 하며, 토큰은 공개하면 안 됩니다.
 
 | 계정 | `publish=false` | `publish=true` |
 |---|---|---|

@@ -13,12 +13,14 @@ import secrets
 import sqlite3
 from tempfile import NamedTemporaryFile
 import threading
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from ..config import StudioSettings
 from . import r2
-from ..domain.models import ModelSubmission, SubmissionListResponse
-from .sffwiki_parser import _norm
+from ..domain.models import ModelRevision, ModelSubmission, SubmissionListResponse
+from .sffwiki_parser import _norm, slugify
+from .tokens import _canonical_mw_username
 
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,24}$")
 FILE_RE = re.compile(r"^[A-Za-z0-9._-]+\.glb$")
@@ -29,12 +31,96 @@ _PREVIEW_EXT = {"webp": "webp", "png": "png", "jpeg": "jpg"}
 _MAX_PREVIEW_BYTES = 512 * 1024
 
 
+_REVISION_COLUMNS = (
+    "part_id,revision,submission_id,wiki_title,category,author,wiki_user_id,published_glb_url,"
+    "published_preview_url,sha256,created_at,active,rolled_back_from,note"
+)
+
+
 class SubmissionConflict(ValueError):
     pass
 
 
+class AnonymousQueueFull(ValueError):
+    """The review queue already holds the maximum number of submissions no wiki account vouches for."""
+
+
+_COUNT_PENDING_ANONYMOUS = (
+    "SELECT count(*) FROM studio_model_submissions WHERE status='pending'"
+    " AND NOT coalesce(json_extract(payload,'$.verifiedAuthor'),0)"
+    " AND json_extract(payload,'$.wikiUserId') IS NULL"
+)
+
+
+class ActiveRevisionChanged(SubmissionConflict):
+    """The model was republished after the caller was authorized against its active revision."""
+
+
+_SCHEMA = """
+    PRAGMA journal_mode=WAL;
+    CREATE TABLE IF NOT EXISTS studio_objects (
+        filename TEXT PRIMARY KEY, url TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS studio_model_submissions (
+        id TEXT PRIMARY KEY, status TEXT NOT NULL, sha256 TEXT NOT NULL,
+        title_norm TEXT NOT NULL, category TEXT NOT NULL, search TEXT NOT NULL,
+        reviewed TEXT, payload TEXT NOT NULL
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS pending_model ON studio_model_submissions
+        (sha256,title_norm) WHERE status='pending';
+    CREATE TABLE IF NOT EXISTS studio_model_revisions (
+        id TEXT PRIMARY KEY, part_id TEXT NOT NULL, revision INTEGER NOT NULL,
+        submission_id TEXT NOT NULL, wiki_title TEXT NOT NULL, category TEXT NOT NULL,
+        author TEXT NOT NULL, wiki_user_id INTEGER, published_glb_url TEXT NOT NULL,
+        published_preview_url TEXT, sha256 TEXT NOT NULL, created_at TEXT NOT NULL,
+        active INTEGER NOT NULL DEFAULT 0, rolled_back_from INTEGER,
+        note TEXT NOT NULL DEFAULT '', UNIQUE(part_id, revision)
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS active_revision ON studio_model_revisions
+        (part_id) WHERE active=1;
+"""
+
+
 def _now():
     return datetime.now(timezone.utc).isoformat()
+
+
+def _title_key(record: ModelSubmission) -> str:
+    return _norm(record.wikiTitle) or record.wikiTitle.casefold()
+
+
+def default_part_id(wiki_title: str, part_id: str | None, submission_id: str) -> str:
+    """Id of a brand-new community model; the catalog overlay and the revision history share this rule."""
+    return part_id or slugify(wiki_title) or _norm(wiki_title) or submission_id
+
+
+def _submission(row: tuple) -> ModelSubmission:
+    return ModelSubmission.model_validate_json(row[0])
+
+
+def _revision(row: tuple) -> ModelRevision:
+    (part_id, number, submission_id, title, category, author, user_id, glb_url, preview_url,
+     sha256, created_at, active, rolled_back_from, note) = row
+    return ModelRevision(
+        partId=part_id, revision=number, submissionId=submission_id, wikiTitle=title, category=category,
+        author=author, wikiUserId=user_id, publishedGlbUrl=glb_url, publishedPreviewUrl=preview_url,
+        sha256=sha256, createdAt=created_at, active=bool(active), rolledBackFrom=rolled_back_from, note=note,
+    )
+
+
+def _search_text(record: ModelSubmission) -> str:
+    return f"{record.id} {record.wikiTitle} {record.author} {record.note} {record.partId or ''}".lower()
+
+
+def is_owned_by(record: ModelSubmission, username: str, user_id: int | None) -> bool:
+    """Same ownership rule as TokenStore: account id when both are known, else the canonical wiki name.
+
+    An unverified author name is only a claim (anyone logged out can type it), so it never grants ownership.
+    """
+    if record.wikiUserId is not None and user_id is not None:
+        return record.wikiUserId == user_id
+    name = _canonical_mw_username(username)
+    return bool(name) and record.verifiedAuthor and _canonical_mw_username(record.author) == name
 
 
 def _atomic_write(path, data, *, create_parent=True):
@@ -68,19 +154,7 @@ class SubmissionStore:
             with closing(sqlite3.connect(self.db, timeout=10)) as db, db:
                 if not self.ready:
                     with self._init_lock:
-                        db.executescript("""
-                            PRAGMA journal_mode=WAL;
-                            CREATE TABLE IF NOT EXISTS studio_objects (
-                                filename TEXT PRIMARY KEY, url TEXT NOT NULL
-                            );
-                            CREATE TABLE IF NOT EXISTS studio_model_submissions (
-                                id TEXT PRIMARY KEY, status TEXT NOT NULL, sha256 TEXT NOT NULL,
-                                title_norm TEXT NOT NULL, category TEXT NOT NULL, search TEXT NOT NULL,
-                                reviewed TEXT, payload TEXT NOT NULL
-                            );
-                            CREATE UNIQUE INDEX IF NOT EXISTS pending_model ON studio_model_submissions
-                                (sha256,title_norm) WHERE status='pending';
-                        """)
+                        db.executescript(_SCHEMA)
                     self.ready = True
                 if write:
                     db.execute("BEGIN IMMEDIATE")
@@ -123,9 +197,15 @@ class SubmissionStore:
             return None
         return _PREVIEW_EXT[match[1]], raw
 
-    def create_submission(self, data: bytes, *, enforce_validation: bool = True, **fields) -> ModelSubmission:
+    def create_submission(self, data: bytes, *, enforce_validation: bool = True,
+                          initial_status: Literal["draft", "pending"] = "pending",
+                          max_pending_anonymous: int | None = None, **fields) -> ModelSubmission:
+        """Store a new submission; ``max_pending_anonymous`` caps unverified pending rows atomically."""
+        sid = secrets.token_urlsafe(12)
         record = ModelSubmission(
-            id=secrets.token_urlsafe(12),
+            id=sid,
+            status=initial_status,
+            previewUrl=f"/build-studio/?preview={sid}",
             createdAt=_now(),
             sha256=hashlib.sha256(data).hexdigest(),
             fileSizeBytes=len(data),
@@ -135,8 +215,11 @@ class SubmissionStore:
             raise ValueError("invalid submission")
         if enforce_validation and not record.validation.eligibleForSubmission:
             raise ValueError("invalid submission")
-        search = f"{record.id} {record.wikiTitle} {record.author} {record.note} {record.partId or ''}".lower()
+        capped = (initial_status == "pending" and max_pending_anonymous is not None
+                  and not record.verifiedAuthor and record.wikiUserId is None)
         with self._connection(True) as db:
+            if capped and db.execute(_COUNT_PENDING_ANONYMOUS).fetchone()[0] >= max_pending_anonymous:
+                raise AnonymousQueueFull("anonymous review queue is full")
             try:
                 db.execute(
                     "INSERT INTO studio_model_submissions VALUES (?,?,?,?,?,?,NULL,?)",
@@ -144,15 +227,16 @@ class SubmissionStore:
                         record.id,
                         record.status,
                         record.sha256,
-                        _norm(record.wikiTitle) or record.wikiTitle.casefold(),
+                        _title_key(record),
                         record.category,
-                        search,
+                        _search_text(record),
                         record.model_dump_json(),
                     ),
                 )
             except sqlite3.IntegrityError as exc:
                 raise SubmissionConflict("duplicate pending submission") from exc
-            _atomic_write(self._path("pending", record.id + ".glb"), data)
+            folder = "drafts" if initial_status == "draft" else "pending"
+            _atomic_write(self._path(folder, record.id + ".glb"), data)
         return record
 
     @staticmethod
@@ -162,7 +246,7 @@ class SubmissionStore:
         row = db.execute(
             "SELECT payload FROM studio_model_submissions WHERE id=?", (submission_id,)
         ).fetchone()
-        return ModelSubmission.model_validate_json(row[0]) if row else None
+        return _submission(row) if row else None
 
     def get_submission(self, submission_id):
         with self._connection() as db:
@@ -175,19 +259,48 @@ class SubmissionStore:
             if value:
                 filters.append(column + "=?")
                 params.append(value)
+        if not status:
+            filters.append("status<>'draft'")  # drafts are private; list them only when asked explicitly
         if q:
             filters.append("instr(search,?)>0")
             params.append(q.strip().lower())
+        return self._page(filters, params, limit, offset)
+
+    def count_pending_anonymous(self) -> int:
+        """Unreviewed submissions that no wiki account vouches for."""
+        with self._connection() as db:
+            return db.execute(_COUNT_PENDING_ANONYMOUS).fetchone()[0]
+
+    def list_submissions_by_owner(self, username: str, user_id: int | None = None, status: str | None = None,
+                                  limit: int = 20, offset: int = 0) -> SubmissionListResponse:
+        """Everything the account submitted, drafts included; SQL form of :func:`is_owned_by`."""
+        name = _canonical_mw_username(username)
+        by_name = ("(?<>'' AND coalesce(json_extract(payload,'$.verifiedAuthor'),0)"
+                   " AND mw_name(json_extract(payload,'$.author'))=?)")
+        params: list[Any] = [name, name]
+        if user_id is None:
+            filters = [by_name]
+        else:
+            owner_id = "json_extract(payload,'$.wikiUserId')"
+            filters = [f"({owner_id}=? OR ({owner_id} IS NULL AND {by_name}))"]
+            params.insert(0, user_id)
+        if status:
+            filters.append("status=?")
+            params.append(status)
+        return self._page(filters, params, limit, offset)
+
+    def _page(self, filters: list[str], params: list[Any], limit: int, offset: int) -> SubmissionListResponse:
         clause = " FROM studio_model_submissions" + (
             " WHERE " + " AND ".join(filters) if filters else ""
         )
         with self._connection() as db:
+            db.create_function("mw_name", 1, lambda value: _canonical_mw_username(value or ""), deterministic=True)
             total = db.execute("SELECT count(*)" + clause, params).fetchone()[0]
             rows = db.execute(
                 "SELECT payload" + clause + " ORDER BY rowid DESC LIMIT ? OFFSET ?",
                 [*params, limit, offset],
             )
-            items = [ModelSubmission.model_validate_json(row[0]) for row in rows]
+            items = [_submission(row) for row in rows]
         return SubmissionListResponse(items=items, total=total, limit=limit, offset=offset)
 
     def list_approved_submissions(self):
@@ -195,7 +308,7 @@ class SubmissionStore:
             rows = db.execute(
                 "SELECT payload FROM studio_model_submissions WHERE status='approved' ORDER BY reviewed, rowid"
             )
-            return [ModelSubmission.model_validate_json(row[0]) for row in rows]
+            return [_submission(row) for row in rows]
 
     def latest_approved_for_titles(self, title_keys, glb_url=None):
         """Latest approved submission whose page matches; prefer the one that published glb_url."""
@@ -214,7 +327,7 @@ class SubmissionStore:
             return None
         if record.publishedGlbUrl:
             return self.get_approved_asset_path(Path(urlsplit(record.publishedGlbUrl).path).name)
-        path = self._path("pending", submission_id + ".glb")
+        path = self._path("drafts" if record.status == "draft" else "pending", submission_id + ".glb")
         return path if path.is_file() else None
 
     def get_approved_asset_path(self, filename):
@@ -267,10 +380,146 @@ class SubmissionStore:
                 return PUBLIC_PREFIX + candidate
         return None
 
-    def _review(self, submission_id, approve, note):
+    def promote_draft_to_pending(self, submission_id: str, *, note: str | None = None,
+                                 updates: dict[str, Any] | None = None) -> ModelSubmission | None:
+        """Queue a draft for review; None if it does not exist.
+
+        ``updates`` refreshes fields re-checked at publish time (wiki link, validation, ...).
+        """
+        with self.review_lock:
+            draft = self._path("drafts", submission_id + ".glb")
+            pending = self._path("pending", submission_id + ".glb")
+            copied = False
+            try:
+                with self._connection(True) as db:
+                    record = self._get(db, submission_id)
+                    if record is None:
+                        return None
+                    if record.status != "draft":
+                        raise SubmissionConflict("submission is not a draft")
+                    changes = {**(updates or {}), "status": "pending"}
+                    if note is not None:
+                        changes["note"] = note
+                    record = ModelSubmission.model_validate({**record.model_dump(), **changes})
+                    try:
+                        db.execute(
+                            "UPDATE studio_model_submissions SET status=?,title_norm=?,search=?,payload=? WHERE id=?",
+                            (record.status, _title_key(record), _search_text(record),
+                             record.model_dump_json(), record.id),
+                        )
+                    except sqlite3.IntegrityError as exc:
+                        raise SubmissionConflict("duplicate pending submission") from exc
+                    # Keep the draft file until the row is committed, so a failure loses nothing.
+                    data = draft.read_bytes()
+                    copied = True
+                    _atomic_write(pending, data)
+            except Exception:
+                if copied:
+                    pending.unlink(missing_ok=True)
+                raise
+            draft.unlink(missing_ok=True)
+            return record
+
+    def delete_draft(self, submission_id: str) -> bool:
+        with self.review_lock:
+            with self._connection(True) as db:
+                record = self._get(db, submission_id)
+                if record is None:
+                    return False
+                if record.status != "draft":
+                    raise SubmissionConflict("only draft submissions can be discarded")
+                db.execute("DELETE FROM studio_model_submissions WHERE id=?", (submission_id,))
+            self._path("drafts", submission_id + ".glb").unlink(missing_ok=True)
+            return True
+
+    # --- revisions ------------------------------------------------------------------------
+
+    def _query_revisions(self, clause: str = "", params: tuple = ()) -> list[ModelRevision]:
+        with self._connection() as db:
+            rows = db.execute(
+                f"SELECT {_REVISION_COLUMNS} FROM studio_model_revisions {clause}", params).fetchall()
+        return [_revision(row) for row in rows]
+
+    def list_revisions(self, part_id: str) -> list[ModelRevision]:
+        """The model's whole history, newest first."""
+        return self._query_revisions("WHERE part_id=? ORDER BY revision DESC", (part_id,))
+
+    def list_all_revisions(self) -> list[ModelRevision]:
+        return self._query_revisions("ORDER BY part_id, revision")
+
+    def get_active_revision(self, part_id: str) -> ModelRevision | None:
+        return next(iter(self._query_revisions("WHERE part_id=? AND active=1", (part_id,))), None)
+
+    def list_active_revisions(self) -> dict[str, ModelRevision]:
+        return {rev.partId: rev for rev in self._query_revisions("WHERE active=1")}
+
+    @staticmethod
+    def _active_number(db, part_id: str) -> int:
+        """Number of the active revision, or 0 when the model has no history."""
+        row = db.execute(
+            "SELECT revision FROM studio_model_revisions WHERE part_id=? AND active=1", (part_id,)).fetchone()
+        return row[0] if row else 0
+
+    def _check_expected_active(self, db, part_id: str, expected: int | None) -> None:
+        if expected is not None and self._active_number(db, part_id) != expected:
+            raise ActiveRevisionChanged("the active revision changed; try again")
+
+    @staticmethod
+    def _append_revision(db, rev: ModelRevision) -> ModelRevision:
+        """Number and activate ``rev`` inside the caller's write transaction."""
+        last = db.execute(
+            "SELECT max(revision) FROM studio_model_revisions WHERE part_id=?", (rev.partId,)).fetchone()[0]
+        rev = rev.model_copy(update={"revision": (last or 0) + 1, "active": True})
+        db.execute("UPDATE studio_model_revisions SET active=0 WHERE part_id=? AND active=1", (rev.partId,))
+        db.execute(
+            f"INSERT INTO studio_model_revisions (id,{_REVISION_COLUMNS}) VALUES (?{',?' * 14})",
+            (secrets.token_urlsafe(12), rev.partId, rev.revision, rev.submissionId, rev.wikiTitle, rev.category,
+             rev.author, rev.wikiUserId, rev.publishedGlbUrl, rev.publishedPreviewUrl, rev.sha256, rev.createdAt,
+             1, rev.rolledBackFrom, rev.note),
+        )
+        return rev
+
+    def _asset_available(self, url: str) -> bool:
+        filename = Path(urlsplit(url).path).name
+        return bool(self.promoted_asset_url(filename) or self.get_approved_asset_path(filename))
+
+    def rollback_revision(self, part_id: str, target_revision: int, *, actor_name: str,
+                          actor_user_id: int | None = None, note: str = "",
+                          expected_active: int | None = None) -> ModelRevision | None:
+        """Republish an older revision as a new one; None if the target does not exist.
+
+        ``expected_active`` is the active revision the caller was authorized against.
+        """
+        with self.review_lock:
+            target = next(iter(self._query_revisions(
+                "WHERE part_id=? AND revision=?", (part_id, target_revision))), None)
+            if target is None:
+                return None
+            # Rows never change apart from ``active``, so the asset can be checked before the transaction.
+            available = self._asset_available(target.publishedGlbUrl)
+            with self._connection(True) as db:
+                self._check_expected_active(db, part_id, expected_active)
+                active = db.execute(
+                    "SELECT revision,submission_id,published_glb_url FROM studio_model_revisions "
+                    "WHERE part_id=? AND active=1", (part_id,)).fetchone()
+                if active and (active[0] == target.revision
+                               or active[1:] == (target.submissionId, target.publishedGlbUrl)):
+                    raise SubmissionConflict("target revision is already active")
+                if not available:
+                    raise SubmissionConflict("target revision asset missing")
+                return self._append_revision(db, target.model_copy(update=dict(
+                    author=actor_name, wikiUserId=actor_user_id, createdAt=_now(),
+                    rolledBackFrom=target.revision, note=note,
+                )))
+
+    # --- review ---------------------------------------------------------------------------
+
+    def _review(self, submission_id, approve, note, part_id=None, expected_active=None):
         record = self.get_submission(submission_id)
         if not record:
             raise FileNotFoundError(submission_id)
+        if record.status == "draft":
+            raise SubmissionConflict("draft submissions must be published before review")
         if record.status != "pending":
             raise SubmissionConflict("submission already reviewed")
         pending = self._path("pending", submission_id + ".glb")
@@ -323,6 +572,9 @@ class SubmissionStore:
         with self._connection(True) as db:
             if self._get(db, submission_id).status != "pending":
                 raise SubmissionConflict("submission already reviewed")
+            if approve:
+                part_id = part_id or default_part_id(record.wikiTitle, record.partId, record.id)
+                self._check_expected_active(db, part_id, expected_active)
             db.executemany("INSERT OR REPLACE INTO studio_objects VALUES (?,?)", objects)
             record.status = "approved" if approve else "rejected"
             record.reviewNote = note
@@ -331,13 +583,25 @@ class SubmissionStore:
                 "UPDATE studio_model_submissions SET status=?,reviewed=?,payload=? WHERE id=?",
                 (record.status, record.reviewedAt, record.model_dump_json(), record.id),
             )
+            if approve:
+                self._append_revision(db, ModelRevision(
+                    partId=part_id, revision=1, submissionId=record.id, wikiTitle=record.wikiTitle,
+                    category=record.category, author=record.author, wikiUserId=record.wikiUserId,
+                    publishedGlbUrl=record.publishedGlbUrl, publishedPreviewUrl=record.publishedPreviewUrl,
+                    sha256=record.sha256, createdAt=record.reviewedAt, active=True, note=record.note,
+                ))
         if not approve:
             pending.unlink(missing_ok=True)
         return record
 
-    def approve_submission(self, submission_id, review_note=""):
+    def approve_submission(self, submission_id, review_note="", *, part_id=None, expected_active=None):
+        """Publish a pending submission as the next, active revision of ``part_id``.
+
+        ``expected_active`` (0 for no history) refuses the approval if the model has been
+        republished since the caller was authorized. Published files are never deleted.
+        """
         with self.review_lock:
-            return self._review(submission_id, True, review_note)
+            return self._review(submission_id, True, review_note, part_id, expected_active)
 
     def reject_submission(self, submission_id, review_note=""):
         with self.review_lock:

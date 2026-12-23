@@ -22,7 +22,7 @@ export function SpecRulesPanel({ category, showAll, toggle }: {
     })}</div>
     <h3>{t('sandbox.rules.originHeading', { label: translateSandboxCategory(category, locale) })}</h3>
     <div>{t('sandbox.rules.originDesc', { origin: rule.originSummary, orientation: rule.orientationSummary })}</div>
-    <div>mountInterface · {(rule.mountInterfaces ?? [rule.mountInterface]).join(' / ')}</div>
+    <div>mountInterface: {(rule.mountInterfaces ?? [rule.mountInterface]).join(' / ')}</div>
     <div className={rule.requiredNodes.length ? 'sandbox-message failure' : ''}>
       <strong>{t('sandbox.rules.requiredNodes')}{rule.requiredNodes.length > 0 && t('sandbox.rules.requiredBlock')}</strong>
       {' '}{rule.requiredNodes.join(', ') || t('sandbox.rules.none')}
@@ -55,7 +55,7 @@ export function SpecRulesPanel({ category, showAll, toggle }: {
       })}
     </div>}
     <h3>{t('sandbox.rules.materialsHeading')}</h3>
-    <div>{standardMaterialPrefixes.join(' · ')}</div>
+    <div>{standardMaterialPrefixes.join(', ')}</div>
     <div className="sandbox-metrics-grid">
       <div className="sandbox-metric-card"><span>{t('sandbox.rules.metricTris')}</span><strong>{rule.recTris} / {rule.maxTris}</strong></div>
       <div className="sandbox-metric-card"><span>{t('sandbox.rules.metricSize')}</span><strong>{fmtBytes(rule.targetBytes)} / {fmtBytes(rule.warnBytes)}</strong></div>

@@ -166,7 +166,7 @@ export async function captureSnapshotCanvas(
       onProgress?.({
         phase: 'preparing',
         percent: 5,
-        detail: `${ctx.gpuProfile.label} 감지 · 스튜디오 SSAA 모드로 자동 촬영합니다…`,
+        detail: `${ctx.gpuProfile.label} 감지 - 스튜디오 SSAA 모드로 자동 촬영합니다…`,
       });
     }
     if (
@@ -213,7 +213,7 @@ export async function captureSnapshotCanvas(
         onProgress?.({
           phase: 'preparing',
           percent: 5,
-          detail: 'GPU 패스트레이싱 불가 · 스튜디오 SSAA 모드로 자동 전환합니다…',
+          detail: 'GPU 패스트레이싱 불가 - 스튜디오 SSAA 모드로 자동 전환합니다…',
         });
       }
     }
@@ -303,7 +303,7 @@ export async function captureRasterSnapshot(
     onProgress?.({
       phase: 'preparing',
       percent: 2,
-      detail: '시점 고정 · 4K 스튜디오 광원 및 고해상도 섀도우 준비 중...',
+      detail: '시점 고정 - 4K 스튜디오 광원 및 고해상도 섀도우 준비 중...',
     });
     await nextAnimationFrame();
 
@@ -502,7 +502,7 @@ export async function captureRasterSnapshot(
         onProgress?.({
           phase: 'rendering',
           percent: pct,
-          detail: `시점 고정 · 타일 ${tileIndex}/${totalTiles} (${sampleCount}× 소프트박스 샘플링 · ${ssaa}× SSAA)`,
+          detail: `시점 고정 - 타일 ${tileIndex}/${totalTiles} (${sampleCount}× 소프트박스 샘플링 / ${ssaa}× SSAA)`,
         });
         await nextAnimationFrame();
       }
@@ -513,7 +513,7 @@ export async function captureRasterSnapshot(
       onProgress?.({
         phase: 'finishing',
         percent: 94,
-        detail: '광학 블룸 · 렌즈 비네팅 · 미세 필름 그레인 후처리 중...',
+        detail: '광학 블룸, 렌즈 비네팅, 미세 필름 그레인 후처리 중...',
       });
       await nextAnimationFrame();
 

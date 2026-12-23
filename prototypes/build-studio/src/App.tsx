@@ -1,8 +1,9 @@
+import { LazyThermalSimulationPanel, useThermalExperiment } from './experimental/thermal/useThermalExperiment';
 import { CaseCompareBar } from './components/CaseCompareBar';
 import { addSlot, parseCompare, removeSlot, replaceSlotCase } from './engine/domain/multiCaseCompare';
 import { SocketPopover } from './components/SocketPopover';
 import { cases as seedCases } from '../backend/data/sffwiki_seed.json';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import {
   CASE_REGISTRY,
@@ -12,6 +13,7 @@ import {
 } from './engine/domain/caseRegistry';
 import { isAioCooler } from './engine/assembly/aioBuilder';
 import { fanZoneOfSocket, patchFanSlot } from './engine/assembly/fanSlotLayout';
+import type { FanZoneId, SocketMarkerInfo } from './engine/domain/types';
 import { parseInitialStateFromUrl, serializeCustomFinishParam } from './utils/studioConfig';
 import { StudioEngine } from './engine/StudioEngine';
 import { SaveBuildModal } from './components/SaveBuildModal';
@@ -23,11 +25,13 @@ import { useStudioEngineBoot } from './hooks/useStudioEngineBoot';
 import { useCaseSwitch } from './hooks/useCaseSwitch';
 import { useBuildPersistence } from './hooks/useBuildPersistence';
 import { useSandboxPreview } from './hooks/useSandboxPreview';
+import { useDraftPreview } from './hooks/useDraftPreview';
 import { useSocketPicker, useSocketPickerEffects } from './hooks/useSocketPicker';
 import { StudioTopBar } from './components/studio/StudioTopBar';
 import { PartsSidebar } from './components/studio/PartsSidebar';
 import { StudioControlsSidebar } from './components/studio/StudioControlsSidebar';
 import { ViewportStatus } from './components/studio/ViewportStatus';
+import { DraftPreviewBanner } from './components/studio/DraftPreviewBanner';
 import { SandboxPreviewHud } from './components/studio/SandboxPreviewHud';
 import { CameraBar } from './components/studio/CameraBar';
 import { DetachedPanelsChip } from './components/studio/DetachedPanelsChip';
@@ -106,7 +110,7 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
   const { toast, showToast, restoreNotices, addRestoreNotices, dismissRestoreNotice } = useToast();
   const socketPicker = useSocketPicker(engineRef);
   const { socketMarkersOpen, setSocketMarkersOpen, socketInfo, setSocketInfo, hoveredSocket, setHoveredSocket,
-    setSocketTick, viewportSize, closeSocketPopover } = socketPicker;
+    socketTick, setSocketTick, viewportSize, closeSocketPopover } = socketPicker;
 
   const activeCaseDef = useMemo(() => getCaseDefinition(config.caseId), [config.caseId]);
   const spineModes = getCaseSpineModes(config.caseId);
@@ -154,6 +158,14 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
   });
   const { sandboxReport, sandboxReportRef, unmountedRef, sandboxPreviewActive, setSandboxPreviewActive } = sandbox;
 
+  // Applying the first catalog remounts the build (clearing any preview), so drafts wait for it.
+  const [catalogSettled, setCatalogSettled] = useState(false);
+  const draft = useDraftPreview({
+    engineReady: !loading && catalogSettled,
+    onPreviewModel: sandbox.previewModelFile, onExitPreview: sandbox.closeModelFile,
+    onRefreshCatalog: refreshCatalog, showToast,
+  });
+
   const selectedCoolerItem = useMemo(
     () => catalogParts.find((p) => p.id === selection.cooler) ?? null,
     [catalogParts, selection.cooler]
@@ -171,6 +183,15 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
     }];
   }), [remoteCases]);
   const modeledParts = useMemo(() => catalogParts.filter((item) => item.glbUrl || item.category === 'fan_rear'), [catalogParts]);
+  const activeSockets: SocketMarkerInfo[] = useMemo(
+    () => (comparing || loading ? [] : engineRef.current?.getSocketInfos?.() ?? []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [socketTick, comparing, loading, config.caseId, selection, config.mountOptions],
+  );
+  const activeGpuSockets = useMemo(
+    () => activeSockets.filter((s) => s.category === 'gpu'),
+    [activeSockets],
+  );
 
   const interactive = useInteractiveManipulation({
     engineRef,
@@ -178,6 +199,18 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
     loading,
     sandboxPreviewActive,
     onCloseSocketPopover: () => {
+      setSocketMarkersOpen(false);
+      closeSocketPopover();
+    },
+  });
+
+  const thermal = useThermalExperiment({
+    featureEnabled: boot.initialUrl.enableThermalSim,
+    engineRef,
+    selection,
+    qualityTier: config.qualityTier,
+    blocked: comparing || loading || sandboxPreviewActive,
+    onBeforeOpen: () => {
       setSocketMarkersOpen(false);
       closeSocketPopover();
     },
@@ -196,7 +229,14 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
     viewportRef, engineRef, activeTier, initialUrlRef, initialSearch, sandboxReportRef, unmountedRef,
     setLoading, setMountWarnings, setSocketTick, setSocketInfo, setHoveredSocket, setSelectedPart,
     setSandboxPreviewActive, setContextLost, setError, setConfig, setSelection, setFilterTemplate,
-    setSavedBuildId, setShareUrl, refreshCatalog, applySavedBuildRecord, showToast, addRestoreNotices,
+    setSavedBuildId, setShareUrl, applySavedBuildRecord, showToast, addRestoreNotices,
+    refreshCatalog: async (cancelled) => {
+      const catalog = await refreshCatalog(cancelled);
+      if (!cancelled?.()) setCatalogSettled(true);
+      return catalog;
+    },
+    setAirflowAnalysis: thermal.featureEnabled ? thermal.setAirflowAnalysis : undefined,
+    setThermalSnapshot: thermal.featureEnabled ? thermal.setSnapshot : undefined,
     setInteractiveSnapshot: interactive.setSnapshot,
     onInteractiveMountOptionsPatch: (patch) => {
       // Engine already applied the patch via commitMountOptions → updateConfig; only sync React
@@ -217,8 +257,10 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
   };
 
   useEffect(() => {
-    engineRef.current?.setAirflowConfig(airflow);
-  }, [airflow]);
+    engineRef.current?.setAirflowConfig(
+      thermal.fanRpm === airflow.fanRpm ? airflow : { ...airflow, fanRpm: thermal.fanRpm },
+    );
+  }, [airflow, thermal.fanRpm]);
 
   useEffect(() => {
     if (activeSpineSlot === undefined || activeSpineSlot === config.spineSlotMode) return;
@@ -262,6 +304,21 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
       }
       if (mountOptions !== config.mountOptions) patchConfig({ mountOptions });
     }
+  };
+
+  const updateFanZone = (zone: FanZoneId, partId: string) => {
+    const zoneSocketIds = activeSockets
+      .filter((s) => fanZoneOfSocket(s.socketId) === zone)
+      .map((s) => s.socketId);
+    if (zoneSocketIds.length === 0) return;
+    let mountOptions: MountOptions = config.mountOptions;
+    for (const socketId of zoneSocketIds) {
+      mountOptions = {
+        ...mountOptions,
+        ...patchFanSlot(mountOptions, socketId, { partId: partId === '' ? null : partId }),
+      };
+    }
+    patchConfig({ mountOptions });
   };
 
   const toggleMobileDrawer = (drawer: Exclude<MobileDrawer, 'none'>) => {
@@ -315,12 +372,13 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
           spineModes={spineModes} activeSpineSlot={activeSpineSlot}
           visibleCategories={activeCaseDef.supportedCategories} modeledParts={modeledParts}
           catalogParts={catalogParts} isAioSelected={isAioSelected}
+          activeSockets={activeSockets}
           restoreNotices={restoreNotices} mountWarnings={mountWarnings}
           showParticles={showParticles} onParticlesChange={setShowParticles}
           onDismissNotice={dismissRestoreNotice}
           onCatalogOpen={() => { void refreshCatalog(() => unmountedRef.current); }}
           onCaseSwitch={(id) => void handleCaseSwitch(id)}
-          onPartChange={updatePart} patchConfig={patchConfig}
+          onPartChange={updatePart} onFanZoneChange={updateFanZone} patchConfig={patchConfig}
         />
 
         {/* CENTER: 3D Viewport + Mode Dock */}
@@ -335,6 +393,16 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
               onNudgeRot={sandbox.nudgeSandboxRot} onNudgeOffset={sandbox.nudgeSandboxOffset}
               onReset={sandbox.resetSandboxTransform} onOpenReport={actions.openSandbox}
               onClear={sandbox.handleClearSandboxPreview}
+            />
+          )}
+
+          {draft.active && (
+            <DraftPreviewBanner
+              submission={draft.draftSubmission} loading={draft.loading} busy={draft.busy} error={draft.error}
+              onPublish={() => void draft.publishDraft()} onDiscard={() => void draft.discardDraft()}
+              onClose={draft.closePreview}
+              onOpenReport={sandboxReport ? actions.openSandbox : undefined}
+              onRemount={!sandboxPreviewActive && !comparing ? sandbox.remountSandboxPreview ?? undefined : undefined}
             />
           )}
 
@@ -356,10 +424,29 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
               if (!socketMarkersOpen) interactive.setInteractiveMode(false);
               setSocketMarkersOpen(open => !open);
             }}
+            thermalOpen={thermal.open}
+            thermalToggleDisabled={thermal.disabled}
+            onToggleThermal={thermal.toggle}
             interactiveMode={interactive.effectiveOn}
             interactiveToggleDisabled={comparing || loading || sandboxPreviewActive}
             onToggleInteractiveMode={interactive.toggleInteractiveMode}
           />
+
+          {thermal.open && (
+            <Suspense fallback={null}>
+              <LazyThermalSimulationPanel
+                config={thermal.config} selection={selection} caseId={config.caseId}
+                snapshot={thermal.snapshot} airflowAnalysis={thermal.airflowAnalysis}
+                baseline={thermal.baseline} onBaselineChange={thermal.setBaseline}
+                showParticles={showParticles} onParticlesChange={setShowParticles}
+                onChangeConfig={thermal.setConfig}
+                onClose={thermal.close}
+                onReset={thermal.reset}
+                onSeek={thermal.seek}
+                onSteadyState={thermal.jumpSteady}
+              />
+            </Suspense>
+          )}
 
           {!comparing && !loading && !sandboxPreviewActive && (
             <>
@@ -388,6 +475,7 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
           {socketInfo && socketMarkersOpen && !comparing && !loading && (
             <SocketPopover
               socket={socketInfo}
+              gpuSockets={activeGpuSockets}
               caseId={config.caseId}
               parts={modeledParts}
               selection={selection}

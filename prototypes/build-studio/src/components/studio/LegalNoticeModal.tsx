@@ -4,7 +4,7 @@ import { useI18n } from '../../i18n';
 
 /** SFFWiki 사이트 (권리자 문의 안내 경로). */
 export const LEGAL_CONTACT_URL = 'https://sffwiki.org/';
-/** 권리자 수정·삭제 요청 접수 이메일. 운영 정책 확정 시 이 상수만 교체한다. */
+/** 권리자 수정/삭제 요청 접수 이메일. 운영 정책 확정 시 이 상수만 교체한다. */
 export const LEGAL_CONTACT_EMAIL = 'contact@sffwiki.org';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';

@@ -4,7 +4,7 @@
       "id": "lp-p8",
       "name": "LAOPENG LP-P8",
       "brand": "LAOPENG",
-      "subtitle": "다이렉트 레이아웃 · 14.7L · SFX",
+      "subtitle": "다이렉트 레이아웃 / 14.7L / SFX",
       "layout": "direct",
       "volumeL": 14.7,
       "dimensionsMm": [
@@ -84,13 +84,31 @@
       ],
       "supportedMotherboards": [
         "Mini-ITX"
-      ]
+      ],
+      "fanSupport": {
+        "top": [
+          [
+            120,
+            140
+          ]
+        ],
+        "rear": [
+          [
+            92,
+            120
+          ],
+          [
+            92,
+            120
+          ]
+        ]
+      }
     },
     {
       "id": "formd-t1",
       "name": "FormD T1 V2.1 TwoTone",
       "brand": "FormD",
-      "subtitle": "샌드위치 레이아웃 · 9.95L · 스파인 2.0~3.25슬롯",
+      "subtitle": "샌드위치 레이아웃 / 9.95L / 스파인 2.0~3.25슬롯",
       "layout": "sandwich",
       "volumeL": 9.95,
       "dimensionsMm": [
@@ -250,13 +268,19 @@
       ],
       "supportedMotherboards": [
         "Mini-ITX"
-      ]
+      ],
+      "fanSupport": {
+        "top": [
+          120,
+          120
+        ]
+      }
     },
     {
       "id": "ncase-m2-round",
       "name": "NCASE M2 Round",
       "brand": "NCASE",
-      "subtitle": "Classic · 15.67L · Mini-ITX / Micro-ATX",
+      "subtitle": "Classic / 15.67L / Mini-ITX, Micro-ATX",
       "layout": "direct",
       "volumeL": 15.67,
       "dimensionsMm": [
@@ -339,13 +363,47 @@
       "supportedMotherboards": [
         "Mini-ITX",
         "Micro-ATX"
-      ]
+      ],
+      "fanSupport": {
+        "top": [
+          [
+            120,
+            140
+          ]
+        ],
+        "side": [
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ]
+        ],
+        "bottom": [
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ]
+        ],
+        "rear": [
+          [
+            92,
+            120
+          ]
+        ]
+      }
     },
     {
       "id": "dan-a4-h2o",
       "name": "DAN A4-H2O",
       "brand": "Lian Li / DAN",
-      "subtitle": "샌드위치 · 11L · 240mm AIO",
+      "subtitle": "샌드위치 / 11L / 240mm AIO",
       "layout": "sandwich",
       "volumeL": 11,
       "dimensionsMm": [
@@ -419,13 +477,19 @@
       ],
       "supportedMotherboards": [
         "Mini-ITX"
-      ]
+      ],
+      "fanSupport": {
+        "top": [
+          120,
+          120
+        ]
+      }
     },
     {
       "id": "fractal-design-terra",
       "name": "Fractal Design Terra",
       "brand": "Fractal Design",
-      "subtitle": "Walnut sandwich · 10.4L",
+      "subtitle": "Walnut sandwich / 10.4L",
       "wikiTitle": "Fractal Design Terra",
       "wikiAliases": [
         "Terra",
@@ -567,7 +631,7 @@
       "id": "fractal-design-ridge",
       "name": "Fractal Design Ridge",
       "brand": "Fractal Design",
-      "subtitle": "Upright console · 16.267L",
+      "subtitle": "Upright console / 16.267L",
       "wikiTitle": "Fractal Design Ridge",
       "wikiAliases": [
         "Ridge",
@@ -701,7 +765,7 @@
       "id": "jonsplus-z20",
       "name": "JONSPLUS Z20",
       "brand": "JONSPLUS",
-      "subtitle": "Handle · tempered glass · mATX · 25.338L",
+      "subtitle": "Handle / tempered glass / mATX / 25.338L",
       "wikiTitle": "JONSPLUS Z20",
       "wikiAliases": [
         "Z20",
@@ -743,7 +807,7 @@
         ],
         "rear": [
           [
-            91,
+            92,
             120
           ]
         ]
@@ -846,7 +910,7 @@
       "id": "fractal-design-mood",
       "name": "Fractal Design Mood",
       "brand": "Fractal Design",
-      "subtitle": "Fabric vertical sandwich · 20.36L",
+      "subtitle": "Fabric vertical sandwich / 20.36L",
       "wikiTitle": "Fractal Design Mood",
       "wikiAliases": [
         "Mood",
@@ -976,7 +1040,7 @@
       "id": "deepcool-ch170",
       "name": "DEEPCOOL CH170 DIGITAL",
       "brand": "DEEPCOOL",
-      "subtitle": "Vertical direct · digital base · 19L",
+      "subtitle": "Vertical direct / digital base / 19L",
       "wikiTitle": "DEEPCOOL CH170 DIGITAL",
       "wikiAliases": [
         "CH170 DIGITAL",
@@ -1105,7 +1169,7 @@
       "wikiAliases": [
         "Fractal Design Meshify 2 Dark 강화유리 (블랙)"
       ],
-      "subtitle": "ATX · Faceted mesh · 61.658L",
+      "subtitle": "ATX / Faceted mesh / 61.658L",
       "glbUrl": "/models/Meshify-2.glb",
       "layout": "direct",
       "volumeL": 61.658,
@@ -1135,11 +1199,48 @@
       },
       "fanSupport": {
         "top": [
-          120,
-          120
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ]
+        ],
+        "front": [
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ]
+        ],
+        "bottom": [
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ]
         ],
         "rear": [
-          120
+          [
+            120,
+            140
+          ]
         ]
       },
       "radSupportMm": [
@@ -1229,7 +1330,7 @@
       "wikiAliases": [
         "Fractal Design Define 7 Dark 강화유리 (블랙)"
       ],
-      "subtitle": "ATX · Brushed aluminium · 62.358L",
+      "subtitle": "ATX / Brushed aluminium / 62.358L",
       "glbUrl": "/models/Define-7.glb",
       "layout": "direct",
       "volumeL": 62.358,
@@ -1259,11 +1360,48 @@
       },
       "fanSupport": {
         "top": [
-          120,
-          120
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ]
+        ],
+        "front": [
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ]
+        ],
+        "bottom": [
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ]
         ],
         "rear": [
-          120
+          [
+            120,
+            140
+          ]
         ]
       },
       "radSupportMm": [
@@ -1362,7 +1500,7 @@
         "Fractal Design North TG Dark Tint (차콜 블랙)",
         "Fractal North"
       ],
-      "subtitle": "ATX · Walnut / Oak · 45.1L",
+      "subtitle": "ATX / Walnut, Oak / 45.1L",
       "glbUrl": "/models/North.glb",
       "layout": "direct",
       "volumeL": 45.073,
@@ -1392,8 +1530,28 @@
       },
       "fanSupport": {
         "top": [
-          120,
-          120
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ]
+        ],
+        "front": [
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ]
         ],
         "rear": [
           120
@@ -1503,7 +1661,7 @@
       "wikiAliases": [
         "Fractal Design North XL Clear 강화유리 (초크 화이트)"
       ],
-      "subtitle": "ATX · Oak · 61.446L",
+      "subtitle": "ATX / Oak / 61.446L",
       "glbUrl": "/models/North-XL.glb",
       "layout": "direct",
       "volumeL": 61.446,
@@ -1533,11 +1691,38 @@
       },
       "fanSupport": {
         "top": [
-          120,
-          120
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ]
+        ],
+        "front": [
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ]
         ],
         "rear": [
-          120
+          [
+            120,
+            140
+          ]
         ]
       },
       "radSupportMm": [
@@ -1641,7 +1826,7 @@
         "HYTE X50 Wild Cherry",
         "HYTE X50 Astral Orange"
       ],
-      "subtitle": "ATX · 접합유리 · 63L",
+      "subtitle": "ATX / 접합유리 / 63L",
       "glbUrl": "/models/HYTE-X50.glb",
       "layout": "direct",
       "volumeL": 63,
@@ -1704,7 +1889,7 @@
         240,
         360
       ],
-      "conditions": "GPU 높이 160 mm 이하. 전면·측면 360 mm 라디에이터 지원(두께 각각 105·70 mm 이하). Studio에서는 후면 120 mm 팬과 공랭 쿨러 장착을 구현했습니다.",
+      "conditions": "GPU 높이 160 mm 이하. 전면, 측면 360 mm 라디에이터 지원(두께 각각 105, 70 mm 이하). Studio에서는 후면 120 mm 팬과 공랭 쿨러 장착을 구현했습니다.",
       "supportedMotherboards": [
         "Mini-ITX",
         "Micro-ATX",
@@ -1834,7 +2019,7 @@
       "name": "MCPRUE Apollo S v5",
       "brand": "MCPRUE",
       "wikiTitle": "MCPRUE Apollo S v5",
-      "subtitle": "Inverted · 21.26L · Mini-ITX",
+      "subtitle": "Inverted / 21.26L / Mini-ITX",
       "glbUrl": "/models/MCPRUE-Apollo-S-v5.glb",
       "layout": "direct",
       "volumeL": 21.26,
@@ -1909,7 +2094,29 @@
           "roughness": 0.225,
           "isTwoTone": false
         }
-      ]
+      ],
+      "fanSupport": {
+        "top": [
+          [
+            120,
+            140
+          ],
+          [
+            120,
+            140
+          ]
+        ],
+        "front": [
+          120,
+          120
+        ],
+        "bottom": [
+          120
+        ],
+        "rear": [
+          120
+        ]
+      }
     }
   ],
   "parts": [
@@ -1918,7 +2125,7 @@
       "category": "mobo",
       "brand": "ASUS",
       "name": "ROG STRIX B850-I Gaming WiFi ★",
-      "subtitle": "실물 3D GLB · Mini-ITX · AM5 · ROG 프리즘 히트싱크",
+      "subtitle": "실물 3D GLB / Mini-ITX / AM5 / ROG 프리즘 히트싱크",
       "modelTier": "glb",
       "socketId": "socket_mobo_itx",
       "specs": {
@@ -1945,7 +2152,7 @@
       "category": "ram",
       "brand": "G.SKILL",
       "name": "Trident Z5 RGB DDR5 (16GB×2) ★",
-      "subtitle": "실물 3D GLB · 높이 44mm · 블랙 아노다이징 RGB",
+      "subtitle": "실물 3D GLB / 높이 44mm / 블랙 아노다이징 RGB",
       "modelTier": "glb",
       "socketId": "socket_ram_ddr5",
       "specs": {
@@ -1972,7 +2179,7 @@
       "brand": "G.SKILL",
       "name": "Trident Z5 Royal Silver DDR5-7200 CL34 (16GB×2)",
       "wikiTitle": "G.SKILL Trident Z5 Royal DDR5",
-      "subtitle": "F5-7200J3445G16X2-TR5S · 34-45-45-115 · 1.40V · Intel XMP 3.0 · 44mm",
+      "subtitle": "F5-7200J3445G16X2-TR5S / 34-45-45-115 / 1.40V / Intel XMP 3.0 / 44mm",
       "modelTier": "glb",
       "socketId": "socket_ram_ddr5",
       "specs": {
@@ -1988,7 +2195,7 @@
       "category": "ram",
       "brand": "TeamGroup",
       "name": "T-CREATE EXPERT DDR5 Black (16GB×2) ★",
-      "subtitle": "실물 3D GLB · 높이 32mm · 초저상 아노다이징 블랙 방열판",
+      "subtitle": "실물 3D GLB / 높이 32mm / 초저상 아노다이징 블랙 방열판",
       "modelTier": "glb",
       "socketId": "socket_ram_ddr5",
       "specs": {
@@ -2010,7 +2217,7 @@
       "category": "ram",
       "brand": "TeamGroup",
       "name": "T-CREATE EXPERT DDR5 White (16GB×2) ★",
-      "subtitle": "실물 3D GLB · 높이 32mm · 초저상 아노다이징 화이트 방열판",
+      "subtitle": "실물 3D GLB / 높이 32mm / 초저상 아노다이징 화이트 방열판",
       "modelTier": "glb",
       "socketId": "socket_ram_ddr5",
       "specs": {
@@ -2031,7 +2238,7 @@
       "category": "gpu",
       "brand": "NVIDIA",
       "name": "GeForce RTX 5090 Founders Edition ★",
-      "subtitle": "실물 3D GLB · 304mm · 2.0슬롯 · PCIe 5.0 슬롯 직결",
+      "subtitle": "실물 3D GLB / 304mm / 2.0슬롯 / PCIe 5.0 슬롯 직결",
       "modelTier": "glb",
       "socketId": "socket_gpu_pcie",
       "specs": {
@@ -2062,7 +2269,7 @@
       "category": "gpu",
       "brand": "NVIDIA",
       "name": "RTX 4000 SFF Ada Generation",
-      "subtitle": "20GB GDDR6 ECC · 로우 프로파일 · 2슬롯 · 70W · Mini DisplayPort 1.4a × 4",
+      "subtitle": "20GB GDDR6 ECC / 로우 프로파일 / 2슬롯 / 70W / Mini DisplayPort 1.4a × 4",
       "modelTier": "glb",
       "socketId": "socket_gpu_pcie",
       "specs": {
@@ -2085,7 +2292,7 @@
       "category": "gpu",
       "brand": "AMD",
       "name": "Radeon PRO W7500",
-      "subtitle": "8GB GDDR6 · 싱글 슬롯 · 70W · DisplayPort 2.1 × 4",
+      "subtitle": "8GB GDDR6 / 싱글 슬롯 / 70W / DisplayPort 2.1 × 4",
       "modelTier": "glb",
       "socketId": "socket_gpu_pcie",
       "specs": {
@@ -2109,7 +2316,7 @@
       "category": "gpu",
       "brand": "MSI",
       "name": "GeForce RTX 5080 16G INSPIRE 3X OC",
-      "subtitle": "16GB GDDR7 · 288mm · 2.5슬롯 · 360W · 16핀 × 1",
+      "subtitle": "16GB GDDR7 / 288mm / 2.5슬롯 / 360W / 16핀 × 1",
       "modelTier": "glb",
       "socketId": "socket_gpu_pcie",
       "specs": {
@@ -2134,7 +2341,7 @@
       "category": "gpu",
       "brand": "ASUS",
       "name": "ProArt RTX 4080 SUPER OC",
-      "subtitle": "300mm · 2.5슬롯 · 실물 3D GLB",
+      "subtitle": "300mm / 2.5슬롯 / 실물 3D GLB",
       "modelTier": "glb",
       "socketId": "socket_gpu_pcie",
       "specs": {
@@ -2158,7 +2365,7 @@
       "category": "gpu",
       "brand": "ASUS",
       "name": "ROG Astral GeForce RTX 5090 32GB GDDR7 OC Edition",
-      "subtitle": "357.6mm · 3.8슬롯 · 쿼드 팬 · 16핀 × 1",
+      "subtitle": "357.6mm / 3.8슬롯 / 쿼드 팬 / 16핀 × 1",
       "modelTier": "glb",
       "socketId": "socket_gpu_pcie",
       "specs": {
@@ -2188,7 +2395,7 @@
       "category": "psu",
       "brand": "Corsair",
       "name": "SF1000 Platinum (2024) ★",
-      "subtitle": "실물 3D GLB · SFX · 1000W · 삼각 타공 그릴",
+      "subtitle": "실물 3D GLB / SFX / 1000W / 삼각 타공 그릴",
       "modelTier": "glb",
       "socketId": "socket_psu_sfx",
       "specs": {
@@ -2214,7 +2421,7 @@
       "brand": "Enhance",
       "name": "ENP-7660L",
       "wikiTitle": "Enhance ENP-7660L",
-      "subtitle": "Flex ATX · 600W · 165mm · UENORTH 풀모듈러",
+      "subtitle": "Flex ATX / 600W / 165mm / UENORTH 풀모듈러",
       "modelTier": "glb",
       "socketId": "socket_psu_sfx",
       "specs": {
@@ -2234,7 +2441,7 @@
       "brand": "Seasonic",
       "name": "FOCUS GX-750 (2024)",
       "wikiTitle": "Seasonic FOCUS GX-750 (2024)",
-      "subtitle": "ATX 3.1 · 750W · 140mm · 80 PLUS Gold · 12V-2×6",
+      "subtitle": "ATX 3.1 / 750W / 140mm / 80 PLUS Gold / 12V-2×6",
       "modelTier": "glb",
       "socketId": "socket_psu_sfx",
       "specs": {
@@ -2254,7 +2461,7 @@
       "brand": "Seasonic",
       "name": "FOCUS GX-850 (2024)",
       "wikiTitle": "Seasonic FOCUS GX-850 (2024)",
-      "subtitle": "ATX 3.1 · 850W · 140mm · 80 PLUS Gold · 12V-2×6",
+      "subtitle": "ATX 3.1 / 850W / 140mm / 80 PLUS Gold / 12V-2×6",
       "modelTier": "glb",
       "socketId": "socket_psu_sfx",
       "specs": {
@@ -2274,7 +2481,7 @@
       "brand": "Seasonic",
       "name": "FOCUS GX-1000 (2024)",
       "wikiTitle": "Seasonic FOCUS GX-1000 (2024)",
-      "subtitle": "ATX 3.1 · 1000W · 140mm · 80 PLUS Gold · 12V-2×6",
+      "subtitle": "ATX 3.1 / 1000W / 140mm / 80 PLUS Gold / 12V-2×6",
       "modelTier": "glb",
       "socketId": "socket_psu_sfx",
       "specs": {
@@ -2293,7 +2500,7 @@
       "category": "psu",
       "brand": "ASUS",
       "name": "ROG Loki SFX-L 1000W Platinum ★",
-      "subtitle": "실물 3D GLB · SFX-L · 1000W · 125mm · ARGB 팬 & 브러시드 그릴",
+      "subtitle": "실물 3D GLB / SFX-L / 1000W / 125mm / ARGB 팬 & 브러시드 그릴",
       "modelTier": "glb",
       "socketId": "socket_psu_sfx",
       "specs": {
@@ -2323,7 +2530,7 @@
       "category": "cooler",
       "brand": "Thermalright",
       "name": "Peerless Assassin 120 Mini Black ★",
-      "subtitle": "실물 3D GLB · 높이 135mm · 듀얼 타워 6히트파이프",
+      "subtitle": "실물 3D GLB / 높이 135mm / 듀얼 타워 6히트파이프",
       "modelTier": "glb",
       "socketId": "socket_cooler_cpu",
       "specs": {
@@ -2347,7 +2554,7 @@
       "category": "cooler",
       "brand": "Noctua",
       "name": "NH-L9a-AM5 chromax.black",
-      "subtitle": "높이 37mm · 로우프로파일",
+      "subtitle": "높이 37mm / 로우프로파일",
       "modelTier": "glb",
       "socketId": "socket_cooler_cpu",
       "specs": {
@@ -2369,7 +2576,7 @@
       "category": "cooler",
       "brand": "Thermalright",
       "name": "AXP90-X47 Full Copper ★",
-      "subtitle": "실물 3D GLB · 높이 47mm · 풀구리 54핀 로우프로파일",
+      "subtitle": "실물 3D GLB / 높이 47mm / 풀구리 54핀 로우프로파일",
       "modelTier": "glb",
       "socketId": "socket_cooler_cpu",
       "glbUrl": "/models/AXP90-X47.glb",
@@ -2393,7 +2600,7 @@
       "category": "cooler",
       "brand": "Thermalright",
       "name": "AXP90-X53 Black",
-      "subtitle": "높이 53mm · 로우프로파일",
+      "subtitle": "높이 53mm / 로우프로파일",
       "modelTier": "glb",
       "socketId": "socket_cooler_cpu",
       "specs": {
@@ -2416,7 +2623,7 @@
       "category": "cooler",
       "brand": "Noctua",
       "name": "NH-D12L chromax.black",
-      "subtitle": "145mm · 비대칭 듀얼 타워 · NF-A12x25r PWM",
+      "subtitle": "145mm / 비대칭 듀얼 타워 / NF-A12x25r PWM",
       "modelTier": "glb",
       "socketId": "socket_cooler_cpu",
       "specs": {
@@ -2435,7 +2642,7 @@
       "category": "cooler",
       "brand": "Cooler Master",
       "name": "MasterLiquid 240 Atmos Black (AIO) ★",
-      "subtitle": "240mm 수랭 · 펌프 53.15mm · 라디에이터 27.2mm · ARGB 팬 2개",
+      "subtitle": "240mm 수랭 / 펌프 53.15mm / 라디에이터 27.2mm / ARGB 팬 2개",
       "modelTier": "glb",
       "socketId": "socket_cooler_cpu",
       "specs": {
@@ -2468,7 +2675,7 @@
       "category": "cooler",
       "brand": "Cooler Master",
       "name": "MasterLiquid 240 Atmos White (AIO) ★",
-      "subtitle": "240mm 수랭 · 펌프 53.15mm · 라디에이터 27.2mm · ARGB 팬 2개",
+      "subtitle": "240mm 수랭 / 펌프 53.15mm / 라디에이터 27.2mm / ARGB 팬 2개",
       "modelTier": "glb",
       "socketId": "socket_cooler_cpu",
       "specs": {
@@ -2500,7 +2707,7 @@
       "category": "fan_top",
       "brand": "Noctua",
       "name": "NF-A12x25 PWM (Classic Brown) ★",
-      "subtitle": "실물 3D GLB · 120×25mm · 녹투아 브라운 스테록스 9블레이드",
+      "subtitle": "실물 3D GLB / 120×25mm / 녹투아 브라운 스테록스 9블레이드",
       "modelTier": "glb",
       "socketId": "socket_fan_top_1",
       "specs": {
@@ -2521,7 +2728,7 @@
       "category": "fan_top",
       "brand": "Noctua",
       "name": "NF-A12x15 PWM chromax.black (슬림)",
-      "subtitle": "120×15mm · 슬림",
+      "subtitle": "120×15mm / 슬림",
       "modelTier": "glb",
       "socketId": "socket_fan_top_1",
       "specs": {
@@ -2541,7 +2748,7 @@
       "category": "fan_top",
       "brand": "Phanteks",
       "name": "T30-120 (120×30mm)",
-      "subtitle": "120×30mm · 고정압 · 두께 주의",
+      "subtitle": "120×30mm / 고정압 / 두께 주의",
       "modelTier": "glb",
       "socketId": "socket_fan_top_1",
       "specs": {
@@ -2561,7 +2768,7 @@
       "category": "fan_top",
       "brand": "Noctua",
       "name": "NF-A14x25 G2 (140mm)",
-      "subtitle": "140×25mm · 보드 상단 여유 확인 필요",
+      "subtitle": "140×25mm / 보드 상단 여유 확인 필요",
       "modelTier": "glb",
       "socketId": "socket_fan_top_1",
       "specs": {
@@ -2582,7 +2789,7 @@
       "category": "mobo",
       "brand": "SFF Wiki",
       "name": "MATX-B850M",
-      "subtitle": "Micro-ATX · 3D GLB",
+      "subtitle": "Micro-ATX / 3D GLB",
       "modelTier": "glb",
       "socketId": "socket_mobo_itx",
       "specs": {
@@ -2601,7 +2808,7 @@
       "category": "mobo",
       "brand": "SFF Wiki",
       "name": "ATX-X870E",
-      "subtitle": "ATX · 3D GLB",
+      "subtitle": "ATX / 3D GLB",
       "modelTier": "glb",
       "socketId": "socket_mobo_itx",
       "specs": {
@@ -2620,7 +2827,7 @@
       "category": "psu",
       "brand": "SFF Wiki",
       "name": "TFX-500W",
-      "subtitle": "TFX · 3D GLB",
+      "subtitle": "TFX / 3D GLB",
       "modelTier": "glb",
       "socketId": "socket_psu_tfx",
       "specs": {
@@ -2641,7 +2848,7 @@
       "category": "cooler",
       "brand": "Noctua",
       "name": "NH-L12S",
-      "subtitle": "높이 70mm · 하단 장착 120×15mm 팬 · 58핀",
+      "subtitle": "높이 70mm / 하단 장착 120×15mm 팬 / 58핀",
       "modelTier": "glb",
       "socketId": "socket_cooler_cpu",
       "specs": {
@@ -2664,7 +2871,7 @@
       "category": "cooler",
       "brand": "ID-COOLING",
       "name": "IS-55 BLACK",
-      "subtitle": "높이 57mm · 슬림 120×15mm 팬 · 블랙",
+      "subtitle": "높이 57mm / 슬림 120×15mm 팬 / 블랙",
       "modelTier": "glb",
       "socketId": "socket_cooler_cpu",
       "specs": {
@@ -2687,7 +2894,7 @@
       "category": "cooler",
       "brand": "Thermalright",
       "name": "AXP120-X67",
-      "subtitle": "높이 67mm · 탑플로우 · 히트파이프 6개",
+      "subtitle": "높이 67mm / 탑플로우 / 히트파이프 6개",
       "modelTier": "glb",
       "socketId": "socket_cooler_cpu",
       "specs": {
@@ -2710,7 +2917,7 @@
       "category": "cooler",
       "brand": "Noctua",
       "name": "NH-U12A chromax.black",
-      "subtitle": "높이 158mm · 싱글 타워 · 120mm 팬 2개",
+      "subtitle": "높이 158mm / 싱글 타워 / 120mm 팬 2개",
       "modelTier": "glb",
       "socketId": "socket_cooler_cpu",
       "specs": {
@@ -2733,7 +2940,7 @@
       "category": "cooler",
       "brand": "NZXT",
       "name": "Kraken Core 240 RGB Black",
-      "subtitle": "높이 64.24mm · 240mm 수랭 · F240 RGB Core",
+      "subtitle": "높이 64.24mm / 240mm 수랭 / F240 RGB Core",
       "modelTier": "glb",
       "socketId": "socket_cooler_cpu",
       "specs": {
@@ -2767,7 +2974,7 @@
       "category": "gpu",
       "brand": "이엠텍",
       "name": "GeForce RTX 3050 STORM X NANO",
-      "subtitle": "6GB GDDR6 · 162mm · 2슬롯 · 70W · 전원 없음",
+      "subtitle": "6GB GDDR6 / 162mm / 2슬롯 / 70W / 전원 없음",
       "modelTier": "glb",
       "socketId": "socket_gpu_pcie",
       "specs": {
@@ -2792,7 +2999,7 @@
       "category": "gpu",
       "brand": "MSI",
       "name": "GeForce RTX 5060 8G VENTUS 2X OC",
-      "subtitle": "8GB GDDR7 · 197mm · 2슬롯 · 145W · 8핀 × 1",
+      "subtitle": "8GB GDDR7 / 197mm / 2슬롯 / 145W / 8핀 × 1",
       "modelTier": "glb",
       "socketId": "socket_gpu_pcie",
       "specs": {
@@ -2817,7 +3024,7 @@
       "category": "gpu",
       "brand": "SAPPHIRE",
       "name": "PULSE Radeon RX 9060 XT OC",
-      "subtitle": "16GB GDDR6 · 240mm · 2.3슬롯 · 170W · 8핀 × 1",
+      "subtitle": "16GB GDDR6 / 240mm / 2.3슬롯 / 170W / 8핀 × 1",
       "modelTier": "glb",
       "socketId": "socket_gpu_pcie",
       "specs": {
@@ -2842,7 +3049,7 @@
       "category": "gpu",
       "brand": "GAINWARD",
       "name": "GeForce RTX 5070 Ti Phoenix-S",
-      "subtitle": "16GB GDDR7 · 331.9mm · 2.5슬롯 · 300W · 16핀(12VHPWR) × 1",
+      "subtitle": "16GB GDDR7 / 331.9mm / 2.5슬롯 / 300W / 16핀(12VHPWR) × 1",
       "modelTier": "glb",
       "socketId": "socket_gpu_pcie",
       "specs": {
@@ -2867,7 +3074,7 @@
       "category": "gpu",
       "brand": "SAPPHIRE",
       "name": "PULSE Radeon RX 9070 XT",
-      "subtitle": "16GB GDDR6 · 320mm · 3슬롯 · 304W · 8핀 × 2",
+      "subtitle": "16GB GDDR6 / 320mm / 3슬롯 / 304W / 8핀 × 2",
       "modelTier": "glb",
       "socketId": "socket_gpu_pcie",
       "specs": {

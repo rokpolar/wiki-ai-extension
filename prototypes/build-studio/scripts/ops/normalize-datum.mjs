@@ -34,10 +34,14 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const MODELS = path.join(ROOT, 'public', 'models');
 const SEED = path.join(ROOT, 'backend', 'data', 'sffwiki_seed.json');
 const MANIFEST_PATH = path.join(ROOT, 'scripts', 'manifests', 'datum-manifest.json');
-const KNOWN_INTERFACES = new Set([...Object.values(MOUNT_INTERFACES),
-  'mobo.itx.v1', 'mobo.matx.v1', 'mobo.atx.v1', 'psu.tfx.v1', 'gpu.vertical.v1',
-  'cooler.am5.v1', 'gpu.pcie.v1', 'ram.ddr5.v1', 'fan.140.v1', 'fan.80.v1', 'fan.91.v1', 'fan.180.v1', 'rad.120.v1', 'rad.280.v1']);
-const KNOWN_SOCKETS = /^socket_(mobo_itx|cpu|psu_(sfx|sfx_side|atx)|gpu_(pcie|vertical)|fan_(top|rear|front|bottom|side)_\d+|rad_top|cooler_cpu|dimm_\d+)$/;
+const COMPAT_RULES = JSON.parse(fs.readFileSync(path.join(ROOT, 'backend', 'data', 'asset_compat_rules.json'), 'utf8'));
+const KNOWN_INTERFACES = new Set([
+  ...Object.values(COMPAT_RULES.mountInterfaces),
+  ...COMPAT_RULES.datumNodes.extraSocketInterfaces,
+  ...COMPAT_RULES.socketFanExtrasSchema.sizesMm.map((mm) => `fan.${mm}.v1`),
+  ...COMPAT_RULES.socketFanExtrasSchema.radSupportMm.map((mm) => `rad.${mm}.v1`),
+]);
+const KNOWN_SOCKETS = /^socket_(mobo_itx|cpu|psu_(sfx|sfx_side|atx)|gpu_[a-z0-9_]+|fan_(top|rear|front|bottom|side)_\d+|rad_top|cooler_cpu|dimm_\d+)$/;
 
 // ---------------------------------------------------------------------------------------------
 // Audit

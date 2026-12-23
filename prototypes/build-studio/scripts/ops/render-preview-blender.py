@@ -49,7 +49,7 @@ def render(source, output):
     # Show the removable window on direct ATX towers.
     window = scene.objects.get("P04_Window_Glass")
     side = 1 if window and scene.objects.get("C05_ATX_Tray") else -1
-    rotation = Vector((side, 1, -0.85)).to_track_quat("-Z", "Y")
+    rotation = Vector((0.68, 1, -0.37) if scene.objects.get("P04_SidePanel_Left") and scene.objects.get("C05_ATX_Tray") else (side, 1, -0.85)).to_track_quat("-Z", "Y")
     view = rotation.inverted()
     projected = [view @ point for point in bounds]
     low = Vector(tuple(map(min, zip(*projected))))

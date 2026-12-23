@@ -1,10 +1,50 @@
 import * as THREE from 'three';
 import { adapters } from '../../../backend/data/sffwiki_seed.json';
-import { mountToSocket, socketAcceptsInterface, type SocketFrame } from './matingSystem';
+import { gpuSocketFrames, mountToSocket, socketAcceptsInterface, type SocketFrame } from './matingSystem';
 import { isFanSocket, resolveFanSlotDirection } from './fanSlotLayout';
-import type { HardwareCatalogItem, MountOptions, SocketId } from '../domain/types';
+import type { HardwareCatalogItem, MountOptions, SocketId, SocketMarkerInfo } from '../domain/types';
 
 export type Adapter = typeof adapters[number];
+
+export function isLegacyGpuPair(socketIds: readonly SocketId[]): boolean {
+  return socketIds.length === 2
+    && socketIds.includes('socket_gpu_pcie')
+    && socketIds.includes('socket_gpu_vertical');
+}
+
+export function resolveActiveGpuSocketId(
+  gpuSockets: readonly Pick<SocketMarkerInfo, 'socketId' | 'occupied'>[],
+  options: MountOptions,
+): SocketId | '' {
+  if (gpuSockets.length === 0) return '';
+  if (options.gpuSocketId && gpuSockets.some((s) => s.socketId === options.gpuSocketId)) return options.gpuSocketId;
+  const occupied = gpuSockets.find((s) => s.occupied);
+  if (occupied) return occupied.socketId;
+  if (options.gpuMountMode === 'vertical') {
+    return gpuSockets.find((s) => s.socketId === 'socket_gpu_vertical')?.socketId
+      ?? gpuSockets[1]?.socketId
+      ?? gpuSockets[0].socketId;
+  }
+  return gpuSockets[0].socketId;
+}
+
+export function patchGpuSocketSelection(
+  socketId: SocketId,
+  allGpuIds?: readonly SocketId[],
+): Partial<MountOptions> {
+  const gpuMountMode = socketId === 'socket_gpu_vertical' ? 'vertical' : 'horizontal';
+  const legacy = allGpuIds
+    ? isLegacyGpuPair(allGpuIds)
+    : socketId === 'socket_gpu_pcie' || socketId === 'socket_gpu_vertical';
+  return legacy ? { gpuMountMode } : { gpuSocketId: socketId, gpuMountMode };
+}
+
+function mountGpuAt(host: SocketFrame, iface: string): { socketId: string; adapter?: Adapter } | undefined {
+  if (socketAcceptsInterface(host, iface)) return { socketId: host.name };
+  const adapter = adapters.find(a => a.childSocket === 'socket_gpu_pcie');
+  if (adapter && socketAcceptsInterface(host, adapter.mountInterface)) return { socketId: host.name, adapter };
+  return undefined;
+}
 
 export function chooseMount(frames: ReadonlyMap<string, SocketFrame>, item: HardwareCatalogItem,
   iface: string, options: MountOptions): { socketId: string; adapter?: Adapter } | undefined {
@@ -13,16 +53,31 @@ export function chooseMount(frames: ReadonlyMap<string, SocketFrame>, item: Hard
   if (psu && options.psuPosition === 'side' && side && socketAcceptsInterface(side, iface))
     return { socketId: 'socket_psu_sfx_side' };
   const usePlate = psu && (options.psuPosition === 'atx-adapter' || !frames.has('socket_psu_sfx'));
-  const vertical = item.category === 'gpu' && options.gpuMountMode === 'vertical';
-  if (!usePlate && !vertical) return;
-  const host = frames.get(usePlate ? 'socket_psu_atx' : 'socket_gpu_vertical');
-  if (!host) return;
-  const adapter = adapters.find(a => a.childSocket === (usePlate ? 'socket_psu_sfx' : 'socket_gpu_pcie'));
-  if (adapter && socketAcceptsInterface(host, adapter.mountInterface)) return { socketId: host.name, adapter };
+  if (usePlate) {
+    const host = frames.get('socket_psu_atx');
+    if (!host) return;
+    const adapter = adapters.find(a => a.childSocket === 'socket_psu_sfx');
+    if (adapter && socketAcceptsInterface(host, adapter.mountInterface)) return { socketId: host.name, adapter };
+    return;
+  }
+  if (item.category === 'gpu') {
+    if (options.gpuSocketId) {
+      const explicit = frames.get(options.gpuSocketId);
+      if (explicit) {
+        const mounted = mountGpuAt(explicit, iface);
+        if (mounted) return mounted;
+      }
+    }
+    if (options.gpuMountMode === 'vertical') {
+      const host = frames.get('socket_gpu_vertical') ?? gpuSocketFrames(frames)[1];
+      if (host) return mountGpuAt(host, iface);
+    }
+  }
 }
 
 export function seatPart(anchor: THREE.Object3D, part: THREE.Group, item: HardwareCatalogItem,
-  options: MountOptions, aio: boolean, adapter?: Adapter, plate?: THREE.Group, socketId?: SocketId) {
+  options: MountOptions, aio: boolean, adapter?: Adapter, plate?: THREE.Group, socketId?: SocketId,
+  socketDefaultDir?: 'intake' | 'exhaust') {
   if (adapter) {
     const child = plate?.getObjectByName(adapter.childSocket);
     if (!plate || !child) throw new Error('Missing adapter socket ' + adapter.childSocket);
@@ -34,7 +89,7 @@ export function seatPart(anchor: THREE.Object3D, part: THREE.Group, item: Hardwa
   if (item.category === 'cooler')
     part.rotateY(THREE.MathUtils.degToRad(aio ? options.aioHoseOrientationDeg : options.coolerOrientationDeg));
   const intake = socketId && isFanSocket(socketId)
-    ? resolveFanSlotDirection(socketId, options) === 'intake'
+    ? resolveFanSlotDirection(socketId, options, socketDefaultDir) === 'intake'
     : item.category === 'fan_top' ? options.fanTopDirection === 'intake'
     : item.category === 'fan_rear' && options.fanRearDirection === 'intake';
   if (intake) {

@@ -93,9 +93,15 @@ export function categoryOfSocket(socketName: string): PartCategory | null {
 export interface SocketFrame {
   preferBoardSlot?: boolean;
   name: string;
+  /** Optional human-readable label authored in GLB `extras.label` (e.g. "후면 라이저", "수직 장착"). */
+  label?: string;
   mountInterface: string;
   /** Extra interfaces accepted on top of `mountInterface` (e.g. Flex ATX on an SFX bracket) */
   compatibleInterfaces: readonly string[];
+  /** Supported fan diameters (mm) authored in `extras.sizes_mm` when present. */
+  fanSizesMm?: readonly number[];
+  /** Authored default airflow direction in `extras.default_dir` when present. */
+  fanDefaultDir?: 'intake' | 'exhaust';
   rearFanDepthMm?: number;
   rail?: { axis: THREE.Vector3; min: number; max: number };
   exclusiveGroup?: string;
@@ -134,10 +140,27 @@ export function extractSocketFrames(root: THREE.Object3D): Map<string, SocketFra
     const compatible = Array.isArray(extras.compatibleInterfaces)
       ? extras.compatibleInterfaces.filter((v: unknown): v is string => typeof v === 'string')
       : [];
+    const fanSizesMm = Array.isArray(extras.sizes_mm)
+      ? extras.sizes_mm
+        .filter((v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0)
+        .map((mm) => (mm === 91 ? 92 : mm))
+      : undefined;
+    if (node.name.startsWith('socket_fan_') && fanSizesMm?.length) {
+      const merged = new Set(compatible);
+      for (const mm of fanSizesMm) merged.add(fanInterfaceForSize(mm));
+      compatible.splice(0, compatible.length, ...merged);
+    }
+    const label = typeof extras.label === 'string' && extras.label.trim() ? extras.label.trim() : undefined;
+    const fanDefaultDir = extras.default_dir === 'intake' || extras.default_dir === 'exhaust'
+      ? extras.default_dir
+      : undefined;
     frames.set(node.name, {
       name: node.name,
+      label,
       mountInterface: typeof extras.mountInterface === 'string' ? extras.mountInterface : '',
       compatibleInterfaces: compatible,
+      fanSizesMm: fanSizesMm?.length ? fanSizesMm : undefined,
+      fanDefaultDir,
       preferBoardSlot: extras.preferBoardSlot === true,
       rearFanDepthMm: extras.rearFanDepthMm,
       rail: Array.isArray(extras.rail_axis) && Number.isFinite(extras.rail_min_mm) && Number.isFinite(extras.rail_max_mm)
@@ -158,6 +181,7 @@ export function extractSocketFrames(root: THREE.Object3D): Map<string, SocketFra
 const aliases: Record<string, string> = {
   'gpu.pcie.v1': MOUNT_INTERFACES.gpu, 'ram.ddr5.v1': MOUNT_INTERFACES.ram,
   'cooler.am5.v1': MOUNT_INTERFACES.cooler, 'mobo.itx.v1': MOUNT_INTERFACES.mobo,
+  'fan.91.v1': 'fan.92.v1',
 };
 export function canonicalMountInterface(mountInterface: string): string {
   return aliases[mountInterface] ?? mountInterface;
@@ -169,11 +193,36 @@ export function socketAcceptsInterface(frame: SocketFrame, mountInterface: strin
   );
 }
 
+export function isGpuSocket(socketName: string): boolean {
+  return socketName.startsWith(CATEGORY_SOCKET_PREFIX.gpu);
+}
+
+/** All GPU mount sockets in deterministic order (`socket_gpu_pcie` first, then natural order). */
+export function gpuSocketFrames(frames: ReadonlyMap<string, SocketFrame>): SocketFrame[] {
+  return [...frames.values()]
+    .filter((f) => isGpuSocket(f.name) && (
+      socketAcceptsInterface(f, MOUNT_INTERFACES.gpu) || socketAcceptsInterface(f, 'gpu.vertical.v1')
+    ))
+    .sort((a, b) => {
+      if (a.name === 'socket_gpu_pcie' && b.name !== 'socket_gpu_pcie') return -1;
+      if (b.name === 'socket_gpu_pcie' && a.name !== 'socket_gpu_pcie') return 1;
+      return naturalOrder(a.name, b.name);
+    });
+}
+
 const naturalOrder = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
 
-/** Frames whose name starts with `prefix`, in natural order (`socket_fan_top_1`, `socket_fan_top_2`, ...). */
+/** Frames whose name starts with `prefix`, in natural order (`socket_fan_top_1`, `socket_fan_top_2`, ...; `socket_gpu_pcie` first). */
 export function socketFramesByPrefix(frames: ReadonlyMap<string, SocketFrame>, prefix: string): SocketFrame[] {
-  return [...frames.values()].filter((f) => f.name.startsWith(prefix)).sort((a, b) => naturalOrder(a.name, b.name));
+  return [...frames.values()]
+    .filter((f) => f.name.startsWith(prefix))
+    .sort((a, b) => {
+      if (prefix === CATEGORY_SOCKET_PREFIX.gpu) {
+        if (a.name === 'socket_gpu_pcie' && b.name !== 'socket_gpu_pcie') return -1;
+        if (b.name === 'socket_gpu_pcie' && a.name !== 'socket_gpu_pcie') return 1;
+      }
+      return naturalOrder(a.name, b.name);
+    });
 }
 
 /**

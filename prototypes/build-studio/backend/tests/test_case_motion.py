@@ -52,3 +52,33 @@ def test_approval_fails_closed(monkeypatch):
 
     monkeypatch.setattr(case_motion.subprocess, "run", unavailable)
     assert "실행" in case_motion.check_case_publication(data, None)
+
+
+def test_all_seed_case_glbs_pass_gpu_and_fan_socket_validation():
+    from pathlib import Path
+    from app.domain.glb_validator import validate_glb_bytes
+
+    models_dir = Path(__file__).resolve().parents[2] / "public/models"
+    case_files = [
+        "CH170-DIGITAL.glb", "Dan-A4-H2O.glb", "Define-7.glb", "HYTE-X50.glb",
+        "LP-P8.glb", "M2-Round.glb", "MCPRUE-Apollo-S-v5.glb", "MCPRUE-Apollo-SE-Air.glb",
+        "Meshify-2.glb", "Mood.glb", "North-XL.glb", "North.glb",
+        "Ridge.glb", "T1.glb", "Terra.glb", "Z20.glb",
+    ]
+    for fn in case_files:
+        res = validate_glb_bytes((models_dir / fn).read_bytes(), "case", file_name=fn)
+        by_id = {c.id: c for c in res.checks}
+        assert by_id["datum"].severity == "pass", f"{fn}: {by_id['datum']}"
+        assert by_id["nodes"].severity == "pass", f"{fn}: {by_id['nodes']}"
+        assert by_id["gpu-sockets"].severity == "pass", f"{fn}: {by_id['gpu-sockets']}"
+        assert by_id["fan-sockets"].severity == "pass", f"{fn}: {by_id['fan-sockets']}"
+
+
+def test_mount_options_persists_gpu_socket_id():
+    from app.domain.models import MountOptions
+
+    opts = MountOptions.model_validate({"gpuSocketId": "socket_gpu_riser", "gpuMountMode": "horizontal"})
+    stored = opts.to_storage()
+    assert stored["gpuSocketId"] == "socket_gpu_riser"
+    bad = MountOptions.model_validate({"gpuSocketId": "not_a_gpu_socket"})
+    assert "gpuSocketId" not in bad.to_storage()

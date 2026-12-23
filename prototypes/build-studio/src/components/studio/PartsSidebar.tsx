@@ -6,17 +6,28 @@ import { MountControls } from '../MountControls';
 import { SheetHandle } from './SheetHandle';
 import { createCustomFinishFromBase } from '../../engine/rendering/caseMaterials';
 import { getCaseFinishes, resolveCaseFinish } from '../../engine/domain/caseRegistry';
+import { fanZoneOfSocket } from '../../engine/assembly/fanSlotLayout';
+import { isPartCompatibleWithSocket } from '../../engine/assembly/socketOverlay';
 import { translateCategory, translateEngineWarning, useI18n } from '../../i18n';
 import type {
   BuildSelection,
   CaseId,
+  FanZoneId,
   HardwareCatalogItem,
   PartCategory,
+  SocketMarkerInfo,
   SpineModeLimits,
   StudioConfig,
 } from '../../engine/domain/types';
 
 export type CaseOption = ComponentProps<typeof SearchableSelect>['options'][number];
+
+const EXTRA_FAN_ZONES = ['front', 'bottom', 'side'] as const;
+const EXTRA_FAN_ZONE_LABELS: Record<'front' | 'bottom' | 'side', { ko: string; en: string }> = {
+  front: { ko: '전면 팬', en: 'Front Fans' },
+  bottom: { ko: '하단 팬', en: 'Bottom Fans' },
+  side: { ko: '측면 팬', en: 'Side Fans' },
+};
 
 export interface PartsSidebarProps {
   mobileOpen: boolean;
@@ -33,6 +44,7 @@ export interface PartsSidebarProps {
   modeledParts: HardwareCatalogItem[];
   catalogParts: HardwareCatalogItem[];
   isAioSelected: boolean;
+  activeSockets?: readonly SocketMarkerInfo[];
   restoreNotices: string[];
   mountWarnings: string[];
   showParticles: boolean;
@@ -41,6 +53,7 @@ export interface PartsSidebarProps {
   onCatalogOpen?: () => void;
   onCaseSwitch: (caseId: CaseId) => void;
   onPartChange: (category: PartCategory, id: string) => void;
+  onFanZoneChange?: (zone: FanZoneId, partId: string) => void;
   patchConfig: (patch: Partial<StudioConfig>) => void;
 }
 
@@ -59,6 +72,7 @@ export function PartsSidebar({
   modeledParts,
   catalogParts,
   isAioSelected,
+  activeSockets,
   restoreNotices,
   mountWarnings,
   showParticles,
@@ -67,9 +81,36 @@ export function PartsSidebar({
   onCatalogOpen,
   onCaseSwitch,
   onPartChange,
+  onFanZoneChange,
   patchConfig,
 }: PartsSidebarProps) {
   const { locale, t } = useI18n();
+  const sockets = activeSockets ?? [];
+  const gpuSockets = sockets.filter((s) => s.category === 'gpu');
+  const fanSocketsByZone = new Map<FanZoneId, SocketMarkerInfo[]>();
+  for (const s of sockets) {
+    const zone = fanZoneOfSocket(s.socketId);
+    if (!zone) continue;
+    const list = fanSocketsByZone.get(zone) ?? [];
+    list.push(s);
+    fanSocketsByZone.set(zone, list);
+  }
+  const effectiveCategories: PartCategory[] = [...visibleCategories];
+  if (fanSocketsByZone.has('top') && !effectiveCategories.includes('fan_top')) {
+    effectiveCategories.push('fan_top');
+  }
+  if (fanSocketsByZone.has('rear') && !effectiveCategories.includes('fan_rear')) {
+    effectiveCategories.push('fan_rear');
+  }
+  const allModeledFans = modeledParts.filter(
+    (item) => item.category === 'fan_top' || item.category === 'fan_rear',
+  );
+  const fansForZone = (zone: FanZoneId): HardwareCatalogItem[] => {
+    const zoneSockets = fanSocketsByZone.get(zone);
+    if (!zoneSockets || zoneSockets.length === 0) return allModeledFans;
+    return allModeledFans.filter((item) => zoneSockets.some((s) => isPartCompatibleWithSocket(item, s)));
+  };
+
   return (
     <aside
       id="parts-sheet"
@@ -160,8 +201,12 @@ export function PartsSidebar({
           {t('parts.sectionParts')}
         </h3>
 
-        {visibleCategories.map((category) => {
-          const allCatItems = modeledParts.filter((item) => item.category === category);
+        {effectiveCategories.map((category) => {
+          const allCatItems = category === 'fan_top'
+            ? fansForZone('top')
+            : category === 'fan_rear'
+              ? fansForZone('rear')
+              : modeledParts.filter((item) => item.category === category);
           const categoryLabel = translateCategory(category, locale);
           const label =
             category === 'fan_top' && isAioSelected
@@ -194,6 +239,44 @@ export function PartsSidebar({
             </div>
           );
         })}
+
+        {onFanZoneChange && EXTRA_FAN_ZONES.map((zone) => {
+          const zoneSockets = fanSocketsByZone.get(zone);
+          if (!zoneSockets || zoneSockets.length === 0) return null;
+          const compatibleFans = fansForZone(zone);
+          const baseLabel = locale === 'en' ? EXTRA_FAN_ZONE_LABELS[zone].en : EXTRA_FAN_ZONE_LABELS[zone].ko;
+          const label = zoneSockets.length > 1
+            ? `${baseLabel} (${zoneSockets.length})`
+            : baseLabel;
+          const mountedIds = zoneSockets
+            .map((s) => config.mountOptions.fanSlots?.[s.socketId]?.partId ?? s.mountedPartId)
+            .filter((id): id is string => typeof id === 'string' && id.length > 0);
+          const currentValue = mountedIds[0] ?? '';
+
+          return (
+            <div key={`fan_zone_${zone}`} className="field-group">
+              <div className="field-label-row">
+                <span>{label}</span>
+              </div>
+              <SearchableSelect
+                ariaLabel={label}
+                value={currentValue}
+                options={compatibleFans.map((item) => ({
+                  value: item.id,
+                  label: item.name.replace(/^★\s*|\s*★$/g, ''),
+                  brand: item.brand,
+                  searchText: [item.subtitle, item.wikiTitle, ...(item.wikiAliases ?? [])].join(' '),
+                }))}
+                searchPlaceholder={t('parts.partSearchPlaceholder')}
+                allowEmpty
+                disabled={loading}
+                onOpen={onCatalogOpen}
+                onChange={(id) => onFanZoneChange(zone, id)}
+                emptyStateText={t('parts.noCategoryModels', { category: baseLabel })}
+              />
+            </div>
+          );
+        })}
       </div>
       {restoreNotices.map(message => (
         <div role="status" key={message} className="mount-warning">
@@ -209,6 +292,7 @@ export function PartsSidebar({
       ))}
       <MountControls showParticles={showParticles} onParticlesChange={onParticlesChange}
         caseId={config.caseId} selection={selection} aio={isAioSelected}
+        gpuSockets={gpuSockets.length > 0 ? gpuSockets : undefined}
         sfx={catalogParts.some(p => p.id === selection.psu && p.mountInterface === 'psu.sfx.v1')}
         value={config.mountOptions} onChange={mountOptions => patchConfig({ mountOptions })} />
     </aside>

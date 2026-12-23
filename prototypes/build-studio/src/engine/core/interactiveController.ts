@@ -264,6 +264,7 @@ export class InteractiveManipulationController implements Disposable {
       this.host.getCaseDef().id,
       this.host.getMountOptions(),
       this.selectedSocketId,
+      this.host.getSockets(),
     );
     if (!spec) return false;
     this.host.commitMountOptions(spec.patch);
@@ -1100,7 +1101,14 @@ export class InteractiveManipulationController implements Disposable {
     if (!meta) return null;
     const caseId = this.host.getCaseDef().id;
     const mountOptions = this.host.getMountOptions();
-    const rotate = computeNextRotateSpec(meta.category, getCatalogItem(meta.partId), caseId, mountOptions, socketId);
+    const rotate = computeNextRotateSpec(
+      meta.category,
+      getCatalogItem(meta.partId),
+      caseId,
+      mountOptions,
+      socketId,
+      this.host.getSockets(),
+    );
     const rail = this.getEffectiveRail(socketId);
     const drag = this.pendingDrag?.active && this.pendingDrag.socketId === socketId ? this.pendingDrag : null;
     const info: SelectedHardwareInfo = {
@@ -1108,7 +1116,7 @@ export class InteractiveManipulationController implements Disposable {
       category: meta.category,
       partId: meta.partId,
       partName: meta.partName,
-      socketLabel: formatSocketLabel(socketId, caseId),
+      socketLabel: formatSocketLabel(socketId, caseId, sock?.frame.label),
       pulledOut: this.pullOutStates.get(socketId)?.target === 1,
       canRotate: rotate !== null,
       rotateLabel: rotate?.label ?? null,

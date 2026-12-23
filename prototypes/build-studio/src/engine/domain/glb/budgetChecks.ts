@@ -35,7 +35,7 @@ export function budgetChecks(
       id: 'tris',
       label: '폴리곤 예산 (삼각형 수)',
       severity: 'fail',
-      detail: `${triangles.toLocaleString()} tris — 상한(${budget.maxTris.toLocaleString()}) 초과! 타공 메쉬 평면화·베벨 1~2단 축소 필요`,
+      detail: `${triangles.toLocaleString()} tris — 상한(${budget.maxTris.toLocaleString()}) 초과! 타공 메쉬 평면화, 베벨 1~2단 축소 필요`,
     });
   }
 
@@ -59,7 +59,7 @@ export function budgetChecks(
       id: 'size',
       label: '파일 용량 예산',
       severity: 'fail',
-      detail: `${fmtBytes(buffer.byteLength)} — 원본 용량이 과도합니다 (경고 한도 ${fmtBytes(budget.warnBytes)}). 텍스처 해상도·폴리곤을 줄여주세요.`,
+      detail: `${fmtBytes(buffer.byteLength)} — 원본 용량이 과도합니다 (경고 한도 ${fmtBytes(budget.warnBytes)}). 텍스처 해상도, 폴리곤을 줄여주세요.`,
     });
   }
 
@@ -88,7 +88,7 @@ export function budgetChecks(
       id: 'materials',
       label: '표준 PBR 재질 규약',
       severity: 'warn',
-      detail: `${matIssues.join(' · ')} / 표준 프리픽스(SFF_*) ${stdCount}/${uniqueMats.size}개`,
+      detail: `${matIssues.join(', ')} / 표준 프리픽스(SFF_*) ${stdCount}/${uniqueMats.size}개`,
     });
   } else if (stdCount === uniqueMats.size && uniqueMats.size > 0) {
     checks.push({

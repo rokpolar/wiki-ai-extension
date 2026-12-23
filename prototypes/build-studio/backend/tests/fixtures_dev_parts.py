@@ -6,7 +6,7 @@ DEV_PARTS = [
         "category": "mobo",
         "brand": "ASRock",
         "name": "B850I Lightning WiFi (간이)",
-        "subtitle": "Mini-ITX · AM5 · 파라미터 간이 모델",
+        "subtitle": "Mini-ITX / AM5 / 파라미터 간이 모델",
         "modelTier": "parametric",
         "socketId": "socket_mobo_itx",
         "specs": {
@@ -22,7 +22,7 @@ DEV_PARTS = [
         "category": "mobo",
         "brand": "MSI",
         "name": "MPG B650I Edge WiFi (간이)",
-        "subtitle": "Mini-ITX · AM5 · 파라미터 간이 모델",
+        "subtitle": "Mini-ITX / AM5 / 파라미터 간이 모델",
         "modelTier": "parametric",
         "socketId": "socket_mobo_itx",
         "specs": {
@@ -38,7 +38,7 @@ DEV_PARTS = [
         "category": "mobo",
         "brand": "GIGABYTE",
         "name": "B850I AORUS Pro (간이)",
-        "subtitle": "Mini-ITX · AM5 · 파라미터 간이 모델",
+        "subtitle": "Mini-ITX / AM5 / 파라미터 간이 모델",
         "modelTier": "parametric",
         "socketId": "socket_mobo_itx",
         "specs": {
@@ -54,7 +54,7 @@ DEV_PARTS = [
         "category": "ram",
         "brand": "G.SKILL",
         "name": "Ripjaws S5 DDR5 (32GB×2) 로우프로파일",
-        "subtitle": "높이 33mm · 로우프로파일 · 간이 모델",
+        "subtitle": "높이 33mm / 로우프로파일 / 간이 모델",
         "modelTier": "parametric",
         "socketId": "socket_ram_ddr5",
         "specs": {
@@ -69,7 +69,7 @@ DEV_PARTS = [
         "category": "ram",
         "brand": "Corsair",
         "name": "Vengeance DDR5 White (32GB×2)",
-        "subtitle": "높이 35mm · 화이트 · 간이 모델",
+        "subtitle": "높이 35mm / 화이트 / 간이 모델",
         "modelTier": "parametric",
         "socketId": "socket_ram_ddr5",
         "specs": {
@@ -84,7 +84,7 @@ DEV_PARTS = [
         "category": "gpu",
         "brand": "NVIDIA",
         "name": "GeForce RTX 5080 Founders Edition",
-        "subtitle": "304mm · 2.0슬롯 · 간이 모델",
+        "subtitle": "304mm / 2.0슬롯 / 간이 모델",
         "modelTier": "parametric",
         "socketId": "socket_gpu_pcie",
         "specs": {
@@ -103,7 +103,7 @@ DEV_PARTS = [
         "category": "gpu",
         "brand": "INNO3D",
         "name": "RTX 5070 Ti X3 (간이)",
-        "subtitle": "300mm · 2.0슬롯 · 간이 모델",
+        "subtitle": "300mm / 2.0슬롯 / 간이 모델",
         "modelTier": "parametric",
         "socketId": "socket_gpu_pcie",
         "specs": {
@@ -122,7 +122,7 @@ DEV_PARTS = [
         "category": "gpu",
         "brand": "Custom AIB",
         "name": "RTX 5080 Gaming OC (320mm 경고 테스트)",
-        "subtitle": "320mm · 3.0슬롯 · 길이 초과 경고 테스트용",
+        "subtitle": "320mm / 3.0슬롯 / 길이 초과 경고 테스트용",
         "modelTier": "parametric",
         "socketId": "socket_gpu_pcie",
         "specs": {
@@ -141,7 +141,7 @@ DEV_PARTS = [
         "category": "psu",
         "brand": "Corsair",
         "name": "SF850 Platinum (간이)",
-        "subtitle": "SFX · 850W · 파라미터 간이 모델",
+        "subtitle": "SFX / 850W / 파라미터 간이 모델",
         "modelTier": "parametric",
         "socketId": "socket_psu_sfx",
         "specs": {
@@ -159,7 +159,7 @@ DEV_PARTS = [
         "category": "psu",
         "brand": "Corsair",
         "name": "SF750 Platinum Special (간이)",
-        "subtitle": "SFX · 750W · 파라미터 간이 모델",
+        "subtitle": "SFX / 750W / 파라미터 간이 모델",
         "modelTier": "parametric",
         "socketId": "socket_psu_sfx",
         "specs": {
@@ -177,7 +177,7 @@ DEV_PARTS = [
         "category": "cooler",
         "brand": "Phanteks",
         "name": "Glacier One 240M25 (초저상 펌프 AIO)",
-        "subtitle": "240mm 일체형 수랭 · 펌프 41mm · 라디 27mm (T1 3.25슬롯 가능)",
+        "subtitle": "240mm 일체형 수랭 / 펌프 41mm / 라디 27mm (T1 3.25슬롯 가능)",
         "modelTier": "parametric",
         "socketId": "socket_cooler_cpu",
         "specs": {
@@ -197,7 +197,7 @@ DEV_PARTS = [
         "category": "cooler",
         "brand": "ARCTIC",
         "name": "Liquid Freezer III 240 (38mm 두꺼운 라디 테스트)",
-        "subtitle": "240mm 일체형 수랭 · 펌프 68.5mm · 라디 38mm (스택 초과 테스트)",
+        "subtitle": "240mm 일체형 수랭 / 펌프 68.5mm / 라디 38mm (스택 초과 테스트)",
         "modelTier": "parametric",
         "socketId": "socket_cooler_cpu",
         "specs": {
@@ -217,7 +217,7 @@ DEV_PARTS = [
         "category": "cooler",
         "brand": "EKWB",
         "name": "EK-Nucleus AIO CR120 (120mm AIO)",
-        "subtitle": "120mm 일체형 수랭 · 펌프 52mm · 라디 27mm (LP-P8 상단 호환)",
+        "subtitle": "120mm 일체형 수랭 / 펌프 52mm / 라디 27mm (LP-P8 상단 호환)",
         "modelTier": "parametric",
         "socketId": "socket_cooler_cpu",
         "specs": {
@@ -237,7 +237,7 @@ DEV_PARTS = [
         "category": "fan_top",
         "brand": "Noctua",
         "name": "NF-A12x25 PWM chromax.black",
-        "subtitle": "120×25mm · 상단 배기/흡기",
+        "subtitle": "120×25mm / 상단 배기/흡기",
         "modelTier": "parametric",
         "socketId": "socket_fan_top_1",
         "specs": {
@@ -252,7 +252,7 @@ DEV_PARTS = [
         "category": "fan_rear",
         "brand": "Noctua",
         "name": "NF-A9x14 HS-PWM chromax.black",
-        "subtitle": "92×14mm 슬림 · 후면 하단 1개 장착",
+        "subtitle": "92×14mm 슬림 / 후면 하단 1개 장착",
         "modelTier": "parametric",
         "socketId": "socket_fan_rear_1",
         "specs": {
@@ -267,7 +267,7 @@ DEV_PARTS = [
         "category": "fan_rear",
         "brand": "Noctua",
         "name": "Dual NF-A9x25 PWM (92×25mm ×2)",
-        "subtitle": "92×25mm 듀얼 · 상단 레일 간섭 경고 테스트",
+        "subtitle": "92×25mm 듀얼 / 상단 레일 간섭 경고 테스트",
         "modelTier": "parametric",
         "socketId": "socket_fan_rear_1",
         "specs": {

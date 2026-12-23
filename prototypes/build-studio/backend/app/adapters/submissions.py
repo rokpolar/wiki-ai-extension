@@ -514,7 +514,7 @@ class SubmissionStore:
 
     # --- review ---------------------------------------------------------------------------
 
-    def _review(self, submission_id, approve, note, part_id=None, expected_active=None):
+    def _review(self, submission_id, approve, note, part_id=None, expected_active=None, wiki_page_id=None):
         record = self.get_submission(submission_id)
         if not record:
             raise FileNotFoundError(submission_id)
@@ -576,6 +576,8 @@ class SubmissionStore:
                 part_id = part_id or default_part_id(record.wikiTitle, record.partId, record.id)
                 self._check_expected_active(db, part_id, expected_active)
             db.executemany("INSERT OR REPLACE INTO studio_objects VALUES (?,?)", objects)
+            if wiki_page_id is not None:
+                record.wikiPageId = wiki_page_id
             record.status = "approved" if approve else "rejected"
             record.reviewNote = note
             record.reviewedAt = _now()
@@ -594,14 +596,16 @@ class SubmissionStore:
             pending.unlink(missing_ok=True)
         return record
 
-    def approve_submission(self, submission_id, review_note="", *, part_id=None, expected_active=None):
+    def approve_submission(self, submission_id, review_note="", *, part_id=None, expected_active=None,
+                           wiki_page_id=None):
         """Publish a pending submission as the next, active revision of ``part_id``.
 
         ``expected_active`` (0 for no history) refuses the approval if the model has been
-        republished since the caller was authorized. Published files are never deleted.
+        republished since the caller was authorized. ``wiki_page_id`` is the page the caller checked.
+        Published files are never deleted.
         """
         with self.review_lock:
-            return self._review(submission_id, True, review_note, part_id, expected_active)
+            return self._review(submission_id, True, review_note, part_id, expected_active, wiki_page_id)
 
     def reject_submission(self, submission_id, review_note=""):
         with self.review_lock:

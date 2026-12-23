@@ -22,6 +22,7 @@ from app.sffwiki_adapter import SffwikiAdapter, load_seed
 from app.submissions import SubmissionStore
 from app.wiki_auth import ANONYMOUS, WikiAuthUnavailable, WikiUser
 from app.wiki_verifier import WikiPageVerifier, build_wiki_page_url
+from fake_mediawiki import FakeMediaWiki
 
 API = "/api/studio"
 QUEUE = API + "/submissions"
@@ -237,22 +238,20 @@ def media_client(settings, missing, **kw):
     settings.SFFWIKI_MEDIAWIKI_API_URL = "https://sffwiki.org/api.php"
     adapter = SffwikiAdapter(settings)
 
+    wiki = FakeMediaWiki(auto=True, missing=missing)
+    wiki.add("nonmain", ns=1)
+    wiki.add(CARD)
+    wiki.add("redirect", to=CARD)
+
     def get(url):
         params = parse_qs(urlsplit(url).query)
         if params["action"] == ["opensearch"]:
             assert params["namespace"] == ["0"]
             return ["NVIDIA", [CARD, "NVIDIA New", "NVIDIA New", "File:Other"], [], []]
-        assert params["redirects"] == ["1"] and params["formatversion"] == ["2"]
-        title = params["titles"][0]
-        page = dict(
-            ns=1 if title == "nonmain" else 0,
-            title=CARD if title == "redirect" else title,
-            pageid=12,
-            fullurl="https://invalid.example",
-        )
-        if title in missing:
-            page["missing"] = True
-        return {"query": {"pages": [page]}}
+        result = wiki.get(url)
+        for page in result["query"]["pages"]:
+            page["fullurl"] = "https://invalid.example"
+        return result
 
     return TestClient(
         create_app(settings, adapter=adapter, wiki_verifier=WikiPageVerifier(settings, adapter, get), **kw)
@@ -260,7 +259,8 @@ def media_client(settings, missing, **kw):
 
 
 def test_mediawiki(settings):
-    with media_client(settings, {"Lost Page", CARD}) as c:
+    gone = {"Lost Page"}
+    with media_client(settings, gone) as c:
         page = c.get(API + "/wiki/verify?title=redirect").json()
         assert page["source"] == "mediawiki" and page["matchedId"] == "rtx-5090-fe"
         assert page["wikiUrl"] == build_wiki_page_url(CARD)
@@ -268,6 +268,7 @@ def test_mediawiki(settings):
         missing = c.get(API + "/wiki/verify?title=Lost+Page").json()
         assert missing["createUrl"] == "https://sffwiki.org/index.php/Lost_Page?action=edit"
         assert not missing["exists"]
+        gone.add(CARD)
         assert c.get(API + "/wiki/audit?live=true").status_code == 403
         assert c.get(API + "/wiki/audit?live=true", headers=ADMIN).json()["missingWikiCount"] == 1
         items = c.get(API + "/wiki/search?q=NVIDIA").json()["items"]
@@ -1138,26 +1139,17 @@ BLOCKED = WikiUser(True, "Vandal", 9, ("*", "user"), blocked=True)
 SERVICE = {"X-Studio-Service-Token": "svc-token", "X-Studio-On-Behalf-Of": "Member"}
 
 
-def auth_client(settings, editor=None, **users):
+def auth_client(settings, editor=None, filter_get=None, **users):
     auth = FakeWikiAuth(users={"member-session": MEMBER, "queue-session": QUEUE_USER, **users})
     editor = editor or FakeWikiEditor()
-    adapter = SffwikiAdapter(settings)
-    offline = WikiPageVerifier(settings, adapter)
+    adapter = SffwikiAdapter(settings, http_get=filter_get)
     settings.SFFWIKI_MEDIAWIKI_API_URL = "https://sffwiki.org/api.php"
-
-    def get(url):
-        params = parse_qs(urlsplit(url).query)
-        if params["action"] == ["opensearch"]:
-            return ["", [], [], []]
-        title = params["titles"][0]
-        record = offline.verify_page(title)
-        exists = record.exists or any(name == title for name, _ in editor.created)
-        return {"query": {"pages": [{"ns": 0, "title": record.wikiTitle, "pageid": 1} if exists else
-                                    {"ns": 0, "title": title, "missing": True}]}}
-
-    verifier = WikiPageVerifier(settings, adapter, get)
-    return TestClient(create_app(settings, adapter=adapter, wiki_verifier=verifier,
-                                 wiki_auth=auth, wiki_editor=editor)), auth
+    wiki = FakeMediaWiki(seed=True, created=lambda: [name for name, _ in editor.created])
+    verifier = WikiPageVerifier(settings, adapter, wiki.get)
+    client = TestClient(create_app(settings, adapter=adapter, wiki_verifier=verifier,
+                                   wiki_auth=auth, wiki_editor=editor))
+    client.wiki, client.adapter = wiki, adapter
+    return client, auth
 
 
 def browser(session="member-session", **extra):

@@ -65,6 +65,12 @@ class WikiLinkedModel(BaseModel):
     _community_asset: bool = PrivateAttr(default=False)
     # Key of the revision history behind this item, when it has one (normally its own id).
     _revision_part_id: Optional[str] = PrivateAttr(default=None)
+    # Wiki page id recorded with the served submission; None for curated and older models.
+    _wiki_page_id: Optional[int] = PrivateAttr(default=None)
+    # Title this item was filed under before the catalog followed a redirect to its current one.
+    _moved_from: Optional[str] = PrivateAttr(default=None)
+    # The model's page is gone and its title now belongs to a different page.
+    _wiki_detached: bool = PrivateAttr(default=False)
     previewUrl: Optional[str] = None
     wikiTitle: Optional[str] = None
     wikiUrl: Optional[str] = None
@@ -628,6 +634,8 @@ class ModelRollbackResponse(BaseModel):
 
 
 class WikiPageVerification(BaseModel):
+    # The adapters' WikiPageIdentity behind this answer; None when the wiki could not be asked.
+    _identity: Any = PrivateAttr(default=None)
     exists: bool
     source: str
     wikiTitle: str
@@ -679,6 +687,8 @@ class WikiModelAuditResponse(BaseModel):
 
 class SubmissionReview(BaseModel):
     reviewNote: str = Field(default="", max_length=1000, validation_alias=AliasChoices("reviewNote", "note"))
+    # Model to publish onto, required when the wiki page could belong to more than one model.
+    targetPartId: Optional[str] = Field(default=None, min_length=1, max_length=256)
 
 
 class GlbOptimization(BaseModel):
@@ -704,6 +714,8 @@ class ModelSubmission(BaseModel):
     category: AssetCategory
     wikiTitle: str
     wikiUrl: str
+    # Set by the server; None on older records and while the page does not exist yet.
+    wikiPageId: Optional[int] = Field(default=None, ge=1)
     partId: Optional[str] = None
     author: str = Field(default="", max_length=80)
     verifiedAuthor: bool = False

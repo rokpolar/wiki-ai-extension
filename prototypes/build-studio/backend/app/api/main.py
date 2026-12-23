@@ -69,6 +69,7 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
         adapter.submission_store = submission_store
         adapter.invalidate_cache()
     wiki_verifier = wiki_verifier or WikiPageVerifier(settings, adapter)
+    adapter.wiki_pages = wiki_verifier.pages
     wiki_auth = wiki_auth or WikiSessionAuth(settings)
     wiki_editor = wiki_editor or WikiPageCreator(settings)
     render_limiter = render_limiter or RateLimiter(settings.STUDIO_RENDER_RATE_LIMIT_PER_MIN)

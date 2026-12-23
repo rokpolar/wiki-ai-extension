@@ -33,12 +33,14 @@ from ..domain.errors import ServiceError
 from ..adapters.submissions import (ID_RE, ActiveRevisionChanged, AnonymousQueueFull, SubmissionConflict,
                                     is_owned_by)
 from ..adapters.wiki_auth import WikiEditFailed, WikiPageCreator
+from ..adapters.wiki_identity import ModelTarget, WikiLookupFailed, WikiPageIdentity
 from ..adapters.wiki_verifier import _UNAVAILABLE as WIKI_UNAVAILABLE, build_wiki_page_url
 
 LICENSES = {"CC-BY-4.0", "SFFWIKI-COMMUNITY", "CC0-1.0"}
 _MAX_PREVIEW_BYTES = 262144
 _MODEL_NOT_FOUND = dict(code="model_not_found", message="모델을 찾을 수 없습니다.")
 _NOT_OWNER = dict(code="not_submission_owner", message="다른 계정의 제출입니다.")
+_WIKI_UNAVAILABLE = dict(code="wiki_unavailable", message=WIKI_UNAVAILABLE)
 _ANON_QUEUE_FULL = dict(
     code="anon_queue_full",
     message="비로그인 검수 대기열이 가득 찼습니다. SFFWiki 로그인 후 제출하거나 잠시 후 다시 시도하세요.",
@@ -190,6 +192,10 @@ def _page_link(page: WikiPageVerification) -> tuple[str, str]:
     return page.wikiTitle, page.wikiUrl or build_wiki_page_url(page.wikiTitle)
 
 
+def _page_id(page: WikiPageVerification | None) -> int | None:
+    return page._identity.page_id if page is not None and page._identity is not None else None
+
+
 def _submission_link(page: WikiPageVerification | None, title: str) -> tuple[str, str]:
     return _page_link(page) if page is not None else (title, build_wiki_page_url(title))
 
@@ -216,6 +222,7 @@ class SubmissionServices:
 
     def require_page(self, title, category) -> WikiPageVerification:
         page = self.lookup_page(title, category)
+        self._require_wiki(page)
         if not page.exists:
             raise ServiceError(
                 422, dict(code="wiki_page_required", message=page.reason, createUrl=page.createUrl)
@@ -243,6 +250,9 @@ class SubmissionServices:
             page = self.verifier.verify_page(title, category)
         except Exception:
             return {"exists": False, "pageExists": False}
+        if page.reason == WIKI_UNAVAILABLE and not page.hasExistingModel:
+            # Unknown, so do not suggest a new model.
+            return {"exists": False, "pageExists": False, "wikiUnavailable": True, "wikiTitle": page.wikiTitle}
         return {
             "exists": page.hasExistingModel,
             "pageExists": page.exists,
@@ -259,7 +269,7 @@ class SubmissionServices:
         if actor.kind == "service":
             self.auth.require_service_publisher(actor.username)
         if page.source != "mediawiki" or page.reason == WIKI_UNAVAILABLE:
-            raise ServiceError(503, dict(code="wiki_unavailable", message=WIKI_UNAVAILABLE))
+            raise ServiceError(503, _WIKI_UNAVAILABLE)
         if page.exists:
             return page
         if actor.kind != "browser":
@@ -282,7 +292,7 @@ class SubmissionServices:
         refreshed = self.lookup_page(page.wikiTitle, category)
         if refreshed.exists and refreshed.source == "mediawiki":
             return refreshed
-        raise ServiceError(503, dict(code="wiki_unavailable", message=WIKI_UNAVAILABLE))
+        raise ServiceError(503, _WIKI_UNAVAILABLE)
 
     def check_part_id(self, part_id: str | None, page: WikiPageVerification, category: AssetCategory) -> None:
         if not part_id or part_id == page.matchedId:
@@ -412,14 +422,24 @@ class SubmissionServices:
             return False
         item = existing_model_info
         if item is None or not (item.glbUrl or getattr(item, "modelTier", None) == "glb"):
-            return True
+            # A history without a catalog entry still belongs to somebody.
+            return target_part_id is None or self.store.get_active_revision(target_part_id) is None or (
+                self._owns_model(actor, target_part_id, item))
         return self._owns_model(actor, target_part_id or item.id, item)
 
-    def _may_publish(self, actor: Actor, category: AssetCategory, wiki_title: str, part_id: str | None) -> bool:
-        """The update policy for a caller who may otherwise publish; False queues the submission."""
-        key, item = self.adapter.resolve_model_target(category, wiki_title, part_id)
-        if self._can_auto_publish_target(actor, item, key):
-            return True
+    def _may_publish(self, actor: Actor, category: AssetCategory, page: WikiPageIdentity | None,
+                     part_id: str | None, page_id: int | None = None) -> bool:
+        """The update policy for a caller who may otherwise publish; False queues the submission.
+
+        Without a page lookup it is unknown whose model would be replaced, so nobody may publish.
+        """
+        if page is not None:
+            target = self.adapter.resolve_publish_target(category, page, part_id, page_id=page_id)
+            if actor.kind == "admin" or (
+                    not target.conflict and self._can_auto_publish_target(actor, target.item, target.key)):
+                return True
+        elif actor.kind == "admin":
+            return True  # publish_record asks the wiki again and queues the submission if it cannot
         if actor.kind == "service":
             # Queued instead of published, but blocked and pending accounts are still refused.
             self.auth.require_service_publisher(actor.username)
@@ -428,7 +448,7 @@ class SubmissionServices:
     @staticmethod
     def _require_wiki(page: WikiPageVerification) -> None:
         if not page.exists and page.reason == WIKI_UNAVAILABLE:
-            raise ServiceError(503, dict(code="wiki_unavailable", message=WIKI_UNAVAILABLE))
+            raise ServiceError(503, _WIKI_UNAVAILABLE)
 
     def list_model_revisions(self, part_id: str) -> ModelRevisionListResponse:
         item = self._catalog_item(part_id)
@@ -466,24 +486,65 @@ class SubmissionServices:
 
     # --- persistence ----------------------------------------------------------------------
 
-    def publish_record(self, record: ModelSubmission, note: str, actor: Actor | None = None) -> ModelSubmission:
+    def _resolve_target(self, record: ModelSubmission, page: WikiPageIdentity) -> ModelTarget:
+        return self.adapter.resolve_publish_target(
+            record.category, page, record.partId, record.id, page_id=record.wikiPageId)
+
+    @staticmethod
+    def _confirm_target(target: ModelTarget, chosen: str | None) -> str:
+        """The key an admin review publishes to; anything uncertain needs an explicit ``chosen``."""
+        if chosen is not None:
+            if chosen in (target.choices or (target.key,)):
+                return chosen
+            raise ServiceError(422, dict(
+                code="invalid_model_target", message="targetPartId가 이 문서의 모델 후보가 아닙니다.",
+                candidates=list(target.choices or (target.key,))))
+        if target.conflict:
+            raise ServiceError(409, dict(
+                code="model_target_conflict",
+                message="문서 이동, 넘겨주기 또는 이름 중복으로 대상 모델이 확실하지 않습니다. "
+                        "targetPartId로 게시할 모델을 지정해 주세요.",
+                reason=target.conflict,
+                candidates=list(target.choices),
+            ))
+        return target.key
+
+    def publish_record(self, record: ModelSubmission, note: str, actor: Actor | None = None,
+                       target_part_id: str | None = None) -> ModelSubmission:
         """Approve a pending submission; it stays pending if ``actor`` may not replace the current model.
 
         Without an actor this is an admin review. The policy is checked again here, against the exact
-        revision being replaced, because the model may have been published since the request started.
+        revision being replaced, because the page or the model may have changed since the request started.
         """
-        part_id, _ = self.adapter.resolve_model_target(
-            record.category, record.wikiTitle, record.partId, record.id)
+        try:
+            page = self.verifier.identify_page(record.wikiTitle, trace=True)
+        except ValueError as exc:
+            raise ServiceError(422, str(exc)) from exc
+        except WikiLookupFailed as exc:
+            if actor is None:
+                raise ServiceError(503, _WIKI_UNAVAILABLE) from exc
+            return record
+        target = self._resolve_target(record, page)
         expected: int | None = None
+        if actor is None:
+            part_id = self._confirm_target(target, target_part_id)
+        else:
+            part_id = target.key
+            if target.conflict:
+                return record
         if actor is not None and actor.kind != "admin":
+            if page.status == "missing":
+                return record
             active = self.store.get_active_revision(part_id)
             expected = active.revision if active else 0
             # Resolved again on purpose: anything published before ``active`` was read is seen here,
             # and anything published after it makes the approval below fail.
-            if not self._may_publish(actor, record.category, record.wikiTitle, record.partId):
+            if self._resolve_target(record, page).key != part_id or not self._may_publish(
+                    actor, record.category, page, record.partId, record.wikiPageId):
                 return record
         try:
-            record = self.store.approve_submission(record.id, note, part_id=part_id, expected_active=expected)
+            record = self.store.approve_submission(
+                record.id, note, part_id=part_id, expected_active=expected, wiki_page_id=page.page_id)
         except ActiveRevisionChanged:
             if expected is None:
                 raise
@@ -560,7 +621,8 @@ class SubmissionServices:
         wiki_title, wiki_url = _submission_link(page, wiki_title_in)
         resolved_part_id = part_id or (page.matchedId if page is not None else None)
         resolved_type, replaced_glb = _submission_change(submission_type, page)
-        if publish and not self._may_publish(actor, category, wiki_title, resolved_part_id):
+        identity = page._identity if page is not None else None
+        if publish and not self._may_publish(actor, category, identity, resolved_part_id):
             assert page is not None  # only admins skip the page lookup, and they always may publish
             self._require_wiki(page)
             publish, page_missing = False, not page.exists
@@ -580,6 +642,7 @@ class SubmissionServices:
                 category=category,
                 wikiTitle=wiki_title,
                 wikiUrl=wiki_url,
+                wikiPageId=_page_id(page),
                 partId=resolved_part_id,
                 author=author,
                 verifiedAuthor=actor.verified,
@@ -633,7 +696,7 @@ class SubmissionServices:
         validation = self._validate_submission(data, category, page, record.fileName)
         resolved_type = resolve_submission_type(record.submissionType, page.hasExistingModel, page.existingGlbUrl)
         publish = publish and self._may_publish(
-            actor, category, page.wikiTitle, record.partId or page.matchedId)
+            actor, category, page._identity, record.partId or page.matchedId, record.wikiPageId)
         # As in review_submission, admins may publish without a configured wiki API.
         if publish and not (actor.kind == "admin" and not self.verifier.api):
             page = self.ensure_publish_page(actor, page, category)
@@ -642,6 +705,7 @@ class SubmissionServices:
             promoted = self.store.promote_draft_to_pending(submission_id, note=note, updates=dict(
                 wikiTitle=wiki_title,
                 wikiUrl=wiki_url,
+                wikiPageId=record.wikiPageId or _page_id(page),
                 wikiPageMissing=not page.exists,
                 partId=record.partId or page.matchedId,
                 submissionType=resolved_type,
@@ -727,7 +791,8 @@ class SubmissionServices:
         wiki_title, wiki_url = _submission_link(page, title)
         part_id = page.matchedId if page is not None else None
         resolved_type, replaced_glb = _submission_change(submission_type, page)
-        if publish and actor is not None and not self._may_publish(actor, category, wiki_title, part_id):
+        identity = page._identity if page is not None else None
+        if publish and actor is not None and not self._may_publish(actor, category, identity, part_id):
             assert page is not None  # as above
             self._require_wiki(page)
             publish = False
@@ -743,6 +808,7 @@ class SubmissionServices:
             category=category,
             wikiTitle=wiki_title,
             wikiUrl=wiki_url,
+            wikiPageId=_page_id(page),
             partId=part_id,
             author=author,
             verifiedAuthor=bool(actor and actor.username),
@@ -793,7 +859,7 @@ class SubmissionServices:
             if approve:
                 if self.verifier.api:
                     self.require_page(record.wikiTitle, record.category)
-                return self.publish_record(record, note)
+                return self.publish_record(record, note, target_part_id=body.targetPartId if body else None)
             return self.store.reject_submission(submission_id, note)
         except SubmissionConflict as exc:
             raise ServiceError(409, str(exc)) from exc

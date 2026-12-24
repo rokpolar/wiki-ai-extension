@@ -1,10 +1,9 @@
 import { CASE_IDS } from '../engine/domain/types';
 import { getCaseDefinition } from '../engine/domain/caseRegistry';
 import { createTranslator, translateCategory, type Locale } from '../i18n';
+import type { ResolvedProduct, ResolvePartsResponse } from '../api/catalogApi';
 import type { BuildSelection, CaseId, HardwareCatalogItem, PartCategory } from '../engine/domain/types';
 import { parseInitialStateFromUrl } from './studioConfig';
-
-const PART_CATEGORIES: readonly PartCategory[] = ['mobo', 'ram', 'gpu', 'psu', 'cooler', 'fan_top', 'fan_rear'];
 
 export interface StudioDeepLinkQuery {
   caseId: CaseId | null;
@@ -18,13 +17,6 @@ export interface DeepLinkCaseRef {
   name: string;
   wikiTitle?: string | null;
   wikiAliases?: string[] | null;
-}
-
-export interface ResolvedPartHit {
-  title: string;
-  id?: string | null;
-  kind?: 'case' | 'part' | null;
-  category?: string | null;
 }
 
 /** Two deep-link parts competing for one category: `droppedId` was overwritten by `keptId`. */
@@ -81,12 +73,16 @@ function cleanName(name: string): string {
   return name.replace(/\s*★\s*/g, ' ').trim();
 }
 
+/** `wiki` holds one title per parameter and may contain commas; only the older `wikis` is a comma list. */
 export function parseStudioDeepLink(search: string): StudioDeepLinkQuery {
   const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
   return {
     caseId: asCaseId(params.get('case')),
     partIds: unique([...splitList(params.get('part')), ...splitList(params.get('parts'))]),
-    wikiTitles: unique([...splitList(params.get('wiki')), ...splitList(params.get('wikis'))]),
+    wikiTitles: unique([
+      ...params.getAll('wiki').map((title) => title.trim()).filter(Boolean),
+      ...params.getAll('wikis').flatMap(splitList),
+    ]),
     filterTemplate: params.get('filter')?.trim() || null,
   };
 }
@@ -94,7 +90,7 @@ export function parseStudioDeepLink(search: string): StudioDeepLinkQuery {
 export function filterCompareHref(template?: string | null): string {
   const group = template?.trim();
   if (!group) return '/filter-extension/';
-  return `/filter-extension/?group=${encodeURIComponent(group)}`;
+  return `/filter-extension/?g=${encodeURIComponent(group)}`;
 }
 
 export function filterReturnHref(template?: string | null): string | null {
@@ -123,10 +119,6 @@ function unique(values: string[]): string[] {
 function asCaseId(id: string | null | undefined): CaseId | null {
   const trimmed = id?.trim();
   return CASE_IDS.includes(trimmed as CaseId) ? (trimmed as CaseId) : null;
-}
-
-function asCategory(value: string | null | undefined): PartCategory | null {
-  return PART_CATEGORIES.includes(value as PartCategory) ? (value as PartCategory) : null;
 }
 
 export function normalizeCatalogKey(value: string): string {
@@ -179,32 +171,24 @@ export function resolvePartsLocally(
   return { caseId, selection, unresolved, matched };
 }
 
-function applyHit(
-  hit: ResolvedPartHit,
+/** The loaded product an API answer points at, or null when this session does not have it. */
+function findResolved(
+  product: ResolvedProduct,
   catalog: readonly HardwareCatalogItem[],
-  cases: readonly DeepLinkCaseRef[],
-): { caseId: CaseId | null; part: HardwareCatalogItem | null } {
-  const id = hit.id?.trim() || '';
-  const fromCatalog = id ? catalog.find((item) => item.id === id) ?? null : null;
-  if (fromCatalog) return { caseId: null, part: fromCatalog };
-  const caseId = asCaseId(id) ?? (hit.kind === 'case' ? asCaseId(hit.id) : null);
-  if (caseId) return { caseId, part: null };
-  const namedCase = cases.find((entry) => entry.id === id || normalizeCatalogKey(entry.name) === normalizeCatalogKey(hit.title));
-  const namedCaseId = asCaseId(namedCase?.id);
-  if (hit.kind === 'case' && namedCaseId) return { caseId: namedCaseId, part: null };
-  const category = asCategory(hit.category);
-  if (category && id) {
-    const typed = catalog.find((item) => item.id === id && item.category === category);
-    if (typed) return { caseId: null, part: typed };
+): { caseId: CaseId } | { part: HardwareCatalogItem } | null {
+  if (product.kind === 'case') {
+    const caseId = asCaseId(product.id);
+    return caseId ? { caseId } : null;
   }
-  return { caseId: null, part: null };
+  const part = catalog.find((item) => item.id === product.id);
+  return part ? { part } : null;
 }
 
 export async function resolveStudioQuery(
   search: string,
   catalog: readonly HardwareCatalogItem[],
   cases: readonly DeepLinkCaseRef[],
-  resolveTitles: (titles: string[]) => Promise<ResolvedPartHit[] | null> = async () => null,
+  resolveTitles: (titles: string[]) => Promise<ResolvePartsResponse | null> = async () => null,
 ): Promise<ResolvedStudioLink> {
   const base = parseInitialStateFromUrl(search, () => false, [...catalog]);
   const query = parseStudioDeepLink(search);
@@ -218,44 +202,24 @@ export async function resolveStudioQuery(
     caseId = query.caseId;
   }
 
-  const local = query.wikiTitles.length
-    ? resolvePartsLocally(query.wikiTitles, catalog, cases)
-    : { caseId: null, selection: {} as Partial<BuildSelection>, unresolved: [] as string[], matched: [] as HardwareCatalogItem[] };
-  let unresolved = [...local.unresolved];
-  let titleCase = local.caseId;
-  let titleParts: HardwareCatalogItem[] = [...local.matched];
-
+  let titleCase: CaseId | null = null;
+  const titleParts: HardwareCatalogItem[] = [];
+  const unresolved: string[] = [];
   if (query.wikiTitles.length) {
-    let hits: ResolvedPartHit[] | null = null;
-    try {
-      hits = await resolveTitles(query.wikiTitles);
-    } catch {
-      hits = null;
-    }
-    if (hits) {
-      titleCase = null;
-      titleParts = [];
-      unresolved = [];
-      const useLocalFallback = (title: string) => {
-        const fallback = resolvePartsLocally([title], catalog, cases);
-        if (fallback.caseId) titleCase = fallback.caseId;
-        titleParts.push(...fallback.matched);
-        unresolved.push(...fallback.unresolved);
-      };
-      query.wikiTitles.forEach((title, index) => {
-        const hit = hits!.find((item) => normalizeCatalogKey(item.title) === normalizeCatalogKey(title)) ?? hits![index];
-        if (!hit || hit.id == null && hit.kind == null) {
-          useLocalFallback(title);
-          return;
-        }
-        const applied = applyHit({ ...hit, title: hit.title || title }, catalog, cases);
-        if (!applied.caseId && !applied.part) {
-          useLocalFallback(title);
-          return;
-        }
-        if (applied.caseId) titleCase = applied.caseId;
-        if (applied.part) titleParts.push(applied.part);
-      });
+    const answer = await resolveTitles(query.wikiTitles).catch(() => null);
+    // Answers are matched by title only: a missing one must never take a neighbour's product.
+    for (const title of query.wikiTitles) {
+      const product = answer?.resolved && Object.hasOwn(answer.resolved, title) ? answer.resolved[title] : null;
+      const found = product && findResolved(product, catalog);
+      if (found) {
+        if ('caseId' in found) titleCase = found.caseId;
+        else titleParts.push(found.part);
+        continue;
+      }
+      const local = resolvePartsLocally([title], catalog, cases);
+      titleCase = local.caseId ?? titleCase;
+      titleParts.push(...local.matched);
+      unresolved.push(...local.unresolved);
     }
   }
 

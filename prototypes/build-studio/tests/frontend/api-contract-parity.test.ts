@@ -41,6 +41,17 @@ describe('src/api route extraction', () => {
     }
   });
 
+  it('checks title resolution and the model detail fields the server sends', () => {
+    expect(contracts.SCHEMA_MAP).toMatchObject({
+      ResolvedProduct: 'ResolvedProduct', ResolvePartsResponse: 'ResolvePartsResponse',
+    });
+    const ifaces = contracts.parseInterfaces(sources);
+    expect([...ifaces.get('ResolvedProduct').keys()]).toEqual(['id', 'kind', 'category', 'wikiTitle']);
+    expect([...ifaces.get('ResolvePartsResponse').keys()]).toEqual(['resolved', 'unresolved']);
+    expect(ifaces.get('ModelDetailResponse').has('renderJobId')).toBe(true);
+    expect(keys).toContain('GET /api/studio/resolve-parts');
+  });
+
   it('parses interface fields including extends', () => {
     const ifaces = contracts.parseInterfaces(sources);
     expect([...ifaces.get('WikiSearchItem').keys()]).toEqual(

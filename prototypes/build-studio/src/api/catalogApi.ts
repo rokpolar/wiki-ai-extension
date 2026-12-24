@@ -88,11 +88,17 @@ export interface AssetLookupResponse {
   studioUrl?: string | null;
 }
 
-export interface ResolvedPartHit {
-  title: string;
-  id?: string | null;
-  kind?: 'case' | 'part' | null;
-  category?: string | null;
+export interface ResolvedProduct {
+  id: string;
+  kind: 'case' | 'part';
+  category: 'case' | PartCategory;
+  wikiTitle: string;
+}
+
+export interface ResolvePartsResponse {
+  /** Keyed by the requested title, exactly as it was sent. */
+  resolved: Record<string, ResolvedProduct>;
+  unresolved: string[];
 }
 
 export async function fetchCatalog(): Promise<RemoteCatalogResponse> {
@@ -108,15 +114,13 @@ export async function evaluateCompatibilityRemote(
   });
 }
 
-export async function resolvePartsByTitles(titles: string[]): Promise<ResolvedPartHit[]> {
+/** Titles may contain commas, so each one is sent as its own `title` parameter. */
+export async function resolvePartsByTitles(titles: string[]): Promise<ResolvePartsResponse> {
   const unique = [...new Set(titles.map((title) => title.trim()).filter(Boolean))];
-  if (unique.length === 0) return [];
-  const qs = new URLSearchParams({ titles: unique.join(',') });
-  const data = await fetchJson<ResolvedPartHit[] | { items?: ResolvedPartHit[] }>(
-    `/api/studio/resolve-parts?${qs.toString()}`,
-  );
-  if (Array.isArray(data)) return data;
-  return data.items ?? [];
+  if (unique.length === 0) return { resolved: {}, unresolved: [] };
+  const qs = new URLSearchParams();
+  for (const title of unique) qs.append('title', title);
+  return await fetchJson<ResolvePartsResponse>(`/api/studio/resolve-parts?${qs.toString()}`);
 }
 
 export async function lookupAssetByPage(

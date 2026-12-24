@@ -30,6 +30,8 @@ export const SCHEMA_MAP = {
   BuildListResponse: 'BuildListResponse',
   BuildLikeResponse: 'BuildLikeResponse',
   AssetLookupResponse: 'AssetLookupResponse',
+  ResolvedProduct: 'ResolvedProduct',
+  ResolvePartsResponse: 'ResolvePartsResponse',
   RemoteCompatibilityResponse: 'CompatibilityResponse',
   WikiPageVerification: 'WikiPageVerification',
   WikiSearchItem: 'WikiSearchItem',

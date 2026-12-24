@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cases as seedCases } from '../../backend/data/sffwiki_seed.json';
+import { resolvePartsByTitles, type ResolvedProduct } from '../../src/api/catalogApi';
 import { HARDWARE_CATALOG } from '../../src/engine/domain/hardwareCatalog';
 import {
+  filterCompareHref,
+  filterReturnHref,
   formatCategoryConflicts,
   parseStudioDeepLink,
   resolveStudioQuery,
@@ -13,6 +16,9 @@ const cases = seedCases.map((item) => ({
   wikiTitle: item.wikiTitle,
   wikiAliases: item.wikiAliases,
 }));
+
+const product = (id: string, category: ResolvedProduct['category'], wikiTitle = id): ResolvedProduct =>
+  ({ id, category, kind: category === 'case' ? 'case' : 'part', wikiTitle });
 
 describe('Build Studio deep links', () => {
   it('parses wiki, case, part, and filter query params', () => {
@@ -32,10 +38,7 @@ describe('Build Studio deep links', () => {
       '?wikis=Mystery%20Card,LAOPENG%20LP-P8&filter=itx-sandwich',
       HARDWARE_CATALOG,
       cases,
-      async () => [
-        { title: 'Mystery Card', id: gpu.id, kind: 'part', category: 'gpu' },
-        { title: 'LAOPENG LP-P8', id: null, kind: null },
-      ],
+      async () => ({ resolved: { 'Mystery Card': product(gpu.id, 'gpu') }, unresolved: ['LAOPENG LP-P8'] }),
     );
     expect(viaApi.selection.gpu).toBe(gpu.id);
     expect(viaApi.caseId).toBe('lp-p8');
@@ -88,10 +91,9 @@ describe('Build Studio deep links', () => {
       '?wikis=A,B&cooler=nh-d12l',
       HARDWARE_CATALOG,
       cases,
-      async () => [
-        { title: 'A', id: 'pa120-mini', kind: 'part', category: 'cooler' },
-        { title: 'B', id: 'nh-l9a-am5', kind: 'part', category: 'cooler' },
-      ],
+      async () => ({
+        resolved: { A: product('pa120-mini', 'cooler'), B: product('nh-l9a-am5', 'cooler') }, unresolved: [],
+      }),
     );
     expect(result.selection.cooler).toBe('nh-d12l');
     expect(result.categoryConflicts.map((c) => [c.droppedId, c.keptId])).toEqual([
@@ -128,7 +130,7 @@ describe('Build Studio deep links', () => {
   it.each([
     ['rejects', async () => { throw new Error('offline'); }],
     ['returns null', async () => null],
-    ['returns empty hits', async () => []],
+    ['resolves nothing', async () => ({ resolved: {}, unresolved: ['Seasonic FOCUS GX-850 (2024)', 'Mystery Part'] })],
   ])('falls back to the local catalog when the resolve API %s', async (_label, resolver) => {
     const result = await resolveStudioQuery(
       '?wikis=Seasonic%20FOCUS%20GX-850%20(2024),Mystery%20Part',
@@ -138,5 +140,81 @@ describe('Build Studio deep links', () => {
     );
     expect(result.selection.psu).toBe('seasonic-focus-gx-850');
     expect(result.unresolvedTitles).toEqual(['Mystery Part']);
+  });
+});
+
+describe('titles that contain commas', () => {
+  it('keeps every wiki parameter whole and splits only the older wikis list', () => {
+    const parsed = parseStudioDeepLink('?wiki=A%2CB&wiki=C&wikis=D,E%2CF&wikis=G&filter=GPU');
+    expect(parsed.wikiTitles).toEqual(['A,B', 'C', 'D', 'E', 'F', 'G']);
+    expect(parsed.filterTemplate).toBe('GPU');
+    expect(parseStudioDeepLink('?wiki=%20&wikis=,,').wikiTitles).toEqual([]);
+  });
+
+  it('never gives an unresolved title in the middle a neighbour\'s product', async () => {
+    const asked: string[][] = [];
+    const result = await resolveStudioQuery(
+      '?wiki=Card%2C%20Black&wiki=Missing%2C%20Thing&wiki=Power', HARDWARE_CATALOG, cases,
+      async (titles) => {
+        asked.push(titles);
+        return {
+          resolved: { Power: product('sf1000', 'psu'), 'Card, Black': product('rtx-5090-fe', 'gpu') },
+          unresolved: ['Missing, Thing'],
+        };
+      },
+    );
+    expect(asked).toEqual([['Card, Black', 'Missing, Thing', 'Power']]);
+    expect(result.selection).toMatchObject({ gpu: 'rtx-5090-fe', psu: 'sf1000' });
+    expect(result.unresolvedTitles).toEqual(['Missing, Thing']);
+    expect(result.categoryConflicts).toEqual([]);
+  });
+
+  it('looks up only the unanswered title locally, including products this session has not loaded', async () => {
+    const result = await resolveStudioQuery(
+      '?wiki=Mystery&wiki=Corsair%20SF1000%20(2024)&wiki=constructor&wiki=Newer', HARDWARE_CATALOG, cases,
+      async () => ({
+        resolved: { Mystery: product('rtx-5090-fe', 'gpu'), Newer: product('not-loaded', 'ram') },
+        unresolved: ['Corsair SF1000 (2024)', 'constructor'],
+      }),
+    );
+    expect(result.selection).toMatchObject({ gpu: 'rtx-5090-fe', psu: 'sf1000' });
+    expect(result.unresolvedTitles).toEqual(['constructor', 'Newer']);
+  });
+
+  it('lets ?case=, ?part= and ?cooler= win over resolved titles', async () => {
+    const result = await resolveStudioQuery(
+      '?case=lp-p8&wiki=Chassis&wiki=Card&wiki=Air&part=rtx-5090-fe&cooler=nh-d12l', HARDWARE_CATALOG, cases,
+      async () => ({
+        resolved: {
+          Chassis: product('formd-t1', 'case'), Card: product('rog-astral-5090', 'gpu'),
+          Air: product('nh-l9a-am5', 'cooler'),
+        },
+        unresolved: [],
+      }),
+    );
+    expect(result.caseId).toBe('lp-p8');
+    expect(result.selection).toMatchObject({ gpu: 'rtx-5090-fe', cooler: 'nh-d12l' });
+  });
+
+  it('links back to the filter group with ?g=', () => {
+    expect(filterCompareHref('GPU')).toBe('/filter-extension/?g=GPU');
+    expect(filterReturnHref(' CPU 쿨러 & 팬 ')).toBe('/filter-extension/?g=CPU%20%EC%BF%A8%EB%9F%AC%20%26%20%ED%8C%AC');
+    expect(filterCompareHref(' ')).toBe('/filter-extension/');
+    expect(filterReturnHref(null)).toBeNull();
+  });
+});
+
+describe('resolvePartsByTitles', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('repeats title once per product and returns the answer keyed by title', async () => {
+    const answer = { resolved: { 'A,B': product('sf1000', 'psu') }, unresolved: ['C'] };
+    const request = vi.fn(async (_url: string) => ({ ok: true, json: async () => answer }));
+    vi.stubGlobal('window', globalThis);
+    vi.stubGlobal('fetch', request);
+    expect(await resolvePartsByTitles([' A,B ', 'C', 'C', ''])).toEqual(answer);
+    expect(request.mock.calls[0][0]).toBe('/api/studio/resolve-parts?title=A%2CB&title=C');
+    expect(await resolvePartsByTitles([' '])).toEqual({ resolved: {}, unresolved: [] });
+    expect(request).toHaveBeenCalledOnce();
   });
 });

@@ -129,6 +129,8 @@ export interface ModelDetailResponse {
   source: 'seed' | 'community';
   owner?: string | null;
   latestSubmissionId?: string | null;
+  /** Render job of the model being served; null for official and directly uploaded models. */
+  renderJobId?: string | null;
   datumSpecVersion?: string;
   requiredNodes?: string[];
   activeRevision?: number | null;

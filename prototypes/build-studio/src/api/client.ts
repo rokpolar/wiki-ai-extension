@@ -25,7 +25,12 @@ export interface ErrorDetail {
   signupUrl?: string;
   existingGlbUrl?: string | null;
   validation?: Partial<ServerValidation>;
+  /** Model ids an ambiguous approval may be published to (409 `model_target_conflict`). */
+  candidates?: string[];
 }
+
+/** `StudioApiError.code` when the client gave up waiting; the server may still finish the request. */
+export const REQUEST_TIMEOUT_CODE = 'request_timeout';
 
 export const STUDIO_AUTH_ERROR_CODES = [
   'login_required',
@@ -44,6 +49,7 @@ export class StudioApiError extends Error {
   readonly signupUrl?: string;
   readonly existingGlbUrl?: string | null;
   readonly validation?: Partial<ServerValidation>;
+  readonly candidates: readonly string[];
 
   constructor(message: string, detail?: ErrorDetail, status?: number) {
     super(message);
@@ -54,6 +60,7 @@ export class StudioApiError extends Error {
     this.signupUrl = detail?.signupUrl;
     this.existingGlbUrl = detail?.existingGlbUrl;
     this.validation = detail?.validation;
+    this.candidates = detail?.candidates ?? [];
   }
 
   get isAuthError(): boolean {
@@ -72,7 +79,11 @@ export async function fetchJson<T>(url: string, init?: RequestInit, timeout = RE
       externalSignal.addEventListener('abort', onExternalAbort, { once: true });
     }
   }
-  const timer = window.setTimeout(() => controller.abort(), timeout);
+  let timedOut = false;
+  const timer = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeout);
   try {
     const res = await fetch(assetUrl(url), {
       credentials: 'same-origin',
@@ -99,6 +110,11 @@ export async function fetchJson<T>(url: string, init?: RequestInit, timeout = RE
       throw new StudioApiError(structured?.message || detail, structured, res.status);
     }
     return (await res.json()) as T;
+  } catch (err) {
+    if (timedOut && !externalSignal?.aborted && !(err instanceof StudioApiError)) {
+      throw new StudioApiError(`No response within ${timeout / 1000}s`, { code: REQUEST_TIMEOUT_CODE });
+    }
+    throw err;
   } finally {
     window.clearTimeout(timer);
     if (externalSignal) {

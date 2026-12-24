@@ -508,8 +508,8 @@ it('reviews pending submissions with a token when ?admin=1 and refreshes the cat
     reply({ items: [submission], total: 1 });
     await click('제출 현황');
     expect(host.querySelector('details')).not.toBeNull();
-    reply({ items: [submission], total: 1 });
     await input('temporary', 'input[type=password]');
+    await click('토큰 적용');
     reply({ ...submission, status: 'approved' });
     reply({ items: [], total: 0 });
     await click('승인');

@@ -126,8 +126,8 @@ describe('buildModelingPrompt', () => {
     expect(text).toContain('종료 코드 0 = 통과, 2 = 검수 실패');
     expect(text).toContain('Authorization: Bearer $SFFWIKI_TOKEN');
     expect(text).toMatch(/sff_pat_\.\.\. \/ sff_upl_\.\.\.\)은 .*절대 출력하거나 저장하지 않는다/);
-    // Only an existing model can be looked up and downloaded first.
-    expect(text.includes('get_3d_model_info(title="RTX 5090 FE")')).toBe(mode === 'update');
+    expect(text).toContain('get_3d_model_info(title="RTX 5090 FE", category="gpu")');
+    expect(text).toContain('[설명서·도면 부재 시 장착 위치 결정 규칙]');
     expect(text.includes('pull <part_id> -o existing.glb')).toBe(mode === 'update');
   });
 
@@ -166,7 +166,7 @@ describe('buildModelingPrompt', () => {
       expect(text).toContain('generate_3d_model(page_title="X", category="fan_top", shapes=[...], publish=false)');
       expect(text).toContain(
         `register_3d_model(page_title="X", category="fan_top", job_id=..., submission_type="${mode}", publish=true)`);
-      expect(text.includes('get_3d_model_info(title="X")')).toBe(mode === 'update');
+      expect(text).toContain('get_3d_model_info(title="X", category="fan_top")');
     }
   });
 

@@ -99,7 +99,7 @@ def test_parameters_and_file_params():
     assert props["get_wiki_page"] == {"page_title"} and props["get_profile"] == set()
     assert props["find_page_images"] == {"urls", "product_name", "limit"}
     assert props["fetch_source_url"] == {"url", "max_chars"}
-    assert props["get_3d_model_info"] == {"title"}
+    assert props["get_3d_model_info"] == {"title", "category"}
     assert props["create_model_upload_session"] == {"title", "category"}
     assert tool_definition(mcp, "upload_wiki_image").meta == {"openai/fileParams": ["photo"]}
     assert tool_definition(mcp, "submit_review").meta == {"openai/fileParams": ["photos"]}
@@ -116,7 +116,7 @@ def test_contract_snapshots_cover_exactly_the_v2_tools():
 def test_instructions_are_short_and_name_only_served_tools():
     assert len(INSTRUCTIONS.splitlines()) <= 40
     assert "save_wiki_page" in INSTRUCTIONS and "get_profile" not in INSTRUCTIONS
-    assert SERVER_VERSION == "2.2.0"
+    assert SERVER_VERSION == "2.3.0"
 
 
 # Reads.
@@ -221,7 +221,7 @@ def test_get_profile_reports_account_and_contract(monkeypatch):
     assert result["username"] == "alice"
     assert result["groups"] == ["*", "user", "editor"]
     assert result["can_write"] is True and result["is_admin"] is False
-    assert result["server_version"] == "2.2.0"
+    assert result["server_version"] == "2.3.0"
     assert result["tools"] == sorted(V2_TOOLS)
     assert len(result["tool_contract_hash"]) == 64
 
@@ -747,10 +747,41 @@ def _fake_model_api(monkeypatch, studio, **overrides):
             ]
         },
         "/spec-rules": {
+            "coordinateSystem": {"upAxis": "+Y", "frontAxis": "+Z", "windowSideAxis": "-X"},
+            "matingRelationships": [
+                {"parentCategory": "case", "childCategory": "gpu", "parentNode": "socket_gpu_pcie"},
+                {"parentCategory": "mobo", "childCategory": "ram", "parentNode": "socket_dimm_1"},
+            ],
             "categories": {
-                "gpu": {"label": "그래픽카드", "originCheck": {}, "budgets": {"maxTris": 150000}},
-                "case": {"label": "케이스"},
-            }
+                "gpu": {
+                    "label": "그래픽카드",
+                    "originCheck": {"type": "datumBounds", "checks": []},
+                    "requiredNodes": ["mate_primary"],
+                    "budgets": {"maxTris": 150000},
+                },
+                "case": {
+                    "label": "케이스",
+                    "originSummary": "발바닥 접지면 중심 (minY = 0)",
+                    "originCheck": {"type": "datumBounds", "checks": [{"axis": "y", "bound": "min", "rangeMm": [-1, 1]}]},
+                    "requiredNodes": ["mate_primary", "socket_mobo_itx"],
+                },
+            },
+            "modelingRules": {
+                "coordinateNotes": {"rotationOrder": "glTF Euler XYZ degrees"},
+                "standardSocketPoses": {
+                    "case": {
+                        "socket_mobo_itx": {"standard_left_window": {"rotationDeg": [0, -90, 90]}},
+                    }
+                },
+                "referenceDimensionsMm": {"moboFormFactors": {"Mini-ITX": [170, 170]}},
+                "noManualFallbackRules": {
+                    "evidenceHierarchy": ["1. Official manual", "2. Photos"],
+                    "categories": {
+                        "gpu": {"origin": "PCIe goldfinger at (0,0,0)"},
+                        "case": {"directLayout": "Derive socket_gpu_pcie from socket_mobo_itx"},
+                    },
+                },
+            },
         },
         **overrides,
     }
@@ -783,7 +814,60 @@ def test_get_3d_model_info(monkeypatch):
         assert info[key] == MODEL_DETAIL[key]
     assert [rev["revision"] for rev in info["recentRevisions"]] == [7, 6, 5, 4, 3]
     assert "sha256" not in info["recentRevisions"][0]
-    assert info["specRules"] == {"label": "그래픽카드", "budgets": {"maxTris": 150000}}
+    assert info["specRules"] == {
+        "label": "그래픽카드",
+        "originCheck": {"type": "datumBounds", "checks": []},
+        "requiredNodes": ["mate_primary"],
+        "budgets": {"maxTris": 150000},
+    }
+    assert info["modelingRules"] == {
+        "coordinateSystem": {"upAxis": "+Y", "frontAxis": "+Z", "windowSideAxis": "-X"},
+        "coordinateNotes": {"rotationOrder": "glTF Euler XYZ degrees"},
+        "noManualFallbackRules": {
+            "evidenceHierarchy": ["1. Official manual", "2. Photos"],
+            "categoryRules": {"origin": "PCIe goldfinger at (0,0,0)"},
+        },
+        "matingRelationships": [
+            {"parentCategory": "case", "childCategory": "gpu", "parentNode": "socket_gpu_pcie"}
+        ],
+    }
+
+
+def test_get_3d_model_info_returns_modeling_rules_for_new_product(monkeypatch):
+    from app.mcp_server.tools import studio
+
+    _stub_tool_auth(monkeypatch)
+    sent = _fake_model_api(monkeypatch, studio, **{"/asset-by-page": {"found": False}})
+    info = call("get_3d_model_info", title="New Case", category="case")
+    assert sent == [("/asset-by-page", {"title": "New Case"}), ("/spec-rules", None)]
+    assert info["found"] is False and info["title"] == "New Case" and info["category"] == "case"
+    assert info["specRules"]["requiredNodes"] == ["mate_primary", "socket_mobo_itx"]
+    assert info["specRules"]["originCheck"]["checks"][0]["axis"] == "y"
+    assert info["modelingRules"]["standardSocketPoses"]["socket_mobo_itx"]["standard_left_window"] == {
+        "rotationDeg": [0, -90, 90]
+    }
+    assert info["modelingRules"]["referenceDimensionsMm"] == {
+        "moboFormFactors": {"Mini-ITX": [170, 170]}
+    }
+    assert info["modelingRules"]["noManualFallbackRules"]["categoryRules"] == {
+        "directLayout": "Derive socket_gpu_pcie from socket_mobo_itx"
+    }
+    assert len(info["modelingRules"]["matingRelationships"]) == 1
+
+    # Rules degrade to None if /spec-rules is unavailable.
+    _fake_model_api(
+        monkeypatch,
+        studio,
+        **{"/asset-by-page": {"found": False}, "/spec-rules": {"error": "studio_unavailable"}},
+    )
+    degraded = call("get_3d_model_info", title="New Case", category="case")
+    assert degraded == {
+        "found": False,
+        "title": "New Case",
+        "category": "case",
+        "specRules": None,
+        "modelingRules": None,
+    }
 
 
 def test_get_3d_model_info_without_a_model_or_studio(monkeypatch):
@@ -804,7 +888,12 @@ def test_get_3d_model_info_without_a_model_or_studio(monkeypatch):
         monkeypatch, studio, **{"/models/rtx-5090-fe/revisions": down, "/spec-rules": down}
     )
     info = call("get_3d_model_info", title="RTX 5090")
-    assert info["found"] and info["recentRevisions"] is None and info["specRules"] is None
+    assert (
+        info["found"]
+        and info["recentRevisions"] is None
+        and info["specRules"] is None
+        and info["modelingRules"] is None
+    )
 
 
 @pytest.mark.parametrize(

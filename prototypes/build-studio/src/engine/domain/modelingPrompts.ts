@@ -5,8 +5,8 @@ import type { SandboxAssetCategory } from './glbValidator';
  * Copy-ready Mechanical Datum Contract v2 prompts. `buildModelingPrompt` is pasted into the
  * user's own Codex / AI coding agent together with photos, links and specs; the agent writes a
  * self-contained Blender build.py, exports the .glb, then validates it and uploads a private draft
- * (SFFWiki MCP, API token, or manual upload). `buildGptPluginPrompt` is the short request for the
- * SFFWiki ChatGPT plugin. Wording follows asset_compat_rules.json; both prompts are Korean-only.
+ * (SFFWiki MCP, API token, or manual upload). `buildGptPluginPrompt` is the short request for any
+ * SFFWiki MCP client (ChatGPT, Claude, Codex, Cursor, etc.). Wording follows asset_compat_rules.json; both prompts are Korean-only.
  */
 
 export type ModelingMode = 'new' | 'update';
@@ -184,8 +184,8 @@ function mcpPath(category: RuleId, wikiTitle: string, mode: ModelingMode): strin
   return [
     '경로 A — SFFWiki MCP가 연결된 경우 (권장)',
     ...(mode === 'update'
-      ? [`  - 수정 전에 get_3d_model_info(title=${quoted})로 기존 glbUrl, dimensionsMm, mountInterface, requiredNodes를 조회하고, .glb를 내려받아 그 파일을 기준으로 수정한다.`]
-      : []),
+      ? [`  - 수정 전에 get_3d_model_info(title=${quoted}, category="${category}")로 기존 glbUrl, dimensionsMm, mountInterface, requiredNodes, specRules, modelingRules를 조회하고, .glb를 내려받아 그 파일을 기준으로 수정한다.`]
+      : [`  - 제작 전에 get_3d_model_info(title=${quoted}, category="${category}")로 해당 카테고리의 specRules(originCheck·필수 노드·예산)와 modelingRules(표준 소켓 회전·설명서 부재 시 폴백 규칙)를 확인한다.`]),
     `  - create_model_upload_session(title=${quoted}, category="${category}")로 15분짜리 단기 토큰(sff_upl_...)과 validateUrl / submitUrl을 발급받는다. 만료되면 다시 발급한다.`,
     '  - validateUrl(POST /api/studio/validate)에 Authorization: Bearer 헤더와 multipart file, category, wikiTitle(응답에 적힌 그대로)을 보내 드라이런 검수하고, eligible: true까지 자동 수정 루프를 돈다.',
     `  - 통과하면 submitUrl(POST /api/studio/submissions)에 같은 필드와 submissionType=${mode}, draft=true를 보내고, 반환된 previewUrl(?preview=<id>)을 사용자에게 전달한다.`,
@@ -282,6 +282,10 @@ export function buildModelingPrompt(input: ModelingPromptInput): string {
     `필수 Empty: ${rule.requiredNodes.join(', ') || '없음'}`,
     `선택 Empty: ${rule.optionalNodes.join(', ') || '없음'}`,
     '',
+    '[설명서·도면 부재 시 장착 위치 결정 규칙]',
+    '- 근거 우선순위: 1) 공식 매뉴얼/도면 → 2) 다각도 실사·내부 조립 사진(후면 I/O·PCIe 슬롯 포함) → 3) 위키 인포박스/공식 스펙 → 4) 표준 PC 기구 폴백 규칙(임의 좌표 추정 금지).',
+    ...Object.values(rules.modelingRules.noManualFallbackRules.categories[ruleId]).map(line => `- ${line}`),
+    '',
     '[SFF_* PBR]',
     `- 재질명 프리픽스: ${rules.standardMaterialPrefixes.join(', ')}`,
     '- 순수 #000000 금지. Base Color 는 #14161a 이상.',
@@ -351,9 +355,9 @@ function webUploadPrompt(task: string, spec: string[], update: boolean, loggedOu
 }
 
 /**
- * Short instruction for the SFFWiki plugin: local Blender + upload session, or server-side
- * generate_3d_model → register_3d_model. The MCP server rejects pending accounts
- * (approval_pending), so they get local modeling + web upload instructions instead.
+ * Short instruction for any SFFWiki MCP client (ChatGPT, Claude, Codex, Cursor, etc.): local
+ * Blender + upload session, or server-side generate_3d_model → register_3d_model. The MCP server
+ * rejects pending accounts (approval_pending), so they get local modeling + web upload instructions instead.
  */
 export function buildGptPluginPrompt(input: GptPluginPromptInput): string {
   const { ruleId: apiCategory, rule, iface, dimensions, update } = promptContext(input);
@@ -370,14 +374,17 @@ export function buildGptPluginPrompt(input: GptPluginPromptInput): string {
   const quoted = JSON.stringify(title);
   const pageArgs = `page_title=${quoted}, category="${apiCategory}"`;
   return [
-    `SFFWiki 플러그인으로 ${task}해줘.`,
+    `SFFWiki MCP로 ${task}해줘.`,
     ...spec,
     ...(update
       ? [
-        `- 먼저 get_3d_model_info(title=${quoted})로 현재 모델의 GLB, 치수, 필수 노드를 확인해줘.`,
+        `- 먼저 get_3d_model_info(title=${quoted}, category="${apiCategory}")로 현재 모델의 GLB, 치수, 필수 노드와 SFFWiki 모델링 규칙(specRules/modelingRules)을 확인해줘.`,
         '- 기존 모델의 원점, 소켓 규약은 유지하고, existing_model의 renderJobId 설계가 있으면 참고해 개선해줘.',
       ]
-      : ['- 아직 3D 모델이 없는 제품이야.']),
+      : [
+        '- 아직 3D 모델이 없는 제품이야.',
+        `- 먼저 get_3d_model_info(title=${quoted}, category="${apiCategory}")로 해당 카테고리의 specRules(원점 범위·필수 노드)와 modelingRules(표준 소켓 회전·설명서 부재 시 폴백 배치 규칙)를 확인해줘.`,
+      ]),
     `- 로컬 Blender를 쓸 수 있으면: ${update ? '기존 GLB를 내려받아 수정한 뒤' : '.glb를 만든 뒤'} create_model_upload_session(title=${quoted}, category="${apiCategory}")의 validateUrl로 eligible: true까지 검수/수정하고, submitUrl에 draft=true로 올려 previewUrl을 알려줘. 게시는 내가 프리뷰를 보고 확정할게. 토큰은 채팅에 출력하지 마.`,
     '- 로컬 Blender가 없으면 아래 서버 렌더 방식으로 진행해줘.',
     `- generate_3d_model(${pageArgs}, shapes=[...], publish=false)로 먼저 렌더해 6면 검수 시트와 validation을 실제 사진과 대조하고, 단순화되거나 어색한 디테일이 있으면 보완해 다시 렌더해줘.`,

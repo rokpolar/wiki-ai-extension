@@ -581,10 +581,60 @@ _RULE_FIELDS = (
     "label",
     "originSummary",
     "orientationSummary",
-    "optionalNodes",
+    "originCheck",
+    "mountInterface",
     "mountInterfaces",
+    "requiredNodes",
+    "optionalNodes",
     "budgets",
 )
+_REFERENCE_DIM_CATEGORIES = {"case", "mobo", "psu"}
+
+
+def _spec_rules_for(rules, category):
+    if not isinstance(rules, dict) or rules.get("error") or not category:
+        return None
+    rule = (rules.get("categories") or {}).get(category) or {}
+    return {key: rule[key] for key in _RULE_FIELDS if key in rule} or None
+
+
+def _modeling_rules_for(rules, category):
+    if not isinstance(rules, dict) or rules.get("error") or not category:
+        return None
+    out = {}
+    if isinstance(rules.get("coordinateSystem"), dict):
+        out["coordinateSystem"] = rules["coordinateSystem"]
+    modeling = rules.get("modelingRules")
+    if isinstance(modeling, dict):
+        if isinstance(modeling.get("coordinateNotes"), dict):
+            out["coordinateNotes"] = modeling["coordinateNotes"]
+        poses = modeling.get("standardSocketPoses")
+        if isinstance(poses, dict) and category in poses:
+            out["standardSocketPoses"] = poses[category]
+        ref_dims = modeling.get("referenceDimensionsMm")
+        if category in _REFERENCE_DIM_CATEGORIES and isinstance(ref_dims, dict):
+            out["referenceDimensionsMm"] = ref_dims
+        fallback = modeling.get("noManualFallbackRules")
+        if isinstance(fallback, dict):
+            fb = {}
+            if isinstance(fallback.get("evidenceHierarchy"), list):
+                fb["evidenceHierarchy"] = fallback["evidenceHierarchy"]
+            cat_rules = (fallback.get("categories") or {}).get(category)
+            if isinstance(cat_rules, dict):
+                fb["categoryRules"] = cat_rules
+            if fb:
+                out["noManualFallbackRules"] = fb
+    relationships = rules.get("matingRelationships")
+    if isinstance(relationships, list):
+        matched = [
+            rel
+            for rel in relationships
+            if isinstance(rel, dict)
+            and (rel.get("parentCategory") == category or rel.get("childCategory") == category)
+        ]
+        if matched:
+            out["matingRelationships"] = matched
+    return out or None
 
 
 def _recent_revisions(history):
@@ -600,14 +650,23 @@ def _recent_revisions(history):
     ]
 
 
-def _model_info(title):
+def _model_info(title, category=None):
     if _invalid_title(title):
         return {"error": "invalid_page_title"}
     asset = request("/asset-by-page", params={"title": title})
     if asset.get("error"):
         return asset
     if not asset.get("found") or not asset.get("id"):
-        return {"found": False, "title": title}
+        if not category:
+            return {"found": False, "title": title}
+        rules = request("/spec-rules")
+        return {
+            "found": False,
+            "title": title,
+            "category": category,
+            "specRules": _spec_rules_for(rules, category),
+            "modelingRules": _modeling_rules_for(rules, category),
+        }
     path = f"/models/{quote(asset['id'], safe='')}"
     detail = request(path)
     if detail.get("error"):
@@ -615,14 +674,13 @@ def _model_info(title):
     # The model itself is known by now; history and rules only add context.
     history = request(path + "/revisions")
     rules = request("/spec-rules")
-    category = detail.get("category")
-    rule = (rules.get("categories") or {}).get(category) or {}
+    resolved_category = detail.get("category") or category
     return {
         "found": True,
         "title": title,
         "id": detail.get("id"),
         "name": detail.get("name"),
-        "category": category,
+        "category": resolved_category,
         "wikiTitle": detail.get("wikiTitle"),
         "wikiUrl": detail.get("wikiUrl"),
         **_public_urls(detail, "glbUrl", "previewUrl"),
@@ -634,7 +692,8 @@ def _model_info(title):
         "activeRevision": detail.get("activeRevision"),
         "revisionCount": detail.get("revisionCount"),
         "recentRevisions": _recent_revisions(history),
-        "specRules": {key: rule[key] for key in _RULE_FIELDS if key in rule} or None,
+        "specRules": _spec_rules_for(rules, resolved_category),
+        "modelingRules": _modeling_rules_for(rules, resolved_category),
     }
 
 
@@ -718,16 +777,17 @@ def register_tools(mcp):
         Purpose: Build Studio is an interactive 3D SFF PC assembly simulator. Model ONLY the single standalone part (or EMPTY case chassis) with high visual craftsmanship and faithful detail across every visible surface and visible interior structure—it snaps onto other real parts at runtime.
         Quality & detail: Take sufficient time and prioritize rich, faithful craftsmanship—do NOT rush or settle for crude blockouts or flat stand-ins. Research multi-angle official photos and manuals (never guess from a single thumbnail; if a source page is blocked or yields no images, check alternate official sources) and sculpt fine physical details across EVERY visible surface and angle: curved profiles, chamfers/bevels, panel seams/gaps, recesses, I/O ports/buttons, cutouts, feet, trim/fasteners, vents, heatsink fins, heatpipes, fan blades, and visible interior chassis/brackets, with zero misaligned seams or coplanar/Z-fighting overlaps.
         STRICTLY FORBIDDEN (do NOT model): power/PCIe/24-pin/fan/internal cables, AIO hoses/radiator/fans (aio = CPU waterblock/pump ONLY), other hardware inside a case (no mobo/GPU/PSU/cooler/RAM/fans), hidden internal PCB/capacitors/wiring, or 3D-punched mesh hole arrays (use flat SFF_Perf_Mesh / SFF_Case_Fixed_Mesh with perf_pattern).
-        Categories & datum origins (0,0,0 = mate_primary, auto-embedded with mount_interface):
+        Categories & datum origins (0,0,0 = mate_primary, auto-embedded with mount_interface; call get_3d_model_info(page_title, category=...) first to read exact originCheck bounds, standardSocketPoses and noManualFallbackRules):
         - Case motion is mandatory from the first design, including externally uploaded GLBs. Model each removable panel as an independent visible mesh group, carrying its trim, fasteners and I/O with it. Never bake the sides into the frame. On EVERY additive case shape (or the enclosing GLB node) set extras {part:1,label:"Left panel",panelRole:"left",travelSpace:"gltf",travel:[-140,0,0]} (example in mm). Share a positive integer part and identical motion only within a rigid assembly. Use left -X and right +X (both required for ordinary cases; only a one-piece lift-off enclosure uses shell +Y part 4 with rear -Z part 5 instead), front +Z, rear -Z, top +Y, bottom -Y, fixed [0,0,0] for stationary structure, internal for brackets. Use only the outward axis per panel (>1 to 5000 mm). Preserve actual construction and use the same groups across finishes. Verify bilateral opening, closing, exploded travel and return before publishing.
-        - case: minY=0, detailed empty chassis (sculpted/beveled panels, visible interior spine/tray/brackets, PCIe slot bay, front/rear I/O & power button, feet, panel seams/trim/cutouts) + socket_mobo_itx, 1+ socket_gpu_* (REQUIRED: one per physical GPU mount position/orientation—direct, riser, vertical, or multi-slot—with mountInterface "pcie.x16.v1" and optional label; GPU axes: -Z bracket, +Z length, -X height, -Y fans, +Y backplate), socket_psu_sfx/atx, every physical fan mount as socket_fan_<zone>_<n> (top|bottom|front|rear|side, +Y inward, mountInterface "fan.<size>.v1", optional sizes_mm/default_dir/max_thickness_mm) + socket_rad_top when radiator-capable. Set chassis_layout="sandwich" when the GPU sits behind the motherboard on a riser, "direct" when it plugs straight into the board.
-        - gpu: PCIe goldfinger (-Z bracket, +Z length, -X height, -Y fan/shroud thickness, +Y backplate); include sculpted shroud with fan cutouts, fan hubs+blades, fin stack, heatpipes, I/O bracket, backplate vents, port_12v2x6/port_pcie8.
-        - mobo: rear-I/O standoff corner (Y=0, +X front, +Z slots); PCB, VRM/M.2 heatsinks, rear I/O, slots + socket_cooler_cpu, socket_dimm_1, socket_gpu_pcie, port_atx24.
-        - cooler: IHS contact Y=0 (+Y height, -Z exhaust); coldplate, heatpipes, fin stack, fan.
-        - aio: coldplate Y=0 (+Y height); waterblock/pump housing + barb fittings ONLY + port_tube_1, port_tube_2.
-        - psu: AC inlet screw face Z=0 (+Z depth, -Y fan grille); set mount_interface ("psu.sfx.v1"|"psu.atx.v1"|"psu.flex_atx.v1"); chamfered body, recessed fan+grille, AC inlet/switch, modular port sockets (port_atx24, port_gpu_pwr).
-        - ram: single DIMM bottom Y=0 (+Y height); PCB, gold contacts, sculpted heatspreader, optional RGB bar.
-        - fan_top/fan_rear: mounting face Y=0 (+Y thickness); set mount_interface ("fan.120.v1"|"fan.140.v1"|"fan.92.v1"); beveled frame, 4 struts, hub, 7-9 angled blades.
+        - case: center X=0/Z=0 symmetrically with feet bottom minY=0, detailed empty chassis (sculpted/beveled panels, visible interior spine/tray/brackets, PCIe slot bay, front/rear I/O & power button, feet, panel seams/trim/cutouts) + socket_mobo_itx (std left-window rot [0,-90,90], inverted [-90,-90,0]), 1+ socket_gpu_* (REQUIRED: one per physical GPU mount position/orientation with mountInterface "pcie.x16.v1" and optional label; GPU axes: -Z bracket, +Z length, -X height, -Y fans, +Y backplate; direct horizontal rot [0,0,0] at [bx-8.64, by-159, bz+88.5] from std mobo, sandwich fans +X rot [0,0,90], fans -X rot [0,0,-90]), socket_psu_sfx/atx (rear fan-down rot [0,0,0], front hanging fan-right [0,-90,90]), every physical fan mount as socket_fan_<zone>_<n> (top [180,0,0] | bottom [0,0,0] | rear [90,0,0] | front [-90,0,0] | side_left [0,0,-90] | side_right [0,0,90], +Y inward, mountInterface "fan.<size>.v1", optional sizes_mm/default_dir/max_thickness_mm) + socket_rad_top when radiator-capable. Set chassis_layout="sandwich" when the GPU sits behind the motherboard on a riser, "direct" when it plugs straight into the board.
+        - gpu: PCIe goldfinger at (0,0,0) (-Z bracket at -87.5 mm, +Z length to L-87.5, -X height with goldfinger edge +2.7 mm, -Y fan/shroud thickness, +Y backplate 3-4 mm); include sculpted shroud with fan cutouts, fan hubs+blades, fin stack, heatpipes, I/O bracket, backplate vents, port_12v2x6/port_pcie8.
+        - mobo: rear-I/O standoff corner at (0,0,0) (PCB underside Y=0, +X front, +Y components, +Z expansion); PCB, VRM/M.2 heatsinks, rear I/O, slots + standard sockets (socket_cooler_cpu [88,9.64,72] rot [0,90,0], socket_dimm_1/2 [137/145,6.14,74.5] rot [0,-90,0], socket_gpu_pcie [88.5,8.64,159] rot [-90,0,-90], port_atx24 [162.4,14.34,39]).
+        - cooler: IHS contact center at (0,0,0) (minY=0, +Y height, -Z exhaust); coldplate, heatpipes, fin stack, fan.
+        - aio: coldplate center at (0,0,0) (minY=0, +Y height); waterblock/pump housing + barb fittings ONLY + port_tube_1, port_tube_2 (>= 2 mm apart, default 14 mm).
+        - psu: AC inlet screw face center at (0,0,0) (Z=0, +Z depth, centerX/Y~=0, +Y top, -Y fan grille); set mount_interface ("psu.sfx.v1"|"psu.atx.v1"|"psu.flex_atx.v1"|"psu.tfx.v1"); chamfered body, recessed fan+grille, AC inlet/switch, modular port sockets (port_atx24, port_gpu_pwr).
+        - ram: single DIMM bottom center at (0,0,0) (Y=0, +Y height, sizeZ <= 12 mm); PCB, gold contacts, sculpted heatspreader, optional RGB bar.
+        - fan_top/fan_rear: mounting face center at (0,0,0) (Y=0, +Y thickness/exhaust); set mount_interface ("fan.120.v1"|"fan.140.v1"|"fan.92.v1"|"fan.80.v1"|"fan.180.v1"); beveled frame, 4 struts, hub, 7-9 angled blades.
+        No-manual fallback rules (evidence order: official manual/drawing -> multi-angle & interior photos -> SFFWiki infobox specs -> PC mechanical fallback; never invent arbitrary disconnected positions): anchor case mobo/GPU to visible rear I/O cutout (158.75x44.45 mm) & PCIe bay (20.32 mm pitch) with 6-7 mm standoffs; in direct cases derive socket_gpu_pcie strictly from socket_mobo_itx offset; in sandwich cases split interior width by maxCoolerHeightMm + 10 mm vs maxGpuThicknessMm + 2-4 mm to place the spine; place PSU from visible AC inlet/bracket else rear-bottom (direct) or front bay ahead of mobo (sandwich); place fans 1-3 mm inside their mounting wall coplanar on one line at fan-diameter pitch for automatic rail inference; verify 2-5 mm clearance with zero part/wall overlap.
         Shape fields (up to 800 expanded; coords within ±5000 mm): kind (box|cylinder|torus|cone|extrude|loft|marker), name, center/size [x,y,z] mm, rotation [rx,ry,rz] Euler XYZ deg in glTF space.
         Axes: cylinder/cone/torus align along local +Y (cone base at -Y, top_ratio 0..1 scales +Y end; torus tube_mm < min(size[0],size[2])/2).
         extrude: non-self-intersecting 2D XZ profile [[x,z],...] mm centered on center with Y thickness size[1] (size[0]/size[2] unused).
@@ -765,7 +825,7 @@ def register_tools(mcp):
         submission_type: Literal["new", "update"] | None = None,
         license: str = "CC-BY-4.0",
     ) -> dict:
-        """Register a 3D model in Build Studio from an uploaded GLB (+ optional preview) or your own job_id from generate_3d_model.
+        """Register a 3D model in Build Studio from your own job_id from generate_3d_model, or from a host-attached GLB (+ optional preview) in MCP clients that support file parameters. For local .glb/.blend files in CLI/desktop MCP clients (Claude, Codex, Cursor, etc.), use create_model_upload_session instead of passing file contents through chat.
         Case motion is mandatory from the first design, including externally uploaded GLBs. Model each removable panel as an independent visible mesh group, carrying its trim, fasteners and I/O with it. Never bake the sides into the frame. On EVERY additive case shape (or the enclosing GLB node) set extras {part:1,label:"Left panel",panelRole:"left",travelSpace:"gltf",travel:[-140,0,0]} (example in mm). Share a positive integer part and identical motion only within a rigid assembly. Use left -X and right +X (both required for ordinary cases; only a one-piece lift-off enclosure uses shell +Y part 4 with rear -Z part 5 instead), front +Z, rear -Z, top +Y, bottom -Y, fixed [0,0,0] for stationary structure, internal for brackets. Use only the outward axis per panel (>1 to 5000 mm). Preserve actual construction and use the same groups across finishes. Verify bilateral opening, closing, exploded travel and return before publishing.
         Approved SFFWiki members and admins: publish=true publishes immediately (Datum v2 validation must pass; if the wiki page is missing a minimal draft page is created with your account). publish=false sends it to the review queue.
         MCP requires approved SFFWiki membership. Pending accounts submit for review through /build-studio/?mode=submit.
@@ -786,12 +846,12 @@ def register_tools(mcp):
         )
 
     @mcp.tool(annotations=context.READ_ONLY)
-    async def get_3d_model_info(title: str) -> dict:
-        """Look up the Build Studio 3D model of a product by its SFFWiki page title or alias.
-        Use before generating or uploading to see whether a model exists (update) or not (new).
-        Returns found, glbUrl, previewUrl, dimensionsMm, mountInterface, requiredNodes, source (seed|community), owner, activeRevision, revisionCount, recentRevisions and specRules (origin, orientation and size budgets for the category), or {found: false, title} when the product has no 3D model yet."""
+    async def get_3d_model_info(title: str, category: Category | None = None) -> dict:
+        """Look up the Build Studio 3D model of a product by its SFFWiki page title or alias, AND retrieve SFFWiki modeling rules.
+        ALWAYS call before generating or uploading (pass category when creating a new model) to check new vs update and get the category's specRules (originSummary, orientationSummary, originCheck bounds, requiredNodes, optionalNodes, mountInterfaces, budgets) and modelingRules (coordinateNotes, standardSocketPoses Euler XYZ deg, matingRelationships, referenceDimensionsMm, and noManualFallbackRules for placing components when no official manual/drawing exists).
+        Returns found, glbUrl, previewUrl, dimensionsMm, mountInterface, requiredNodes, source (seed|community), owner, activeRevision, revisionCount, recentRevisions, specRules and modelingRules; or {found: false, title} (plus category, specRules and modelingRules when category is given) when the product has no 3D model yet."""
         await run_sync(context._session)
-        return await run_sync(_model_info, title)
+        return await run_sync(_model_info, title, category)
 
     @mcp.tool(annotations=context.WRITE_NEW)
     async def create_model_upload_session(title: str, category: Category) -> dict:

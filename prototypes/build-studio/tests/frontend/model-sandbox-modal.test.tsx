@@ -221,7 +221,7 @@ it('copies the GPT plugin request and keeps the Codex prompt in sync with produc
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   await verified({ hasExistingModel: true, existingGlbUrl: '/models/Test.glb' });
   await click('기존 모델 수정으로 전환');
-  await click('ChatGPT 요청 문구 복사');
+  await click('MCP 요청 문구 복사');
   const gpt = writeText.mock.calls.at(-1)![0] as string;
   expect(gpt).toContain('"Test"');
   expect(gpt).toContain('submission_type="update", publish=true');
@@ -415,7 +415,7 @@ it('gives logged-out browsers a GPT request without MCP 3D tools', async () => {
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   me = ANON_QUEUE;
   await render();
-  await click('ChatGPT 요청 문구 복사');
+  await click('MCP 요청 문구 복사');
   const gpt = writeText.mock.calls.at(-1)![0] as string;
   expect(gpt).not.toMatch(/generate_3d_model|register_3d_model|create_model_upload_session/);
   expect(gpt).not.toContain('가입 승인 대기 중');
@@ -460,7 +460,7 @@ it('labels submissions by work type, channel and missing wiki page', async () =>
   ], total: 2 });
   await click('제출 현황');
   const badges = Array.from(host.querySelectorAll('[data-testid="submission-badges"]')).map(b => b.textContent);
-  expect(badges).toEqual(['기존 모델 수정GPT 플러그인문서 미생성', '신규직접 업로드']);
+  expect(badges).toEqual(['기존 모델 수정MCP문서 미생성', '신규직접 업로드']);
 });
 
 it('copies a v2 modeling prompt and builds the datum guide', async () => {

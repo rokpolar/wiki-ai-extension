@@ -105,7 +105,7 @@ def register_tools(mcp):
 
     @mcp.tool(title="Get SFFWiki template schema", annotations=context.READ_ONLY)
     def get_wiki_template(template_name: str) -> dict:
-        """Return MediaWiki TemplateData for one template so ChatGPT can fill its infobox fields."""
+        """Return MediaWiki TemplateData for one template so an MCP client can fill its infobox fields."""
         context._session()
         name = _allowed_template(template_name)
         data = get_template_data(name)

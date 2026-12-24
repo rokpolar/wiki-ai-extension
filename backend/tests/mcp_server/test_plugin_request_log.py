@@ -194,7 +194,7 @@ def test_authorize_notes_why_a_foreign_resource_is_rejected(plugin_client, log_p
 
 def test_login_form_never_logs_the_password(plugin_client, log_path, monkeypatch):
     def reject(transaction, username, password):
-        raise ValueError("로그인 요청이 만료되었습니다. ChatGPT에서 다시 연결해 주세요.")
+        raise ValueError("로그인 요청이 만료되었습니다. MCP 클라이언트에서 다시 연결해 주세요.")
 
     monkeypatch.setattr("app.mcp_server.auth.provider.provider.complete_wiki_login", reject)
     from tests.support.login_security import oauth_form, oauth_transaction
@@ -221,7 +221,7 @@ def test_login_form_never_logs_the_password(plugin_client, log_path, monkeypatch
         "result": "rejected",
         "username": "alice",
         "error_type": "ValueError",
-        "error": "로그인 요청이 만료되었습니다. ChatGPT에서 다시 연결해 주세요.",
+        "error": "로그인 요청이 만료되었습니다. MCP 클라이언트에서 다시 연결해 주세요.",
     }
 
 

@@ -201,6 +201,14 @@ def test_rules(client):
         assert rules["categories"][key]["requiredNodes"] == names
     assert "socket_mobo_itx" in {r["parentNode"] for r in rules["matingRelationships"]}
     assert "socket_psu_atx" in {r["parentNode"] for r in rules["matingRelationships"]}
+    modeling = rules["modelingRules"]
+    assert modeling["standardSocketPoses"]["case"]["socket_mobo_itx"]["standard_left_window"]["rotationDeg"] == [0, -90, 90]
+    assert modeling["standardSocketPoses"]["case"]["socket_gpu"]["direct_horizontal"]["fromStandardMoboOffsetMm"] == [-8.64, -159.0, 88.5]
+    assert set(modeling["standardSocketPoses"]["mobo"]) >= {
+        "socket_cooler_cpu", "socket_dimm_1", "socket_dimm_2", "socket_gpu_pcie", "port_atx24"
+    }
+    assert len(modeling["noManualFallbackRules"]["evidenceHierarchy"]) >= 4
+    assert set(modeling["noManualFallbackRules"]["categories"]) == set(rules["categories"])
 
 
 @pytest.mark.parametrize("schema,key", [(CaseSpec, "cases"), (HardwarePartSpec, "parts")])

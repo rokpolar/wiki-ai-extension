@@ -1,6 +1,6 @@
 # SFFWiki 3D Build Studio — 커뮤니티 에셋 제작 표준 & 프롬프트 가이드
 
-MCP(ChatGPT 플러그인)는 승인된 SFFWiki 회원 전용이며 pending 계정은 Build Studio 웹 업로드(`/build-studio/?mode=submit`)로 검수 대기열에 제출합니다.
+SFFWiki MCP(ChatGPT, Claude, Codex, Cursor 등 OAuth 2.1 지원 MCP 클라이언트 공통)는 승인된 SFFWiki 회원 전용이며 pending 계정은 Build Studio 웹 업로드(`/build-studio/?mode=submit`)로 검수 대기열에 제출합니다.
 
 > **목적**: SFFWiki 기여자가 AI(GPT/Claude 등) 또는 Blender/CAD로 제작한 3D 부품, 케이스(`.glb`)를 업로드했을 때, **수동 좌표 보정 없이 자동 결착**되고 **누가 만든 부품이든 동일한 실사 스튜디오 톤**을 유지하도록 하기 위한 공식 표준입니다.
 
@@ -107,6 +107,24 @@ empty["rail_axis"] = [0, 0, 1]      # 선택: 슬라이드 레일 방향(케이�
 empty["rail_min_mm"] = -25          # 선택: rail_axis 지정 시 함께 필수
 empty["rail_max_mm"] = 25           # 선택: rail_axis 지정 시 함께 필수
 ```
+
+### 2.2 설명서/공식 도면이 없을 때의 부품 장착 위치 결정 규칙
+
+공식 CAD나 치수 매뉴얼이 없을 때는 임의 좌표를 추측하지 않고 [asset_compat_rules.json](../prototypes/build-studio/backend/data/asset_compat_rules.json)의 `modelingRules.noManualFallbackRules`를 따릅니다. MCP에서는 모델링 전 `get_3d_model_info(title, category=...)`로 해당 카테고리의 `specRules`(`originCheck` 포함)와 `modelingRules`(`standardSocketPoses` glTF Euler XYZ 회전표 + 폴백 규칙)를 조회할 수 있습니다.
+
+1. **근거 우선순위**: ① 공식 매뉴얼·기계 도면 → ② 다각도 실물 사진 및 내부 조립 리뷰 사진(후면 I/O·PCIe 슬롯·측판 개방 컷) → ③ SFFWiki 인포박스 및 공식 스펙 한계치(외곽 `W×D×H`, 최대 GPU 길이/두께/슬롯, 최대 CPU 쿨러 높이, 지원 메인보드/파워/팬/라디에이터) → ④ 아래 PC 기구 표준 폴백 규칙.
+2. **케이스(`case`)**:
+   - **중심점**: 발바닥 접지면 `min Y = 0`, X·Z는 원점 대칭(`[-W/2..W/2, 0..H, -D/2..D/2]`).
+   - **후면 컷아웃 앵커링**: 사진상 후면 I/O 쉴드(`158.75 × 44.45 mm`)와 PCIe 확장 슬롯(`20.32 mm` 피치) 위치에 맞춰 후면 내벽(`z ≈ -D/2 + 벽두께`)과 트레이 스탠드오프(`6~7 mm`) 기준으로 `socket_mobo_itx`와 `socket_gpu_*`를 고정합니다.
+   - **직결(`direct`)**: `socket_gpu_pcie`를 독립 추정하지 않고 `socket_mobo_itx`에서 표준 ATX/ITX PCIe x16 오프셋(일반 좌측 창 보드 `[0, -90, 90]` 기준 `[bx - 8.64, by - 159, bz + 88.5] mm`, 회전 `[0, 0, 0]`)으로 직결합니다.
+   - **샌드위치(`sandwich`)**: 스펙의 `최대 CPU 쿨러 높이 + 10 mm`(스탠드오프+PCB)와 `최대 GPU 두께 + 2~4 mm` 비율로 내폭을 나눠 스파인 X 위치를 결정하고, 반대면에 라이저 `socket_gpu_*`(팬 `+X` `[0, 0, 90]` 또는 `-X` `[0, 0, -90]`)를 후면 슬롯과 정렬합니다.
+   - **파워(`socket_psu_*`)**: AC 인렛/연장선/브래킷 사진 위치를 우선하고, 불명확하면 직결형은 하단 후면(`[0, 0, 0]`) 또는 전면 상단 매달기, 샌드위치형은 보드 앞쪽 전면부(`z > mobo_front_z`)에 배치합니다.
+   - **팬/라디에이터(`socket_fan_<zone>_<n>`)**: 장착면 내벽 안쪽 `1~3 mm`(`+Y` 내부 방향)에 배치하고, 같은 면의 다수 슬롯은 팬 직경(`80/92/120/140 mm`) 피치로 동일 평면 일직선 대칭 배치해 레일 자동 추론이 동작하도록 합니다.
+   - **간섭 점검**: 모든 소켓이 케이스 외곽 내부에 있고 보드·최대 GPU·파워·팬이 서로 및 외벽과 `2~5 mm` 이상 여유를 갖는지 확인합니다.
+3. **단품 부품**:
+   - **메인보드(`mobo`)**: 후면 I/O 스탠드오프 원점 `(0, 0, 0)`을 유지하고, 도면이 없으면 표준 소켓 좌표(`socket_cooler_cpu [88, 9.64, 72]`, `socket_dimm_1/2 [137/145, 6.14, 74.5]`, `socket_gpu_pcie [88.5, 8.64, 159]`, `port_atx24 [162.4, 14.34, 39]`)를 사용합니다.
+   - **GPU(`gpu`)**: 외곽 `L×H×T`만 있을 때 브래킷 `z = -87.5 mm`(`B850-I`의 `socket_gpu_pcie` 후면 거리 `88.5 mm`에서 케이스 후면판 약 `1 mm` 차감), 길이 `[-87.5, L - 87.5]`, 높이 `[-(H - 2.7), +2.7]`, 두께 `[-(T - 3.5), +3.5]`(`+Y` 백플레이트 3~4 mm, `-Y` 슈라우드/팬)로 배치합니다.
+   - **쿨러/AIO/파워/RAM/팬**: 표의 원점(`Y=0` 또는 `Z=0`)에 접촉면·장착면을 고정하고 나머지 축은 대칭 배치합니다(AIO `port_tube_1/2` 위치 불명 시 우측/전면 `14 mm` 간격, 최소 `2 mm` 이상).
 
 ---
 
@@ -290,8 +308,8 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 
 ### 6.1 업로드 권한, 2가지 업로드 경로, 자동 변환, 위키 문서 자동 생성
 
-> **업로드 권한 체계 (웹 Build Studio + GPT 플러그인 공통)**:
-> - **비로그인 (브라우저)**: `.glb` 파일만 **검수 대기열(`pending`)로 웹 제출 가능** (관리자 승인 후 공개, 즉시 게시 불가). 접속 IP당 시간당 10건, 하루 20건(초과 시 `HTTP 429 anon_upload_rate_limited` + `Retry-After`), 대기열 전체의 비로그인 제출이 100건이면 `HTTP 429 anon_queue_full`입니다. CSRF 검사는 그대로 적용되고, 입력한 작성자 이름은 미인증 표시명(`verifiedAuthor=false`, `wikiUserId=null`)으로만 기록되어 소유권을 주지 않습니다. 파일 변환(`/convert`), 서버 검수(`/validate`), 초안(`draft=true`), 내 제출 목록, 개인 API 토큰, GPT 플러그인(MCP)은 계속 로그인이 필요합니다(`HTTP 401 login_required`, `loginUrl`/`signupUrl` 반환). `STUDIO_ALLOW_ANON_SUBMISSIONS=false`로 끄면 비로그인 업로드도 `401 login_required`입니다.
+> **업로드 권한 체계 (웹 Build Studio + MCP 클라이언트 공통)**:
+> - **비로그인 (브라우저)**: `.glb` 파일만 **검수 대기열(`pending`)로 웹 제출 가능** (관리자 승인 후 공개, 즉시 게시 불가). 접속 IP당 시간당 10건, 하루 20건(초과 시 `HTTP 429 anon_upload_rate_limited` + `Retry-After`), 대기열 전체의 비로그인 제출이 100건이면 `HTTP 429 anon_queue_full`입니다. CSRF 검사는 그대로 적용되고, 입력한 작성자 이름은 미인증 표시명(`verifiedAuthor=false`, `wikiUserId=null`)으로만 기록되어 소유권을 주지 않습니다. 파일 변환(`/convert`), 서버 검수(`/validate`), 초안(`draft=true`), 내 제출 목록, 개인 API 토큰, SFFWiki MCP는 계속 로그인이 필요합니다(`HTTP 401 login_required`, `loginUrl`/`signupUrl` 반환). `STUDIO_ALLOW_ANON_SUBMISSIONS=false`로 끄면 비로그인 업로드도 `401 login_required`입니다.
 > - **`pending` 계정** (가입 완료, DCinside `upza` 갤러리 승인 대기): **검수 대기열(`pending`) 제출만 허용** (관리자 승인 후 공개). 아직 SFFWiki 문서가 없는 제품도 `wikiPageMissing=true`로 접수 가능.
 > - **승인된 일반 회원** (`pending` 해제, 미차단): **즉시 게시 허용** (데이텀 v2 검증 통과 시 자동 Meshopt 압축, 프리뷰 생성, R2 승격, 카탈로그 즉시 반영). 대상 SFFWiki 일반 문서가 없으면 **본인 MediaWiki 세션으로 `createonly=1` 최소 초안 문서를 자동 생성**한 뒤 게시합니다.
 > - **수정 보호 정책**: 승인 회원의 즉시 게시는 **신규 모델과 본인이 올린 모델의 수정**에만 적용됩니다. 공식 시드 모델이나 다른 회원의 모델을 수정하면 관리자 검수 대기열(`pending`)을 거칩니다.
@@ -302,15 +320,15 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 > - **로그인 상태 확인** — `GET /api/studio/me`는 브라우저의 SFFWiki 세션 쿠키로 `{ authenticated, username, userId, groups, canUpload, canPublishImmediately, canConvert, anonymousUploadAllowed, anonHourlyLimit, anonDailyLimit, pending, blocked, reason, authRequired, authUnavailable, loginUrl, signupUrl }`을 돌려줍니다(`Cache-Control: no-store`, 미로그인도 HTTP 200). 비로그인 제출이 켜져 있으면 미로그인 응답은 `canUpload=true`, `canPublishImmediately=false`, `canConvert=false`, `reason=null`이며, Build Studio는 로그인 링크와 함께 `.glb` 검수 제출 안내, 제한 횟수를 표시하고 비-`.glb` 파일은 변환 요청 없이 로그인을 안내합니다.
 > - **CSRF 방어** — 쿠키 인증 POST(`/api/studio/submissions`, `/api/studio/convert`)는 `Origin`(없으면 `Referer`)이 허용 출처와 일치하고 `X-Studio-Client: web`(또는 `X-Requested-With`) 헤더가 있어야 합니다. 아니면 403 `csrf_failed`입니다.
 > - **2가지 업로드 경로 × 신규/기존 모델 수정**:
->   1. **SFFWiki GPT 플러그인(MCP)**: 승인된 일반 회원도 `generate_3d_model` → `register_3d_model`로 신규 생성 및 기존 모델 수정(`submission_type="new"|"update"`)과 즉시 게시(`publish=true`)가 가능합니다(렌더 레이트 리밋 `STUDIO_RENDER_RATE_LIMIT_PER_MIN`, `job_id` 소유자 검증, `X-Studio-Service-Token` + `X-Studio-On-Behalf-Of` 사용).
->   2. **Codex / AI 코딩 에이전트 프롬프트 + 웹 직접 업로드**: **3D 모델 올리기**에서 `[신규 모델 제출]` / `[기존 모델 수정]`을 고르면 선택한 제품, 치수가 외부 Codex 독립 실행용 표준 프롬프트(`buildModelingPrompt`)에 자동 반영됩니다. 수정 모드에서는 현재 모델 프리뷰, 치수, 현재 `.glb` 다운로드 링크를 제공합니다.
+>   1. **SFFWiki MCP (ChatGPT, Claude, Codex, Cursor 등 공통)**: 승인된 일반 회원도 `get_3d_model_info` → `generate_3d_model` → `register_3d_model` 또는 `create_model_upload_session`(로컬 Blender `.glb`/`.blend` 직접 업로드)으로 신규 생성·수정(`submission_type="new"|"update"`)과 즉시 게시(`publish=true`)가 가능합니다(렌더 레이트 리밋 `STUDIO_RENDER_RATE_LIMIT_PER_MIN`, `job_id` 소유자 검증, `X-Studio-Service-Token` + `X-Studio-On-Behalf-Of` 사용).
+>   2. **로컬 AI 코딩 에이전트 프롬프트 + 웹 직접 업로드**: **3D 모델 올리기**에서 `[신규 모델 제출]` / `[기존 모델 수정]`을 고르면 선택한 제품, 치수와 설명서 부재 시 폴백 규칙이 독립 실행용 표준 프롬프트(`buildModelingPrompt`)에 자동 반영됩니다. 수정 모드에서는 현재 모델 프리뷰, 치수, 현재 `.glb` 다운로드 링크를 제공합니다.
 > - **비-`.glb` 모델링 파일 자동 변환 (`POST /api/studio/convert`)**: `.blend`, `.fbx`, `.obj`, `.stl`, `.ply`, `.gltf` 파일을 올리면 격리된 오프라인 Blender 워커(`studio_renderer`, `network_mode: none`, `read_only: true`, `--factory-startup --disable-autoexec`)가 `.glb`로 자동 변환한 뒤 브라우저 데이텀 v2 검수, 장착 프리뷰로 연결합니다. 메시 전용 포맷(`.obj`/`.stl`/`.ply`)에는 원점 `mate_primary`를 자동 보완하며, 소켓이 필요한 `case`/`mobo`/`aio`는 `.glb`/`.blend`/`.fbx` 사용을 권장합니다.
 > - **설정** — `STUDIO_REQUIRE_AUTH`(기본 `true`), `STUDIO_ALLOW_ANON_SUBMISSIONS`(기본 `true`), `STUDIO_ANON_UPLOAD_RATE_LIMIT_PER_HOUR`(기본 `10`), `STUDIO_ANON_UPLOAD_RATE_LIMIT_PER_DAY`(기본 `20`), `STUDIO_ANON_MAX_PENDING_TOTAL`(기본 `100`), `SFFWIKI_AUTH_API_URL`(공개 HTTPS 기본), `SFFWIKI_SITE_URL`(기본 `https://sffwiki.org`), `STUDIO_SERVICE_TOKEN`, `STUDIO_RENDER_RATE_LIMIT_PER_MIN`(기본 `6`), `STUDIO_MAX_CONVERT_BYTES`(기본 `30 MiB`).
 
 1. **작업 유형 & 대상 선택** — `/build-studio/?mode=submit` 또는 **3D 모델 올리기**에서 `[신규 모델 제출]` 또는 `[기존 모델 수정]`을 선택하고 카테고리와 제품 문서를 지정합니다. 신규 모드에서 아직 위키 문서가 없어도 승인 회원은 업로드 시 최소 초안 문서가 자동 생성됩니다.
-2. **모델 제작, 자동 변환, 검수** — 방법 1(GPT 플러그인 요청 복사)로 ChatGPT에서 바로 생성/게시하거나, 방법 2(Codex용 표준 프롬프트 복사)로 제작한 `.glb` 또는 `.blend`/`.fbx`/`.obj`/`.stl`/`.ply`/`.gltf` 파일을 올립니다. 비-`.glb` 파일은 `POST /api/studio/convert`로 자동 변환되며, 브라우저 검증기가 문서 치수 오차(≤5mm PASS, ≤15mm WARN, >15mm FAIL), 원점/소켓, 음수 스케일을 검사합니다.
+2. **모델 제작, 자동 변환, 검수** — 방법 1(MCP 요청 문구 복사)로 연결된 MCP 클라이언트(ChatGPT, Claude, Codex, Cursor 등)에서 바로 생성/게시하거나, 방법 2(표준 프롬프트 복사)로 제작한 `.glb` 또는 `.blend`/`.fbx`/`.obj`/`.stl`/`.ply`/`.gltf` 파일을 올립니다. 비-`.glb` 파일은 `POST /api/studio/convert`로 자동 변환되며, 브라우저 검증기가 문서 치수 오차(≤5mm PASS, ≤15mm WARN, >15mm FAIL), 원점/소켓, 음수 스케일을 검사합니다.
 3. **제출 / 즉시 게시** — PASS 또는 WARN 파일만 `POST /api/studio/submissions`로 전송합니다(`file`, `category`, `wikiTitle`, `submissionType`, `license` 등). 승인된 회원은 검증 통과 + 문서 존재/자동 생성 후 즉시 게시(`status="approved"`)되어 카탈로그 캐시가 즉시 갱신되며, `pending` 회원과 비로그인 브라우저(`.glb`만)는 검수 대기열(`status="pending"`)에 등록됩니다.
-4. **검수 및 현황** — **제출 현황**(`GET /api/studio/submissions`)에는 `[신규]`/`[기존 모델 수정]`, `[GPT 플러그인]`/`[직접 업로드]`, `[문서 미생성]` 배지가 표시됩니다. 관리자는 `X-Studio-Admin-Token`으로 `pending` 제출물을 승인/반려하며, 승인 시 카탈로그와 위키 턴테이블 캐시가 즉시 무효화됩니다.
+4. **검수 및 현황** — **제출 현황**(`GET /api/studio/submissions`)에는 `[신규]`/`[기존 모델 수정]`, `[MCP]`/`[직접 업로드]`/`[API 토큰]`, `[문서 미생성]` 배지가 표시됩니다. 관리자는 `X-Studio-Admin-Token`으로 `pending` 제출물을 승인/반려하며, 승인 시 카탈로그와 위키 턴테이블 캐시가 즉시 무효화됩니다.
 
 ### 6.2 위키 문서 양방향 연동 (`wikiTitle`) & 케이스 외관 자동 추출
 - **양방향 매핑 키 (`wikiTitle`)**: 모든 실물 3D 에셋(케이스/부품)은 SFFWiki 문서 제목(`wikiTitle`)을 1:1 매핑 키로 보유합니다.

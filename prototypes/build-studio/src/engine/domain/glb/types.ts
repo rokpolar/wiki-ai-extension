@@ -109,4 +109,5 @@ export interface AssetCompatRules {
   };
   matingRelationships: MatingRelationshipRule[];
   categories: Record<SandboxAssetCategory, CategoryCompatRule>;
+  modelingRules?: typeof assetCompatRules.modelingRules;
 }

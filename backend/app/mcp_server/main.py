@@ -1,4 +1,4 @@
-"""ASGI entrypoint for the SFFWiki ChatGPT MCP plugin."""
+"""ASGI entrypoint for the SFFWiki MCP server."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ auth = AuthSettings(
 mcp = MCPServer(
     "SFFWiki",
     title="SFFWiki",
-    description="Create and edit SFFWiki pages with the model already running in ChatGPT.",
+    description="Create and edit SFFWiki pages and Build Studio 3D models from any MCP client.",
     version=SERVER_VERSION,
     instructions=INSTRUCTIONS,
     auth=auth,

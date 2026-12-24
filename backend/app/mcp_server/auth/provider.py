@@ -41,7 +41,7 @@ WRITE_SCOPE = "wiki:write"
 SCOPES = [READ_SCOPE, WRITE_SCOPE]
 
 LOGIN_PATH = "/oauth/wiki-login"
-LOGIN_EXPIRED_MESSAGE = "로그인 요청이 만료되었습니다. ChatGPT에서 다시 연결해 주세요."
+LOGIN_EXPIRED_MESSAGE = "로그인 요청이 만료되었습니다. MCP 클라이언트에서 다시 연결해 주세요."
 
 
 def _now() -> int:

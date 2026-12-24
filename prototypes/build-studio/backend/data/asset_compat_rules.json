@@ -700,5 +700,152 @@
       "gpu.vertical.v1"
     ],
     "assetSpecVersion": "2.0"
+  },
+  "modelingRules": {
+    "coordinateNotes": {
+      "axes": "glTF right-handed: +Y up, +Z front, -X left/window, -Z rear",
+      "units": "mm in generate_3d_model shapes; meters (mm * 0.001) in .glb exports",
+      "rotationOrder": "glTF Euler XYZ degrees (Rz * Ry * Rx) for generate_3d_model rotation",
+      "originRule": "Local origin (0,0,0) is always mate_primary with identity rotation and unit scale"
+    },
+    "standardSocketPoses": {
+      "case": {
+        "socket_mobo_itx": {
+          "standard_left_window": {
+            "rotationDeg": [0, -90, 90],
+            "note": "+X_board->+Z front, +Y_board->-X left/window, +Z_board->-Y down"
+          },
+          "inverted_right_window": {
+            "rotationDeg": [-90, -90, 0],
+            "note": "+X_board->+Z front, +Y_board->+X right, +Z_board->+Y up"
+          }
+        },
+        "socket_gpu": {
+          "direct_horizontal": {
+            "rotationDeg": [0, 0, 0],
+            "fromStandardMoboOffsetMm": [-8.64, -159.0, 88.5],
+            "note": "-Z bracket, +Z length, -X height, -Y fans, +Y backplate"
+          },
+          "sandwich_fans_right": {
+            "rotationDeg": [0, 0, 90],
+            "note": "-Z bracket, +Z length, -Y fans->+X right panel, +Y backplate->-X spine"
+          },
+          "sandwich_fans_left": {
+            "rotationDeg": [0, 0, -90],
+            "note": "-Z bracket, +Z length, -Y fans->-X left/window panel, +Y backplate->+X spine"
+          }
+        },
+        "socket_psu": {
+          "rear_horizontal_fan_down": {
+            "rotationDeg": [0, 0, 0],
+            "note": "AC inlet -Z rear, body +Z forward, fan grille -Y bottom"
+          },
+          "rear_horizontal_fan_up": {
+            "rotationDeg": [0, 0, 180],
+            "note": "AC inlet -Z rear, body +Z forward, fan grille +Y top"
+          },
+          "front_vertical_hanging_fan_right": {
+            "rotationDeg": [0, -90, 90],
+            "note": "AC inlet +Y top bracket, body -Y downward, fan grille +X right panel"
+          },
+          "front_vertical_hanging_fan_left": {
+            "rotationDeg": [0, 90, -90],
+            "note": "AC inlet +Y top bracket, body -Y downward, fan grille -X left panel"
+          }
+        },
+        "socket_fan": {
+          "top": { "rotationDeg": [180, 0, 0], "note": "+Y inward -> -Y down" },
+          "bottom": { "rotationDeg": [0, 0, 0], "note": "+Y inward -> +Y up" },
+          "rear": { "rotationDeg": [90, 0, 0], "note": "+Y inward -> +Z forward" },
+          "front": { "rotationDeg": [-90, 0, 0], "note": "+Y inward -> -Z backward" },
+          "side_left": { "rotationDeg": [0, 0, -90], "note": "+Y inward -> +X right (from left wall)" },
+          "side_right": { "rotationDeg": [0, 0, 90], "note": "+Y inward -> -X left (from right wall)" }
+        },
+        "socket_rad": {
+          "top": { "rotationDeg": [180, 0, 0], "note": "+Y inward -> -Y down (same convention as socket_fan)" },
+          "front": { "rotationDeg": [-90, 0, 0], "note": "+Y inward -> -Z backward" },
+          "side_left": { "rotationDeg": [0, 0, -90], "note": "+Y inward -> +X right" },
+          "side_right": { "rotationDeg": [0, 0, 90], "note": "+Y inward -> -X left" }
+        }
+      },
+      "mobo": {
+        "socket_cooler_cpu": { "positionMm": [88.0, 9.64, 72.0], "rotationDeg": [0, 90, 0] },
+        "socket_dimm_1": { "positionMm": [137.0, 6.14, 74.5], "rotationDeg": [0, -90, 0] },
+        "socket_dimm_2": { "positionMm": [145.0, 6.14, 74.5], "rotationDeg": [0, -90, 0] },
+        "socket_gpu_pcie": { "positionMm": [88.5, 8.64, 159.0], "rotationDeg": [-90, 0, -90] },
+        "port_atx24": { "positionMm": [162.4, 14.34, 39.0], "rotationDeg": [-90, -90, 0] }
+      }
+    },
+    "referenceDimensionsMm": {
+      "moboFormFactors": {
+        "Mini-ITX": [170, 170],
+        "Micro-ATX": [244, 244],
+        "ATX": [305, 244]
+      },
+      "moboMechanical": {
+        "standoffHeightMm": [6, 7],
+        "rearIoCutoutMm": [158.75, 44.45],
+        "pcieSlotPitchMm": 20.32
+      },
+      "psuFormFactors": {
+        "SFX": [125, 100, 63.5],
+        "SFX-L": [125, 130, 63.5],
+        "ATX": [150, 140, 86],
+        "Flex ATX": [81.5, 150, 40.5],
+        "TFX": [85, 175, 65]
+      }
+    },
+    "noManualFallbackRules": {
+      "evidenceHierarchy": [
+        "1. Official manual or dimensioned mechanical drawing",
+        "2. Multi-angle product photos and build/review interior photos (especially rear I/O, PCIe slots, and open-panel views)",
+        "3. SFFWiki infobox and official spec limits (external WxDxH, max GPU length/thickness/slots, max CPU cooler height, supported mobo/PSU/fan/rad)",
+        "4. Standard PC mechanical fallback rules below (never invent arbitrary or disconnected coordinates)"
+      ],
+      "categories": {
+        "case": {
+          "origin": "Center X=0 and Z=0 symmetrically with feet bottom at minY=0 ([-W/2..W/2, 0..H, -D/2..D/2]).",
+          "requiredGpuSockets": "At least one socket_gpu_* marker (mountInterface 'pcie.x16.v1') is REQUIRED even though named examples appear in optionalNodes.",
+          "rearCutoutAnchoring": "Anchor socket_mobo_itx and socket_gpu_* to visible rear I/O shield (158.75 x 44.45 mm) and PCIe expansion slot cutouts (20.32 mm pitch) at the rear inner wall (z ~= -D/2 + wallMm), keeping 6-7 mm motherboard standoffs off the tray.",
+          "directLayout": "Never estimate socket_gpu_pcie independently: derive it from socket_mobo_itx using the ATX/ITX PCIe x16 offset (mobo local [88.5, 8.64, 159] mm; standard left-window case offset [bx - 8.64, by - 159, bz + 88.5] mm, rotation [0, 0, 0]).",
+          "sandwichLayout": "Derive spine X by splitting interior width from spec clearances (CPU chamber ~= maxCoolerHeightMm + 10 mm for standoff+PCB; GPU chamber ~= maxGpuThicknessMm + 2..4 mm). Place socket_mobo_itx on the CPU side and socket_gpu_* on the opposite riser face aligned with the rear PCIe slot bay (rotation [0,0,90] or [0,0,-90]) so maxGpuLengthMm clears the front inner wall.",
+          "psuPlacement": "Follow visible AC inlet, extension cable, or PSU bracket photos first. Otherwise place rear-bottom horizontal (rotation [0,0,0]) or compact front-top vertical hang for direct cases, and in the front bay ahead of the motherboard (z > mobo_front_z) for sandwich cases without colliding with mobo, GPU, or top fans.",
+          "fanAndRadiatorPlacement": "Place each socket_fan_<zone>_<n> 1-3 mm inside its mounting wall with local +Y pointing inward. When a face supports N fans, center them symmetrically along one coplanar straight line at fan-diameter pitch (80/92/120/140 mm) so Build Studio rail auto-inference activates automatically.",
+          "interferenceChecks": "Keep every socket inside the chassis bounds and verify 2-5 mm clearance between standard mobo footprint, spec max GPU, standard PSU, fans, and outer walls."
+        },
+        "mobo": {
+          "origin": "Keep the invariant rear-I/O standoff corner at (0,0,0) (PCB underside Y=0, +X front, +Y components, +Z expansion) across Mini-ITX, Micro-ATX, and ATX.",
+          "socketFallback": "When exact board drawings are unavailable, use standardSocketPoses.mobo defaults (socket_cooler_cpu [88, 9.64, 72], socket_dimm_1 [137, 6.14, 74.5], socket_dimm_2 [145, 6.14, 74.5], socket_gpu_pcie [88.5, 8.64, 159], port_atx24 [162.4, 14.34, 39])."
+        },
+        "gpu": {
+          "origin": "PCIe x16 goldfinger insertion point at (0,0,0) (-Z bracket, +Z length, -X height, -Y fans/shroud, +Y backplate).",
+          "placementFallback": "With only external L x H x T mm and photos, place the rear I/O bracket at z = -87.5 mm (matching B850-I socket_gpu_pcie at +88.5 mm from rear wall minus ~1 mm panel), length z in [-87.5, L - 87.5], height x in [-(H - 2.7), +2.7], thickness y in [-(T - 3.5), +3.5] (+Y backplate 3-4 mm, -Y shroud/fans)."
+        },
+        "cooler": {
+          "origin": "CPU IHS contact center at (0,0,0) with minY=0, height growing +Y, exhaust -Z.",
+          "placementFallback": "Center the heatsink symmetrically on X and Z around (0,0,0) unless product photos clearly show an asymmetric RAM-clearance or PCIe offset."
+        },
+        "aio": {
+          "origin": "Coldplate bottom center at (0,0,0) with minY=0, pump housing growing +Y (no tubes, radiator, or fans).",
+          "placementFallback": "Center the pump block on X and Z. Place port_tube_1 and port_tube_2 at the visible barb side from photos; if unclear, place them on the right/front side 14 mm apart (always >= 2 mm)."
+        },
+        "psu": {
+          "origin": "AC inlet screw face center at (0,0,0) with body extending +Z (0..depth), top +Y, fan grille -Y.",
+          "placementFallback": "Center the enclosure symmetrically on X and Y (centerX/Y ~= 0) using form-factor or stated W x D x H mm, with modular ports on the +Z face."
+        },
+        "ram": {
+          "origin": "Single DIMM goldfinger bottom center at (0,0,0), height +Y.",
+          "placementFallback": "Center one module symmetrically on X and Z (thickness sizeZ <= 12 mm, typical DDR5 length ~133.35 mm)."
+        },
+        "fan_top": {
+          "origin": "Mounting screw face center at (0,0,0), frame extending +Y (0..thickness), exhaust +Y.",
+          "placementFallback": "Center frame and mounting holes symmetrically on X and Z (105 mm hole pitch for 120 mm, 124.5 mm for 140 mm)."
+        },
+        "fan_rear": {
+          "origin": "Mounting screw face center at (0,0,0), frame extending +Y (0..thickness), exhaust +Y.",
+          "placementFallback": "Center frame and mounting holes symmetrically on X and Z (105 mm hole pitch for 120 mm, 124.5 mm for 140 mm)."
+        }
+      }
+    }
   }
 }

@@ -34,6 +34,14 @@ V2는 15개 도구를 제공합니다. 등록 코드는 `backend/app/mcp_server/
 - `publish=true`일 때 대상 SFFWiki 문서가 없으면, MCP가 사용자 본인의 위키 세션으로 `createonly=1` 최소 초안 문서(`'''제목'''은(는) … == 개요 ==`)를 만든 뒤 게시합니다. 이미 있는 문서는 절대 덮어쓰지 않습니다.
 - MCP는 관리자(`STUDIO_ADMIN_TOKEN` 설정 시)에게는 `X-Studio-Admin-Token`, 그 밖의 회원에게는 `X-Studio-Service-Token`(`STUDIO_SERVICE_TOKEN`)과 `X-Studio-On-Behalf-Of: <퍼센트 인코딩된 위키 계정명>`을 보냅니다. Studio는 렌더 작업 소유자(`meta.json`)를 검사하고, 회원 렌더에는 `STUDIO_RENDER_RATE_LIMIT_PER_MIN`(기본 6/분, 계정·IP별)을 적용합니다. 이미 게시된 렌더 작업의 설계(`GET /render/{job_id}`의 `design`)는 기존 모델 수정 참고용으로 누구나 읽을 수 있습니다.
 
+- 제목은 Studio와 같은 규칙으로 검사합니다. 대문, 후기 문서(`…/후기/…`), 일반 문서가 아닌 이름공간, 제어 문자와 `#[]{}<>|`는 `invalid_page_title`이며, 일반 제목의 콜론은 허용합니다.
+- 렌더링에 성공했지만 등록에 실패하면 `job_id`·검수 시트·`validation`을 그대로 돌려주고 `submission_error`를 붙입니다. 다시 렌더링하지 말고 원인을 고친 뒤 `register_3d_model(job_id=...)`로 등록합니다.
+- `publish=true`여도 다른 회원의 모델을 교체하는 경우 등은 `status: pending`, `published: false`로 검수 대기열에 들어갑니다. `status: approved`만 실제 게시입니다.
+- 첨부한 프리뷰가 PNG·GIF이거나 큰 JPEG·WebP이면 방향을 바로잡고 줄여 256 KiB 이하 WebP로 보냅니다.
+- 등록 요청은 최대 120초 기다리고 자동으로 다시 보내지 않습니다. 처리 여부를 알 수 없으면 `studio_outcome_unknown`이며, `get_3d_model_info`로 확인한 뒤에만 다시 시도합니다. 429·503의 대기 시간은 `retry_after_seconds`로 전달합니다.
+
+`STUDIO_API_URL`이 내부 주소이면 `STUDIO_PUBLIC_API_URL`에 사용자가 접속할 공개 주소를 지정합니다. 비워 두면 `STUDIO_API_URL`이 공개 HTTPS 주소일 때만 그대로 쓰고, 아니면 내부 주소 대신 `https://sffwiki.org/build-studio/api/studio`를 안내합니다. Studio 요청은 환경 변수의 프록시와 `.netrc`를 쓰지 않습니다.
+
 MCP의 `STUDIO_API_URL`, `STUDIO_ADMIN_TOKEN`, `STUDIO_SERVICE_TOKEN`을 Studio API와 동일하게 설정합니다. 렌더링·파일 변환 시 Compose의 `render` 프로필(`Dockerfile.renderer`)을 활성화합니다.
 
 ## 문서 작성 흐름

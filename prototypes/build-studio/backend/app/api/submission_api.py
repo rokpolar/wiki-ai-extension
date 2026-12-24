@@ -583,6 +583,7 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
                 title=body.title,
                 category=body.category,
                 mount_interface=body.mount_interface,
+                chassis_layout=body.chassis_layout,
                 shapes=body.shapes,
             )
         except ValidationError as exc:

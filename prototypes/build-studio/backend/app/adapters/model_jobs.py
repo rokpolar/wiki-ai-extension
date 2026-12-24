@@ -6,6 +6,7 @@ import logging
 import re
 import secrets
 import shutil
+import struct
 import subprocess
 import threading
 import time
@@ -14,7 +15,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, FiniteFloat, model_validator
 
-from ..domain.models import AssetCategory
+from ..domain.models import AssetCategory, ChassisLayout
 from .submissions import _atomic_write
 
 PREVIEW_QUEUE = "approval-previews"
@@ -30,12 +31,15 @@ MAX_COORD_MM = 5000.0
 MAX_SUBTRACT_SHAPES = 32
 MAX_SUBTRACT_EXPANDED = 128
 MAX_BOOLEAN_OPS = 64
+MAX_LOFT_VERTICES = 65536
+MAX_LOFT_SPAN_MM = 2000.0
+# Round and slotted holes run into each other above this; only hexagons can tile up to the field limit.
+MAX_ROUNDED_OPEN_RATIO = 0.9
 
 
-def _polygon_area_mm2(pts: list[Point2D]) -> float:
+def _signed_area_mm2(pts: list[Point2D]) -> float:
     n = len(pts)
-    area2 = sum(pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1] for i in range(n))
-    return abs(area2) * 0.5
+    return 0.5 * sum(pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1] for i in range(n))
 
 
 def _segments_intersect(a: Point2D, b: Point2D, c: Point2D, d: Point2D) -> bool:
@@ -65,30 +69,61 @@ def _segments_intersect(a: Point2D, b: Point2D, c: Point2D, d: Point2D) -> bool:
     return False
 
 
-def _validate_profile(profile: list[Point2D]) -> list[Point2D]:
+def _validate_profile(profile: list[Point2D], label: str = "extrude profile") -> list[Point2D]:
     pts = list(profile)
     if len(pts) >= 2 and abs(pts[-1][0] - pts[0][0]) <= 1e-6 and abs(pts[-1][1] - pts[0][1]) <= 1e-6:
         pts.pop()
     if len(pts) < 3:
-        raise ValueError("extrude profile needs at least 3 distinct vertices")
+        raise ValueError(f"{label} needs at least 3 distinct vertices")
     for x, z in pts:
         if abs(x) > 2000 or abs(z) > 2000:
-            raise ValueError("extrude profile coordinate out of range")
+            raise ValueError(f"{label} coordinate out of range")
     n = len(pts)
     for i in range(n):
         p, q = pts[i], pts[(i + 1) % n]
         if abs(p[0] - q[0]) <= 1e-6 and abs(p[1] - q[1]) <= 1e-6:
-            raise ValueError("extrude profile has duplicate adjacent vertices")
-    if _polygon_area_mm2(pts) < 1.0:
-        raise ValueError("extrude profile area must be at least 1 mm^2")
+            raise ValueError(f"{label} has duplicate adjacent vertices")
+    if abs(_signed_area_mm2(pts)) < 1.0:
+        raise ValueError(f"{label} area must be at least 1 mm^2")
     for i in range(n):
         a, b = pts[i], pts[(i + 1) % n]
         for j in range(i + 2, n):
             if i == 0 and j == n - 1:
                 continue
             if _segments_intersect(a, b, pts[j], pts[(j + 1) % n]):
-                raise ValueError("extrude profile must not self-intersect")
+                raise ValueError(f"{label} must not self-intersect")
     return pts
+
+
+def _validate_sections(sections: "list[LoftSection]") -> None:
+    """Normalize each profile in place. Vertex i of one section is joined to vertex i of the next."""
+    for index, section in enumerate(sections):
+        section.profile = _validate_profile(section.profile, f"loft section {index} profile")
+    if len({len(section.profile) for section in sections}) != 1:
+        raise ValueError("loft sections must all have the same number of vertices")
+    if len({_signed_area_mm2(section.profile) > 0 for section in sections}) != 1:
+        raise ValueError("loft sections must all list their vertices in the same direction")
+    heights = [section.y_mm for section in sections]
+    if any(low >= high for low, high in zip(heights, heights[1:])):
+        raise ValueError("loft sections must have strictly increasing y_mm")
+    # Blender stores coordinates in float32 metres. Distinct inputs can collapse on export.
+    if len({struct.pack("f", y * 0.001) for y in heights}) != len(heights):
+        raise ValueError("loft sections coincide at mesh precision")
+    for section in sections:
+        points = {struct.pack("ff", x * 0.001, z * 0.001) for x, z in section.profile}
+        if len(points) != len(section.profile):
+            raise ValueError("loft vertices coincide at mesh precision")
+    for index, (low, high) in enumerate(zip(sections, sections[1:])):
+        # An edge that turns around between two rings shrinks to a point on the way.
+        for i, ((x, z), (u, v)) in enumerate(zip(low.profile, high.profile)):
+            dx, dz = x - low.profile[i - 1][0], z - low.profile[i - 1][1]
+            du, dv = u - high.profile[i - 1][0], v - high.profile[i - 1][1]
+            dot = dx * du + dz * dv
+            if dot < 0 and abs(dx * dv - dz * du) <= -dot * 1e-3:
+                raise ValueError(f"loft side collapses between sections {index} and {index + 1}: "
+                                 "start every profile at the matching vertex")
+    if heights[-1] - heights[0] > MAX_LOFT_SPAN_MM:
+        raise ValueError(f"loft sections must span at most {int(MAX_LOFT_SPAN_MM)} mm")
 
 
 def _summarize_render_log(job: Path, fallback: str) -> str:
@@ -110,8 +145,13 @@ def _summarize_render_log_file(log_path: Path, fallback: str) -> str:
     return "\n".join(cleaned)[-1200:]
 
 
+class LoftSection(BaseModel):
+    y_mm: FiniteFloat = Field(ge=-2000, le=2000)
+    profile: list[Point2D] = Field(min_length=3, max_length=64)
+
+
 class Shape(BaseModel):
-    kind: Literal["box", "cylinder", "torus", "cone", "extrude", "marker"]
+    kind: Literal["box", "cylinder", "torus", "cone", "extrude", "loft", "marker"]
     name: str = Field(pattern=r"^[A-Za-z0-9_-]{1,60}$")
     center: Point
     size: Point = (1, 1, 1)
@@ -123,6 +163,7 @@ class Shape(BaseModel):
     tube_mm: FiniteFloat | None = Field(default=None, gt=0, le=500)
     top_ratio: FiniteFloat | None = Field(default=None, ge=0, le=1)
     profile: list[Point2D] | None = Field(default=None, min_length=3, max_length=64)
+    sections: list[LoftSection] | None = Field(default=None, min_length=2, max_length=32)
     operation: Literal["add", "subtract"] = "add"
     target: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,60}$")
     extras: dict[str, str | int | float | bool | list[int] | list[float]] = Field(default_factory=dict)
@@ -133,18 +174,26 @@ class Shape(BaseModel):
     roughness: FiniteFloat | None = Field(default=None, ge=0.02, le=1)
     opacity: FiniteFloat | None = Field(default=None, gt=0, le=1)
     emissive_strength: FiniteFloat | None = Field(default=None, ge=0, le=20)
+    perf_pattern: Literal["hex", "round", "slot"] | None = None
+    perf_pitch_mm: FiniteFloat | None = Field(default=None, ge=1.0, le=50.0)
+    perf_open_ratio: FiniteFloat | None = Field(default=None, gt=0.05, lt=0.95)
 
 
 class Design(BaseModel):
     title: str = Field(min_length=1, max_length=160)
     category: AssetCategory
     mount_interface: str | None = Field(default=None, pattern=r"^[a-z0-9_.-]{3,60}$")
+    chassis_layout: ChassisLayout | None = None
     shapes: list[Shape] = Field(min_length=1, max_length=800)
 
     @model_validator(mode="after")
     def check_shapes(self):
         if sum(s.repeat for s in self.shapes) > 800:
             raise ValueError("limited to 800 expanded shapes")
+
+        vertices = sum(s.repeat * len(section.profile) for s in self.shapes for section in s.sections or ())
+        if vertices > MAX_LOFT_VERTICES:
+            raise ValueError(f"limited to {MAX_LOFT_VERTICES} expanded loft vertices")
 
         additive_counts: dict[str, int] = {}
         marker_names: set[str] = set()
@@ -162,6 +211,15 @@ class Design(BaseModel):
             for k in s.extras:
                 if not (1 <= len(k) <= 63):
                     raise ValueError("extras key length must be 1..63 characters")
+            if s.sections is not None and s.kind != "loft":
+                raise ValueError("sections are only allowed on loft shapes")
+            if s.perf_pattern is None:
+                if s.perf_pitch_mm is not None or s.perf_open_ratio is not None:
+                    raise ValueError("perf_pitch_mm and perf_open_ratio require perf_pattern")
+            elif s.kind == "marker" or s.operation == "subtract":
+                raise ValueError("perf_pattern is only allowed on additive mesh shapes")
+            elif s.perf_pattern != "hex" and (s.perf_open_ratio or 0) > MAX_ROUNDED_OPEN_RATIO:
+                raise ValueError(f"{s.perf_pattern} perf_open_ratio must be at most {MAX_ROUNDED_OPEN_RATIO}")
 
             if s.kind == "marker":
                 if s.operation != "add":
@@ -182,6 +240,10 @@ class Design(BaseModel):
                 s.profile = _validate_profile(s.profile)
                 if s.size[1] <= 0 or s.size[1] > 2000:
                     raise ValueError("invalid extrude height")
+            elif s.kind == "loft":
+                if not s.sections:
+                    raise ValueError("loft shape requires sections")
+                _validate_sections(s.sections)
             else:
                 if min(s.size) <= 0 or max(s.size) > 2000:
                     raise ValueError("invalid shape size")

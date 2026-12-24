@@ -297,7 +297,9 @@ def _case_design_error(shapes):
         return "At least one GPU mount marker (socket_gpu_*, mountInterface=pcie.x16.v1) with slot position and orientation is required"
 
 
-def _render(session, page_title, category, shapes, publish, mount_interface=None):
+def _render(
+    session, page_title, category, shapes, publish, mount_interface=None, chassis_layout=None
+):
     if _invalid_title(page_title):
         return {"error": "invalid_page_title"}
     headers, err = _approved_headers(session)
@@ -317,6 +319,8 @@ def _render(session, page_title, category, shapes, publish, mount_interface=None
     }
     if mount_interface:
         payload["mount_interface"] = mount_interface
+    if chassis_layout:
+        payload["chassis_layout"] = chassis_layout
     rendered = _post("/render", headers, json=payload)
     if publish and rendered.get("status") == "ready":
         if not (rendered.get("validation") or {}).get("eligible"):
@@ -522,8 +526,13 @@ def _upload_session(session, title, category):
     }
 
 
+class LoftSectionSpec(TypedDict):
+    y_mm: float
+    profile: list[list[float]]
+
+
 class ShapeSpec(TypedDict, total=False):
-    kind: Required[Literal["box", "cylinder", "torus", "cone", "extrude", "marker"]]
+    kind: Required[Literal["box", "cylinder", "torus", "cone", "extrude", "loft", "marker"]]
     name: Required[str]
     center: Required[list[float]]
     size: list[float]
@@ -535,6 +544,7 @@ class ShapeSpec(TypedDict, total=False):
     tube_mm: float | None
     top_ratio: float | None
     profile: list[list[float]] | None
+    sections: list[LoftSectionSpec] | None
     operation: Literal["add", "subtract"]
     target: str | None
     extras: dict[str, str | int | float | bool | list[int] | list[float]]
@@ -545,6 +555,9 @@ class ShapeSpec(TypedDict, total=False):
     roughness: float | None
     opacity: float | None
     emissive_strength: float | None
+    perf_pattern: Literal["hex", "round", "slot"] | None
+    perf_pitch_mm: float | None
+    perf_open_ratio: float | None
 
 
 def register_tools(mcp):
@@ -555,14 +568,15 @@ def register_tools(mcp):
         shapes: list[ShapeSpec],
         publish: bool = False,
         mount_interface: str | None = None,
+        chassis_layout: Literal["direct", "sandwich"] | None = None,
     ):
         """Approved SFFWiki members (and admins). Render a Mechanical Datum v2 GLB + hero & 6-view WebP inspection sheet in Blender from mm shapes (glTF axes: +Y up, +Z front, -X window).
         Purpose: Build Studio is an interactive 3D SFF PC assembly simulator. Model ONLY the single standalone part (or EMPTY case chassis) with high visual craftsmanship and faithful detail across every visible surface and visible interior structure—it snaps onto other real parts at runtime.
         Quality & detail: Take sufficient time and prioritize rich, faithful craftsmanship—do NOT rush or settle for crude blockouts or flat stand-ins. Research multi-angle official photos and manuals (never guess from a single thumbnail; if a source page is blocked or yields no images, check alternate official sources) and sculpt fine physical details across EVERY visible surface and angle: curved profiles, chamfers/bevels, panel seams/gaps, recesses, I/O ports/buttons, cutouts, feet, trim/fasteners, vents, heatsink fins, heatpipes, fan blades, and visible interior chassis/brackets, with zero misaligned seams or coplanar/Z-fighting overlaps.
-        STRICTLY FORBIDDEN (do NOT model): power/PCIe/24-pin/fan/internal cables, AIO hoses/radiator/fans (aio = CPU waterblock/pump ONLY), other hardware inside a case (no mobo/GPU/PSU/cooler/RAM/fans), hidden internal PCB/capacitors/wiring, or 3D-punched mesh hole arrays (use flat SFF_Perf_Mesh / SFF_Case_Fixed_Mesh).
+        STRICTLY FORBIDDEN (do NOT model): power/PCIe/24-pin/fan/internal cables, AIO hoses/radiator/fans (aio = CPU waterblock/pump ONLY), other hardware inside a case (no mobo/GPU/PSU/cooler/RAM/fans), hidden internal PCB/capacitors/wiring, or 3D-punched mesh hole arrays (use flat SFF_Perf_Mesh / SFF_Case_Fixed_Mesh with perf_pattern).
         Categories & datum origins (0,0,0 = mate_primary, auto-embedded with mount_interface):
         - Case motion is mandatory from the first design, including externally uploaded GLBs. Model each removable panel as an independent visible mesh group, carrying its trim, fasteners and I/O with it. Never bake the sides into the frame. On EVERY additive case shape (or the enclosing GLB node) set extras {part:1,label:"Left panel",panelRole:"left",travelSpace:"gltf",travel:[-140,0,0]} (example in mm). Share a positive integer part and identical motion only within a rigid assembly. Use left -X and right +X (both required for ordinary cases; only a one-piece lift-off enclosure uses shell +Y part 4 with rear -Z part 5 instead), front +Z, rear -Z, top +Y, bottom -Y, fixed [0,0,0] for stationary structure, internal for brackets. Use only the outward axis per panel (>1 to 5000 mm). Preserve actual construction and use the same groups across finishes. Verify bilateral opening, closing, exploded travel and return before publishing.
-        - case: minY=0, detailed empty chassis (sculpted/beveled panels, visible interior spine/tray/brackets, PCIe slot bay, front/rear I/O & power button, feet, panel seams/trim/cutouts) + socket_mobo_itx, 1+ socket_gpu_* (REQUIRED: one per physical GPU mount position/orientation—direct, riser, vertical, or multi-slot—with mountInterface "pcie.x16.v1" and optional label; GPU axes: -Z bracket, +Z length, -X height, -Y fans, +Y backplate), socket_psu_sfx/atx, every physical fan mount as socket_fan_<zone>_<n> (top|bottom|front|rear|side, +Y inward, mountInterface "fan.<size>.v1", optional sizes_mm/default_dir/max_thickness_mm) + socket_rad_top when radiator-capable.
+        - case: minY=0, detailed empty chassis (sculpted/beveled panels, visible interior spine/tray/brackets, PCIe slot bay, front/rear I/O & power button, feet, panel seams/trim/cutouts) + socket_mobo_itx, 1+ socket_gpu_* (REQUIRED: one per physical GPU mount position/orientation—direct, riser, vertical, or multi-slot—with mountInterface "pcie.x16.v1" and optional label; GPU axes: -Z bracket, +Z length, -X height, -Y fans, +Y backplate), socket_psu_sfx/atx, every physical fan mount as socket_fan_<zone>_<n> (top|bottom|front|rear|side, +Y inward, mountInterface "fan.<size>.v1", optional sizes_mm/default_dir/max_thickness_mm) + socket_rad_top when radiator-capable. Set chassis_layout="sandwich" when the GPU sits behind the motherboard on a riser, "direct" when it plugs straight into the board.
         - gpu: PCIe goldfinger (-Z bracket, +Z length, -X height, -Y fan/shroud thickness, +Y backplate); include sculpted shroud with fan cutouts, fan hubs+blades, fin stack, heatpipes, I/O bracket, backplate vents, port_12v2x6/port_pcie8.
         - mobo: rear-I/O standoff corner (Y=0, +X front, +Z slots); PCB, VRM/M.2 heatsinks, rear I/O, slots + socket_cooler_cpu, socket_dimm_1, socket_gpu_pcie, port_atx24.
         - cooler: IHS contact Y=0 (+Y height, -Z exhaust); coldplate, heatpipes, fin stack, fan.
@@ -570,19 +584,23 @@ def register_tools(mcp):
         - psu: AC inlet screw face Z=0 (+Z depth, -Y fan grille); set mount_interface ("psu.sfx.v1"|"psu.atx.v1"|"psu.flex_atx.v1"); chamfered body, recessed fan+grille, AC inlet/switch, modular port sockets (port_atx24, port_gpu_pwr).
         - ram: single DIMM bottom Y=0 (+Y height); PCB, gold contacts, sculpted heatspreader, optional RGB bar.
         - fan_top/fan_rear: mounting face Y=0 (+Y thickness); set mount_interface ("fan.120.v1"|"fan.140.v1"|"fan.92.v1"); beveled frame, 4 struts, hub, 7-9 angled blades.
-        Shape fields (up to 800 expanded; coords within ±5000 mm): kind (box|cylinder|torus|cone|extrude|marker), name, center/size [x,y,z] mm, rotation [rx,ry,rz] Euler XYZ deg in glTF space.
+        Shape fields (up to 800 expanded; coords within ±5000 mm): kind (box|cylinder|torus|cone|extrude|loft|marker), name, center/size [x,y,z] mm, rotation [rx,ry,rz] Euler XYZ deg in glTF space.
         Axes: cylinder/cone/torus align along local +Y (cone base at -Y, top_ratio 0..1 scales +Y end; torus tube_mm < min(size[0],size[2])/2).
         extrude: non-self-intersecting 2D XZ profile [[x,z],...] mm centered on center with Y thickness size[1] (size[0]/size[2] unused).
+        loft (curved or tapered bodies): sections [{y_mm,profile:[[x,z],...]},...], 2-32 cross-sections with strictly increasing y_mm relative to center (each within ±2000, span <= 2000, max 65536 loft vertices across expanded shapes), capped at both ends (size unused). Every profile needs the same vertex count (3-64), order and winding, because vertex i joins vertex i of the next section.
         operation ("add"|"subtract") + target (additive mesh name): use subtract ONLY for large openings (fan wells, case windows, large flow-through cutouts; max 32 subtract shapes / 64 boolean ops), never hole arrays.
         bevel mm, repeat+step or pivot+angular_step (for fins/blades/grilles; not allowed on markers), extras (case group or marker metadata; unique marker names; mate_primary reserved),
         material (SFF_Case_Primary|SFF_Case_Secondary recolor dynamically from official wiki `색상` finishes; SFF_Case_Fixed_* stays finish-invariant; SFF_Alu_Anodized_*|SFF_Heatsink_Fin_*|SFF_Copper_Pipe|SFF_Steel_Powder_*|SFF_PCB_Matte|SFF_Plastic_Matte_*|SFF_Glass_Smoke|SFF_Perf_Mesh|SFF_LED_Fixed_*|SFF_LED_ARGB),
         color (6 hex, avoid pure black), optional metallic/roughness/opacity/emissive_strength.
+        perf_pattern (hex|round|slot) cuts real-scale see-through holes into a mesh panel by texture: perf_pitch_mm = hole center distance (1-50, default 4), perf_open_ratio = open area (strictly between 0.05 and 0.95, round/slot max 0.9, default 0.45). Use it with SFF_Perf_Mesh / SFF_Case_Fixed_Mesh on flat, axis-aligned panels (turn them with rotation); not on markers or subtract shapes.
         Workflow: NEVER set publish=true on an uninspected first render—call with publish=false first, carefully compare the returned 6-view inspection sheet (3/4 views + straight front/rear/side) + metrics/validation against real photos (never stop at a rough first pass just because validation passes), and batch all visual fixes into at most 2 refinement passes until proportions, curves, and details are faithful; only then call register_3d_model(job_id=...).
         The response's existing_model tells whether the product already has a model (new vs update). To improve an existing model, GET its renderJobId design if provided, then re-render.
         publish=true publishes immediately (approved members & admins, validation must pass; a missing wiki page is created as a minimal draft). MCP requires approved SFFWiki membership. Pending accounts submit for review through /build-studio/?mode=submit."""
         session = await run_sync(context._write_session)
         result = await run_sync(
-            lambda: _render(session, page_title, category, shapes, publish, mount_interface)
+            lambda: _render(
+                session, page_title, category, shapes, publish, mount_interface, chassis_layout
+            )
         )
         sheet = result.pop("inspection_sheet", None)
         preview = result.pop("preview", None)

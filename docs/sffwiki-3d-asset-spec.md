@@ -36,13 +36,32 @@ Mechanical Datum Contract v2에서 부품 원점은 곧 `mate_primary`입니다.
 | **파워 (`psu`)** | AC 인렛 나사면 중심 (`Z = 0`) | 본체 `+Z`, 상단 `+Y`, 팬 그릴 `-Y` | `mate_primary` | `psu.sfx.v1` / `psu.atx.v1` / `psu.flex_atx.v1` |
 | **시스템 팬 (`fan_top`, `fan_rear`)** | 장착 나사면 중심 (`Y = 0`) | 본체 `+Y` `0..27mm`, 배기 `+Y` | `mate_primary` | `fan.120.v1` |
 
-`mate_primary` extras는 `role: "mate"`, `mountInterface`, `assetSpecVersion: "2.0"` 입니다. `socket_*` / `port_*` 는 위치만이 아니라 회전을 가진 6-DoF Empty이며, extras에 `role`, `label`, `mountInterface`, `compatibleInterfaces`, `exclusiveGroup`, `extraTravel`(분해도, 미터), `followPartPrefix`, `spineFactor`를 둘 수 있습니다. 케이스는 최소 1개 이상의 GPU 소켓(`socket_gpu_*`, 아래 2.0 참고)이 필수이며, 선택 소켓으로 `socket_psu_sfx`, `socket_psu_atx`, 팬 소켓 `socket_fan_top_<n>` / `socket_fan_bottom_<n>` / `socket_fan_front_<n>` / `socket_fan_rear_<n>` / `socket_fan_side_<n>`(아래 2.1 참고), `socket_rad_top`을 둡니다. 메인보드 선택 노드는 `socket_dimm_2`, `port_atx24` 입니다. GPU 전원은 `port_12v2x6` 또는 `port_pcie8`, 파워 모듈러는 `port_atx24` / `port_gpu_pwr`, AIO 라디에이터는 `port_rad_1` / `port_rad_2`(`rad.240.v1`)입니다. **튜브, 라디에이터 본체는 워터블록 GLB에 넣지 않습니다.** 엔진이 포트를 동적 튜브로 잇습니다.
+`mate_primary` extras는 `role: "mate"`, `mountInterface`, `assetSpecVersion: "2.0"` 이며, 케이스는 선택 값 `chassisLayout`(`"direct"` 또는 `"sandwich"`)을 더할 수 있습니다(아래 2.0.1 참고). `socket_*` / `port_*` 는 위치만이 아니라 회전을 가진 6-DoF Empty이며, extras에 `role`, `label`, `mountInterface`, `compatibleInterfaces`, `exclusiveGroup`, `extraTravel`(분해도, 미터), `followPartPrefix`, `spineFactor`를 둘 수 있습니다. 케이스는 최소 1개 이상의 GPU 소켓(`socket_gpu_*`, 아래 2.0 참고)이 필수이며, 선택 소켓으로 `socket_psu_sfx`, `socket_psu_atx`, 팬 소켓 `socket_fan_top_<n>` / `socket_fan_bottom_<n>` / `socket_fan_front_<n>` / `socket_fan_rear_<n>` / `socket_fan_side_<n>`(아래 2.1 참고), `socket_rad_top`을 둡니다. 메인보드 선택 노드는 `socket_dimm_2`, `port_atx24` 입니다. GPU 전원은 `port_12v2x6` 또는 `port_pcie8`, 파워 모듈러는 `port_atx24` / `port_gpu_pwr`, AIO 라디에이터는 `port_rad_1` / `port_rad_2`(`rad.240.v1`)입니다. **튜브, 라디에이터 본체는 워터블록 GLB에 넣지 않습니다.** 엔진이 포트를 동적 튜브로 잇습니다.
 
 ### 2.0 케이스 그래픽카드 장착 소켓(`socket_gpu_*`) 규약
 
 케이스 모델링에서 그래픽카드 장착은 직결, 라이저, 수직, 역방향 여부와 무관하게 **슬롯 위치(PCIe 골드핑거 기준점)와 장착 방향(6-DoF 회전)**만 `socket_gpu_*` Empty로 정의합니다.
 - **필수**: 모든 케이스 `.glb`에는 최소 1개의 `socket_gpu_*` Empty(`mountInterface: "pcie.x16.v1"`)가 있어야 합니다. GPU 로컬 축은 **브래킷(I/O) `-Z`, 길이 `+Z`, 카드 높이 `-X`, 팬/슈라우드 두께 `-Y`, 백플레이트 `+Y`**입니다.
 - **복수 장착 위치**: 장착 위치가 2곳 이상이면 각 위치마다 `socket_gpu_pcie`, `socket_gpu_vertical`, `socket_gpu_2` 등 별도의 `socket_gpu_*` Empty를 두고 필요 시 `extras.label`(예: `"기본 수평"`, `"후면 라이저"`)을 적습니다. 엔진과 UI가 자동으로 위치 전환과 드래그 스냅을 제공합니다.
+
+### 2.0.1 케이스 호환 정보 자동 생성
+
+새로 올린 케이스의 호환 정보는 GLB `extras`와 SFFWiki `Case` 인포박스에서 자동으로 만듭니다. 제품별 코드는 추가하지 않습니다.
+
+| 카탈로그 항목 | GLB에서 읽는 값 | 위키에서 더하는 값 |
+|---|---|---|
+| 레이아웃 | `mate_primary`의 `chassisLayout`: `"direct"` 또는 `"sandwich"` | 레이아웃을 분명히 적은 경우. 둘 다 없으면 `direct` |
+| 파워 규격 | `socket_psu_*`의 `mountInterface`, `compatibleInterfaces`. 노드명보다 우선 | `파워서플라이 호환` 중 소켓 인터페이스가 맞는 규격(예: SFX 소켓의 SFX-L) |
+| 메인보드 | `socket_mobo_itx` / `socket_mobo_matx` / `socket_mobo_atx` 노드명, `mobo.matx.v1` 등 | `메인보드 호환` |
+| 팬 | 슬롯별 `sizes_mm`, 없으면 `fan.<size>.v1`, 둘 다 없으면 120 mm | |
+| 라디에이터 | `socket_rad_*`, `socket_fan_*`의 `rad.<size>.v1`, `rad_support_mm` | `수냉` |
+| 라디에이터 + 팬 두께 | `rad_max_stack_mm`. 한 구역에서는 가장 작은 값, 구역끼리는 가장 큰 값 | |
+| GPU 최대 두께 | | `GPU 크기`의 두께 |
+
+- **샌드위치 케이스는 `chassisLayout: "sandwich"`를 꼭 적으세요.** 소켓 위치만으로는 레이아웃을 추측하지 않습니다.
+- MCP `generate_3d_model`과 `POST /render`에서는 `chassis_layout`에 `"direct"`나 `"sandwich"`를 넣으면 `mate_primary`에 기록됩니다.
+- `create_model`처럼 `mate_primary`를 직접 만들 수 없으면 `socket_gpu_*` 등 소켓 마커의 `extras`에 `chassisLayout`을 적습니다. 소켓끼리 값이 다르면 무시합니다.
+- `compatibleInterfaces`는 문자열 배열이 기본입니다. 배열을 넣을 수 없는 도구에서는 쉼표로 구분한 문자열도 호환 정보에 반영되지만, 3D 장착에는 배열만 쓰입니다.
 
 ### 2.1 케이스 팬, 라디에이터 소켓(`socket_fan_*`) 메타데이터 규약
 
@@ -105,7 +124,7 @@ empty["rail_max_mm"] = 25           # 선택: rail_axis 지정 시 함께 필수
 | `SFF_PCB_Matte` | 메인보드, GPU 기판 | `#16191f` | `0.05` | `0.55 ~ 0.72` | |
 | `SFF_Plastic_Matte_*` | 팬 프레임, 슈라우드, 커넥터 | `#1b1d21` / `#4f3a2e` | `0.0` | `0.45 ~ 0.68` | |
 | `SFF_Glass_Smoke` | 스모크 강화유리 | `#9fb4c4` | `0.0` | `0.05` | 투명도 `0.14~0.18`, 엔진 유리 재질로 자동 업그레이드 |
-| `SFF_Perf_Mesh` | 타공 메쉬 패널 (색상 변경 가능) | 케이스 색상 | `0.6 ~ 0.85` | `0.35 ~ 0.50` | **실제 구멍 지오메트리 금지** — 2트라이 평면 + UV 타공 알파맵 사용 (고정색 메쉬는 `SFF_Case_Fixed_Mesh` 사용) |
+| `SFF_Perf_Mesh` | 타공 메쉬 패널 (색상 변경 가능) | 케이스 색상 | `0.6 ~ 0.85` | `0.35 ~ 0.50` | **실제 구멍 지오메트리 금지** — 2트라이 평면 + UV 타공 알파맵 사용 (고정색 메쉬는 `SFF_Case_Fixed_Mesh` 사용, 텍스처 규약은 3.2 참고) |
 | `SFF_LED_Fixed_*` | **고정 단색 LED** (ROG 로고, RTX FE 로고, 전원 LED 등) | 출고 고유 발광색 | `0.0` | `0.20` | 출고 기본 색상 고정 보존 (`rgbEnabled` 토글 연동) |
 | `SFF_LED_ARGB` / `SFF_LED_RGB_*` | 주소지정 RGB 디퓨저, 팬, 워터블록 | 발광색 지정 | `0.0` | `0.20` | 반드시 0이 아닌 `emissive` 지정 (엔진 RGB 토글 및 프로필 연동) |
 
@@ -115,6 +134,21 @@ empty["rail_max_mm"] = 25           # 선택: rail_axis 지정 시 함께 필수
 2. **환경 반사, 포그 통일**: 모든 하드웨어 재질 `fog = false`, 표준 `envMapIntensity` 정규화
 3. **표준 프리픽스 강화**: `SFF_Alu_*` / `SFF_Case_Primary`에는 공통 미세 아노다이징 알루미늄 그레인(`aluGrain`) 자동 적용, `SFF_Case_Fixed_*`는 어떤 케이스 색상을 선택해도 고유 색상을 유지
 4. **LED 계층 분리**: `SFF_LED_Fixed_*`는 제품 고유의 출고 단색 발광을 보존하고, `SFF_LED_ARGB` / `SFF_LED_RGB_*`는 스튜디오 RGB 토글, 프로필에 연동
+
+### 3.2 타공 메쉬(`SFF_Perf_Mesh`) 텍스처 규약
+
+케이스의 `SFF_Perf_Mesh`와 `SFF_Case_Fixed_Mesh*`는 Base Color 텍스처가 있는지에 따라 다르게 처리됩니다.
+
+| GLB 상태 | 엔진 처리 |
+|---|---|
+| **텍스처 있음** | 텍스처의 알파(1 = 금속, 0 = 구멍), UV, 반복 설정을 그대로 사용합니다. 실물과 같은 타공 모양과 간격이 필요하면 이 방식을 쓰세요. |
+| **텍스처 없음** | 엔진의 기본 타공을 적용합니다. 기본은 둥근 구멍이고, 재질명에 `Side`가 있으면 육각 구멍입니다. UV 1칸이 타일 1장(둥근 구멍 48 × 48 mm, 육각 구멍 36 × 36.4 mm)입니다. |
+
+- 텍스처에는 **반드시 알파 채널**이 있어야 합니다. 알파가 없으면 구멍 없는 판으로 보입니다.
+- 구멍 가장자리만 부드럽게 하고 나머지 알파는 0이나 1로 두세요. 멀리서는 알파 평균을 금속이 덮는 비율(1 − 개구율)로 사용하므로, 전체가 반투명한 텍스처는 비침 정도가 실물과 달라집니다.
+- `alphaMode`는 `MASK`를 권장합니다. `BLEND`여도 엔진이 불투명 재질로 바꿔 깊이와 그림자를 처리합니다.
+- MCP `generate_3d_model`과 `POST /render`는 형상에 `perf_pattern`(`hex`/`round`/`slot`)을 지정하면 이 규약에 맞는 텍스처와 실제 mm 간격의 UV를 만들어 줍니다. `perf_pitch_mm`은 구멍 중심 간격(1~50, 기본 4), `perf_open_ratio`는 개구율(0.05 초과 0.95 미만, `round`와 `slot`은 최대 0.9, 기본 0.45)입니다. 축에 맞는 평평한 판에 쓰고, 기울어진 판은 `rotation`으로 돌리세요. 휜 면이나 비스듬한 면에서는 구멍이 최대 1.4배(원기둥처럼 휜 면 기준) 늘어납니다.
+- 색상 변경은 두 방식 모두 같습니다. `SFF_Perf_Mesh`는 케이스 색상을 따르고 `SFF_Case_Fixed_Mesh*`는 고정됩니다.
 
 > **금지 사항**: `Roughness < 0.04` 완전 거울(유리 제외), `Base Color = #000000` 순수 검정(최소 `#14161a` 이상 권장 — AgX 하에서 디테일 유지), `Unlit` 재질 남용.
 
@@ -194,7 +228,8 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 - mountInterface: "case.chassis.v1"
 - mate_primary = 발바닥 접지면 중심, min Y = 0. 전면 +Z, 창/좌측 -X, 후면 -Z.
 - 필수 Empty: mate_primary, socket_mobo_itx ("mobo.atx_family.v1"), 1개 이상 socket_gpu_* ("pcie.x16.v1", 선택 label — 슬롯 위치와 장착 방향을 6-DoF로 지정하며 장착 위치가 여러 곳이면 모두 정의).
-- 선택 6-DoF 소켓: socket_psu_sfx ("psu.sfx.v1"), socket_psu_atx ("psu.atx.v1"), socket_rad_top ("rad.240.v1").
+- 선택 6-DoF 소켓: socket_psu_sfx ("psu.sfx.v1"), socket_psu_atx ("psu.atx.v1"), socket_rad_top ("rad.240.v1"). 여러 규격을 받으면 compatibleInterfaces 배열에 모두 적는다.
+- 샌드위치 구조는 mate_primary extras에 chassisLayout="sandwich"를 적는다 (일반 구조는 "direct").
 - 선택 팬 소켓: 실물 장착 위치마다 socket_fan_<zone>_<n> (top|bottom|front|rear|side, 로컬 +Y는 케이스 안쪽, mountInterface "fan.<size>.v1"). 다중 크기 지원 시 sizes_mm만 추가하면 자동 인식. default_dir, max_thickness_mm, rad_support_mm, 레일(rail_axis / rail_min_mm / rail_max_mm)은 필요 시 선택.
 - 분해도, 패널 개폐: 모든 케이스 메시는 하나의 그룹에 속하며, 좌우 측판은 서로 다른 part의 독립 그룹으로 분리한다(일체형 외피만 shell +Y part 4, rear -Z part 5). 각 그룹 extras에 label, 고유 양의 정수 part, panelRole(left -X | right +X | front +Z | rear -Z | top +Y | bottom -Y | fixed [0,0,0] | internal), travelSpace="gltf", travel(mm, 외향 단일 축 >1..5000) 지정. 타공은 SFF_Perf_Mesh 2트라이 평면.
 - 삼각형 상한 180000. GLB 목표 1572864 bytes.

@@ -620,12 +620,96 @@ def test_generate_3d_model_accepts_null_optional_shape_fields():
                     "roughness": None,
                     "opacity": None,
                     "emissive_strength": None,
+                    "sections": None,
+                    "perf_pattern": None,
+                    "perf_pitch_mm": None,
+                    "perf_open_ratio": None,
                 }
             ],
         }
     )
     assert parsed.shapes[0]["tube_mm"] is None
     assert parsed.shapes[0]["target"] is None
+    assert parsed.shapes[0]["perf_pattern"] is None and parsed.chassis_layout is None
+
+
+def test_generate_3d_model_forwards_loft_perforation_and_chassis_layout(monkeypatch):
+    from app.mcp_server.tools import studio
+
+    session = _studio_session(monkeypatch, studio, groups=["user"])
+    session.is_admin = True
+    monkeypatch.setenv("STUDIO_ADMIN_TOKEN", "test")
+    sent = []
+
+    def fake_request(path, method="GET", **kwargs):
+        sent.append((path, kwargs["json"]))
+        return {"job_id": "a" * 24, "status": "queued"}
+
+    monkeypatch.setattr(studio, "request", fake_request)
+
+    def panel(part, role, travel):
+        return {
+            "part": part,
+            "label": role,
+            "panelRole": role,
+            "travelSpace": "gltf",
+            "travel": travel,
+        }
+
+    square = [[-5, -80], [5, -80], [5, 80], [-5, 80]]
+    shapes = [
+        {
+            "kind": "loft",
+            "name": "left",
+            "center": [-70, 0, 0],
+            "sections": [{"y_mm": 0, "profile": square}, {"y_mm": 120.5, "profile": square}],
+            "extras": panel(1, "left", [-140, 0, 0]),
+        },
+        {
+            "kind": "box",
+            "name": "right",
+            "center": [70, 60, 0],
+            "size": [1, 120, 160],
+            "material": "SFF_Perf_Mesh",
+            "perf_pattern": "hex",
+            "perf_pitch_mm": 5,
+            "perf_open_ratio": 0.6,
+            "extras": panel(2, "right", [140, 0, 0]),
+        },
+        {
+            "kind": "marker",
+            "name": "socket_gpu_riser",
+            "center": [0, 60, 0],
+            "extras": {"mountInterface": "pcie.x16.v1"},
+        },
+    ]
+    tool = tool_definition(mcp, "generate_3d_model")
+    arguments = {"page_title": "Case", "category": "case", "shapes": shapes}
+    for layout in ("sandwich", None):
+        parsed = tool.fn_metadata.arg_model.model_validate({**arguments, "chassis_layout": layout})
+        call(
+            "generate_3d_model",
+            page_title=parsed.page_title,
+            category=parsed.category,
+            shapes=parsed.shapes,
+            chassis_layout=parsed.chassis_layout,
+        )
+    assert [path for path, _ in sent] == ["/render", "/render"]
+    assert sent[0][1]["shapes"] == shapes and sent[0][1]["chassis_layout"] == "sandwich"
+    assert "chassis_layout" not in sent[1][1]
+
+    for change in (
+        {"chassis_layout": "diagonal"},
+        {"shapes": [{**shapes[1], "perf_pattern": "x"}]},
+    ):
+        with pytest.raises(ValueError):
+            tool.fn_metadata.arg_model.model_validate({**arguments, **change})
+
+
+def test_new_shape_options_are_documented():
+    description = tool_definition(mcp, "generate_3d_model").description
+    for term in ("chassis_layout", "loft", "perf_pattern", "perf_pitch_mm", "perf_open_ratio"):
+        assert term in description and term in INSTRUCTIONS
 
 
 MODEL_DETAIL = {

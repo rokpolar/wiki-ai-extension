@@ -16,6 +16,10 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 materials: dict[tuple, bpy.types.Material] = {}
 material_name_counts: dict[str, int] = {}
+PERF_TILE_PX = (128, 256)
+DEFAULT_PERF_PITCH_MM = 4.0
+DEFAULT_PERF_OPEN_RATIO = 0.45
+LOFT_SMOOTH_ANGLE = math.radians(40)
 basis = Euler((math.pi / 2, 0, 0)).to_matrix()
 
 
@@ -69,6 +73,91 @@ def material_defaults(name: str) -> dict[str, float]:
     return {"metallic": 0.10, "roughness": 0.45, "opacity": 1.0, "emissive": 0.0, "ior": 1.45, "coat": 0.0}
 
 
+def perf_params(shape: dict) -> tuple[str, float, float] | None:
+    """(pattern, pitch in mm, open-area ratio) of a perforated shape."""
+    pattern = shape.get("perf_pattern")
+    if not pattern:
+        return None
+    pitch, ratio = shape.get("perf_pitch_mm"), shape.get("perf_open_ratio")
+    return (pattern, DEFAULT_PERF_PITCH_MM if pitch is None else pitch,
+            DEFAULT_PERF_OPEN_RATIO if ratio is None else ratio)
+
+
+def perf_tile_pitches(pattern: str) -> tuple[float, float]:
+    """Tile width and height in units of the pitch (hole centre to centre). A tile holds two staggered holes."""
+    return (2.0, 3.0) if pattern == "slot" else (1.0, math.sqrt(3.0))
+
+
+def perf_alpha_tile(pattern: str, open_ratio: float) -> np.ndarray:
+    """Repeating metal mask, bottom row first: 1 = metal, 0 = hole, with one-texel soft edges."""
+    width, height = perf_tile_pitches(pattern)
+    cols, rows = PERF_TILE_PX
+    x, y = np.meshgrid((np.arange(cols) + 0.5) / cols * width, (np.arange(rows) + 0.5) / rows * height)
+    edge = np.full_like(x, np.inf)  # signed distance to the nearest hole outline, negative inside a hole
+    for cx, cy in ((0.0, 0.0), (width / 2, height / 2)):
+        dx = np.abs((x - cx + width / 2) % width - width / 2)
+        dy = np.abs((y - cy + height / 2) % height - height / 2)
+        if pattern == "hex":
+            distance = np.maximum(dx, dx * 0.5 + dy * math.sqrt(0.75)) - math.sqrt(open_ratio) / 2
+        elif pattern == "round":
+            distance = np.hypot(dx, dy) - math.sqrt(open_ratio * math.sqrt(3.0) / (2.0 * math.pi))
+        else:  # vertical slots, one pitch apart, with a cell three pitches long
+            slot = (math.sqrt(4.0 + 3.0 * math.pi * open_ratio) - 2.0) / (math.pi / 2)
+            distance = np.hypot(dx, np.maximum(dy - 1.0, 0.0)) - slot / 2
+        edge = np.minimum(edge, distance)
+    return np.clip(0.5 + edge / max(width / cols, height / rows), 0.0, 1.0)
+
+
+def add_perforation(mat: bpy.types.Material, bsdf: bpy.types.Node, perf: tuple[str, float, float],
+                    opacity: float) -> None:
+    """Cut holes through the texture's alpha. Its color stays white, so baseColorFactor alone tints the sheet
+    and Studio can recolor it."""
+    pattern, pitch, ratio = perf
+    cols, rows = PERF_TILE_PX
+    pixels = np.ones((rows, cols, 4), dtype=np.float32)
+    pixels[:, :, 3] = perf_alpha_tile(pattern, ratio) * opacity
+    image = bpy.data.images.new(f"Perf_{pattern}_{pitch:g}mm_{ratio:g}", width=cols, height=rows, alpha=True)
+    image.pixels.foreach_set(pixels.ravel())
+    image.update()
+    image.pack()
+
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    texture = nodes.new("ShaderNodeTexImage")
+    texture.image = image
+    alpha = texture.outputs["Alpha"]
+    if opacity >= 0.999:
+        # The glTF exporter reads a rounded alpha as alphaMode MASK.
+        clip = nodes.new("ShaderNodeMath")
+        clip.operation = "ROUND"
+        links.new(alpha, clip.inputs[0])
+        alpha = clip.outputs[0]
+    links.new(alpha, bsdf.inputs["Alpha"])
+
+
+def project_perf_uvs(mesh: bpy.types.Mesh, perf: tuple[str, float, float]) -> None:
+    """Box-project UVs in the shape's own axes so one tile covers its real size; hole centres start at the origin.
+
+    Each face uses the plane it faces most, so holes stay continuous over a curve but stretch where it slopes."""
+    pattern, pitch, _ = perf
+    tile = np.array(perf_tile_pitches(pattern)) * pitch * 0.001
+    coords = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
+    mesh.vertices.foreach_get("co", coords)
+    corner_verts = np.empty(len(mesh.loops), dtype=np.int32)
+    mesh.loops.foreach_get("vertex_index", corner_verts)
+    normals = np.empty(len(mesh.polygons) * 3, dtype=np.float32)
+    mesh.polygons.foreach_get("normal", normals)
+    corner_counts = np.empty(len(mesh.polygons), dtype=np.int32)
+    mesh.polygons.foreach_get("loop_total", corner_counts)
+
+    facing = np.abs(normals.reshape(-1, 3)).round(4).argmax(axis=1)
+    planes = np.array([(1, 2), (0, 2), (0, 1)])[np.repeat(facing, corner_counts)]
+    points = coords.reshape(-1, 3)[corner_verts]
+    uvs = np.take_along_axis(points, planes, axis=1) / tile
+    while mesh.uv_layers:
+        mesh.uv_layers.remove(mesh.uv_layers[0])
+    mesh.uv_layers.new(name="UVMap").data.foreach_set("uv", uvs.astype(np.float32).ravel())
+
+
 def get_material(shape: dict) -> bpy.types.Material:
     name = shape["material"]
     color = shape["color"].lower()
@@ -77,7 +166,8 @@ def get_material(shape: dict) -> bpy.types.Material:
     roughness = shape["roughness"] if shape.get("roughness") is not None else defaults["roughness"]
     opacity = shape["opacity"] if shape.get("opacity") is not None else defaults["opacity"]
     emissive = shape["emissive_strength"] if shape.get("emissive_strength") is not None else defaults["emissive"]
-    key = (name, color, round(metallic, 3), round(roughness, 3), round(opacity, 3), round(emissive, 3))
+    perf = perf_params(shape)
+    key = (name, color, round(metallic, 3), round(roughness, 3), opacity, round(emissive, 3), perf)
     if key in materials:
         return materials[key]
 
@@ -109,6 +199,8 @@ def get_material(shape: dict) -> bpy.types.Material:
                 bsdf.inputs["Emission Color"].default_value = (*rgb, 1.0)
             if "Emission Strength" in bsdf.inputs:
                 bsdf.inputs["Emission Strength"].default_value = emissive
+        if perf:
+            add_perforation(mat, bsdf, perf, opacity)
     if opacity < 0.999:
         if hasattr(mat, "blend_method"):
             mat.blend_method = "BLEND"
@@ -120,8 +212,34 @@ def get_material(shape: dict) -> bpy.types.Material:
     return mat
 
 
+def _build_loft_bmesh(shape: dict) -> bmesh.types.BMesh:
+    bm = bmesh.new()
+    rings = [
+        [bm.verts.new((px * 0.001, -pz * 0.001, section["y_mm"] * 0.001)) for px, pz in section["profile"]]
+        for section in shape["sections"]
+    ]
+    count = len(rings[0])
+    sides = [
+        bm.faces.new((low[i], low[(i + 1) % count], high[(i + 1) % count], high[i]))
+        for low, high in zip(rings, rings[1:])
+        for i in range(count)
+    ]
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if shape.get("operation", "add") != "subtract":
+        # Smooth curved walls, but keep the caps and real corners crisp.
+        for face in sides:
+            face.smooth = True
+        for edge in bm.edges:
+            edge.smooth = edge.calc_face_angle(0.0) < LOFT_SMOOTH_ANGLE
+    return bm
+
+
 def _build_bmesh_primitive(shape: dict) -> bmesh.types.BMesh:
     kind = shape["kind"]
+    if kind == "loft":
+        return _build_loft_bmesh(shape)
     width, height, depth = shape["size"]
     bm = bmesh.new()
     if kind == "extrude":
@@ -190,6 +308,9 @@ def create_mesh_object(shape: dict) -> bpy.types.Object:
         modifier.width = shape["bevel"] * 0.001
         modifier.segments = 2
         modifier.limit_method = "ANGLE"
+    if perf_params(shape):
+        # UVs are projected onto the final mesh, so nothing may still change it at export.
+        apply_all_modifiers(obj)
     return obj
 
 
@@ -357,6 +478,7 @@ def apply_boolean_cut(target_obj: bpy.types.Object, cutter_obj: bpy.types.Object
 subtract_targets = {s.get("target") for s in design["shapes"] if s.get("operation") == "subtract" and s.get("target")}
 additive_objects: dict[str, list[bpy.types.Object]] = {}
 subtract_shapes: list[dict] = []
+perforated: list[tuple[bpy.types.Object, tuple[str, float, float]]] = []
 
 # The exported Empty owns all trim and repeated meshes, so a panel detaches as one.
 panel_groups = {}
@@ -368,6 +490,8 @@ for shape in design["shapes"]:
     instances = build_shape_instances(shape, unique_mesh_data=needs_unique)
     if shape["kind"] != "marker":
         additive_objects.setdefault(shape["name"], []).extend(instances)
+        if perf := perf_params(shape):
+            perforated.extend((instance, perf) for instance in instances)
         extras = shape.get("extras", {})
         if design["category"] == "case" and "part" in extras:
             metadata = {k: extras[k] for k in ("part", "panelRole", "travel", "travelSpace", "label")}
@@ -401,6 +525,10 @@ for shape in subtract_shapes:
     if mesh_data is not None and mesh_data.users == 0:
         bpy.data.meshes.remove(mesh_data)
 
+# After the cuts, which add faces without UVs. Repeated shapes share one mesh.
+for mesh_data, perf in {obj.data: perf for obj, perf in perforated}.items():
+    project_perf_uvs(mesh_data, perf)
+
 bpy.context.view_layer.update()
 
 DEFAULT_INTERFACES = {
@@ -425,6 +553,8 @@ if "mountInterface" not in mate or not mate["mountInterface"]:
     mate["mountInterface"] = design.get("mount_interface") or DEFAULT_INTERFACES.get(design["category"], "")
 if "assetSpecVersion" not in mate:
     mate["assetSpecVersion"] = "2.0"
+if design.get("chassis_layout"):
+    mate["chassisLayout"] = design["chassis_layout"]
 
 bpy.context.view_layer.update()
 

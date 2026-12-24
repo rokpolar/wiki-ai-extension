@@ -47,3 +47,5 @@ frontend/node_modules/
 
 # 로컬 에디터/에이전트 작업 설정
 .claude/
+
+.tmp-modeling/

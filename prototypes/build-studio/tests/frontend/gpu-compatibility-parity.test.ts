@@ -20,7 +20,9 @@ interface Fixture {
 }
 const cases = fixtures as Fixture[];
 
-const part = (id: string, category: string, specs: Record<string, unknown>) => ({ id, category, name: id, brand: 'Test', specs });
+const part = (id: string, category: string, specs: Record<string, unknown>) => ({
+  id, category, name: id, brand: 'Test', subtitle: '', modelTier: 'parametric', socketId: category, specs,
+});
 function partsOf(fixture: Fixture) {
   return [
     part('test-gpu', 'gpu', fixture.gpu),

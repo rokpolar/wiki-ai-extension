@@ -97,6 +97,8 @@ CLI와 애드온에서는 개인 토큰과 똑같이 `SFFWIKI_TOKEN`에 넣으�
 
 관리자, 서비스 계정, `models:submit` 스코프의 개인 토큰으로 호출합니다.
 
+- `shapes`의 `kind`가 `loft`이면 `size` 대신 `sections: [{ "y_mm": 0, "profile": [[x, z], ...] }, ...]`로 단면을 2~32개 쌓습니다. `y_mm`은 `center` 기준이며 점점 커져야 하고, 각 높이는 ±2000 mm 이내, 전체 높이 차는 2000 mm 이하입니다. 각 단면의 꼭짓점 수(3~64개), 시작 위치에 대응하는 점과 나열 방향을 맞추세요. 반복을 포함해 전체 loft 꼭짓점은 65,536개까지입니다.
+- `perf_pattern`, `perf_pitch_mm`, `perf_open_ratio`로 실제 간격의 타공을 만듭니다([규격 3.2](sffwiki-3d-asset-spec.md)). 케이스는 `chassis_layout`(`direct` 또는 `sandwich`)으로 레이아웃을 적습니다.
 - 접수된 작업에만 `job_id`가 있습니다. `status: "queued"`면 `GET /render/{job_id}`로 결과를 확인하세요.
 - `wait: true`라도 동시에 기다릴 수 있는 요청 수를 넘으면 기다리지 않고 바로 `queued`를 돌려줍니다. 작업은 정상적으로 접수된 상태입니다.
 - 대기열이 가득 차면 `429 render_queue_full`(`Retry-After` 포함), 저장 공간이 부족하면 `503 render_storage_unavailable`이며 작업은 만들어지지 않습니다.
@@ -119,24 +121,50 @@ CLI와 애드온에서는 개인 토큰과 똑같이 `SFFWIKI_TOKEN`에 넣으�
 
 ## 4. AI 코딩 에이전트 워크플로우
 
-Codex, Claude Code, Cursor처럼 셸을 쓸 수 있는 에이전트라면 **검수 → 수정 반복 → 초안 → 사람이 3D로 확인 → 게시** 순서를 권장합니다.
+Codex, Claude Code, Cursor처럼 셸을 쓸 수 있는 에이전트라면 **검수 → 수정 반복 → 초안 → 렌더 검증 → 사람이 3D로 확인 → 게시** 순서를 따르세요. 렌더 검증은 게시 전에 반드시 거쳐야 합니다.
 
 ```bash
 CLI=prototypes/build-studio/scripts/cli/sffwiki_studio_cli.py
+VERIFY=prototypes/build-studio/scripts/checks/verify-studio-render.mjs
 TITLE="NVIDIA GeForce RTX 5090 Founders Edition"
 
 # 1. 검수: 종료 코드 0이면 제출 가능, 2면 모델 수정 필요, 그 밖은 요청 오류
 python3 "$CLI" --json validate card.glb --category gpu --title "$TITLE"
 
-# 2. 통과하면 비공개 초안으로 업로드하고 previewUrl 확인
-python3 "$CLI" --json push card.glb --category gpu --title "$TITLE" --draft
+# 2. 통과하면 미리보기 이미지와 함께 비공개 초안으로 업로드하고 id 확인
+python3 "$CLI" --json push card.glb --category gpu --title "$TITLE" --draft --preview hero.webp
 
-# 3. 사람이 https://sffwiki.org/build-studio/?preview=<id> 에서 확인한 뒤 게시 또는 삭제
+# 3. 필수: 실제 Studio 화면에서 렌더 검증. 종료 코드 0이 아니면 게시하지 않음
+node "$VERIFY" --json --preview <id> --out-dir ./render-check
+
+# 4. 스크린샷을 확인하고, 사람이 https://sffwiki.org/build-studio/?preview=<id> 에서 확인한 뒤 게시 또는 삭제
 python3 "$CLI" publish <id> --note "초기 모델"
 python3 "$CLI" discard <id>
 ```
 
 `?preview=` 화면은 **제출한 계정으로 SFFWiki에 로그인한 브라우저**에서만 열립니다. 실제 케이스에 장착된 모습을 보고 그 자리에서 게시하거나 삭제할 수 있습니다.
+
+### 4.1 렌더 검증 (`verify-studio-render.mjs`)
+
+[`verify-studio-render.mjs`](../prototypes/build-studio/scripts/checks/verify-studio-render.mjs)는 헤드리스 Chrome으로 실제 Studio 화면을 열어 스크린샷을 저장하고 오류를 검사합니다. Node 22 이상과 Chrome(또는 Chromium)이 필요하며 추가로 설치할 패키지는 없습니다.
+
+```bash
+node "$VERIFY" --preview <id>                             # 초안. SFFWIKI_TOKEN 필요
+node "$VERIFY" --case formd-t1 --case <case_id>           # 게시된 케이스
+node "$VERIFY" --dist prototypes/build-studio/dist --case formd-t1   # 로컬 빌드
+```
+
+- **실패 조건**: 처리되지 않은 예외, `console.error`, HTTP 400 이상, 요청 실패, 화면에 표시된 오류 메시지, 모델을 끝까지 불러오지 못함, 캔버스 없음, WebGL 컨텍스트 손실, 빈 화면
+- **종료 코드**: `0` 통과, `1` 렌더, 네트워크 또는 콘솔 오류, `64` 잘못된 인자 또는 Chrome 없음
+- **초안 확인**: `SFFWIKI_TOKEN`에 `models:read`나 `models:submit` 스코프가 있어야 합니다. 토큰은 https://sffwiki.org 또는 루프백 주소에서 해당 초안을 읽는 요청에만 붙습니다. 부품은 기본 케이스에 장착된 모습으로, 케이스는 임베드 뷰어로 단독 표시해 검사합니다(`?preview=` 화면은 케이스 초안을 3D로 바꿔 보여 주지 않습니다).
+- **로컬 빌드**: `--dist`는 임시 로컬 서버로 빌드를 열고, API는 `--api-base`(기본 운영 서버)에서 읽기만 합니다. `VITE_BASE`를 지정한 빌드도 열 수 있습니다. 로컬 빌드는 CORS 검사를 끄므로 외부 주소를 여는 `--url`은 별도로 실행하세요.
+- Chrome을 찾지 못하면 `--chrome <경로>`나 `CHROME_BIN`으로 지정합니다. 화면 크기, 대기 시간 등 나머지 옵션은 `--help`를 참고하세요.
+
+통과는 화면이 정상적으로 그려졌다는 뜻일 뿐입니다. 형태, 비율, 타공, 색상은 저장된 스크린샷으로 직접 확인하세요.
+
+> **우회 금지**: 모델 등록과 수정은 공식 API나 CLI로만 하세요. 검수나 렌더 검증이 실패해도 SSH로 서버에 접속하거나 서버의 파일, 데이터베이스, 코드를 직접 고쳐서 넘기면 안 됩니다. 검수, 소유권, 버전 기록이 모두 빠집니다. 모델을 고쳐 다시 제출하고, 서버 문제라면 관리자에게 알리세요.
+
+### 4.2 지시문 예시
 
 에이전트에게 줄 지시문 예시입니다.
 
@@ -144,7 +172,10 @@ python3 "$CLI" discard <id>
 docs/sffwiki-3d-asset-spec.md 규격으로 card.glb를 만들어라.
 sffwiki_studio_cli.py --json validate를 실행해 종료 코드가 2면 validation.checks의 fail 항목을 고치고 다시 검수하라.
 종료 코드가 1이나 64면 모델이 아니라 요청 문제이므로 error.message를 확인하고, 429면 retryAfter초를 기다려라.
-0이 되면 push --draft로 올리고 previewUrl을 나에게 알려라. publish는 내가 확인하기 전에 실행하지 마라.
+0이 되면 push --draft --preview hero.webp로 올려라 (hero.webp는 모델 전체가 보이는 256 KB 이하 WebP 이미지).
+이어서 verify-studio-render.mjs --json --preview <id>를 실행하고, 종료 코드가 0이 아니면 issues를 고쳐 새 초안으로 다시 올려라.
+통과하면 스크린샷을 직접 확인한 뒤 previewUrl과 함께 나에게 알려라. publish는 내가 확인하기 전에 실행하지 마라.
+API와 CLI만 사용하라. SSH 접속이나 서버 파일, 데이터베이스 직접 수정으로 우회하지 마라.
 토큰은 SFFWIKI_TOKEN 환경 변수에 있다. 값을 출력하거나 파일에 저장하지 마라.
 ```
 
@@ -164,7 +195,7 @@ python3 sffwiki_studio_cli.py me
 | `pull <part_id> [-o out.glb]` | 현재 게시된 GLB 다운로드 |
 | `convert <file> --category <cat> [--mount-interface <iface>] [-o out.glb]` | GLB로 변환 |
 | `validate <file.glb> --category <cat> [--title <제목>]` | 검수 |
-| `push <file.glb> --category <cat> --title <제목> [--draft] [--part-id <id>] [--update 또는 --new] [--note <메모>] [--license <라이선스>]` | 제출 |
+| `push <file.glb> --category <cat> --title <제목> [--draft] [--preview <이미지>] [--part-id <id>] [--update 또는 --new] [--note <메모>] [--license <라이선스>]` | 제출 |
 | `publish <id> [--note <메모>]`, `discard <id>` | 초안 게시, 삭제 |
 | `mine [--status draft/pending/approved/rejected] [--limit N] [--offset N]` | 내 제출 목록. `--limit`은 최대 50(기본 20) |
 | `revisions <part_id>`, `rollback <part_id> --to <버전> [--note <메모>]` | 버전 기록, 복원 |
@@ -175,6 +206,7 @@ python3 sffwiki_studio_cli.py me
 - **`--json`**: 결과를 stdout에 JSON으로 출력합니다. 실패하면 `{ "error": { "status", "code", "message", "detail", "retryAfter" } }`입니다.
 - **종료 코드**: `0` 성공, `1` 요청 실패, `2` 검수 부적합(`validate`만), `64` 잘못된 인자
 - **덮어쓰기**: `pull`과 `convert`는 `-o` 없이 실행하면 기존 파일을 덮어쓰지 않습니다. `--force`로 허용할 수 있습니다.
+- **미리보기**: `push --preview hero.webp`는 카탈로그에 표시할 이미지를 함께 보냅니다. WebP(`.webp`)는 256 KB(262,144바이트), JPEG(`.jpg`, `.jpeg`)는 약 26 KB까지 됩니다. 렌더 작업이 만든 `preview.webp`는 보통 그대로 보낼 수 있습니다. 맞지 않으면 업로드하지 않고 종료 코드 `1`로 끝납니다. 생략하면 게시할 때 서버가 자동으로 만들 수 있습니다.
 - `push`에 `--draft`를 빼면 권한에 따라 **즉시 게시**될 수 있습니다.
 
 ## 6. Blender 애드온

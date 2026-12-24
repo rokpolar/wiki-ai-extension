@@ -241,6 +241,7 @@ export async function captureRasterSnapshot(
   const prevPixelRatio = ctx.renderer.getPixelRatio();
   const prevAspect = ctx.camera.aspect;
   const prevView = ctx.camera.view ? { ...ctx.camera.view } : null;
+  const prevCapture = ctx.scene.userData.transparentCapture;
   const prevPos = ctx.camera.position.clone();
   const prevQuat = ctx.camera.quaternion.clone();
   const prevKeyPos = ctx.keyLight.position.clone();
@@ -357,6 +358,7 @@ export async function captureRasterSnapshot(
       : 0;
 
     if (effectiveTransparent) {
+      ctx.scene.userData.transparentCapture = true;
       ctx.backdropDome.visible = false;
       ctx.roomRoot.visible = false;
       ctx.contactShadowMesh.visible = false;
@@ -566,6 +568,8 @@ export async function captureRasterSnapshot(
     ctx.camera.quaternion.copy(prevQuat);
     ctx.camera.updateProjectionMatrix();
 
+    if (prevCapture === undefined) delete ctx.scene.userData.transparentCapture;
+    else ctx.scene.userData.transparentCapture = prevCapture;
     ctx.backdropDome.visible = prevDomeVis;
     ctx.roomRoot.visible = prevRoomVis;
     ctx.contactShadowMesh.visible = prevContactVis;

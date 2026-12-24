@@ -1,10 +1,12 @@
 """The one-file CLI and Blender add-on, against a recording HTTP server and the real Studio app."""
 
 import ast
+import base64
 from email import policy
 from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import importlib.util
+import io
 import json
 from pathlib import Path
 import re
@@ -13,12 +15,14 @@ import sys
 from threading import Thread
 import time
 
+from pydantic import ValidationError
 import pytest
 import uvicorn
 
 from app.adapters.wiki_auth import WikiUser
 from app.config import StudioSettings
-from app.domain.models import ALL_API_TOKEN_SCOPES
+from app.domain.models import ALL_API_TOKEN_SCOPES, MAX_THUMBNAIL_CHARS, ModelSubmission, SavedBuildPayload
+from app.services.submission_services import _MAX_PREVIEW_BYTES
 from test_model_submissions import CARD, FakeWikiEditor, auth_client, browser, pack, scene
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
@@ -401,6 +405,76 @@ def test_push_defaults(server, run, glb):
         run("push", glb, "--category", "gpu", "--title", "RTX", "--new", "--update")
 
 
+WEBP = b"RIFF\x10\x00\x00\x00WEBPVP8 " + bytes(range(8))
+JPEG = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\xff\xd9"
+
+
+@pytest.mark.parametrize("name, data, mime", [
+    ("hero.webp", WEBP, "webp"), ("hero.jpg", JPEG, "jpeg"), ("hero.JPEG", JPEG, "jpeg"),
+    ("mislabelled.webp", JPEG, "jpeg"),
+])
+def test_push_sends_the_preview_as_a_data_uri(server, run, glb, tmp_path, name, data, mime):
+    preview = tmp_path / name
+    preview.write_bytes(data)
+    server.reply("POST", "/submissions", submission(), 201)
+    code, _, _ = run("push", glb, "--category", "gpu", "--title", "RTX", "--draft", "--preview", preview)
+    fields, file = parse_form(server.requests[0])
+    assert code == 0 and file[3] == GLB
+    assert fields["previewThumbnail"] == f"data:image/{mime};base64," + base64.b64encode(data).decode()
+    assert SavedBuildPayload._validate_thumbnail(fields["previewThumbnail"])
+
+
+@pytest.mark.parametrize("name, data, message", [
+    ("hero.png", b"\x89PNG\r\n\x1a\n", "WebP 또는 JPEG"),
+    ("hero.webp", b"\x89PNG\r\n\x1a\n", "WebP나 JPEG가 아닙니다"),
+    ("hero.webp", b"RIFF\x10\x00\x00\x00WAVE", "WebP나 JPEG가 아닙니다"),
+    ("hero.jpg", b"", "WebP나 JPEG가 아닙니다"),
+    ("hero.webp", None, "파일을 읽을 수 없습니다"),
+])
+def test_push_rejects_an_unusable_preview_before_uploading(server, run, glb, tmp_path, name, data, message):
+    preview = tmp_path / name
+    if data is not None:
+        preview.write_bytes(data)
+    code, _, err = run("push", glb, "--category", "gpu", "--title", "RTX", "--preview", preview)
+    assert code == 1 and message in err
+    assert server.requests == []
+
+
+def server_accepts_preview(value):
+    try:
+        ModelSubmission.__pydantic_validator__.validate_assignment(
+            ModelSubmission.model_construct(), "previewThumbnail", value)
+    except ValidationError:
+        return False
+    return True
+
+
+@pytest.mark.parametrize("name, head, largest", [
+    ("hero.webp", WEBP, 262_144),
+    ("hero.jpg", JPEG, (MAX_THUMBNAIL_CHARS - len("data:image/jpeg;base64,")) // 4 * 3),
+])
+def test_push_preview_size_limit_matches_the_server(server, run, glb, tmp_path, name, head, largest):
+    field, = [m for m in ModelSubmission.model_fields["previewThumbnail"].metadata if hasattr(m, "max_length")]
+    assert (cli.MAX_PREVIEW_CHARS, cli.MAX_PREVIEW_BYTES) == (field.max_length, _MAX_PREVIEW_BYTES)
+    assert cli.MAX_JPEG_PREVIEW_CHARS == MAX_THUMBNAIL_CHARS
+    server.reply("POST", "/submissions", submission(), 201)
+    preview = tmp_path / name
+    push = ("--json", "push", glb, "--category", "gpu", "--title", "RTX", "--preview", preview)
+
+    preview.write_bytes(head.ljust(largest, b"\0"))
+    assert run(*push)[0] == 0
+    sent = parse_form(server.requests[0])[0]["previewThumbnail"]
+    assert len(sent) <= cli.MAX_PREVIEW_CHARS and server_accepts_preview(sent)
+    too_large = head.ljust(largest + 1, b"\0")
+    assert not server_accepts_preview(sent.partition(",")[0] + "," + base64.b64encode(too_large).decode())
+
+    preview.write_bytes(too_large)
+    code, out, _ = run(*push)
+    error = json.loads(out)["error"]
+    assert code == 1 and error["code"] == "preview_too_large" and f"{largest:,} bytes" in error["message"]
+    assert len(server.requests) == 1
+
+
 @pytest.mark.parametrize("submission_id", ["abcdefgh12345678", "-bcdefgh12345678", "--cdefgh12345678"])
 def test_publish_and_discard(server, run, submission_id):
     server.reply("POST", f"/submissions/{submission_id}/publish", submission("approved"))
@@ -660,3 +734,24 @@ def test_addon_export_options_follow_the_datum_contract():
 def test_addon_detects_required_nodes_renamed_by_blender():
     names = ["mate_primary.001", "Body.001", "socket_mobo_itx"]
     assert addon.renamed_nodes(names, ["mate_primary", "socket_mobo_itx"]) == ["mate_primary.001"]
+
+
+def test_preview_error_redacts_json_escaped_token(run, glb, tmp_path):
+    token = 'private"token'
+    code, out, _ = run("--json", "--token", token, "push", glb, "--category", "gpu", "--title", "RTX",
+                       "--preview", tmp_path / f"{token}.webp")
+    assert code == 1 and "[REDACTED]" in json.loads(out)["error"]["message"]
+    assert token not in json.loads(out)["error"]["message"]
+
+
+def test_preview_read_is_bounded(monkeypatch):
+    sizes = []
+
+    class Reader(io.BytesIO):
+        def read(self, size=-1):
+            sizes.append(size)
+            return super().read(size)
+
+    monkeypatch.setattr(Path, "open", lambda self, mode: Reader(WEBP))
+    assert cli.preview_data_uri(Path("huge.webp")).startswith("data:image/webp;")
+    assert sizes == [cli.MAX_PREVIEW_BYTES + 1]

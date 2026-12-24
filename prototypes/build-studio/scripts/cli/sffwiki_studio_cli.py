@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import mimetypes
 import os
@@ -31,6 +32,12 @@ DEFAULT_TIMEOUT = 120.0
 CATEGORIES = ("case", "mobo", "gpu", "cooler", "aio", "ram", "psu", "fan_top", "fan_rear")
 LICENSES = ("CC-BY-4.0", "SFFWIKI-COMMUNITY", "CC0-1.0")
 STATUSES = ("draft", "pending", "approved", "rejected")
+PREVIEW_EXTENSIONS = (".webp", ".jpg", ".jpeg")
+# Server limits for a submission preview (ModelSubmission.previewThumbnail): the whole data URI and the decoded
+# image. JPEG previews still go through the smaller saved-build thumbnail check.
+MAX_PREVIEW_CHARS = 350_100
+MAX_PREVIEW_BYTES = 262_144
+MAX_JPEG_PREVIEW_CHARS = 36_000
 CONVERT_EXTENSIONS = (".blend", ".fbx", ".obj", ".stl", ".ply", ".gltf")
 
 EXIT_OK = 0
@@ -309,6 +316,28 @@ def require_extension(path: Path, allowed: tuple[str, ...], hint: str) -> None:
         raise StudioError(f"지원하지 않는 파일 형식입니다: {path.name}. {hint}")
 
 
+def preview_data_uri(path: Path) -> str:
+    """Encode a thumbnail the way the server expects it; the MIME type follows the file's content."""
+    require_extension(path, PREVIEW_EXTENSIONS, "미리보기는 WebP 또는 JPEG만 지원합니다.")
+    try:
+        with path.open("rb") as stream:
+            data = stream.read(MAX_PREVIEW_BYTES + 1)
+    except OSError as exc:
+        raise StudioError(f"파일을 읽을 수 없습니다: {path} ({exc.strerror})") from None
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        prefix, max_chars = "data:image/webp;base64,", MAX_PREVIEW_CHARS
+    elif data[:3] == b"\xff\xd8\xff":
+        prefix, max_chars = "data:image/jpeg;base64,", MAX_JPEG_PREVIEW_CHARS
+    else:
+        raise StudioError(f"미리보기 파일의 내용이 WebP나 JPEG가 아닙니다: {path.name}", code="invalid_preview")
+    max_bytes = min(MAX_PREVIEW_BYTES, (max_chars - len(prefix)) // 4 * 3)
+    if len(data) > max_bytes:
+        raise StudioError(
+            f"미리보기 이미지가 너무 큽니다: {path.name} (최대 {max_bytes:,} bytes). "
+            "해상도나 품질을 낮추거나 WebP로 다시 저장하세요 (예: 800×600 WebP).", code="preview_too_large")
+    return prefix + base64.b64encode(data).decode("ascii")
+
+
 # --- commands ----------------------------------------------------------------------------------
 # Each returns (exit code, JSON payload, human-readable lines).
 
@@ -446,6 +475,7 @@ def _submission_result(client: StudioClient, record: dict[str, Any]) -> Result:
 
 def cmd_push(client: StudioClient, args: argparse.Namespace) -> Result:
     fields = _glb_fields(args)
+    preview = preview_data_uri(args.preview) if args.preview else None
     record = client.json("POST", "/submissions", upload=({
         **fields,
         "draft": args.draft,
@@ -453,6 +483,7 @@ def cmd_push(client: StudioClient, args: argparse.Namespace) -> Result:
         "submissionType": args.submission_type,
         "note": args.note,
         "license": args.license,
+        "previewThumbnail": preview,
     }, args.file))
     return _submission_result(client, record)
 
@@ -561,6 +592,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--category", required=True, choices=CATEGORIES)
     sub.add_argument("--title", required=True, help="연결할 위키 문서 제목")
     sub.add_argument("--draft", action="store_true", help="게시하지 않고 비공개 초안으로 저장")
+    sub.add_argument("--preview", type=Path, metavar="IMAGE", help="카탈로그 미리보기 이미지 (WebP 256 KiB, JPEG 약 26 KiB 이하)")
     sub.add_argument("--part-id")
     kind = sub.add_mutually_exclusive_group()
     kind.add_argument("--update", dest="submission_type", action="store_const", const="update", help="기존 모델 수정")
@@ -600,9 +632,15 @@ def _protect_submission_ids(argv: list[str]) -> list[str]:
     return [" " + arg if re.fullmatch(r"-[A-Za-z0-9_-]{15}", arg) else arg for arg in argv]
 
 
+def _json_output(value: Any, token: str) -> str:
+    # Token characters such as quotes and backslashes are escaped on the wire.
+    encoded_token = json.dumps(token, ensure_ascii=False)[1:-1]
+    return redact(json.dumps(value, ensure_ascii=False, indent=2), encoded_token)
+
+
 def _report_error(error: StudioError, as_json: bool, token: str) -> None:
     if as_json:
-        print(redact(json.dumps({"error": error.as_dict()}, ensure_ascii=False, indent=2), token))
+        print(_json_output({"error": error.as_dict()}, token))
         return
     label = " ".join(str(part) for part in (error.status and f"HTTP {error.status}", error.code) if part)
     text = f"오류{f' [{label}]' if label else ''}: {error.message}"
@@ -631,7 +669,7 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         return 130
     if as_json:
-        print(redact(json.dumps(payload, ensure_ascii=False, indent=2), token))
+        print(_json_output(payload, token))
     else:
         # Server text (titles, notes) is untrusted: drop terminal control characters.
         print(_CONTROL_RE.sub("", redact("\n".join(lines), token)))

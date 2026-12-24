@@ -6,7 +6,7 @@ Run every command from `prototypes/build-studio/`.
 | --- | --- |
 | `ops/` | Release and maintenance tools: sync, publish, verify, optimize, precompress, render previews, inspect, datum normalize/derive, and OpenAPI contract check |
 | `builders/` | One script per hardware or case asset that writes GLBs into `public/models/` (`.mjs` runs in Node, `.py` runs in Blender) |
-| `checks/` | Checks for generated assets |
+| `checks/` | Checks for generated assets, and `verify-studio-render.mjs` for headless Chrome render checks |
 | `lib/` | Shared helpers imported by builders and ops (datum, geometry, GPU rotor, case details, rear panel) |
 | `manifests/` | Generated JSON manifests (`datum-manifest.json`, `new-*-manifest.json`) |
 | `assets/` | Source Blender files (`Terra.blend`) |
@@ -21,5 +21,6 @@ node scripts/ops/normalize-datum.mjs --audit
 node scripts/ops/derive-datum-manifest.mjs
 node scripts/ops/verify-models.mjs SOURCE_DIR DEST_DIR
 node scripts/ops/check-api-contracts.mjs
+node scripts/checks/verify-studio-render.mjs --case formd-t1   # screenshot + render health
 blender -b -P scripts/builders/build-atmos.py -- /path/to/Atmos
 ```

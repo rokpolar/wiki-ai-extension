@@ -7,13 +7,13 @@ export function ViewportStatus() {
   const { t } = useI18n();
   return (
     <>
-      {loading && <div className="viewport-overlay">{t('viewport.loading')}</div>}
+      {loading && <div className="viewport-overlay" aria-busy="true">{t('viewport.loading')}</div>}
       {contextLost && (
-        <div className="viewport-overlay error">
+        <div className="viewport-overlay error" role="alert">
           {t('viewport.contextLost')}
         </div>
       )}
-      {error && <div className="viewport-overlay error">{t('viewport.error', { message: error })}</div>}
+      {error && <div className="viewport-overlay error" role="alert">{t('viewport.error', { message: error })}</div>}
     </>
   );
 }

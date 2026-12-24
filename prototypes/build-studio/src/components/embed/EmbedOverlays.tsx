@@ -279,6 +279,7 @@ export function EmbedLoadingOverlay({ previewUrl, isLight, loadProgress }: {
   const { t } = useI18n();
   return (
     <div
+      aria-busy="true"
       style={{
         position: 'absolute',
         inset: 0,
@@ -323,6 +324,7 @@ export function EmbedLoadingOverlay({ previewUrl, isLight, loadProgress }: {
 export function EmbedErrorState({ message }: { message: string }) {
   return (
     <div
+      role="alert"
       style={{
         position: 'absolute',
         inset: 0,

@@ -100,3 +100,28 @@ it('looks up the exact colour SKU for backend embed URLs (?embed=part&part=<SKU 
     host.remove();
   }
 });
+
+it('marks loading as busy and a failed load as an alert, which verify-studio-render.mjs relies on', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const previousUrl = window.location.href;
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const docHidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  let fail!: (error: Error) => void;
+  engine.loadAsset.mockImplementationOnce(() => new Promise<void>((_, reject) => { fail = reject; }));
+  window.history.replaceState(null, '', '/?embed=case&case=formd-t1&autoload=1');
+  try {
+    await act(async () => root.render(<EmbedViewer />));
+    expect(host.querySelector('[aria-busy="true"]')).not.toBeNull();
+    await act(async () => fail(new Error('broken GLB')));
+    expect(host.querySelector('[aria-busy="true"]')).toBeNull();
+    expect(host.querySelector('[role="alert"]')!.textContent).toBe('broken GLB');
+  } finally {
+    await act(async () => root.unmount());
+    window.history.replaceState(null, '', previousUrl);
+    docHidden.mockRestore();
+    vi.unstubAllGlobals();
+    host.remove();
+  }
+});

@@ -64,8 +64,10 @@ function bake(mesh: Leaf, transform: THREE.Matrix4, floor: number) {
 function enableOcclusion(material: THREE.Material) {
   if (!(material instanceof THREE.MeshStandardMaterial) || material.userData.bakedOcclusion) return;
   material.userData.bakedOcclusion = true;
+  const compilePerforation = material.userData.perforatedCoverage ? material.onBeforeCompile : undefined;
   // Missing scalar attributes default to zero on unbatched users of this material.
-  material.onBeforeCompile = shader => {
+  material.onBeforeCompile = (shader, renderer) => {
+    compilePerforation?.call(material, shader, renderer);
     shader.vertexShader = 'attribute float bakedOcclusion; varying float vOcclusion;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOcclusion = bakedOcclusion;');
     shader.fragmentShader = 'varying float vOcclusion;\n' +
@@ -97,7 +99,8 @@ export function batchStaticMeshes(root: THREE.Object3D, options: BatchOptions = 
     if (!(node instanceof THREE.Mesh) || node instanceof THREE.InstancedMesh || node.morphTargetInfluences) return;
     const mat = node.material;
     if (Array.isArray(mat) || mat.userData.singlePassPhysicalGlass ||
-        (mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile && !mat.userData.bakedOcclusion) ||
+        (mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile &&
+          !mat.userData.bakedOcclusion && !mat.userData.perforatedCoverage) ||
         mat.transparent || mat.vertexColors || isControllableRgbMaterial(mat) ||
         /glass|SFF_LED_Fixed_Power/i.test(mat.name) || mat.userData.isPowerLed) return;
     const g: THREE.BufferGeometry = node.geometry;

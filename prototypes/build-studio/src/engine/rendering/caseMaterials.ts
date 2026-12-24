@@ -3,6 +3,7 @@ import { getCaseProfile } from '../domain/caseProfiles';
 import type { CaseId, QualityTier } from '../domain/types';
 import * as THREE from 'three';
 import { disposeObject3D, TEXTURE_MAP_KEYS } from '../core/disposeThree';
+import { enablePerforatedCoverage, setPerforatedCoverage } from './perforatedCoverage';
 import type { AluminumGrainSet, PerforatedMeshTextureSet, PerforatedVariant } from './pbrTextures';
 import type { CaseFinishSpec, CaseFixedPartSpec, CustomCaseFinish, CustomFinishTextureId } from '../domain/types';
 
@@ -85,8 +86,9 @@ export function prepareCaseMaterials(
           if (tex instanceof THREE.Texture && !sharedTextures.has(tex)) sourceTextures.add(tex);
         }
 
+        // The renderer names further perforation patterns SFF_Perf_Mesh__2, __3, ...
         const name = original.name;
-        const perf = name.startsWith('T1 Perf') || name === 'SFF_Perf_Mesh' ||
+        const perf = name.startsWith('T1 Perf') || /^SFF_Perf_Mesh(?:__\d+)?$/.test(name) ||
           name.startsWith('SFF_Case_Fixed_Mesh');
         const role = windowPanel ? 'glass' : classifySource(name, perf, caseId);
         const source: CaseMaterialSource = { name, role, perf };
@@ -95,6 +97,9 @@ export function prepareCaseMaterials(
           : original.clone();
 
         if (role !== 'glass' && material instanceof THREE.MeshStandardMaterial) {
+          // Three clones userData, but drops the shader callbacks those flags describe.
+          delete material.userData.bakedOcclusion;
+          delete material.userData.perforatedCoverage;
           material.fog = false;
           material.envMapIntensity = role === 'rail' ? 1.24 : perf ? .97 : 1.14;
           if (!material.roughnessMap && !material.metalnessMap) {
@@ -115,24 +120,26 @@ export function prepareCaseMaterials(
             bumpMap: material.bumpMap,
             bumpScale: material.bumpScale,
           };
-          if (name === 'SFF_Perf_Mesh' && material.map) {
+          if (perf && !name.startsWith('T1 Perf') && (material.map || material.alphaMap)) {
             // Preserve authored cutouts and the UV transform of quantized GLBs.
-            // A lower cutoff keeps fine grids visible when mipmaps average the holes.
             material.alphaTest = 0.25;
             material.depthWrite = true;
             material.transparent = false;
             material.side = THREE.DoubleSide;
+            enablePerforatedCoverage(material);
           } else if (perf) {
             const tex = getPerfTextures(name.includes('Side') ? 'fine-hex' : 'coarse-round');
-            // Clear any offline preview baseColorTexture so alphaMap is the single hole source
+            // T1's own baseColorTexture is only an offline preview: alphaMap is the single hole source
             material.map = null;
             material.alphaMap = tex.alphaMap;
             material.normalMap = tex.normalMap;
             material.normalScale.set(1, 1);
             material.roughnessMap = tex.roughnessMap;
             material.alphaTest = 0.48;
+            material.depthWrite = true;
             material.transparent = false;
             material.side = THREE.DoubleSide;
+            enablePerforatedCoverage(material);
           }
         }
 
@@ -346,6 +353,7 @@ export function applyCaseOpacity(
     const mat = entry.material;
     // Avoid Three's separate back/front transparent draws on the X-ray shell.
     mat.forceSinglePass = nextIsXray || entry.origSinglePass;
+    if (mat.userData.perforatedCoverage) setPerforatedCoverage(mat, !nextIsXray);
     if (nextIsXray) {
       const targetOpacity =
         entry.bucket === 'chassis' ? Math.min(1, opacity + 0.25) : opacity;

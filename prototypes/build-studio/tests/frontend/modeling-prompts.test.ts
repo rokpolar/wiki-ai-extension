@@ -51,7 +51,7 @@ describe('buildModelingPrompt', () => {
     expect(buildModelingPrompt({ category: 'case' })).toContain('socket_fan_top_1');
     expect(buildModelingPrompt({ category: 'case' })).toContain('rad_support_mm');
     expect(buildModelingPrompt({ category: 'case' })).toContain('case.chassis.v1');
-    expect(buildModelingPrompt({ category: 'case' })).toContain('180000');
+    expect(buildModelingPrompt({ category: 'case' })).toContain('500000');
 
     expect(buildModelingPrompt({ category: 'mobo' })).toContain('socket_cooler_cpu');
     expect(buildModelingPrompt({ category: 'mobo' })).toContain('socket_dimm_1');

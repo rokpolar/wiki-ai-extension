@@ -182,12 +182,12 @@
       ],
       "mountInterface": "case.chassis.v1",
       "budgets": {
-        "recTris": 120000,
-        "maxTris": 180000,
-        "targetBytes": 1572864,
-        "warnBytes": 6291456,
-        "maxUploadBytes": 15728640,
-        "maxTexPx": 1024
+        "recTris": 300000,
+        "maxTris": 500000,
+        "targetBytes": 5242880,
+        "warnBytes": 52428800,
+        "maxUploadBytes": 52428800,
+        "maxTexPx": 2048
       }
     },
     "mobo": {
@@ -245,9 +245,9 @@
         "recTris": 90000,
         "maxTris": 150000,
         "targetBytes": 1572864,
-        "warnBytes": 5242880,
-        "maxUploadBytes": 15728640,
-        "maxTexPx": 1024
+        "warnBytes": 52428800,
+        "maxUploadBytes": 52428800,
+        "maxTexPx": 2048
       }
     },
     "gpu": {
@@ -305,9 +305,9 @@
         "recTris": 90000,
         "maxTris": 150000,
         "targetBytes": 1572864,
-        "warnBytes": 5242880,
-        "maxUploadBytes": 15728640,
-        "maxTexPx": 1024
+        "warnBytes": 52428800,
+        "maxUploadBytes": 52428800,
+        "maxTexPx": 2048
       }
     },
     "cooler": {
@@ -346,8 +346,8 @@
         "recTris": 50000,
         "maxTris": 90000,
         "targetBytes": 1048576,
-        "warnBytes": 4194304,
-        "maxUploadBytes": 15728640,
+        "warnBytes": 52428800,
+        "maxUploadBytes": 52428800,
         "maxTexPx": 512
       }
     },
@@ -392,8 +392,8 @@
         "recTris": 50000,
         "maxTris": 90000,
         "targetBytes": 1048576,
-        "warnBytes": 4194304,
-        "maxUploadBytes": 15728640,
+        "warnBytes": 52428800,
+        "maxUploadBytes": 52428800,
         "maxTexPx": 512
       }
     },
@@ -457,8 +457,8 @@
         "recTris": 50000,
         "maxTris": 90000,
         "targetBytes": 1048576,
-        "warnBytes": 4194304,
-        "maxUploadBytes": 15728640,
+        "warnBytes": 52428800,
+        "maxUploadBytes": 52428800,
         "maxTexPx": 512
       }
     },
@@ -514,8 +514,8 @@
         "recTris": 25000,
         "maxTris": 50000,
         "targetBytes": 614400,
-        "warnBytes": 2097152,
-        "maxUploadBytes": 15728640,
+        "warnBytes": 52428800,
+        "maxUploadBytes": 52428800,
         "maxTexPx": 512
       }
     },
@@ -578,8 +578,8 @@
         "recTris": 25000,
         "maxTris": 50000,
         "targetBytes": 614400,
-        "warnBytes": 2097152,
-        "maxUploadBytes": 15728640,
+        "warnBytes": 52428800,
+        "maxUploadBytes": 52428800,
         "maxTexPx": 512
       }
     },
@@ -642,8 +642,8 @@
         "recTris": 25000,
         "maxTris": 50000,
         "targetBytes": 614400,
-        "warnBytes": 2097152,
-        "maxUploadBytes": 15728640,
+        "warnBytes": 52428800,
+        "maxUploadBytes": 52428800,
         "maxTexPx": 512
       }
     }

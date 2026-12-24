@@ -112,7 +112,7 @@ CLI와 애드온에서는 개인 토큰과 똑같이 `SFFWIKI_TOKEN`에 넣으�
 | 403 | 스코프 부족 (`insufficient_scope`), 차단 계정, 소유자 아님 |
 | 404 | 모델, 버전, 제출이 없음 |
 | 409 | 이미 처리된 초안 (`not_a_draft`), 같은 파일의 중복 제출, 게시할 모델이 불확실함 (`model_target_conflict`, 관리자 승인 전용) |
-| 413 | 용량 초과. 기본 제한은 GLB 15 MiB, 변환 원본 30 MiB |
+| 413 | 용량 초과. 기본 제한은 GLB 50 MiB, 변환 원본 30 MiB |
 | 422 | 검수 불합격 (`glb_validation_failed`), 잘못된 입력 |
 | 429 | 요청 과다. `Retry-After` 헤더가 있으면 그만큼 기다린 뒤 재시도. 비로그인 제출은 `anon_upload_rate_limited`, `anon_queue_full`, 렌더는 `render_queue_full` |
 | 503 | 위키나 변환 서버의 일시 장애, 렌더 저장 공간 부족 |

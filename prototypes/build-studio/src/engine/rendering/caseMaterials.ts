@@ -115,7 +115,14 @@ export function prepareCaseMaterials(
             bumpMap: material.bumpMap,
             bumpScale: material.bumpScale,
           };
-          if (perf) {
+          if (name === 'SFF_Perf_Mesh' && material.map) {
+            // Preserve authored cutouts and the UV transform of quantized GLBs.
+            // A lower cutoff keeps fine grids visible when mipmaps average the holes.
+            material.alphaTest = 0.25;
+            material.depthWrite = true;
+            material.transparent = false;
+            material.side = THREE.DoubleSide;
+          } else if (perf) {
             const tex = getPerfTextures(name.includes('Side') ? 'fine-hex' : 'coarse-round');
             // Clear any offline preview baseColorTexture so alphaMap is the single hole source
             material.map = null;

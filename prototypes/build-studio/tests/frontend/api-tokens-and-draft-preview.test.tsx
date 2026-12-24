@@ -13,7 +13,7 @@ import { DraftPreviewBanner, type DraftPreviewBannerProps } from '../../src/comp
 import type { StudioEngine } from '../../src/engine/StudioEngine';
 import { useSandboxPreview, type SandboxPreview } from '../../src/hooks/useSandboxPreview';
 import { makeGlb } from './glb-fixture';
-import { parsePreviewId, useDraftPreview, type DraftPreview, type DraftPreviewOptions } from '../../src/hooks/useDraftPreview';
+import { publishedCaseId, parsePreviewId, useDraftPreview, type DraftPreview, type DraftPreviewOptions } from '../../src/hooks/useDraftPreview';
 
 const request = vi.fn();
 const writeText = vi.fn();
@@ -462,4 +462,13 @@ it('labels API token submissions and drafts in the queue', async () => {
   await render(<SubmissionQueue connected refresh={vi.fn()} />);
   expect(host.querySelector('[data-testid="submission-badges"]')!.textContent).toContain('API 토큰');
   expect(host.querySelector('article .verdict-pill.warn')!.textContent).toBe('드래프트');
+});
+
+it('routes only the currently published case asset to the catalog', () => {
+  const cases = [{ id: 'era', glbUrl: 'era.glb' }];
+  const entry = { status: 'approved', category: 'case', publishedGlbUrl: 'era.glb' } as const;
+  expect(publishedCaseId(entry, cases)).toBe('era');
+  expect(publishedCaseId({ ...entry, status: 'draft' }, cases)).toBeUndefined();
+  expect(publishedCaseId({ ...entry, publishedGlbUrl: 'older.glb' }, cases)).toBeUndefined();
+  expect(publishedCaseId({ ...entry, category: 'gpu' }, cases)).toBeUndefined();
 });

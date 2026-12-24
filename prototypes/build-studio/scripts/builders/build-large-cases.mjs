@@ -151,8 +151,10 @@ for (const [
       : model === 'North XL'
         ? { top: [[120, 140], [120, 140], [120, 140]], front: [[120, 140], [120, 140], [120, 140]], rear: [[120, 140]] }
         : { top: [[120, 140], [120, 140], [120, 140]], front: [[120, 140], [120, 140], [120, 140]], bottom: [[120, 140], [120, 140]], rear: [[120, 140]] },
-    radSupportMm: [240],
-    conditions: 'Open layout. SFX/SFX-L via adapter. Studio models the top 240 mm bay.',
+    radSupportMm: model === 'North' ? [240] : [240, 280, 360],
+    conditions: model === 'North'
+      ? 'Open layout. SFX/SFX-L via adapter. Studio models the top 240 mm bay.'
+      : 'Open layout. SFX/SFX-L via adapter. Top 240/280/360 mm. Check RAM and VRM clearance.',
     supportedMotherboards: ['Mini-ITX', 'Micro-ATX', 'ATX'],
     supportedPsuFormFactors: ['ATX', 'SFX', 'SFX-L'],
     supportedPsuInterfaces: ['psu.atx.v1', 'psu.sfx.v1'],
@@ -301,8 +303,8 @@ for (const [
   socket('rad_top', [-20, topY, 10], down, 'rad.240.v1', {
     zone: 'top',
     exclusiveGroup: 'top_bay',
-    rad_support_mm: 240,
-    compatibleInterfaces: ['rad.240.v1'],
+    rad_support_mm: Math.max(...c.radSupportMm),
+    compatibleInterfaces: c.radSupportMm.map(mm => `rad.${mm}.v1`),
   });
   const fanX = bx - 110,
     fanY = by - 74;
@@ -500,7 +502,7 @@ for (const [
   assert.deepEqual(bb.min, [-W / 2, 0, -D / 2]);
   assert.deepEqual(bb.size, [W, H, D]);
   assert.equal(bb.min[1], 0);
-  assert(tris <= 180000 && data.length <= 1500000);
+  assert(tris <= 500000 && data.length <= 5 * 1024 * 1024);
   for (const pose of [...sockets, { name: 'mate_primary', translation: [0, 0, 0], rotation: I }]) {
     const node = loaded.getObjectByName(pose.name);
     assert.equal(node.userData.assetSpecVersion, '2.0');

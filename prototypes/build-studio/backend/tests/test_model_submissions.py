@@ -194,7 +194,7 @@ def test_rules(client):
     assert len(rules["standardMaterialPrefixes"]) == 14
     assert len(rules["categories"]) == 9
     assert rules["categories"]["aio"]["targetPartCategory"] == "cooler"
-    assert rules["categories"]["case"]["budgets"]["maxUploadBytes"] == 15728640
+    assert rules["categories"]["case"]["budgets"]["maxUploadBytes"] == 50 * 1024**2
     assert rules["categories"]["psu"]["mountInterfaces"] == [
         "psu.sfx.v1", "psu.atx.v1", "psu.flex_atx.v1", "psu.tfx.v1"]
     for key, names in REQUIRED.items():
@@ -584,8 +584,10 @@ def test_origin_units_and_file_budget():
     doc["nodes"][0]["translation"] = [0, 0, 0.1]
     raw = pack(doc)
     assert levels(validate_glb_bytes(raw, "gpu"))["origin"] == "warn"
-    for size, expected in [(2 * 1024**2, "warn"), (5 * 1024**2 + 1, "fail")]:
+    for size, expected in [(2 * 1024**2, "warn"), (50 * 1024**2, "warn")]:
         assert levels(validate_glb_bytes(raw.ljust(size, b"\0"), "gpu"))["size"] == expected
+    with pytest.raises(ValueError, match="Invalid GLB size"):
+        validate_glb_bytes(raw.ljust(50 * 1024**2 + 1, b"\0"), "gpu")
     doc["accessors"][0]["max"][2] = 304
     assert levels(validate_glb_bytes(pack(doc), "gpu"))["units"] == "fail"
 

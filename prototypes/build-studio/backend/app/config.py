@@ -34,7 +34,7 @@ class StudioSettings(BaseSettings):
     STUDIO_JOBS_DIR: Path = BACKEND_DIR / "data" / "jobs"
     STUDIO_APPROVAL_PREVIEW_TIMEOUT_SEC: float = Field(default=20, ge=0, allow_inf_nan=False)
     STUDIO_SUBMISSIONS_DIR: str = "backend/data/submissions"
-    STUDIO_MAX_UPLOAD_BYTES: int = 15 * 1024 * 1024
+    STUDIO_MAX_UPLOAD_BYTES: int = 50 * 1024 * 1024
     STUDIO_UPLOAD_RATE_LIMIT_PER_MIN: int = 10
     STUDIO_R2_ACCOUNT: str = ""
     STUDIO_R2_ENDPOINT_URL: str = ""

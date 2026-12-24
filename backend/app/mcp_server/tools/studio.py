@@ -392,7 +392,7 @@ def _register(
         )
 
     try:
-        glb = fetch(model.download_url, timeout=25, max_bytes=15 * 1024 * 1024)
+        glb = fetch(model.download_url, timeout=25, max_bytes=50 * 1024 * 1024)
         if (
             glb.status != 200
             or len(glb.content) < 12

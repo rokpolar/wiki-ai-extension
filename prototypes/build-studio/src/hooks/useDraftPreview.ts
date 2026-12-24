@@ -38,6 +38,7 @@ function clearPreviewParam() {
 export interface DraftPreviewOptions {
   /** The case is loaded and the initial catalog applied; both clear a mounted preview. */
   engineReady: boolean;
+  publishedCases?: readonly { id: string; glbUrl?: string | null }[] | null;
   onPreviewModel: (file: File, category: SandboxAssetCategory, isCancelled: () => boolean) => Promise<void>;
   onExitPreview: () => void;
   onRefreshCatalog?: () => unknown;
@@ -107,6 +108,14 @@ export function useDraftPreview(options: DraftPreviewOptions): DraftPreview {
       try {
         const submission = await getSubmission(previewId, signal);
         if (isStale()) return;
+        const published = publishedCaseId(submission, latest.current.options.publishedCases);
+        if (published) {
+          const url = new URL(window.location.href);
+          url.searchParams.delete('preview');
+          url.searchParams.set('case', published);
+          window.location.replace(url.href);
+          return;
+        }
         setDraftSubmission(submission);
         const file = await downloadDraft(submission, signal);
         if (isStale()) return;
@@ -167,4 +176,12 @@ export function useDraftPreview(options: DraftPreviewOptions): DraftPreview {
     error: invalidLink ? t('draftPreview.invalidLink') : error,
     publishDraft, discardDraft, closePreview,
   };
+}
+
+export function publishedCaseId(
+  submission: Pick<ModelSubmission, 'category' | 'status' | 'publishedGlbUrl'>,
+  cases: DraftPreviewOptions['publishedCases'],
+) {
+  if (submission.status !== 'approved' || submission.category !== 'case' || !submission.publishedGlbUrl) return;
+  return cases?.find(item => item.glbUrl === submission.publishedGlbUrl)?.id;
 }

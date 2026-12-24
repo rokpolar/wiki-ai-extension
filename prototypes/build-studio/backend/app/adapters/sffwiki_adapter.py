@@ -210,6 +210,64 @@ class SffwikiAdapter:
             fixedParts=appearance.fixedParts, appearanceSource=appearance.source,
             defaultSelection=dict.fromkeys(("mobo", "ram", "gpu", "cooler", "psu", "fan_top", "fan_rear")),
         )
+        # Legacy socket names alone do not identify the chassis layout or PSU form factor.
+        title_key = _norm(sub.wikiTitle)
+        if title_key == "velkasevelka3" and "socket_psu_sfx" in sockets:
+            case.layout = "sandwich"
+            case.supportedPsuFormFactors = ["Flex ATX"]
+            case.supportedPsuInterfaces = [PSU_INTERFACE_BY_FORM_FACTOR["Flex ATX"]]
+            case.subtitle = "Mini-ITX / Flex ATX / 3.99 L"
+            case.maxGpuThicknessMm = 43
+            case.conditions = "PCIe 라이저 필요. GPU 길이 175 mm까지 두께 43 mm, 179 mm까지 두께 41 mm. 파워 길이 최대 165 mm."
+        if title_key in {"coolermastermasterboxnr200p", "ssupdmeshroomsv2"} and "SFX" in factors:
+            if "SFX-L" not in factors:
+                case.supportedPsuFormFactors.append("SFX-L")
+            case.radSupportMm = [240, 280]
+            case.maxGpuSlots = 3
+            if title_key == "ssupdmeshroomsv2":
+                case.layout = "sandwich"
+                case.maxGpuLengthMm = 332
+                case.maxGpuThicknessMm = 63
+                case.maxCoolerHeightMm = 74
+                case.fanSupport = {"front": [[120, 140], [120, 140]]}
+                case.subtitle = "Mini-ITX / 14.92 L"
+                case.conditions = "3슬롯 모드, 수직 GPU와 하단 SFX 구성. 전면 라디에이터와 팬 두께 합계 최대 63 mm."
+            else:
+                case.maxGpuLengthMm = 330
+                case.maxGpuThicknessMm = 60
+                case.maxCoolerHeightMm = 155
+                case.fanSupport = {"top": [120, 120], "bottom": [120, 120], "rear": [92], "side": [[120, 140], [120, 140]]}
+                case.subtitle = "Mini-ITX / 18.25 L"
+                case.conditions = "통풍 패널과 수평 GPU 구성. 280 mm 라디에이터는 측면 전용. 2.5슬롯 초과 GPU에는 하단 슬림 팬 권장."
+        if title_key == "fractaldesignera2" and "SFX" in factors:
+            case.layout = "sandwich"
+            case.maxGpuLengthMm = 326
+            case.maxGpuSlots = 3
+            case.maxGpuThicknessMm = 63
+            case.maxCoolerHeightMm = 55
+            if "SFX-L" not in factors:
+                case.supportedPsuFormFactors.append("SFX-L")
+            case.fanSupport = {"top": [[120, 140], [120, 140]], "bottom": [120, 120]}
+            case.radSupportMm = [240, 280]
+            case.subtitle = "Mini-ITX / SFX · SFX-L"
+            case.conditions = "출고 시 중앙판 3번 기준. GPU 높이 최대 137 mm, 두께 최대 63 mm, CPU 쿨러 최대 55 mm. 파워 길이 최대 130 mm."
+        if title_key in {"lianlia3matx", "lianlia3matxwood", "lianlia3matxwoodedition"}:
+            case.maxGpuLengthMm = 415
+            case.maxGpuSlots = 4
+            case.maxCoolerHeightMm = 165
+            case.volumeL = 26.3
+            if "socket_mobo_matx" in sockets:
+                case.supportedMotherboards = ["Mini-ITX", "Micro-ATX"]
+            if "SFX" in factors and "SFX-L" not in factors:
+                case.supportedPsuFormFactors.append("SFX-L")
+            if "socket_rad_top" in sockets:
+                case.radSupportMm = [240, 360]
+                if "socket_rad_side" in sockets:
+                    case.radSupportMm.insert(1, 280)
+            if len(case.fanSupport.get("side", [])) == 3:
+                case.fanSupport["side"] = [[120, 140], [120, 140], 120]
+            case.subtitle = "Micro-ATX / 26.3 L"
+            case.conditions = "280 mm 라디에이터는 측면 전용. 파워 브래킷 위치에 따라 GPU와 상단 라디에이터 공간이 달라집니다."
         if _norm(sub.wikiTitle) == "mcprueapolloseair":
             # SE Air uses the Apollo S v5 satin palette on a smaller chassis.
             apollo = next(c for c in load_seed()["cases"] if c["id"] == "mcprue-apollo-s-v5")

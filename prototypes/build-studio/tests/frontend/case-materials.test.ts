@@ -92,3 +92,22 @@ it('switches Terra finishes while preserving the walnut front', () => {
   disposeObject3D(shell);
   disposeObject3D(wood);
 });
+
+it('keeps authored mesh cutouts and quantized UV transforms in both viewers', () => {
+  const map = new THREE.Texture();
+  map.repeat.set(16, 16);
+  for (const partGroup of [0, 7]) {
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(), new THREE.MeshStandardMaterial({
+      name: 'SFF_Perf_Mesh', map, transparent: true, depthWrite: false,
+    }));
+    prepareCaseMaterials([{ object: panel, partGroup }], 'fractal-design-era-2',
+      () => { throw new Error('Unexpected replacement of authored cutouts'); }, new Set());
+    expect(panel.material.map).toBe(map);
+    expect(panel.material.map?.repeat.toArray()).toEqual([16, 16]);
+    expect(panel.material.alphaMap).toBeNull();
+    expect(panel.material.alphaTest).toBe(0.25);
+    expect(panel.material.transparent).toBe(false);
+    expect(panel.material.depthWrite).toBe(true);
+    expect(panel.material.side).toBe(THREE.DoubleSide);
+  }
+});

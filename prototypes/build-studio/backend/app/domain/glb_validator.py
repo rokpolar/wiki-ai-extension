@@ -13,7 +13,7 @@ from .models import GlbValidationCheck, GlbValidationMetrics, GlbValidationResul
 
 RULES_PATH = Path(__file__).resolve().parents[2] / "data" / "asset_compat_rules.json"
 RULES = json.loads(RULES_PATH.read_text(encoding="utf-8"))
-MAX_BYTES = 15 * 1024 * 1024
+MAX_BYTES = 50 * 1024 * 1024
 NORMALIZED_UNIT = {5120: 127, 5121: 255, 5122: 32767, 5123: 65535}
 MIME = {
     "images": {"image/png", "image/jpeg", "image/webp", "image/ktx2", "image/avif"},

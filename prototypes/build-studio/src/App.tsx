@@ -161,7 +161,7 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
   // Applying the first catalog remounts the build (clearing any preview), so drafts wait for it.
   const [catalogSettled, setCatalogSettled] = useState(false);
   const draft = useDraftPreview({
-    engineReady: !loading && catalogSettled,
+    engineReady: !loading && catalogSettled, publishedCases: remoteCases,
     onPreviewModel: sandbox.previewModelFile, onExitPreview: sandbox.closeModelFile,
     onRefreshCatalog: refreshCatalog, showToast,
   });

@@ -82,9 +82,11 @@
       ]
     },
     "radSupportMm": [
-      240
+      240,
+      280,
+      360
     ],
-    "conditions": "Open layout. SFX/SFX-L via adapter. Studio models the top 240 mm bay.",
+    "conditions": "Open layout. SFX/SFX-L via adapter. Top 240/280/360 mm. Check RAM and VRM clearance.",
     "supportedMotherboards": [
       "Mini-ITX",
       "Micro-ATX",
@@ -254,9 +256,11 @@
       ]
     },
     "radSupportMm": [
-      240
+      240,
+      280,
+      360
     ],
-    "conditions": "Open layout. SFX/SFX-L via adapter. Studio models the top 240 mm bay.",
+    "conditions": "Open layout. SFX/SFX-L via adapter. Top 240/280/360 mm. Check RAM and VRM clearance.",
     "supportedMotherboards": [
       "Mini-ITX",
       "Micro-ATX",
@@ -596,9 +600,11 @@
       ]
     },
     "radSupportMm": [
-      240
+      240,
+      280,
+      360
     ],
-    "conditions": "Open layout. SFX/SFX-L via adapter. Studio models the top 240 mm bay.",
+    "conditions": "Open layout. SFX/SFX-L via adapter. Top 240/280/360 mm. Check RAM and VRM clearance.",
     "supportedMotherboards": [
       "Mini-ITX",
       "Micro-ATX",

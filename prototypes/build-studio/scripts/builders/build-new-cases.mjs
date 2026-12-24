@@ -751,7 +751,7 @@ for (const c of cases) {
   assert.deepEqual(bb.min, [-W / 2, 0, -D / 2]);
   assert.deepEqual(bb.size, [W, H, D]);
   assert.equal(bb.min[1], 0);
-  assert(tris <= 180000 && data.length <= 1500000);
+  assert(tris <= 500000 && data.length <= 5 * 1024 * 1024);
   for (const pose of [...sockets, { name: 'mate_primary', translation: [0, 0, 0], rotation: I }]) {
     const node = loaded.getObjectByName(pose.name);
     assert.equal(node.userData.assetSpecVersion, '2.0');

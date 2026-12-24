@@ -32,7 +32,7 @@ it('reads the server rules, including budgets and the datum v2 vocabulary', () =
     expect(rule.requiredNodes).toContain('mate_primary');
     expect(rule.originCheck.type).toBe('datumBounds');
   }
-  expect(getCategoryCompatRule('psu').mountInterfaces).toEqual(['psu.sfx.v1', 'psu.atx.v1', 'psu.flex_atx.v1']);
+  expect(getCategoryCompatRule('psu').mountInterfaces).toEqual(['psu.sfx.v1', 'psu.atx.v1', 'psu.flex_atx.v1', 'psu.tfx.v1']);
 });
 
 it.each(['mobo', 'aio', 'case'] as const)('blocks missing %s Empty nodes', async category => {

@@ -20,9 +20,8 @@ FIXED = {
 STILL_FAILING = {
     **dict.fromkeys(("CH170-DIGITAL", "Dan-A4-H2O", "LP-P8", "M2-Round", "Mood", "Ridge", "T1", "Terra", "Z20"),
                     {"case-extras"}),
-    **dict.fromkeys(("AXP90-X47", "B850-I", "NF-A12x25", "PA120", "ROG-Loki-1000W", "TCreate-Black", "TCreate-White",
-                     "TridentZ5"), {"tris"}),
-    "SF1000": {"tris", "size"},
+    **dict.fromkeys(("AXP90-X47", "B850-I", "NF-A12x25", "PA120", "ROG-Loki-1000W", "SF1000", "TCreate-Black",
+                     "TCreate-White", "TridentZ5"), {"tris"}),
 }
 
 

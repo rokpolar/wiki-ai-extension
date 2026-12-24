@@ -1,8 +1,8 @@
 import { timedSignal } from '../api/timedSignal';
 import { useEffect, useRef, useState } from 'react';
 import {
-  StudioApiError, discardDraftSubmission, getSubmission, publishDraftSubmission, submissionFileUrl,
-  type ModelSubmission,
+  REQUEST_TIMEOUT_CODE, StudioApiError, discardDraftSubmission, getSubmission, publishDraftSubmission,
+  submissionFileUrl, type ModelSubmission,
 } from '../api/studioApi';
 import type { SandboxAssetCategory } from '../engine/domain/glbValidator';
 import { useI18n, type TranslationKey } from '../i18n';
@@ -90,7 +90,9 @@ export function useDraftPreview(options: DraftPreviewOptions): DraftPreview {
       }
       if (err.status === 404) return translate('draftPreview.notFound');
     }
-    if (fallback === 'draftPreview.loadFailed' && (err as Error | null)?.name === 'AbortError') {
+    const timedOut = (err as Error | null)?.name === 'AbortError' ||
+      (err instanceof StudioApiError && err.code === REQUEST_TIMEOUT_CODE);
+    if (fallback === 'draftPreview.loadFailed' && timedOut) {
       return translate('draftPreview.timeout');
     }
     return translate(fallback, { message: err instanceof Error ? err.message : String(err) });

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Copy } from 'lucide-react';
+import { acceptedMountInterfaces } from '../../engine/domain/glb/rules';
 import type { SandboxAssetCategory } from '../../engine/domain/glbValidator';
 import { useI18n } from '../../i18n';
 
@@ -47,9 +48,7 @@ export function ModelingPromptPanel({
       {category === 'psu' && (
         <label className="field-group">mountInterface
           <select aria-label="PSU mountInterface" value={iface} onChange={(e) => onIface(e.target.value)}>
-            <option value="psu.sfx.v1">psu.sfx.v1</option>
-            <option value="psu.atx.v1">psu.atx.v1</option>
-            <option value="psu.flex_atx.v1">psu.flex_atx.v1</option>
+            {acceptedMountInterfaces('psu').map((id) => <option key={id} value={id}>{id}</option>)}
           </select>
         </label>
       )}

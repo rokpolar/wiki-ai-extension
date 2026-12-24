@@ -129,6 +129,8 @@ export interface ModelDetailResponse {
   source: 'seed' | 'community';
   owner?: string | null;
   latestSubmissionId?: string | null;
+  /** Render job of the model being served; null for official and directly uploaded models. */
+  renderJobId?: string | null;
   datumSpecVersion?: string;
   requiredNodes?: string[];
   activeRevision?: number | null;
@@ -251,6 +253,8 @@ export interface StudioAuthStatus {
 const SESSION = { credentials: 'include' } as const;
 const UPLOAD_TIMEOUT_MS = 30_000;
 const CONVERSION_TIMEOUT_MS = 90_000;
+/** Approval optimizes, stores and publishes the model; the proxy gives up at 120 s, so outlast it. */
+export const REVIEW_TIMEOUT_MS = 130_000;
 
 function modelForm(file: File, category: SandboxAssetCategory) {
   const body = new FormData();
@@ -293,12 +297,15 @@ export function listModelSubmissions(params: {
   return fetchJson<SubmissionListResponse>('/api/studio/submissions' + query(params), { signal, headers });
 }
 
-export function reviewModelSubmission(id: string, action: 'approve' | 'reject', adminToken: string, reviewNote = '') {
+/** `targetPartId` picks the model when the server answers 409 `model_target_conflict`. */
+export function reviewModelSubmission(
+  id: string, action: 'approve' | 'reject', adminToken: string, reviewNote = '', targetPartId?: string,
+) {
   return fetchJson<ModelSubmission>(`/api/studio/submissions/${encodeURIComponent(id)}/${action}`, {
     method: 'POST',
     headers: { 'X-Studio-Admin-Token': adminToken },
-    body: JSON.stringify({ reviewNote }),
-  });
+    body: JSON.stringify({ reviewNote, targetPartId }),
+  }, REVIEW_TIMEOUT_MS);
 }
 
 export function listMySubmissions(

@@ -28,13 +28,15 @@ Mechanical Datum Contract v2에서 부품 원점은 곧 `mate_primary`입니다.
 | 카테고리 | 원점 `(0, 0, 0)` = `mate_primary` | 성장, 방향 | 필수 Empty | `mountInterface` |
 |---|---|---|---|---|
 | **케이스 (`case`)** | 발바닥 접지면 중심 (`min Y = 0`) | 전면 `+Z`, 창/좌측 `-X`, 후면 `-Z` | `mate_primary`, `socket_mobo_itx`, 1개 이상 `socket_gpu_*` | `case.chassis.v1` |
-| **메인보드 (`mobo`)** | 후면 I/O 스탠드오프 기준점 (PCB 밑면 `Y = 0`) | 부품면 `+Y`, 전면 `+X`, 확장 `+Z` | `mate_primary`, `socket_cooler_cpu`, `socket_dimm_1`, `socket_gpu_pcie` | `mobo.atx_family.v1` |
+| **메인보드 (`mobo`)** | 후면 I/O 스탠드오프 기준점 (PCB 밑면 `Y = 0`) | 부품면 `+Y`, 전면 `+X`, 확장 `+Z` | `mate_primary`, `socket_cooler_cpu`, `socket_dimm_1`, `socket_gpu_pcie` | `mobo.atx_family.v1` / `mobo.matx.v1` / `mobo.atx.v1` |
 | **그래픽카드 (`gpu`)** | PCIe x16 골드핑거 삽입 기준점 | 브래킷 `-Z`, 길이 `+Z`, 카드 높이 `-X`, 두께 `-Y`, 백플레이트 `+Y` | `mate_primary` | `pcie.x16.v1` |
 | **CPU 공랭 (`cooler`)** | 히트스프레더 접촉면 중심 (`Y = 0`) | 높이 `+Y`, 송풍 `-Z` | `mate_primary` | `cooler.cpu.v1` |
 | **일체형 수냉 (`aio`)** | 콜드플레이트 밑면 중심 (`Y = 0`) | 높이 `+Y` | `mate_primary`, `port_tube_1`, `port_tube_2` | `cooler.cpu.v1` |
 | **메모리 (`ram`)** | 모듈 1개의 골드핑거 하단 중심 (`Y = 0`) | 높이 `+Y` | `mate_primary` | `dimm.ddr5.v1` |
-| **파워 (`psu`)** | AC 인렛 나사면 중심 (`Z = 0`) | 본체 `+Z`, 상단 `+Y`, 팬 그릴 `-Y` | `mate_primary` | `psu.sfx.v1` / `psu.atx.v1` / `psu.flex_atx.v1` |
-| **시스템 팬 (`fan_top`, `fan_rear`)** | 장착 나사면 중심 (`Y = 0`) | 본체 `+Y` `0..27mm`, 배기 `+Y` | `mate_primary` | `fan.120.v1` |
+| **파워 (`psu`)** | AC 인렛 나사면 중심 (`Z = 0`) | 본체 `+Z`, 상단 `+Y`, 팬 그릴 `-Y` | `mate_primary` | `psu.sfx.v1` / `psu.atx.v1` / `psu.flex_atx.v1` / `psu.tfx.v1` |
+| **시스템 팬 (`fan_top`, `fan_rear`)** | 장착 나사면 중심 (`Y = 0`) | 본체 `+Y` `0..27mm`, 배기 `+Y` | `mate_primary` | `fan.<80, 92, 120, 140, 180>.v1` |
+
+카테고리별 허용 인터페이스와 옛 이름은 `prototypes/build-studio/backend/data/asset_compat_rules.json`의 `mountInterfaces`, `mountInterfaceAliases` 한 곳에서 관리하며 서버, 브라우저 검사와 정규화 스크립트가 함께 읽습니다. 옛 이름 `gpu.pcie.v1`, `ram.ddr5.v1`, `cooler.am5.v1`, `mobo.itx.v1`, `fan.91.v1`은 `mate_primary`에서 각각 현재 이름으로 인식합니다. 새 모델에는 위 표의 이름을 씁니다.
 
 `mate_primary` extras는 `role: "mate"`, `mountInterface`, `assetSpecVersion: "2.0"` 이며, 케이스는 선택 값 `chassisLayout`(`"direct"` 또는 `"sandwich"`)을 더할 수 있습니다(아래 2.0.1 참고). `socket_*` / `port_*` 는 위치만이 아니라 회전을 가진 6-DoF Empty이며, extras에 `role`, `label`, `mountInterface`, `compatibleInterfaces`, `exclusiveGroup`, `extraTravel`(분해도, 미터), `followPartPrefix`, `spineFactor`를 둘 수 있습니다. 케이스는 최소 1개 이상의 GPU 소켓(`socket_gpu_*`, 아래 2.0 참고)이 필수이며, 선택 소켓으로 `socket_psu_sfx`, `socket_psu_atx`, 팬 소켓 `socket_fan_top_<n>` / `socket_fan_bottom_<n>` / `socket_fan_front_<n>` / `socket_fan_rear_<n>` / `socket_fan_side_<n>`(아래 2.1 참고), `socket_rad_top`을 둡니다. 메인보드 선택 노드는 `socket_dimm_2`, `port_atx24` 입니다. GPU 전원은 `port_12v2x6` 또는 `port_pcie8`, 파워 모듈러는 `port_atx24` / `port_gpu_pwr`, AIO 라디에이터는 `port_rad_1` / `port_rad_2`(`rad.240.v1`)입니다. **튜브, 라디에이터 본체는 워터블록 GLB에 넣지 않습니다.** 엔진이 포트를 동적 튜브로 잇습니다.
 
@@ -246,7 +248,7 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 - 필수 Empty: mate_primary. 삼각형 상한 90000.
 
 [파워 psu]
-- mountInterface: "psu.sfx.v1" | "psu.atx.v1" | "psu.flex_atx.v1" 중 실물 폼팩터 하나.
+- mountInterface: "psu.sfx.v1" | "psu.atx.v1" | "psu.flex_atx.v1" | "psu.tfx.v1" 중 실물 폼팩터 하나.
 - mate_primary = AC 인렛 나사면 중심 (Z=0). 본체 +Z, 상단 +Y, 팬 그릴 -Y.
 - 선택 6-DoF 포트: port_atx24, port_gpu_pwr. 삼각형 상한 90000.
 

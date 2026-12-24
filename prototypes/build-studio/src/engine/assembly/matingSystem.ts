@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import assetCompatRules from '../../../backend/data/asset_compat_rules.json';
+import { canonicalMountInterface } from '../domain/glb/rules';
 import { fitRadiatorFan } from './radiatorFan';
 import type { PartCategory } from '../domain/types';
 
@@ -14,18 +16,9 @@ import type { PartCategory } from '../domain/types';
 export const SPEC_VERSION = '2.0';
 export const MATE_NODE = 'mate_primary';
 
-export const MOUNT_INTERFACES = {
-  case: 'case.chassis.v1',
-  mobo: 'mobo.atx_family.v1',
-  gpu: 'pcie.x16.v1',
-  psuSfx: 'psu.sfx.v1',
-  psuAtx: 'psu.atx.v1',
-  psuFlex: 'psu.flex_atx.v1',
-  cooler: 'cooler.cpu.v1',
-  ram: 'dimm.ddr5.v1',
-  fan: 'fan.120.v1',
-  rad: 'rad.240.v1',
-} as const;
+/** Names shared with the server validator and the asset scripts. */
+export const MOUNT_INTERFACES = assetCompatRules.mountInterfaces;
+export { canonicalMountInterface };
 
 const PSU_INTERFACE_BY_FORM_FACTOR: Record<string, string> = {
   TFX: 'psu.tfx.v1',
@@ -177,15 +170,6 @@ export function extractSocketFrames(root: THREE.Object3D): Map<string, SocketFra
   return frames;
 }
 
-// Alternate names in the expansion GLBs refer to the same physical datum.
-const aliases: Record<string, string> = {
-  'gpu.pcie.v1': MOUNT_INTERFACES.gpu, 'ram.ddr5.v1': MOUNT_INTERFACES.ram,
-  'cooler.am5.v1': MOUNT_INTERFACES.cooler, 'mobo.itx.v1': MOUNT_INTERFACES.mobo,
-  'fan.91.v1': 'fan.92.v1',
-};
-export function canonicalMountInterface(mountInterface: string): string {
-  return aliases[mountInterface] ?? mountInterface;
-}
 export function socketAcceptsInterface(frame: SocketFrame, mountInterface: string): boolean {
   const target = canonicalMountInterface(mountInterface);
   return [frame.mountInterface, ...frame.compatibleInterfaces].some(

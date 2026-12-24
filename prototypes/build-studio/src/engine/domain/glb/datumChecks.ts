@@ -1,5 +1,8 @@
 import type * as THREE from 'three';
-import { ASSET_COMPAT_RULES, GPU_SOCKET_INTERFACES, KNOWN_SOCKET_INTERFACES, SANDBOX_CATEGORY_BUDGETS, validFanExtras } from './rules';
+import {
+  ASSET_COMPAT_RULES, GPU_SOCKET_INTERFACES, KNOWN_SOCKET_INTERFACES, SANDBOX_CATEGORY_BUDGETS,
+  acceptedMountInterfaces, canonicalMountInterface, validFanExtras,
+} from './rules';
 import type { SceneInspection } from './sceneInspection';
 import type { DatumBoundsCheck, GlbValidationCheck, SandboxAssetCategory } from './types';
 
@@ -41,8 +44,8 @@ export function datumChecks(
     if (world.some((v, i) => Math.abs(v - identity[i]) > 1e-6)) {
       mateProblems.push(`${datum.mate}가 원점/단위 회전이 아닙니다 (모델 원점이 곧 결착점이어야 합니다)`);
     }
-    const accepted = budget.mountInterfaces ?? (budget.mountInterface ? [budget.mountInterface] : []);
-    if (!accepted.includes(mateNode.userData.mountInterface)) {
+    const accepted = acceptedMountInterfaces(category);
+    if (!accepted.includes(canonicalMountInterface(mateNode.userData.mountInterface))) {
       mateProblems.push(`mountInterface ${JSON.stringify(mateNode.userData.mountInterface)} ∉ [${accepted.join(', ')}]`);
     }
     if (mateNode.userData.assetSpecVersion !== datum.assetSpecVersion) {

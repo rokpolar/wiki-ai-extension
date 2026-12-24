@@ -22,8 +22,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import {
-  CATEGORY_INTERFACE, MATE_NODE, MOUNT_INTERFACES, SPEC_VERSION,
-  activeScene, composeRigid, isNormalized, normalizeGlbBuffer, parseGlb, serializeGlb, rigidFromOriginAndRotation, rigidFromThreePoints,
+  CATEGORY_INTERFACE, COMPAT_RULES, MATE_NODE, MOUNT_INTERFACES, SPEC_VERSION,
+  activeScene, canonicalMountInterface, composeRigid, isNormalized, normalizeGlbBuffer, parseGlb, serializeGlb, rigidFromOriginAndRotation, rigidFromThreePoints,
 } from '../lib/datum-lib.mjs';
 import { GlbEditor, bakeMirrorY, keepRootsMatching, ready as geometryReady, splitMeshesByWorldZ } from '../lib/datum-geometry.mjs';
 import { bounds, loadGlb } from './inspect-glb.mjs';
@@ -34,7 +34,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const MODELS = path.join(ROOT, 'public', 'models');
 const SEED = path.join(ROOT, 'backend', 'data', 'sffwiki_seed.json');
 const MANIFEST_PATH = path.join(ROOT, 'scripts', 'manifests', 'datum-manifest.json');
-const COMPAT_RULES = JSON.parse(fs.readFileSync(path.join(ROOT, 'backend', 'data', 'asset_compat_rules.json'), 'utf8'));
 const KNOWN_INTERFACES = new Set([
   ...Object.values(COMPAT_RULES.mountInterfaces),
   ...COMPAT_RULES.datumNodes.extraSocketInterfaces,
@@ -123,8 +122,9 @@ export async function auditGlbBuffer(buf, { category, expectedInterface, baselin
     const ex = mate.extras ?? {};
     if (ex.role !== 'mate') errors.push(`${MATE_NODE}.extras.role must be "mate"`);
     if (ex.assetSpecVersion !== SPEC_VERSION) errors.push(`${MATE_NODE}.extras.assetSpecVersion must be "${SPEC_VERSION}"`);
-    if (!KNOWN_INTERFACES.has(ex.mountInterface)) errors.push(`${MATE_NODE}.extras.mountInterface "${ex.mountInterface}" is not in the v2 vocabulary`);
-    else if (expectedInterface && ex.mountInterface !== expectedInterface) errors.push(`mountInterface ${ex.mountInterface} != expected ${expectedInterface}`);
+    const declared = canonicalMountInterface(ex.mountInterface);
+    if (!KNOWN_INTERFACES.has(declared)) errors.push(`${MATE_NODE}.extras.mountInterface "${ex.mountInterface}" is not in the v2 vocabulary`);
+    else if (expectedInterface && declared !== canonicalMountInterface(expectedInterface)) errors.push(`mountInterface ${ex.mountInterface} != expected ${expectedInterface}`);
     info.mountInterface = ex.mountInterface;
   }
   // sockets
@@ -347,6 +347,11 @@ async function applyFile(opts) {
   const category = opts.category;
   if (!category) throw new Error('--category required');
   const mountInterface = opts.mount ?? CATEGORY_INTERFACE[category];
+  const rule = COMPAT_RULES.categories[category];
+  const accepted = rule ? rule.mountInterfaces ?? [rule.mountInterface] : [...KNOWN_INTERFACES];
+  if (!accepted.includes(canonicalMountInterface(mountInterface))) {
+    throw new Error(`--mount for ${category} must be one of ${accepted.join(', ')} (got ${mountInterface ?? 'nothing'})`);
+  }
   let rigid;
   if (opts.points) {
     const [o, x, p] = opts.points.split(';').map((s) => s.split(',').map(Number));

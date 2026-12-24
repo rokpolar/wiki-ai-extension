@@ -1,33 +1,67 @@
 """Build Studio MCP tools: look up, generate and register 3D models, and open upload sessions."""
 
+import base64
+import ipaddress
 import json
 import os
 import re
 import shlex
+import threading
+from http.cookiejar import DefaultCookiePolicy
+from io import BytesIO
 from typing import Literal, Required
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import requests
 from mcp.types import ImageContent, TextContent
+from PIL import Image, ImageOps
 from typing_extensions import TypedDict
+from urllib3.exceptions import NewConnectionError
 
 from app.core.async_io import run_sync
 from app.images.files import download_chatgpt_image
 from app.integrations.http import FetchError, fetch
 from app.integrations.mediawiki import MediaWikiError, WikiApi, WikiApiError
 from app.mcp_server import context
+from app.wikitext.image_check import MAX_PIXELS
 
 _API_PATH = "/api/studio"
+_PUBLIC_API_URL = "https://sffwiki.org/build-studio/api/studio"
+_PRIVATE_SUFFIXES = (".local", ".localhost", ".internal", ".lan", ".home.arpa")
+# (connect, read) seconds. A render waits up to 45 s in Studio. Registering may optimize, preview and
+# upload the model, so it gets the same 120 s the reverse proxy allows for it.
+_TIMEOUT = (5, 60)
+_REGISTER_TIMEOUT = (5, 120)
 Category = Literal["case", "mobo", "gpu", "cooler", "aio", "ram", "psu", "fan_top", "fan_rear"]
 
 
 def _api_url():
-    return os.getenv("STUDIO_API_URL", "https://sffwiki.org/build-studio/api/studio")
+    return os.getenv("STUDIO_API_URL") or _PUBLIC_API_URL
+
+
+def _is_public_address(url):
+    try:
+        parts = urlsplit(url)
+        host = (parts.hostname or "").rstrip(".")
+    except ValueError:
+        return False
+    if parts.scheme != "https" or "@" in parts.netloc:
+        return False
+    try:
+        return ipaddress.ip_address(host).is_global
+    except ValueError:
+        return "." in host and not host.endswith(_PRIVATE_SUFFIXES)
 
 
 def _public_root():
-    """The Build Studio address users can reach; differs from STUDIO_API_URL when that is internal."""
-    url = os.getenv("STUDIO_PUBLIC_API_URL") or _api_url()
+    """The Build Studio address users can reach.
+
+    STUDIO_PUBLIC_API_URL always wins. Without it STUDIO_API_URL is shown only if it looks public;
+    an internal address is never shown, the official one is used instead.
+    """
+    url = os.getenv("STUDIO_PUBLIC_API_URL")
+    if not url:
+        url = _api_url() if _is_public_address(_api_url()) else _PUBLIC_API_URL
     return url.rstrip("/").removesuffix(_API_PATH)
 
 
@@ -43,26 +77,72 @@ def _post(path, headers, **kwargs):
     return request(path, "POST", headers=headers, **kwargs)
 
 
-def request(path, method="GET", timeout=60, **kwargs):
-    base = _api_url()
+_local = threading.local()
+
+
+def _http_session():
+    """This thread's connection pool. It keeps connections only, never anything about a caller.
+
+    Credentials go with each request. Cookies are neither stored nor sent, .netrc and proxy settings
+    are ignored, and nothing is retried because a repeated POST could register a model twice.
+    """
+    session = getattr(_local, "session", None)
+    if session is None:
+        session = requests.Session()
+        session.trust_env = False
+        session.verify = True
+        session.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))
+        adapter = requests.adapters.HTTPAdapter(max_retries=0)
+        session.mount("https://", adapter)
+        session.mount("http://", adapter)
+        _local.session = session
+    return session
+
+
+def _never_sent(exc):
+    """Whether the request certainly did not reach Studio."""
+    if isinstance(exc, requests.exceptions.ConnectTimeout):
+        return True
+    reason = getattr(exc.args[0], "reason", None) if exc.args else None
+    return isinstance(reason, NewConnectionError)
+
+
+def _outcome_unknown(**extra):
+    return {
+        "error": "studio_outcome_unknown",
+        **extra,
+        "message": "Studio가 요청을 처리했는지 확인하지 못했고, 자동으로 다시 보내지 않았습니다. 등록이나 게시 요청이었다면 get_3d_model_info로 확인한 뒤에만 다시 시도하세요.",
+    }
+
+
+def request(path, method="GET", timeout=_TIMEOUT, **kwargs):
+    url = _api_url().rstrip("/") + path
     try:
-        response = requests.request(
-            method, base.rstrip("/") + path, timeout=timeout, allow_redirects=False, **kwargs
+        response = _http_session().request(
+            method, url, timeout=timeout, allow_redirects=False, **kwargs
         )
-    except requests.RequestException:
-        return {"error": "studio_unavailable"}
+    except requests.RequestException as exc:
+        if method == "GET" or _never_sent(exc):
+            return {"error": "studio_unavailable"}
+        return _outcome_unknown()
     try:
         result = response.json()
     except ValueError:
         result = None
     if not isinstance(result, dict):
+        if method != "GET" and response.status_code in (502, 504):  # the proxy gave up waiting
+            return _outcome_unknown(status=response.status_code)
         return {"error": "studio_invalid_response", "status": response.status_code}
     if not 200 <= response.status_code < 300:
-        return {
+        error = {
             "error": "studio_request_failed",
             "status": response.status_code,
             "detail": result.get("detail", ""),
         }
+        retry_after = response.headers.get("Retry-After", "")
+        if retry_after.isdecimal():
+            error["retry_after_seconds"] = int(retry_after)
+        return error
     return result
 
 
@@ -147,12 +227,22 @@ _BLOCKED = {
 }
 
 
+# The product-title rules of Studio (prototypes/build-studio/backend/app/domain/wiki_titles.py).
+_ILLEGAL_TITLE = re.compile(r"[\x00-\x1f\x7f-\x9f#\[\]{}<>|]")
+_MAIN_PAGES = {"대문", "main page"}
+_REVIEWS = "후기"
+
+
 def _invalid_title(title):
-    if not isinstance(title, str) or re.search(r"[\x00-\x1f\x7f-\x9f|]", title):
+    """True unless the title can name a product document: no other namespace, main page or review."""
+    if not isinstance(title, str) or _ILLEGAL_TITLE.search(title):
         return True
     normalized = " ".join(title.replace("_", " ").split())
     prefix, sep, _ = normalized.partition(":")
-    return not normalized or (sep and (not prefix.strip() or prefix.strip().casefold() in _BLOCKED))
+    if not normalized or (sep and (not prefix or prefix.strip().casefold() in _BLOCKED)):
+        return True
+    parts = [part.strip() for part in normalized.split("/")]
+    return "/".join(parts).casefold() in _MAIN_PAGES or _REVIEWS in parts
 
 
 def _is_pending(session):
@@ -214,6 +304,8 @@ def _verify_page(page_title, category, headers):
 
 
 def _ensure_wiki_page(session, title):
+    if _invalid_title(title):
+        return {"error": "invalid_page_title"}
     try:
         api = WikiApi(cookies=session.wiki_cookies)
         response = api.post(
@@ -297,6 +389,10 @@ def _case_design_error(shapes):
         return "At least one GPU mount marker (socket_gpu_*, mountInterface=pcie.x16.v1) with slot position and orientation is required"
 
 
+_RENDER_QUEUED = "렌더링이 아직 끝나지 않아 등록하지 않았습니다. 같은 설계를 다시 생성하지 말고 job_id를 보관하세요."
+_REVIEW_QUEUED = "바로 게시되지 않고 검수 대기열에 들어갔습니다. 관리자가 승인하면 공개됩니다."
+
+
 def _render(session, page_title, category, shapes, publish, mount_interface=None):
     if _invalid_title(page_title):
         return {"error": "invalid_page_title"}
@@ -318,16 +414,19 @@ def _render(session, page_title, category, shapes, publish, mount_interface=None
     if mount_interface:
         payload["mount_interface"] = mount_interface
     rendered = _post("/render", headers, json=payload)
+    if rendered.get("status") == "queued":
+        # Accepted but not finished: nothing to inspect or register yet.
+        rendered["message"] = _RENDER_QUEUED
     if publish and rendered.get("status") == "ready":
         if not (rendered.get("validation") or {}).get("eligible"):
             rendered["publish_blocked"] = True
         else:
             submission = _register(
-                session, page_title, category, None, None, rendered["job_id"], True
+                session, page_title, category, None, None, rendered.get("job_id"), True
             )
-            if submission.get("error"):
-                return submission
-            rendered["submission"] = submission
+            # The render itself succeeded, so its job_id and sheet stay usable either way.
+            key = "submission_error" if submission.get("error") else "submission"
+            rendered[key] = submission
     return rendered
 
 
@@ -335,7 +434,7 @@ def _submit(session, page_title, category, headers, publish, path, **kwargs):
     page = _publish_page(publish, page_title, category, headers)
     if page.get("error"):
         return page
-    result = _post(path, headers, **kwargs)
+    result = _post(path, headers, timeout=_REGISTER_TIMEOUT, **kwargs)
     # Only this response proves Studio checked ownership, GLB and submission type before edit.
     detail = result.get("detail")
     if (
@@ -349,11 +448,57 @@ def _submit(session, page_title, category, headers, publish, path, **kwargs):
         if error:
             return error
         page = _verify_page(page_title, category, headers)
-        if not page.get("exists"):
+        if page.get("error"):
+            return page
+        if not page["exists"]:
             return {"error": "wiki_unavailable"}
-        result = _post(path, headers, **kwargs)
+        result = _post(path, headers, timeout=_REGISTER_TIMEOUT, **kwargs)
     result.pop("previewThumbnail", None)
+    if publish and result.get("status") == "pending":
+        # Studio accepts but does not publish some updates, such as another member's model.
+        result.update(published=False, message=_REVIEW_QUEUED)
     return result
+
+
+# Studio's limits for previewThumbnail: WebP up to this many bytes, JPEG up to this many characters
+# for the whole data URI, nothing else.
+_MAX_WEBP_BYTES = 262_144
+_MAX_JPEG_URI_CHARS = 36_000
+_PREVIEW_ATTEMPTS = ((1280, 85), (1280, 70), (1024, 70), (768, 65), (512, 60), (320, 50))
+
+
+def _preview_webp(content):
+    """Re-encode an image as an upright WebP that Studio accepts, or raise ValueError."""
+    try:
+        with Image.open(BytesIO(content)) as image:
+            if image.width * image.height > MAX_PIXELS:
+                raise ValueError("preview has too many pixels")
+            # Lets the JPEG decoder skip detail that the resize would drop anyway.
+            image.draft("RGB", (_PREVIEW_ATTEMPTS[0][0],) * 2)
+            upright = ImageOps.exif_transpose(image)
+        if upright.mode.startswith("I"):  # 16-bit grey would be clipped to white
+            upright = upright.point(lambda value: value / 256).convert("L")
+        upright = upright.convert("RGBA" if upright.has_transparency_data else "RGB")
+        for edge, quality in _PREVIEW_ATTEMPTS:
+            upright.thumbnail((edge, edge))
+            output = BytesIO()
+            upright.save(output, "WEBP", quality=quality, icc_profile=b"")
+            if output.tell() <= _MAX_WEBP_BYTES:
+                return output.getvalue()
+    except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise ValueError("preview cannot be decoded") from exc
+    raise ValueError("preview is too large")
+
+
+def _preview_uri(image):
+    """The data URI for a checked image; only converts what Studio would refuse as it is."""
+    uri = f"data:{image['mime']};base64,{image['base64']}"
+    if image["mime"] == "image/jpeg" and len(uri) <= _MAX_JPEG_URI_CHARS:
+        return uri
+    content = base64.b64decode(image["base64"])
+    if image["mime"] == "image/webp" and len(content) <= _MAX_WEBP_BYTES:
+        return uri
+    return "data:image/webp;base64," + base64.b64encode(_preview_webp(content)).decode()
 
 
 def _register(
@@ -411,8 +556,7 @@ def _register(
         if submission_type:
             fields["submissionType"] = submission_type
         if preview:
-            image = download_chatgpt_image(preview.model_dump())
-            fields["previewThumbnail"] = f"data:{image['mime']};base64,{image['base64']}"
+            fields["previewThumbnail"] = _preview_uri(download_chatgpt_image(preview.model_dump()))
     except (FetchError, ValueError):
         return {"error": "attachment_invalid_or_unavailable"}
 

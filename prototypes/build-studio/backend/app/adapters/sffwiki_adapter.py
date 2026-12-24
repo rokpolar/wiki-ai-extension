@@ -21,6 +21,8 @@ from urllib.parse import quote
 import httpx
 
 from .case_appearance import AppearanceInput, CaseAppearanceExtractor, extract_appearance_rules
+from .case_derivation import GENERIC_SUBTITLES, case_profile, subtitle
+from .legacy_case_profiles import legacy_profile
 from .submissions import PUBLIC_PREFIX, SubmissionStore, default_part_id
 from ..config import SEED_PATH, StudioSettings
 from ..domain.models import (
@@ -172,124 +174,40 @@ class SffwikiAdapter:
         dims = live.get("dimensionsMm") or [x, z, y]
         measured = not live.get("dimensionsMm")
         sockets = set(metrics.detectedNodes)
+        profile = case_profile(metrics, live)
         categories: list[PartCategory] = []
         if "socket_mobo_itx" in sockets:
             categories.extend(["mobo", "ram", "gpu", "cooler"])
-        factors = []
-        for ff in PSU_INTERFACE_BY_FORM_FACTOR:
-            prefix = "socket_psu_" + ff.lower().replace(" ", "_")
-            if any(n == prefix or n.startswith(prefix + "_") for n in sockets):
-                factors.append(ff)
-        if factors:
+        if profile["supportedPsuFormFactors"]:
             categories.append("psu")
         if any(n.startswith("socket_fan_top_") for n in sockets):
             categories.append("fan_top")
         if any(n.startswith("socket_fan_rear_") for n in sockets):
             categories.append("fan_rear")
-        fan_support: dict[str, Any] = dict(live.get("fanSupport") or {})
-        if not fan_support:
-            for zone in ("top", "bottom", "front", "rear", "side"):
-                prefix = f"socket_fan_{zone}_"
-                count = sum(1 for n in sockets if n.startswith(prefix))
-                if count:
-                    fan_support[zone] = [120] * count
+        if common["subtitle"] in GENERIC_SUBTITLES:
+            # A volume measured on the model is not the product's, so it is not advertised.
+            stated = live.get("volumeL") or (None if measured else dims[0] * dims[1] * dims[2] / 1_000_000)
+            common = {**common, "subtitle": subtitle(
+                profile["supportedMotherboards"], profile["supportedPsuFormFactors"], stated)}
         appearance = extract_appearance_rules(
             common["id"], sub.wikiTitle, live.get("colorText", ""), live.get("descriptionText", ""))
         finishes = appearance.finishes or [CaseFinishSpec(
             id="original", label="Original", swatchHex="#888888", albedoHex="#888888",
             secondaryHex="#888888", railHex="#888888")]
         case = CaseSpec(
-            **common, layout="direct", dimensionsMm=dims,
+            **common, **profile, dimensionsMm=dims,
             volumeL=live.get("volumeL", dims[0] * dims[1] * dims[2] / 1_000_000),
             maxGpuLengthMm=live.get("maxGpuLengthMm", 0), maxGpuSlots=live.get("maxGpuSlots", 0),
             maxCoolerHeightMm=live.get("maxCoolerHeightMm", 0),
-            fanSupport=fan_support,
-            supportedPsuFormFactors=factors,
-            supportedPsuInterfaces=sorted({PSU_INTERFACE_BY_FORM_FACTOR[ff] for ff in factors}),
             supportedCategories=categories, finishes=finishes, defaultFinish=finishes[0].id,
             fixedParts=appearance.fixedParts, appearanceSource=appearance.source,
             defaultSelection=dict.fromkeys(("mobo", "ram", "gpu", "cooler", "psu", "fan_top", "fan_rear")),
         )
-        # Legacy socket names alone do not identify the chassis layout or PSU form factor.
-        title_key = _norm(sub.wikiTitle)
-        if title_key == "velkasevelka3" and "socket_psu_sfx" in sockets:
-            case.layout = "sandwich"
-            case.supportedPsuFormFactors = ["Flex ATX"]
-            case.supportedPsuInterfaces = [PSU_INTERFACE_BY_FORM_FACTOR["Flex ATX"]]
-            case.subtitle = "Mini-ITX / Flex ATX / 3.99 L"
-            case.maxGpuThicknessMm = 43
-            case.conditions = "PCIe 라이저 필요. GPU 길이 175 mm까지 두께 43 mm, 179 mm까지 두께 41 mm. 파워 길이 최대 165 mm."
-        if title_key in {"coolermastermasterboxnr200p", "ssupdmeshroomsv2"} and "SFX" in factors:
-            if "SFX-L" not in factors:
-                case.supportedPsuFormFactors.append("SFX-L")
-            case.radSupportMm = [240, 280]
-            case.maxGpuSlots = 3
-            if title_key == "ssupdmeshroomsv2":
-                case.layout = "sandwich"
-                case.maxGpuLengthMm = 332
-                case.maxGpuThicknessMm = 63
-                case.maxCoolerHeightMm = 74
-                case.fanSupport = {"front": [[120, 140], [120, 140]]}
-                case.subtitle = "Mini-ITX / 14.92 L"
-                case.conditions = "3슬롯 모드, 수직 GPU와 하단 SFX 구성. 전면 라디에이터와 팬 두께 합계 최대 63 mm."
-            else:
-                case.maxGpuLengthMm = 330
-                case.maxGpuThicknessMm = 60
-                case.maxCoolerHeightMm = 155
-                case.fanSupport = {"top": [120, 120], "bottom": [120, 120], "rear": [92], "side": [[120, 140], [120, 140]]}
-                case.subtitle = "Mini-ITX / 18.25 L"
-                case.conditions = "통풍 패널과 수평 GPU 구성. 280 mm 라디에이터는 측면 전용. 2.5슬롯 초과 GPU에는 하단 슬림 팬 권장."
-        if title_key == "fractaldesignera2" and "SFX" in factors:
-            case.layout = "sandwich"
-            case.maxGpuLengthMm = 326
-            case.maxGpuSlots = 3
-            case.maxGpuThicknessMm = 63
-            case.maxCoolerHeightMm = 55
-            if "SFX-L" not in factors:
-                case.supportedPsuFormFactors.append("SFX-L")
-            case.fanSupport = {"top": [[120, 140], [120, 140]], "bottom": [120, 120]}
-            case.radSupportMm = [240, 280]
-            case.subtitle = "Mini-ITX / SFX · SFX-L"
-            case.conditions = "출고 시 중앙판 3번 기준. GPU 높이 최대 137 mm, 두께 최대 63 mm, CPU 쿨러 최대 55 mm. 파워 길이 최대 130 mm."
-        if title_key in {"lianlia3matx", "lianlia3matxwood", "lianlia3matxwoodedition"}:
-            case.maxGpuLengthMm = 415
-            case.maxGpuSlots = 4
-            case.maxCoolerHeightMm = 165
-            case.volumeL = 26.3
-            if "socket_mobo_matx" in sockets:
-                case.supportedMotherboards = ["Mini-ITX", "Micro-ATX"]
-            if "SFX" in factors and "SFX-L" not in factors:
-                case.supportedPsuFormFactors.append("SFX-L")
-            if "socket_rad_top" in sockets:
-                case.radSupportMm = [240, 360]
-                if "socket_rad_side" in sockets:
-                    case.radSupportMm.insert(1, 280)
-            if len(case.fanSupport.get("side", [])) == 3:
-                case.fanSupport["side"] = [[120, 140], [120, 140], 120]
-            case.subtitle = "Micro-ATX / 26.3 L"
-            case.conditions = "280 mm 라디에이터는 측면 전용. 파워 브래킷 위치에 따라 GPU와 상단 라디에이터 공간이 달라집니다."
-        if _norm(sub.wikiTitle) == "mcprueapolloseair":
-            # SE Air uses the Apollo S v5 satin palette on a smaller chassis.
-            apollo = next(c for c in load_seed()["cases"] if c["id"] == "mcprue-apollo-s-v5")
-            case.finishes = [CaseFinishSpec.model_validate(f) for f in apollo["finishes"]]
-            case.defaultFinish = apollo["defaultFinish"]
-            case.appearanceSource = "seed"
-            case.subtitle = "Inverted / 15.6L / Mini-ITX"
-            case.dimensionsMm, measured = [171.8, 357.6, 252.7], False
-            case.volumeL = 15.6
-            case.maxGpuLengthMm = 330
-            case.maxGpuThicknessMm = 65
-            case.maxCoolerHeightMm = 148
-            case.supportedMotherboards = ["Mini-ITX", "Mini-DTX"]
-            case.radSupportMm = [240, 280]
-            case.fanSupport = {
-                "top": [[120, 140], [120, 140]], "side": [[120, 140], [120, 140]],
-                "front": [[120, 140]], "rear": [92],
-            }
-            case.conditions = (
-                "GPU 폭 145 mm 이하 권장. GPU 두께 60 mm 사용 시 상단 슬림 팬 필요. "
-                "측면 라디에이터 사용 시 펌프 높이 최대 60 mm."
-            )
+        if not (getattr(metrics, "socketMetadata", None) or getattr(metrics, "chassisLayout", None)):
+            # Models published before the metadata was recorded; see legacy_case_profiles.
+            legacy = legacy_profile(case, sub.wikiTitle, sockets)
+            case = case.model_copy(update=legacy)
+            measured = measured and "dimensionsMm" not in legacy
         if measured:
             case._measured_axes = frozenset({"dimensionsMm"})
         return case

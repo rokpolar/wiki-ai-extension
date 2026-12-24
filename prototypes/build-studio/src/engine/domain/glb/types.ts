@@ -19,6 +19,19 @@ export interface TargetDimensionsMm {
   depthMm?: number;
 }
 
+/** Compatibility facts a case socket declares in its node extras. Extracted by the server only. */
+export interface GlbSocketMetadata {
+  mountInterface?: string;
+  compatibleInterfaces?: string[];
+  zone?: 'top' | 'bottom' | 'front' | 'rear' | 'side';
+  sizes_mm?: number[];
+  rad_support_mm?: number;
+  rad_max_stack_mm?: number;
+  max_thickness_mm?: number;
+  default_dir?: 'intake' | 'exhaust';
+  exclusiveGroup?: string;
+}
+
 export interface GlbValidationMetrics {
   fileName: string;
   fileBytes: number;

@@ -1,3 +1,4 @@
+import type { GlbSocketMetadata } from '../engine/domain/glb/types';
 import type { GlbValidationCheck, GlbValidationMetrics, SandboxAssetCategory } from '../engine/domain/glbValidator';
 import { assetUrl } from '../engine/core/assetUrl';
 
@@ -14,6 +15,9 @@ export interface ServerValidation {
     standardMaterialCount: number;
     materialIssues: string[];
     nonUnitScaleNodes: number;
+    /** Cases only; absent on submissions stored before these were extracted. */
+    chassisLayout?: 'direct' | 'sandwich' | null;
+    socketMetadata?: Record<string, GlbSocketMetadata>;
   };
 }
 

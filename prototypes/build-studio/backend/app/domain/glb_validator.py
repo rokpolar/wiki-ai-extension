@@ -5,11 +5,20 @@ from __future__ import annotations
 import base64
 import json
 import math
+import re
 import struct
 from itertools import permutations, product
 from pathlib import Path
+from typing import cast, get_args
 
-from .models import GlbValidationCheck, GlbValidationMetrics, GlbValidationResult
+from .models import (
+    RADIATOR_SIZES_MM,
+    ChassisLayout,
+    GlbValidationCheck,
+    GlbValidationMetrics,
+    GlbValidationResult,
+    SocketMetadata,
+)
 
 RULES_PATH = Path(__file__).resolve().parents[2] / "data" / "asset_compat_rules.json"
 RULES = json.loads(RULES_PATH.read_text(encoding="utf-8"))
@@ -298,7 +307,7 @@ def _datum(rule, positions, extras, worlds):
         for n, e in extras.items()
         if isinstance(n, str)
         and n.startswith("socket_")
-        and (not isinstance(e, dict) or e.get("mountInterface") not in INTERFACES)
+        and (not isinstance(e, dict) or _interface(e.get("mountInterface")) not in INTERFACES)
     ]
     if problems:
         return "fail", "; ".join(problems)
@@ -312,7 +321,7 @@ def _fan(e, name=""):
     s = RULES["socketFanExtrasSchema"]
     if not isinstance(e, dict):
         return False
-    has_iface = e.get("mountInterface") in FAN_INTERFACES
+    has_iface = _interface(e.get("mountInterface")) in FAN_INTERFACES
     has_sizes = "sizes_mm" in e
     if not has_iface and not has_sizes:
         return False
@@ -332,11 +341,83 @@ def _fan(e, name=""):
         return False
     if "max_thickness_mm" in e:
         thickness = e["max_thickness_mm"]
-        if not (type(thickness) in (int, float) and math.isfinite(thickness) and thickness > 0):
+        if not (type(thickness) in (int, float) and 0 < thickness < math.inf):
             return False
     if "rad_support_mm" in e and e["rad_support_mm"] not in s["radSupportMm"]:
         return False
     return True
+
+
+_PROFILE_SOCKET = re.compile(r"socket_(?:psu|mobo|fan|rad|gpu)_[A-Za-z0-9_.-]{1,64}")
+_INTERFACE = re.compile(r"[a-z0-9_]+(?:\.[a-z0-9_]+){1,4}")
+_GROUP = re.compile(r"[A-Za-z0-9_.-]{1,64}")
+MAX_PROFILE_SOCKETS = 64
+MAX_SOCKET_INTERFACES = 16
+
+
+def _positive(value) -> float | None:
+    ok = type(value) in (int, float) and 0 < value <= 1000
+    return value if ok else None
+
+
+def _one_of(value, allowed):
+    """``value`` as spelled in ``allowed``, so that 120.0 becomes 120; None for anything else."""
+    return next((a for a in allowed if type(value) in (str, int, float) and a == value), None)
+
+
+def _interface(value) -> str | None:
+    return value if isinstance(value, str) and len(value) <= 64 and _INTERFACE.fullmatch(value) else None
+
+
+def _socket_metadata(extras) -> dict[str, SocketMetadata]:
+    """The compatibility facts case sockets declare. Values outside the contract are dropped, not repaired."""
+    schema = RULES["socketFanExtrasSchema"]
+    found: dict[str, SocketMetadata] = {}
+    for name, e in extras.items():
+        if not (isinstance(name, str) and isinstance(e, dict) and _PROFILE_SOCKET.fullmatch(name)):
+            continue
+        compatible = e.get("compatibleInterfaces")
+        if isinstance(compatible, str):  # shape-based designs cannot carry lists of strings
+            compatible = re.split(r"[,\s]+", compatible, maxsplit=MAX_SOCKET_INTERFACES)
+        sizes = e.get("sizes_mm")
+        group = e.get("exclusiveGroup")
+        values = {
+            "mountInterface": _interface(e.get("mountInterface")),
+            "compatibleInterfaces": list(dict.fromkeys(
+                filter(None, map(_interface, compatible[:MAX_SOCKET_INTERFACES] if isinstance(compatible, list) else ())),
+            ))[:MAX_SOCKET_INTERFACES],
+            "zone": _one_of(e.get("zone"), schema["zones"]),
+            "sizes_mm": [mm for mm in schema["sizesMm"] if mm in sizes] if isinstance(sizes, list) else None,
+            "rad_support_mm": _one_of(e.get("rad_support_mm"), RADIATOR_SIZES_MM),
+            "rad_max_stack_mm": _positive(e.get("rad_max_stack_mm")),
+            "max_thickness_mm": _positive(e.get("max_thickness_mm")),
+            "default_dir": _one_of(e.get("default_dir"), schema["defaultDirs"]),
+            "exclusiveGroup": group if isinstance(group, str) and _GROUP.fullmatch(group) else None,
+        }
+        if known := {key: value for key, value in values.items() if value}:
+            found[name] = cast(SocketMetadata, known)
+        if len(found) == MAX_PROFILE_SOCKETS:
+            break
+    return found
+
+
+def _chassis_layout(extras) -> ChassisLayout | None:
+    """The layout stated on ``mate_primary``, else the one its sockets agree on.
+
+    Older shape-based designs may state it on a socket marker.
+    """
+    def stated(e, *keys):
+        for key in keys:
+            value = e.get(key) if isinstance(e, dict) else None
+            if isinstance(value, str) and value.strip().lower() in get_args(ChassisLayout):
+                return value.strip().lower()
+        return None
+
+    if layout := stated(extras.get(MATE), "chassisLayout", "layout"):
+        return layout
+    layouts = {stated(e, "chassisLayout") for n, e in extras.items() if isinstance(n, str) and n.startswith("socket_")}
+    layouts.discard(None)
+    return layouts.pop() if len(layouts) == 1 else None
 
 
 def _case_gpu_sockets_check(positions, extras):
@@ -349,7 +430,7 @@ def _case_gpu_sockets_check(positions, extras):
     bad = [
         n
         for n in gpu_nodes
-        if not isinstance(extras.get(n), dict) or extras[n].get("mountInterface") not in GPU_SOCKET_INTERFACES
+        if not isinstance(extras.get(n), dict) or _interface(extras[n].get("mountInterface")) not in GPU_SOCKET_INTERFACES
     ]
     if bad:
         return "fail", "GPU 소켓 extras.mountInterface 확인 필요: " + ", ".join(bad)
@@ -447,6 +528,8 @@ def _validate(data, category, target_dims, max_bytes, file_name):
     m = GlbValidationMetrics(
         fileName=file_name, fileBytes=len(data), **scene, **_materials(doc),
         mountInterface=interface if interface in _accepted_interfaces(rule) else None,
+        chassisLayout=_chassis_layout(extras) if category == "case" else None,
+        socketMetadata=_socket_metadata(extras) if category == "case" else {},
     )
     checks = []
 

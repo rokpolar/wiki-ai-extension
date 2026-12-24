@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 from urllib.parse import urljoin, urlparse
 
+from ..domain.models import RADIATOR_SIZES_MM
 from ..domain.wiki_titles import clean_title
 
 
@@ -31,6 +32,33 @@ _THICK_RE = re.compile(r"두께\s*(\d+(?:\.\d+)?)\s*mm", re.IGNORECASE)
 _RAD_TITLE_RE = re.compile(r"(?:^|[^0-9])(120|140|240|280|360|420)(?:$|[^0-9])")
 
 
+_N = r"\d+(?:,\d{3})*(?:\.\d+)?"
+# A measured number, also when it opens a range ("55~70 mm") or a size ("330 × 156 × 60 mm").
+_MM_RE = re.compile(rf"(?<!\d)({_N})(?:\s*(?:mm\s*)?[~\-–/×xX*]\s*{_N}){{0,2}}\s*mm", re.IGNORECASE)
+_GPU_LENGTH_RE = re.compile(rf"길이\s*:?\s*(?:최대\s*)?({_N})")
+_GPU_THICKNESS_RE = re.compile(
+    rf"두께\s*:?\s*(?:최대\s*)?({_N})(?:\s*(?:mm\s*)?[~\-–/]\s*({_N}))?\s*mm", re.IGNORECASE)
+_OTHER_GPU_SIZE_RE = re.compile(rf"(?:높이|두께|폭|너비)\s*:?\s*(?:최대\s*)?{_N}\s*(?:mm)?", re.IGNORECASE)
+_SLOT_COUNT_RE = re.compile(rf"{_N}\s*-?\s*(?:슬롯|slots?)", re.IGNORECASE)
+_SIZE_CHAIN_RE = re.compile(rf"(?<!\d){_N}(?:\s*(?:mm\s*)?[×xX*]\s*{_N})+", re.IGNORECASE)
+_RADIATOR_RE = re.compile(
+    r"(?<![\d.])(" + "|".join(map(str, RADIATOR_SIZES_MM)) + r")(?!\d)(?!\s*(?:mm\s*)?(?:팬|fan))", re.IGNORECASE)
+_UNSUPPORTED_RE = re.compile(
+    r"미지원|불가|비호환|제외|(?:지원|호환|장착)(?:하지|되지|할 수|이|은|는)?\s*(?:않|없|안)|not supported|unsupported",
+    re.IGNORECASE)
+_SANDWICH_RE = re.compile(r"샌드위치|sandwich", re.IGNORECASE)
+# "Sandwich" also names a panel material, so free text has to say that it means the layout.
+_SANDWICH_LAYOUT_RE = re.compile(
+    r"(?:샌드위치\s*(?:식|형|타입|레이아웃|구조|배치|구성|방식|케이스)|sandwich[\s-]*(?:style|layout|structure|chassis|case))",
+    re.IGNORECASE)
+_DIRECT_RE = re.compile(r"다이렉트|(?<![a-z])direct(?![a-z])", re.IGNORECASE)
+_LAYOUT_DOUBT_RE = re.compile(r"미지원|불가|아니|아닌|아님|않|또는|혹은|전환|변경|선택|\b(?:not|non|or)\b", re.IGNORECASE)
+RADIATOR_FIELDS = ("수냉", "수랭", "라디에이터", "라디에이터 호환", "라디에이터 지원", "수냉 호환", "수랭 호환")
+LAYOUT_FIELDS = ("레이아웃", "내부 구조", "구조", "layout", "Layout")
+CASE_MOBO_FACTORS = ("Mini-ITX", "Mini-DTX", "Micro-ATX", "ATX", "E-ATX")
+CASE_PSU_FACTORS = ("TFX", "SFX", "SFX-L", "ATX", "Flex ATX")
+
+
 def _nums(value: Any) -> list[float]:
     if value is None:
         return []
@@ -42,6 +70,19 @@ def _nums(value: Any) -> list[float]:
 def _first(value: Any) -> Optional[float]:
     n = _nums(value)
     return n[0] if n else None
+
+
+def _measure(value: Any, *labelled: re.Pattern[str]) -> Optional[float]:
+    """The first length in mm, else the first number that is not a slot count: "3슬롯 모드 74" reads as 74."""
+    for pattern in (*labelled, _MM_RE):
+        if isinstance(value, str) and (match := pattern.search(value)):
+            return _first(match[1])
+    return _first(_SLOT_COUNT_RE.sub(" ", value) if isinstance(value, str) else value)
+
+
+def _gpu_length(value: Any) -> Optional[float]:
+    text = _OTHER_GPU_SIZE_RE.sub(" ", _GPU_THICKNESS_RE.sub(" ", str(value or "")))
+    return _measure(text, _GPU_LENGTH_RE)
 
 
 def _num_val(num_map: dict[str, Any], key: str) -> Optional[float]:
@@ -130,12 +171,12 @@ def _title(rec: dict) -> str:
 
 
 def _normalize_mobo_ff(raw: str) -> str:
-    low = raw.lower()
-    if "mini-itx" in low or "mini itx" in low or "itx" in low:
+    low = re.sub(r"[\s_]+", "-", raw.strip().lower())
+    if "itx" in low:
         return "Mini-ITX"
     if "dtx" in low:
         return "Mini-DTX"
-    if "micro-atx" in low or "m-atx" in low or "matx" in low:
+    if any(name in low for name in ("micro-atx", "microatx", "m-atx", "matx")):
         return "Micro-ATX"
     if "e-atx" in low or "eatx" in low:
         return "E-ATX"
@@ -145,8 +186,8 @@ def _normalize_mobo_ff(raw: str) -> str:
 
 
 def _normalize_psu_ff(raw: str) -> str:
-    up = raw.upper().replace(" ", "")
-    if "SFX-L" in up or "SFXL" in up:
+    up = re.sub(r"[\s_-]+", "", raw.upper())
+    if "SFXL" in up:
         return "SFX-L"
     if "FLEX" in up:
         return "Flex ATX"
@@ -157,6 +198,53 @@ def _normalize_psu_ff(raw: str) -> str:
     if "ATX" in up:
         return "ATX"
     return raw.strip()
+
+
+def _form_factors(raw: Any, normalize: Callable[[str], str], known: tuple[str, ...]) -> list[str]:
+    """The known form factors of a compatibility list, in the order of ``known``."""
+    # A bracketed note qualifies its form factor; only a refusal changes what is supported. "SFX (ATX 불가)"
+    # refuses another one.
+    def note(match: re.Match[str]) -> str:
+        return " 미지원" if _UNSUPPORTED_RE.search(match[1]) and normalize(match[1]) not in known else ""
+
+    text = re.sub(r"\(([^()]*)\)", note, str(raw or ""))
+    names = {normalize(bit) for bit in re.split(r"[,/;·|\n]|(?i:<br\s*/?>)", text) if not _UNSUPPORTED_RE.search(bit)}
+    return [name for name in known if name in names]
+
+
+def _gpu_thickness(num_map: dict[str, Any], f: dict[str, Any]) -> Optional[float]:
+    """The thickest card any configuration takes."""
+    if stated := _pick_num(num_map, "GPU 최대 두께", f):
+        return stated
+    text = str(f.get("GPU 크기") or "")
+    if found := _nums(" ".join(value for match in _GPU_THICKNESS_RE.findall(text) for value in match)):
+        return max(found)
+    # An unlabelled "length × height × thickness".
+    chain = _SIZE_CHAIN_RE.search(text)
+    dims = _nums(chain[0]) if chain else []
+    return dims[2] if len(dims) == 3 and 0 < dims[2] == min(dims) else None
+
+
+def _radiator_sizes(f: dict[str, Any]) -> list[int]:
+    sizes: set[int] = set()
+    for key in RADIATOR_FIELDS:
+        for clause in re.split(r"[,;·\n]", str(f.get(key) or "")):
+            if not _UNSUPPORTED_RE.search(clause):
+                sizes.update(int(mm) for mm in _RADIATOR_RE.findall(_SIZE_CHAIN_RE.sub(" ", clause)))
+    return sorted(sizes)
+
+
+def _layout_hint(f: dict[str, Any]) -> Optional[str]:
+    """The chassis layout, only when the page states exactly one."""
+    fields = " / ".join(str(f[key]) for key in LAYOUT_FIELDS if f.get(key))
+    prose = " / ".join(str(f[key]) for key in ("비고", "특징", "설명") if f.get(key))
+    sandwich = bool(_SANDWICH_RE.search(fields) or _SANDWICH_LAYOUT_RE.search(prose))
+    direct = bool(_DIRECT_RE.search(fields))
+    if sandwich == direct or _LAYOUT_DOUBT_RE.search(fields):
+        return None
+    if sandwich and not _SANDWICH_RE.search(fields) and (_DIRECT_RE.search(prose) or _LAYOUT_DOUBT_RE.search(prose)):
+        return None
+    return "sandwich" if sandwich else "direct"
 
 
 def _build_subtitle(category: str, specs: dict[str, Any], rec: dict[str, Any]) -> str:
@@ -203,7 +291,8 @@ def _build_subtitle(category: str, specs: dict[str, Any], rec: dict[str, Any]) -
 def parse_sffwiki_group_payload(template: str, payload: Any) -> list[dict]:
     """Normalize a `/api/group/{template}` response into plain dicts.
 
-    Case   -> {title, dimensionsMm, volumeL, maxCoolerHeightMm, maxGpuLengthMm, maxGpuSlots}
+    Case   -> {title, dimensionsMm, volumeL, maxCoolerHeightMm, maxGpuLengthMm, maxGpuThicknessMm, maxGpuSlots,
+               supportedMotherboards, supportedPsuFormFactors, radSupportMm, layout}
     others -> {title, brand, category, specs:{...}} (HardwarePartSpec-shaped specs)
     Missing/unparseable fields are simply omitted.
     """
@@ -230,10 +319,20 @@ def parse_sffwiki_group_payload(template: str, payload: Any) -> list[dict]:
                 item["dimensionsMm"] = case_dims
             if (v := _first(f.get("부피"))) is not None:
                 item["volumeL"] = v
-            if (v := _first(f.get("CPU 높이"))) is not None:
+            if (v := _measure(f.get("CPU 높이"))) is not None:
                 item["maxCoolerHeightMm"] = v
-            if (v := _first(f.get("GPU 크기"))) is not None:
+            if (v := _gpu_length(f.get("GPU 크기"))) is not None:
                 item["maxGpuLengthMm"] = v
+            if (v := _gpu_thickness(num_map, f)) is not None:
+                item["maxGpuThicknessMm"] = v
+            if boards := _form_factors(f.get("메인보드 호환"), _normalize_mobo_ff, CASE_MOBO_FACTORS):
+                item["supportedMotherboards"] = boards
+            if psus := _form_factors(f.get("파워서플라이 호환"), _normalize_psu_ff, CASE_PSU_FACTORS):
+                item["supportedPsuFormFactors"] = psus
+            if radiators := _radiator_sizes(f):
+                item["radSupportMm"] = radiators
+            if layout := _layout_hint(f):
+                item["layout"] = layout
             if (v := _pick_num(num_map, "PCIe 슬롯", f)) is not None:
                 item["maxGpuSlots"] = v
             color_bits = [

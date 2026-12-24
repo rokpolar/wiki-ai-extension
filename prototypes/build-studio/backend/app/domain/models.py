@@ -7,6 +7,7 @@ import re
 from typing import Annotated, Any, Literal, Optional
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, FiniteFloat, PrivateAttr, field_validator, model_validator
+from typing_extensions import TypedDict
 
 CaseId = Annotated[str, Field(min_length=1, max_length=256)]
 SeedCaseId = Literal["lp-p8", "formd-t1", "ncase-m2-round", "dan-a4-h2o", "fractal-design-terra", "fractal-design-ridge", "jonsplus-z20", "fractal-design-mood", "deepcool-ch170", "fractal-design-meshify-2", "fractal-design-define-7", "fractal-design-north", "fractal-design-north-xl", "hyte-x50", "mcprue-apollo-s-v5"]
@@ -17,6 +18,9 @@ GallerySort = Literal["latest", "popular"]
 _THUMBNAIL_RE = re.compile(r"^data:image/(webp|jpeg);base64,([A-Za-z0-9+/]+=*)$")
 MAX_THUMBNAIL_CHARS = 36_000
 CASE_MOUNT_INTERFACE = "case.chassis.v1"
+ChassisLayout = Literal["direct", "sandwich"]
+FAN_ZONES = ("top", "bottom", "front", "rear", "side")
+RADIATOR_SIZES_MM = (120, 140, 240, 280, 360, 420)
 
 
 class SpineModeLimits(BaseModel):
@@ -100,7 +104,7 @@ class CaseSpec(WikiLinkedModel):
     name: str
     brand: str
     subtitle: str
-    layout: Literal["direct", "sandwich"]
+    layout: ChassisLayout
     volumeL: float
     dimensionsMm: list[float]
     maxGpuLengthMm: float
@@ -529,6 +533,20 @@ class GlbValidationCheck(BaseModel):
     detail: str
 
 
+class SocketMetadata(TypedDict, total=False):
+    """What a case socket declares in its GLB node ``extras``. Only stated, valid values are present."""
+
+    mountInterface: str
+    compatibleInterfaces: list[str]
+    zone: Literal["top", "bottom", "front", "rear", "side"]
+    sizes_mm: list[int]
+    rad_support_mm: int
+    rad_max_stack_mm: float
+    max_thickness_mm: float
+    default_dir: Literal["intake", "exhaust"]
+    exclusiveGroup: str
+
+
 class GlbValidationMetrics(BaseModel):
     fileName: str
     fileBytes: int
@@ -544,6 +562,9 @@ class GlbValidationMetrics(BaseModel):
     bboxMaxMm: Vector
     detectedNodes: list[str]
     mountInterface: str | None = None
+    # Cases only. Absent from records stored before these were extracted.
+    chassisLayout: ChassisLayout | None = None
+    socketMetadata: dict[str, SocketMetadata] = Field(default_factory=dict)
     hasNegativeScale: bool
     nonUnitScaleNodes: int
 

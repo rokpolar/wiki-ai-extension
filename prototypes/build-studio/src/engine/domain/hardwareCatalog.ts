@@ -249,6 +249,43 @@ function aioRadiatorNotices(
   }
 }
 
+/** Checks every GPU limit on its own, so one violation never hides another. Mirrors `evaluate()` on the server. */
+function gpuFitNotices(gpu: HardwareCatalogItem, selection: BuildSelection, caseId: CaseId): CompatibilityNotice[] {
+  const limits = getCaseDefinition(caseId).summary;
+  const specs = getSeedCase(caseId).specs;
+  const { lengthMm, heightMm: thicknessMm, widthMm: height = 0, slots } = gpu.specs;
+  const round = (mm: number) => Number(mm.toFixed(2));
+  const violations: string[] = [];
+
+  const maxHeight = (selection.fan_top && specs?.maxGpuHeightWithTopFanMm) || specs?.maxGpuHeightMm;
+  if (maxHeight && height > maxHeight) violations.push(`GPU 높이 ${height}mm > ${maxHeight}mm`);
+
+  const atx = getCatalogItem(selection.psu)?.formFactor === 'ATX';
+  const maxLength = (atx && specs?.maxGpuLengthWithAtxMm) || limits.maxGpuLengthMm;
+  if (lengthMm && maxLength > 0 && lengthMm > maxLength) {
+    violations.push(`GPU 길이 ${round(lengthMm - maxLength)}mm 초과 (지원 ${maxLength}mm / 선택 ${lengthMm}mm)`);
+  }
+
+  let maxThickness = limits.maxGpuThicknessMm;
+  if (maxThickness && specs?.combinedCoolerGpuMm) {
+    const coolerHeight = getCatalogItem(selection.cooler)?.specs.heightMm ?? 0;
+    maxThickness = Math.min(maxThickness, specs.combinedCoolerGpuMm - coolerHeight);
+    if (specs.tallGpuThresholdMm != null && height >= specs.tallGpuThresholdMm) {
+      maxThickness -= specs.tallGpuPenaltyMm ?? 0;
+    }
+  }
+  if (thicknessMm && maxThickness != null && thicknessMm > maxThickness) {
+    violations.push(`GPU 두께 ${thicknessMm}mm > ${round(maxThickness)}mm`);
+  }
+  if (slots && limits.maxGpuSlots > 0 && slots > limits.maxGpuSlots) {
+    violations.push(`GPU 두께 ${slots}슬롯 (권장 최대 ${limits.maxGpuSlots}슬롯)`);
+  }
+
+  if (violations.length) return violations.map((message) => ({ level: 'warn', message }));
+  if (!lengthMm || maxLength <= 0) return [];
+  return [{ level: 'ok', message: `GPU 길이 여유 ${round(maxLength - lengthMm)}mm (${lengthMm} / ${maxLength}mm)` }];
+}
+
 function evaluateDirect(selection: BuildSelection, caseId: CaseId): CompatibilityNotice[] {
   const limits = getCaseDefinition(caseId).summary;
   const notices: CompatibilityNotice[] = [];
@@ -287,40 +324,7 @@ function evaluateDirect(selection: BuildSelection, caseId: CaseId): Compatibilit
     rearFanId: rearFan?.id ?? null,
   };
   notices.push(...profile.getPreGpuCompatibilityNotices(caseNoticeCtx));
-  if (gpu?.specs.lengthMm) {
-    const specs = getSeedCase(caseId).specs;
-    const atx = getCatalogItem(selection.psu)?.formFactor === 'ATX';
-    const maxLength = (atx && specs?.maxGpuLengthWithAtxMm) || limits.maxGpuLengthMm;
-    const maxHeight = (selection.fan_top && specs?.maxGpuHeightWithTopFanMm) || specs?.maxGpuHeightMm;
-    const height = gpu.specs.widthMm ?? 0;
-    if (maxHeight && height > maxHeight) {
-      notices.push({ level: 'warn', message: `GPU 높이 ${height}mm > ${maxHeight}mm` });
-    }
-    let thickness = limits.maxGpuThicknessMm ?? Infinity;
-    if (specs?.combinedCoolerGpuMm) {
-      thickness = Math.min(thickness, specs.combinedCoolerGpuMm - (cooler?.specs.heightMm ?? 0));
-      if (height >= specs.tallGpuThresholdMm) thickness -= specs.tallGpuPenaltyMm;
-    }
-    const diff = maxLength - gpu.specs.lengthMm;
-    if (maxLength > 0 && diff < 0) {
-      notices.push({
-        level: 'warn',
-        message: `GPU 길이 ${Math.abs(diff)}mm 초과 (지원 ${maxLength}mm / 선택 ${gpu.specs.lengthMm}mm)`,
-      });
-    } else if ((gpu.specs.heightMm ?? 0) > thickness) {
-      notices.push({ level: 'warn', message: `GPU 두께 ${gpu.specs.heightMm}mm > ${thickness}mm` });
-    } else if (limits.maxGpuSlots > 0 && (gpu.specs.slots ?? 2) > limits.maxGpuSlots) {
-      notices.push({
-        level: 'warn',
-        message: `GPU 두께 ${gpu.specs.slots}슬롯 (권장 최대 ${limits.maxGpuSlots}슬롯)`,
-      });
-    } else if (maxLength > 0) {
-      notices.push({
-        level: 'ok',
-        message: `GPU 길이 여유 ${diff}mm (${gpu.specs.lengthMm} / ${maxLength}mm)`,
-      });
-    }
-  }
+  if (gpu) notices.push(...gpuFitNotices(gpu, selection, caseId));
 
   psuNotices(selection, notices, caseId);
 

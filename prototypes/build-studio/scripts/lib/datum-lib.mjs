@@ -8,6 +8,7 @@
  * Conventions: right-handed, 1 unit = 1 m. A "rigid" is `{ q: [x,y,z,w], t: [x,y,z] }` meaning
  * `p_datum = R(q) * p_native + t` (meters).
  */
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { normalizeCaseMotion } from '../../src/engine/domain/caseMotion.mjs';
 
@@ -17,21 +18,20 @@ export const GLB_MAGIC = 0x46546c67;
 const CHUNK_JSON = 0x4e4f534a;
 const CHUNK_BIN = 0x004e4942;
 
-/** Canonical mountInterface vocabulary (parent socket <-> child mate_primary). */
-export const MOUNT_INTERFACES = Object.freeze({
-  case: 'case.chassis.v1',
-  mobo: 'mobo.atx_family.v1',
-  gpu: 'pcie.x16.v1',
-  psuSfx: 'psu.sfx.v1',
-  psuAtx: 'psu.atx.v1',
-  psuFlex: 'psu.flex_atx.v1',
-  cooler: 'cooler.cpu.v1',
-  ram: 'dimm.ddr5.v1',
-  fan: 'fan.120.v1',
-  rad: 'rad.240.v1',
-});
+/** The rules the server and the browser validate against. */
+export const COMPAT_RULES = JSON.parse(
+  readFileSync(new URL('../../backend/data/asset_compat_rules.json', import.meta.url), 'utf8'));
 
-/** Category -> default mountInterface (psu/rad variants are chosen per asset). */
+/** Canonical mountInterface vocabulary (parent socket <-> child mate_primary). */
+export const MOUNT_INTERFACES = Object.freeze({ ...COMPAT_RULES.mountInterfaces });
+
+/** The current name of a mount that a model may still declare under an older one. */
+export function canonicalMountInterface(name) {
+  const aliases = COMPAT_RULES.mountInterfaceAliases;
+  return Object.hasOwn(aliases, name) ? aliases[name] : name;
+}
+
+/** Category -> default mountInterface. A PSU has none: its form factor decides. */
 export const CATEGORY_INTERFACE = Object.freeze({
   case: MOUNT_INTERFACES.case,
   mobo: MOUNT_INTERFACES.mobo,

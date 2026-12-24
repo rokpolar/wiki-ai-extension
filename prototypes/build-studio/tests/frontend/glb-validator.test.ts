@@ -4,6 +4,9 @@ import {
   ASSET_COMPAT_RULES, getCategoryCompatRule, SANDBOX_CATEGORY_BUDGETS, validateGlbBuffer,
   type SandboxAssetCategory,
 } from '../../src/engine/domain/glbValidator';
+import { canonicalMountInterface, deriveMountInterface, MOUNT_INTERFACES } from '../../src/engine/assembly/matingSystem';
+// @ts-expect-error -- plain .mjs script without type declarations
+import * as datumLib from '../../scripts/lib/datum-lib.mjs';
 import { makeGlb } from './glb-fixture';
 
 /** `mate_primary` Empty a conforming datum-v2 asset carries at its origin. */
@@ -32,7 +35,8 @@ it('reads the server rules, including budgets and the datum v2 vocabulary', () =
     expect(rule.requiredNodes).toContain('mate_primary');
     expect(rule.originCheck.type).toBe('datumBounds');
   }
-  expect(getCategoryCompatRule('psu').mountInterfaces).toEqual(['psu.sfx.v1', 'psu.atx.v1', 'psu.flex_atx.v1']);
+  expect(getCategoryCompatRule('psu').mountInterfaces).toEqual(
+    ['psu.sfx.v1', 'psu.atx.v1', 'psu.flex_atx.v1', 'psu.tfx.v1']);
 });
 
 it.each(['mobo', 'aio', 'case'] as const)('blocks missing %s Empty nodes', async category => {
@@ -139,4 +143,32 @@ it('checks datum origin windows (GPU edge, cooler height, PSU centring) and nega
   expect((await check('psu', { nodes: [psu], min: [-0.075, -0.043, 0], max: [0.075, 0.043, 0.14] })).verdict).toBe('pass');
   expect((await check('psu', { nodes: [psu], min: [0.04, 0, 0] })).verdict).toBe('warn');
   expect((await check('ram', { nodes: [mate('dimm.ddr5.v1')], scale: [-1, 1, 1] })).verdict).toBe('fail');
+});
+
+it.each<[SandboxAssetCategory, string, boolean]>([
+  ['psu', 'psu.tfx.v1', true], ['psu', 'psu.flex_atx.v1', true], ['psu', 'psu.cube.v1', false],
+  ['psu', 'pcie.x16.v1', false], ['mobo', 'mobo.atx.v1', true], ['mobo', 'mobo.itx.v1', true],
+  ['fan_top', 'fan.92.v1', true], ['fan_top', 'fan.91.v1', true], ['fan_top', 'fan.60.v1', false],
+  ['gpu', 'gpu.pcie.v1', true], ['cooler', 'cooler.am5.v1', true], ['cooler', 'gpu.pcie.v1', false],
+  ['ram', 'ram.ddr5.v1', true], ['ram', 'constructor', false],
+])('accepts a %s mate declared as %s: %s', async (category, mountInterface, accepted) => {
+  const datum = async (node: Record<string, unknown>) =>
+    (await check(category, { nodes: [node] })).checks.find((c) => c.id === 'datum')!.severity;
+  expect(await datum(mate(mountInterface))).toBe(accepted ? 'pass' : 'fail');
+  expect(await datum(mate(mountInterface, { assetSpecVersion: '1.1' }))).toBe('fail');
+  expect(await datum({ ...mate(mountInterface), translation: [0, 0.01, 0] })).toBe('fail');
+});
+
+it('uses the shared names and aliases in the engine and the asset scripts', () => {
+  expect(MOUNT_INTERFACES).toEqual(rules.mountInterfaces);
+  expect(datumLib.MOUNT_INTERFACES).toEqual(rules.mountInterfaces);
+  expect(Object.keys(rules.mountInterfaceAliases)).toHaveLength(5);
+  for (const [older, current] of Object.entries(rules.mountInterfaceAliases)) {
+    expect(canonicalMountInterface(older)).toBe(current);
+    expect(datumLib.canonicalMountInterface(older)).toBe(current);
+  }
+  expect(canonicalMountInterface('constructor')).toBe('constructor');
+  for (const formFactor of ['SFX', 'SFX-L', 'ATX', 'Flex ATX', 'TFX']) {
+    expect(rules.categories.psu.mountInterfaces).toContain(deriveMountInterface('psu', formFactor));
+  }
 });

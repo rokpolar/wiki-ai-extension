@@ -23,6 +23,18 @@ export const KNOWN_SOCKET_INTERFACES = new Set<string>([
   ...RAD_SOCKET_INTERFACES,
 ]);
 
+/** The current name of a mount that models may still declare under an older one. */
+export function canonicalMountInterface(mountInterface: string): string {
+  const aliases = ASSET_COMPAT_RULES.mountInterfaceAliases;
+  return Object.hasOwn(aliases, mountInterface) ? aliases[mountInterface] : mountInterface;
+}
+
+/** Interfaces the `mate_primary` of a category may declare. */
+export function acceptedMountInterfaces(category: SandboxAssetCategory): string[] {
+  const { mountInterfaces, mountInterface } = ASSET_COMPAT_RULES.categories[category];
+  return mountInterfaces ?? (mountInterface ? [mountInterface] : []);
+}
+
 export const GPU_SOCKET_INTERFACES = new Set<string>(ASSET_COMPAT_RULES.datumNodes.gpuSocketInterfaces);
 
 /** Fan socket extras: mountInterface fan.<size>.v1 (or sizes_mm) is enough; optional fields are checked only if present. */

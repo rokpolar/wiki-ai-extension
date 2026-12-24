@@ -84,6 +84,8 @@ export interface AssetCompatRules {
   standardMaterialPrefixes: string[];
   socketFanExtrasSchema: typeof assetCompatRules.socketFanExtrasSchema;
   mountInterfaces: Record<string, string>;
+  /** Older name -> current name of the same physical mount. */
+  mountInterfaceAliases: Record<string, string>;
   datumNodes: {
     mate: string;
     assetSpecVersion: string;

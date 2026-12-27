@@ -211,6 +211,7 @@ export function useStudioEngineBoot({
         name: item.name,
         wikiTitle: item.wikiTitle,
         wikiAliases: item.wikiAliases,
+        defaultSelection: item.defaultSelection,
       }));
       const resolved = await resolveStudioQuery(initialSearch.current, parts, caseMeta, async (titles) => {
         try {

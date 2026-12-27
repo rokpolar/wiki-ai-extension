@@ -184,3 +184,22 @@ it('uses the shared names and aliases in the engine and the asset scripts', () =
     expect(rules.categories.psu.mountInterfaces).toContain(deriveMountInterface('psu', formFactor));
   }
 });
+
+it('leaves nodes marked excludeFromBodyBounds out of the DB dimension comparison, like the server', async () => {
+  const dims = { widthMm: 170, heightMm: 30, depthMm: 170 };
+  const compare = async (extras: Record<string, unknown>, options: { panels?: boolean; target?: object } = {}) => {
+    // Root node (body mesh) > marked bracket > its own part 200 mm further out.
+    const buffer = makeGlb({ panels: options.panels, nodes: [{ extras, children: [2] }, { mesh: 0, translation: [0, 0, 0.2] }] });
+    const text = new TextDecoder().decode(new Uint8Array(buffer));
+    expect(text).toContain('"children":[2]');
+    const report = await validateGlbBuffer(buffer, 'test.glb', 'mobo', options.target ?? dims);
+    report.dispose();
+    return { check: report.checks.find(c => c.id === 'db-dims')!.severity, dims: report.metrics.dimensionsMm };
+  };
+  expect(await compare({ excludeFromBodyBounds: true })).toEqual({ check: 'pass', dims: [170, 30, 370] });
+  // Only the boolean counts.
+  expect((await compare({ excludeFromBodyBounds: 'yes' })).check).toBe('fail');
+  expect((await compare({})).check).toBe('fail');
+  // Nothing left to compare: the full size is used.
+  expect((await compare({ excludeFromBodyBounds: true }, { panels: true })).check).toBe('pass');
+});

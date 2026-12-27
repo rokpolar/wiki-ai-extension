@@ -1,6 +1,7 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { DEFAULT_STUDIO_CONFIG } from '../engine/domain/presets';
 import { getCaseDefinition, getCaseDefaultSpineMode } from '../engine/domain/caseRegistry';
+import { resolveCaseDefaultSelection } from '../engine/domain/defaultBuildSelection';
 import { makeSlot, type CompareSlot } from '../engine/domain/multiCaseCompare';
 import type { StudioEngine } from '../engine/StudioEngine';
 import type { RemoteCaseSpec } from '../api/studioApi';
@@ -10,33 +11,8 @@ import type {
   CaseFinishId,
   CaseId,
   HardwareCatalogItem,
-  PartCategory,
   StudioConfig,
 } from '../engine/domain/types';
-
-function retainModeledParts(
-  selection: BuildSelection,
-  catalog: HardwareCatalogItem[],
-  fallback?: BuildSelection
-): BuildSelection {
-  const next = { ...selection };
-  for (const category of Object.keys(next) as PartCategory[]) {
-    const id = next[category];
-    const isFan = category === 'fan_top' || category === 'fan_rear';
-    if (
-      id &&
-      !catalog.some(
-        (item) =>
-          item.id === id &&
-          (isFan ? item.category === 'fan_top' || item.category === 'fan_rear' : item.category === category) &&
-          (item.glbUrl || category === 'fan_rear'),
-      )
-    ) {
-      next[category] = fallback?.[category] ?? null;
-    }
-  }
-  return next;
-}
 
 export interface CaseSwitchOptions {
   engineRef: MutableRefObject<StudioEngine | null>;
@@ -73,11 +49,7 @@ export function useCaseSwitch({
     const localDef = getCaseDefinition(nextCaseId);
     const remoteMeta = remoteCases?.find((c) => c.id === nextCaseId);
     const nextFinish = (remoteMeta?.defaultFinish ?? localDef.defaultFinish) as CaseFinishId;
-    const nextSelection = retainModeledParts(
-      { ...localDef.defaultSelection, ...remoteMeta?.defaultSelection },
-      catalogParts,
-      retainModeledParts(localDef.defaultSelection, catalogParts)
-    );
+    const nextSelection = resolveCaseDefaultSelection(localDef, catalogParts, remoteMeta?.defaultSelection);
     if (comparing) {
       const next = [...slots];
       next[active] = {

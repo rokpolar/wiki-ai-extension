@@ -254,9 +254,13 @@ export function composeChildFrame(
 
 
 /** An opt-in board can replace the standard 159 mm ATX placeholder, never a displaced riser. */
-export function useBoardPcieSlot(frames: ReadonlyMap<string, SocketFrame>, frame: SocketFrame): boolean {
+export function useBoardPcieSlot(
+  frames: ReadonlyMap<string, SocketFrame>,
+  frame: SocketFrame,
+  boardSocket = 'socket_mobo_itx',
+): boolean {
   if (frame.name !== 'socket_gpu_pcie' || !frame.preferBoardSlot) return false;
-  const board = frames.get('socket_mobo_itx');
+  const board = frames.get(boardSocket);
   const gpu = frames.get(frame.name);
   if (!gpu || !board || !socketAcceptsInterface(board, 'mobo.atx.v1')) return false;
   const local = gpu.position.clone().sub(board.position).applyQuaternion(board.quaternion.clone().invert());

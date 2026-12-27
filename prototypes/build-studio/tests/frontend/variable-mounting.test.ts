@@ -5,6 +5,7 @@ import { getCaseDefinition } from '../../src/engine/domain/caseRegistry';
 import { evaluateCompatibility, getCatalogItem } from '../../src/engine/domain/hardwareCatalog';
 import { DEFAULT_STUDIO_CONFIG } from '../../src/engine/domain/presets';
 import { extractSocketFrames, matchSockets } from '../../src/engine/assembly/matingSystem';
+import { boardAnchorId, initSocketAnchors, setBoardFrames, type SocketAnchorHost } from '../../src/engine/assembly/socketManager';
 import { applyRailOffset, chooseMount, seatPart } from '../../src/engine/assembly/variableMounting';
 import { buildAioCoolantTubes } from '../../src/engine/assembly/aioBuilder';
 import { analyzeAirflow } from '../../src/engine/simulation/airflowAnalyzer';
@@ -239,4 +240,40 @@ it.each(['sf1000', 'loki-1000-sfxl'])('seats %s against the Terra SFX plate betw
       expect(plug.getCenter(point)[axis]).toBeCloseTo(inlet.getCenter(new THREE.Vector3())[axis], 1);
     }
   }
+});
+
+it('hangs the board sockets on whichever socket_mobo_* holds the board', async () => {
+  const itx = (await loadFrames()).get('socket_mobo_itx')!;
+  const frameAt = (name: string, x: number) => ({ ...itx, name, position: new THREE.Vector3(x, 0, 0) });
+  const mountedHardware = new Map<string, unknown>();
+  const host = {
+    sockets: new Map(), socketRoot: new THREE.Group(), caseNodes: [], mountOptions: defaults, currentSpineDeltaX: 0,
+    caseSocketFrames: new Map(), boardSocketFrames: new Map(), layoutDirty: false, mountedHardware,
+    refreshSocketOverlay: () => {},
+  } as unknown as SocketAnchorHost;
+  const frames = (...names: string[]) => new Map(names.map((name, i) => [name, frameAt(name, i)]));
+
+  // An ATX / mATX-only case still gets its CPU, DIMM and PCIe sockets.
+  initSocketAnchors(host, frames('socket_mobo_matx'));
+  expect(host.sockets.get('socket_cooler_cpu')?.parentSocket).toBe('socket_mobo_matx');
+  expect(host.sockets.has('socket_gpu_pcie')).toBe(true);
+  initSocketAnchors(host, frames('socket_mobo_matx', 'socket_mobo_atx'));
+  expect(boardAnchorId(host)).toBe('socket_mobo_atx');
+
+  // ITX is the default of a case with several, until a board sits elsewhere.
+  initSocketAnchors(host, frames('socket_mobo_atx', 'socket_mobo_itx'));
+  expect(host.sockets.get('socket_dimm_1')!.parentSocket).toBe('socket_mobo_itx');
+  const before = host.sockets.get('socket_dimm_1')!.anchor.position.x;
+  mountedHardware.set('socket_mobo_atx', {});
+  const board = await loadModel(getCatalogItem('atx-x870e')!.glbUrl!);
+  const stray = new THREE.Object3D();
+  stray.name = 'socket_mobo_atx';
+  board.add(stray);
+  setBoardFrames(host, board);
+  expect(host.sockets.get('socket_dimm_1')!.parentSocket).toBe('socket_mobo_atx');
+  expect(host.sockets.get('socket_dimm_1')!.anchor.position.x).toBeLessThan(before - 0.5);
+  expect(host.boardSocketFrames.has('socket_mobo_atx')).toBe(false);
+
+  initSocketAnchors(host, frames('socket_gpu_pcie'));
+  expect(host.sockets.has('socket_cooler_cpu')).toBe(false);
 });

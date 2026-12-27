@@ -22,6 +22,8 @@ export interface SceneInspection {
   uniqueTex: Set<THREE.Texture>;
   bbox: THREE.Box3;
   dimsMm: [number, number, number];
+  /** Size without the subtrees marked `extras.excludeFromBodyBounds`, which the wiki dimensions leave out too. */
+  bodyDimsMm: [number, number, number];
   minMm: [number, number, number];
   maxMm: [number, number, number];
   maxTexturePx: number;
@@ -59,6 +61,8 @@ export function inspectScene(gltf: GLTF, sceneRoot: THREE.Group): SceneInspectio
   const uniqueMats = new Set<THREE.Material>();
   const uniqueTex = new Set<THREE.Texture>();
   const bbox = new THREE.Box3();
+  const bodyBox = new THREE.Box3();
+  const outsideBody = new Set<THREE.Object3D>();
   const tempBox = new THREE.Box3();
 
   sceneRoot.traverse((obj) => {
@@ -66,6 +70,10 @@ export function inspectScene(gltf: GLTF, sceneRoot: THREE.Group): SceneInspectio
     const index = gltf.parser.associations.get(obj)?.nodes;
     const node = index === undefined ? undefined : gltf.parser.json.nodes[index];
     const name = node?.name;
+    // Parents come first, so the mark reaches the whole subtree. Only node extras count, as on the server.
+    if (node?.extras?.excludeFromBodyBounds === true || (obj.parent && outsideBody.has(obj.parent))) {
+      outsideBody.add(obj);
+    }
     if (typeof name === 'string' && /^(socket_|mate_|port_)/i.test(name)) {
       positions.set(name, new THREE.Vector3().setFromMatrixPosition(obj.matrixWorld));
       if (name.startsWith('socket_fan_') && node.extras !== undefined) fanSockets.push(obj);
@@ -121,10 +129,16 @@ export function inspectScene(gltf: GLTF, sceneRoot: THREE.Group): SceneInspectio
       if (inst.boundingBox) {
         tempBox.copy(inst.boundingBox).applyMatrix4(inst.matrixWorld);
         bbox.union(tempBox);
+        if (!outsideBody.has(obj)) bodyBox.union(tempBox);
       }
     } else {
       triangles += meshTris;
       bbox.expandByObject(mesh);
+      if (!outsideBody.has(obj)) {
+        // expandByObject() descends into child nodes, which may be marked themselves.
+        if (!geo.boundingBox) geo.computeBoundingBox();
+        bodyBox.union(tempBox.copy(geo.boundingBox!).applyMatrix4(mesh.matrixWorld));
+      }
     }
 
     const matList = Array.isArray(mesh.material)
@@ -165,13 +179,13 @@ export function inspectScene(gltf: GLTF, sceneRoot: THREE.Group): SceneInspectio
     throw new Error('GLB 내부에 렌더링 가능한 메시가 없습니다.');
   }
 
-  const sizeM = new THREE.Vector3();
-  bbox.getSize(sizeM);
-  const dimsMm: [number, number, number] = [
-    Number((sizeM.x * 1000).toFixed(1)),
-    Number((sizeM.y * 1000).toFixed(1)),
-    Number((sizeM.z * 1000).toFixed(1)),
-  ];
+  const sizeMm = (box: THREE.Box3): [number, number, number] => {
+    const { x, y, z } = box.getSize(new THREE.Vector3());
+    return [Number((x * 1000).toFixed(1)), Number((y * 1000).toFixed(1)), Number((z * 1000).toFixed(1))];
+  };
+  const dimsMm = sizeMm(bbox);
+  // With everything marked there is no body left to compare, so the full size counts.
+  const bodyDimsMm = bodyBox.isEmpty() ? dimsMm : sizeMm(bodyBox);
   const minMm: [number, number, number] = [
     Number((bbox.min.x * 1000).toFixed(1)),
     Number((bbox.min.y * 1000).toFixed(1)),
@@ -201,6 +215,6 @@ export function inspectScene(gltf: GLTF, sceneRoot: THREE.Group): SceneInspectio
   return {
     triangles, meshes, hasNegativeScale, nonUnitScaleNodes, pureBlackMats, mirrorMats,
     doubleSideMats, extraLabelCount, motionWarnings, positions, fanSockets, mateNode, socketNodes,
-    uniqueMats, uniqueTex, bbox, dimsMm, minMm, maxMm, maxTexturePx,
+    uniqueMats, uniqueTex, bbox, dimsMm, bodyDimsMm, minMm, maxMm, maxTexturePx,
   };
 }

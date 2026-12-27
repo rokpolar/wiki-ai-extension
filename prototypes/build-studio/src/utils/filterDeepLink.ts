@@ -1,5 +1,6 @@
 import { CASE_IDS } from '../engine/domain/types';
 import { getCaseDefinition } from '../engine/domain/caseRegistry';
+import { resolveCaseDefaultSelection } from '../engine/domain/defaultBuildSelection';
 import { createTranslator, translateCategory, type Locale } from '../i18n';
 import type { ResolvedProduct, ResolvePartsResponse } from '../api/catalogApi';
 import type { BuildSelection, CaseId, HardwareCatalogItem, PartCategory } from '../engine/domain/types';
@@ -17,6 +18,7 @@ export interface DeepLinkCaseRef {
   name: string;
   wikiTitle?: string | null;
   wikiAliases?: string[] | null;
+  defaultSelection?: Partial<BuildSelection> | null;
 }
 
 /** Two deep-link parts competing for one category: `droppedId` was overwritten by `keptId`. */
@@ -192,15 +194,11 @@ export async function resolveStudioQuery(
 ): Promise<ResolvedStudioLink> {
   const base = parseInitialStateFromUrl(search, () => false, [...catalog]);
   const query = parseStudioDeepLink(search);
+  const defaultsOf = (id: CaseId) => resolveCaseDefaultSelection(
+    getCaseDefinition(id), catalog, cases.find((entry) => entry.id === id)?.defaultSelection);
   let caseId: CaseId = query.caseId ?? base.config.caseId;
-  let selection: BuildSelection = {
-    ...getCaseDefinition(caseId).defaultSelection,
-    ...base.selection,
-  };
-  if (query.caseId && query.caseId !== base.config.caseId) {
-    selection = { ...getCaseDefinition(query.caseId).defaultSelection, ...base.selection };
-    caseId = query.caseId;
-  }
+  // `?part=` / `?cooler=` picks already in `base` are applied again below, on top of these defaults.
+  let selection = defaultsOf(caseId);
 
   let titleCase: CaseId | null = null;
   const titleParts: HardwareCatalogItem[] = [];
@@ -225,7 +223,7 @@ export async function resolveStudioQuery(
 
   if (!query.caseId && titleCase && titleCase !== caseId) {
     caseId = titleCase;
-    selection = { ...getCaseDefinition(caseId).defaultSelection };
+    selection = defaultsOf(caseId);
   }
 
   // Later requests win (wiki titles < `?part(s)=` < `?cooler=`); every overwrite is reported back to the user.

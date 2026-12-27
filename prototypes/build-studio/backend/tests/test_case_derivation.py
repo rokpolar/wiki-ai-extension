@@ -472,3 +472,93 @@ def test_published_case_catalog_gets_compatible_default_selection_and_skips_unli
         catalog_after = client.get(API + "/catalog").json()
         case_after, = [c for c in catalog_after["cases"] if c["wikiTitle"] == TITLE]
         assert case_after["defaultSelection"]["gpu"] not in (None, "rtx-5090-fe")
+
+
+# ---------- cases without curated defaults
+def bare(sockets, metadata=None, live=None):
+    """A community case from just these socket names, without the ones ``scene("case")`` always has."""
+    found = SimpleNamespace(dimensionsMm=[220, 450, 440], detectedNodes=list(sockets),
+                            socketMetadata=metadata if metadata is not None else sockets, chassisLayout="direct")
+    sub = SimpleNamespace(wikiTitle=TITLE, validation=SimpleNamespace(metrics=found))
+    return SffwikiAdapter._community_case(
+        sub, live or {}, dict(id="x", name=TITLE, brand="Zephyr", subtitle="", wikiTitle=TITLE))
+
+
+CORE = ("mobo", "ram", "gpu", "cooler", "psu")
+
+
+@pytest.mark.parametrize("sockets, mobo, psu", [
+    ({"socket_mobo_atx": socket("mobo.atx.v1"), "socket_psu_atx": socket("psu.atx.v1")},
+     "atx-x870e", "seasonic-focus-gx-1000"),
+    ({"socket_mobo_matx": socket("mobo.matx.v1"), "socket_psu_sfx": socket("psu.sfx.v1")}, "matx-b850m", "sf1000"),
+    # The shared datum on its own takes a Mini-ITX board, whatever the socket is called.
+    ({"socket_mobo_atx": socket("mobo.atx_family.v1"), "socket_psu_sfx": socket("psu.sfx.v1")}, "rog-b850i", "sf1000"),
+])
+def test_cases_without_an_itx_socket_assemble(sockets, mobo, psu):
+    case = bare(sockets)
+    assert {*CORE} <= set(case.supportedCategories)
+    assert (case.defaultSelection["mobo"], case.defaultSelection["psu"]) == (mobo, psu)
+    assert all(case.defaultSelection[slot] for slot in CORE)
+    assert _compat_warnings(case) == []
+
+
+def test_categories_follow_the_sockets_alone():
+    assert bare({"socket_gpu_pcie": {}}).supportedCategories == ["gpu"]
+    assert bare({"socket_psu_main": {}}).supportedCategories == ["psu"]
+    assert bare({}).supportedCategories == []
+
+
+def test_socket_interfaces_overrule_the_wiki():
+    case = bare({"socket_mobo_main": socket("mobo.matx.v1"), "socket_psu_main": socket("psu.flex_atx.v1")})
+    # A profile stating something else, as a curated case does when its model is replaced.
+    stated = case.model_copy(update={
+        "supportedMotherboards": ["ATX"], "supportedPsuFormFactors": ["ATX"], "supportedPsuInterfaces": ["psu.atx.v1"]})
+    picked = case_derivation.default_selection(stated, _seed_parts(), ["socket_mobo_main", "socket_psu_main"], {
+        "socket_mobo_main": socket("mobo.matx.v1"), "socket_psu_main": socket("psu.flex_atx.v1")})
+    assert (picked["mobo"], picked["psu"]) == ("matx-b850m", "enhance-enp-7660l")
+
+
+@pytest.mark.parametrize("name, meta, cooler", [
+    ("socket_rad_top", socket("rad.240.v1"), "cm-atmos-240"),
+    ("socket_fan_top_1", socket("fan.120.v1", rad_support_mm=240), "cm-atmos-240"),
+    ("socket_fan_side_1", socket("fan.120.v1", compatibleInterfaces=["rad.240.v1"]), "cm-atmos-240"),
+    ("socket_fan_top_1", socket("fan.140.v1", rad_support_mm=280), None),
+    ("socket_fan_top_1", socket("fan.120.v1"), None),
+])
+def test_radiators_are_found_on_radiator_and_fan_sockets(name, meta, cooler):
+    parts = [p for p in _seed_parts() if p.category != "cooler" or p.specs.coolerStyle == "aio"]
+    sockets = {"socket_mobo_itx": socket("mobo.atx_family.v1"), name: meta}
+    case = bare(sockets).model_copy(update={"radSupportMm": [360]})  # the socket knows better
+    assert case_derivation.default_selection(case, parts, list(sockets), sockets)["cooler"] == cooler
+
+
+def test_fill_keeps_curated_parts_and_replaces_only_gaps():
+    fill = case_derivation.fill_default_selection
+    seeds = SffwikiAdapter._seed_catalog(None).cases
+    for case in seeds:
+        assert fill(case, _seed_parts()) == case.defaultSelection
+        for slot in CORE:
+            gone = case.defaultSelection[slot]
+            filled = fill(case, [p for p in _seed_parts() if p.id != gone])
+            assert {**filled, slot: gone} == case.defaultSelection, (case.id, slot)
+            # Some cases have no second part for a slot, but whatever is picked must fit. SFX-L does, tightly.
+            warnings = _compat_warnings(case.model_copy(update={"defaultSelection": filled}))
+            assert [w for w in warnings if not w.startswith("SFX-L")] == [], (case.id, slot, filled[slot])
+
+
+def test_seed_case_defaults_are_backfilled_and_revised_ones_too(settings):  # noqa: F811
+    data = case_glb({"socket_mobo_itx": socket("mobo.atx_family.v1"), "socket_psu_sfx": socket("psu.sfx.v1")})
+    with media_client(settings, set(), wiki_auth=FakeWikiAuth()) as client:
+        def seed_case(case_id="fractal-design-terra"):
+            return next(c for c in client.get(API + "/catalog").json()["cases"] if c["id"] == case_id)
+        before = seed_case()
+        pending = upload(client, before["wikiTitle"], "case", data=data).json()
+        assert client.post(f"{QUEUE}/{pending['id']}/approve", headers=ADMIN).status_code == 200
+        revised = seed_case()
+        assert revised["glbUrl"] != before["glbUrl"]
+        assert revised["defaultSelection"] == before["defaultSelection"]
+        assert client.request("DELETE", f"{API}/models/sf1000", headers=ADMIN, json={"reason": "test"}).status_code == 200
+        for case_id in ("fractal-design-terra", "formd-t1"):  # revised, and untouched seed
+            filled = seed_case(case_id)["defaultSelection"]
+            assert filled["psu"] not in (None, "sf1000")
+            assert filled["gpu"] == "rtx-5090-fe"

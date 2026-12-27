@@ -27,7 +27,7 @@ export interface SocketAnchor {
   frame: SocketFrame;
   /** Case-space rest position without spine / explode offsets (case sockets only) */
   basePosition: THREE.Vector3;
-  /** Name of the case socket this one is authored relative to (`socket_mobo_itx` for board sockets) */
+  /** Name of the case socket this one is authored relative to (the mounted `socket_mobo_*` for board sockets) */
   parentSocket?: SocketId;
 }
 

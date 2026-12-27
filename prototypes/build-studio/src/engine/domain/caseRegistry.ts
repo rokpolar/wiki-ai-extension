@@ -3,15 +3,18 @@ import type { RemoteCaseSpec } from '../../api/catalogApi';
 import { CASE_IDS, SEED_CASE_IDS } from './types';
 import { assetUrl } from '../core/assetUrl';
 import { getCaseProfile } from './caseProfiles';
+import { resolveCaseDefaultSelection } from './defaultBuildSelection';
 import { CASE_FINISHES } from './presets';
 import type {
   BuildSelection,
+  CaseFitLimits,
   CaseFinishId,
   CaseFinishSpec,
   CaseFixedPartSpec,
   CaseId,
   CaseSpecSummary,
   CaseSpineModeSpec,
+  HardwareCatalogItem,
   LedProfileSpec,
   PartCategory,
   SpineModeLimits,
@@ -28,7 +31,6 @@ type CatalogCase = RemoteCaseSpec & {
   glbUrl: string;
   supportedMotherboards: string[];
   specs?: undefined;
-  fanSupport?: undefined;
 };
 const approvedCases = new Map<CaseId, CatalogCase>();
 
@@ -131,6 +133,19 @@ function toSpineModeLimits(caseId: CaseId, spec: CaseSpineModeSpec): SpineModeLi
   };
 }
 
+/** The facts about a case that only matter when choosing its default parts. */
+function fitFacts(
+  c: ReturnType<typeof bundledCase> | CatalogCase,
+): Pick<CaseSpecSummary, 'motherboards' | 'layout' | 'topFanSizesMm' | 'limits'> {
+  const topFans: ReadonlyArray<number | number[]> = c.fanSupport?.top ?? [];
+  return {
+    motherboards: c.supportedMotherboards,
+    layout: c.layout,
+    topFanSizesMm: topFans.flat(),
+    limits: (c.specs ?? undefined) as CaseFitLimits | undefined,
+  };
+}
+
 const CASE_SIDE_PANEL_LABELS: Partial<Record<CaseId, string>> = {
   'lp-p8': '양측 패널',
   'jonsplus-z20': '강화유리 측판',
@@ -173,6 +188,7 @@ function fixedCase(id: CaseId, c: ReturnType<typeof bundledCase> | CatalogCase =
       maxGpuThicknessMm: c.maxGpuThicknessMm ?? undefined, maxCoolerHeightMm: c.maxCoolerHeightMm,
       radSupportMm: c.radSupportMm, maxRadiatorStackMm: c.maxRadiatorStackMm ?? undefined,
       psuFormFactors: c.supportedPsuFormFactors, psuInterfaces: c.supportedPsuInterfaces,
+      ...fitFacts(c),
       supportsSpine: false,
     },
   };
@@ -222,6 +238,7 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
       maxRadiatorStackMm: 52,
       psuFormFactors: ['SFX'],
       psuInterfaces: lpP8Seed.supportedPsuInterfaces,
+      ...fitFacts(lpP8Seed),
       supportsSpine: false,
     },
   },
@@ -255,6 +272,7 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
       radSupportMm: m2.radSupportMm,
       psuFormFactors: m2.supportedPsuFormFactors,
       psuInterfaces: m2.supportedPsuInterfaces,
+      ...fitFacts(m2),
       supportsSpine: false,
     },
   },
@@ -286,6 +304,7 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
       radSupportMm: dan.radSupportMm,
       psuFormFactors: dan.supportedPsuFormFactors,
       psuInterfaces: dan.supportedPsuInterfaces,
+      ...fitFacts(dan),
       maxRadiatorStackMm: dan.maxRadiatorStackMm ?? undefined,
       supportsSpine: false,
     },
@@ -334,14 +353,19 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
       maxRadiatorStackMm: 46,
       psuFormFactors: ['SFX', 'SFX-L'],
       psuInterfaces: formdT1Seed.supportedPsuInterfaces,
+      ...fitFacts(formdT1Seed),
       supportsSpine: true,
     },
   },
 };
 
 /** Reconcile the selectable chassis with the server's active revisions. Seed profiles own
- * their special mechanics. Community models provide their own datum sockets in the GLB. */
-export function syncApprovedCases(cases: readonly RemoteCaseSpec[]): void {
+ * their special mechanics. Community models provide their own datum sockets in the GLB.
+ * With `catalogParts`, gaps in a community case's default build are filled from them. */
+export function syncApprovedCases(
+  cases: readonly RemoteCaseSpec[],
+  catalogParts: readonly HardwareCatalogItem[] = [],
+): void {
   const retained = new Set<string>();
   for (const item of cases) {
     const { id, glbUrl, dimensionsMm } = item;
@@ -353,6 +377,7 @@ export function syncApprovedCases(cases: readonly RemoteCaseSpec[]): void {
     const def = fixedCase(id, record);
     def.supportsPowerCables = false;
     def.sidePanelGroups = [];
+    def.defaultSelection = resolveCaseDefaultSelection(def, catalogParts);
     approvedCases.set(id, record);
     CASE_REGISTRY[id] = def;
     retained.add(id);

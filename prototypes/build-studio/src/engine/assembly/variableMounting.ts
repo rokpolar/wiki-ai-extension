@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { adapters } from '../../../backend/data/sffwiki_seed.json';
 import { gpuSocketFrames, mountToSocket, socketAcceptsInterface, type SocketFrame } from './matingSystem';
+import { computeAioBlockUnifiedYawRad } from './aioOrientation';
 import { isFanSocket, resolveFanSlotDirection } from './fanSlotLayout';
 import type { HardwareCatalogItem, MountOptions, SocketId, SocketMarkerInfo } from '../domain/types';
 
@@ -87,7 +88,9 @@ export function seatPart(anchor: THREE.Object3D, part: THREE.Group, item: Hardwa
   mountToSocket(anchor, part);
   if (item.category === 'psu' && options.psuFlip) part.rotateZ(Math.PI);
   if (item.category === 'cooler')
-    part.rotateY(THREE.MathUtils.degToRad(aio ? options.aioHoseOrientationDeg : options.coolerOrientationDeg));
+    part.rotateY(aio
+      ? computeAioBlockUnifiedYawRad(part, anchor, options.aioHoseOrientationDeg)
+      : THREE.MathUtils.degToRad(options.coolerOrientationDeg));
   const intake = socketId && isFanSocket(socketId)
     ? resolveFanSlotDirection(socketId, options, socketDefaultDir) === 'intake'
     : item.category === 'fan_top' ? options.fanTopDirection === 'intake'

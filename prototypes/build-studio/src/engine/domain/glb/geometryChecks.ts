@@ -24,9 +24,10 @@ function minAxisAssignmentError(actual3: [number, number, number], targets: numb
   return best;
 }
 
-/** Units/bbox sanity, DB dimension comparison, and negative/non-unit scale checks. */
+/** Units/bbox sanity (full size), DB dimension comparison (body only), and negative/non-unit scale checks. */
 export function geometryChecks(
   dimsMm: [number, number, number],
+  bodyDimsMm: [number, number, number],
   targetDims: TargetDimensionsMm | undefined,
   hasNegativeScale: boolean,
   nonUnitScaleNodes: number
@@ -63,7 +64,7 @@ export function geometryChecks(
     (v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0
   );
   if (expectedList.length > 0 && maxDim <= 2000) {
-    const diffRounded = Number(minAxisAssignmentError(dimsMm, expectedList).toFixed(1));
+    const diffRounded = Number(minAxisAssignmentError(bodyDimsMm, expectedList).toFixed(1));
     if (diffRounded <= 5) {
       checks.push({
         id: 'db-dims',

@@ -592,6 +592,28 @@ function clearance(point: THREE.Vector3, host: string, obstacles: readonly Cable
   return gap;
 }
 
+/**
+ * Exit direction of a radiator port whose marker is turned sideways or into the radiator: the first side, starting
+ * with the datum's "into the case", that leads out of the body into free space. A sound direction is kept.
+ */
+function outwardRadiatorNormal(
+  port: CablePort,
+  toCase: THREE.Matrix4,
+  obstacles: readonly CableObstacle[],
+  caseBox: THREE.Box3,
+): THREE.Vector3 {
+  const own = obstacles.filter((obstacle) => obstacle.key === port.host);
+  const at = (axis: THREE.Vector3) => port.position.clone().addScaledVector(axis, .012);
+  const leavesBody = (axis: THREE.Vector3) => own.every(({ box }) => box.distanceToPoint(at(axis)) >= barbRadius);
+  const [x, y, z] = [0, 1, 2].map((i) => new THREE.Vector3().setFromMatrixColumn(toCase, i).normalize());
+  if (port.normal.dot(y) > .5 || leavesBody(port.normal)) return port.normal;
+  const fromOrigin = port.position.clone().sub(new THREE.Vector3().setFromMatrixPosition(toCase));
+  if (fromOrigin.dot(x) < 0) x.negate();
+  if (fromOrigin.dot(z) < 0) z.negate();
+  return [y, z, x, y.clone().negate()].find((axis) => leavesBody(axis)
+    && caseBox.containsPoint(at(axis)) && clearance(at(axis), port.host, obstacles) >= barbRadius) ?? port.normal;
+}
+
 function swivel(port: CablePort, obstacles: readonly CableObstacle[], bounds: THREE.Box3): CablePort {
   const tangent = new THREE.Vector3(Math.abs(port.normal.x) < .8 ? 1 : 0,
     Math.abs(port.normal.x) < .8 ? 0 : 1, 0).cross(port.normal).normalize();
@@ -794,6 +816,9 @@ export function buildAioCoolantTubes(
           const outward = position.clone().sub(body.getCenter(new THREE.Vector3())).normalize();
           if (normal.dot(outward) <= 0 && outward.lengthSq()) normal.copy(outward);
         }
+      } else if (kind === 'rad') {
+        const toCase = inverse.clone().multiply(object.matrixWorld);
+        normal.copy(outwardRadiatorNormal({ host, position, normal }, toCase, obstacles, context.caseBox));
       }
       return { host, position, normal };
     }

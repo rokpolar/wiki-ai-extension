@@ -286,7 +286,7 @@ export function useBuildPersistence({
         setApiConnected(true);
         return cat;
       }
-      syncApprovedCases(cat.cases);
+      syncApprovedCases(cat.cases, cat.parts);
       for (const rc of cat.cases) {
         setRuntimeCaseAppearance(rc.id, rc.finishes, rc.fixedParts);
         setRuntimeCaseSpineModes(rc.id, rc.spineModes, rc.defaultSpineSlot);

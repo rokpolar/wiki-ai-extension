@@ -1,5 +1,7 @@
 import { CASE_IDS } from './types';
 import { getCaseDefinition, getCaseDefaultSpineMode } from './caseRegistry';
+import { resolveCaseDefaultSelection } from './defaultBuildSelection';
+import { getCatalogItems } from './hardwareCatalog';
 import { DEFAULT_STUDIO_CONFIG } from './presets';
 import type { CaseId, BuildSelection, StudioConfig } from './types';
 
@@ -17,7 +19,7 @@ export function parseCompare(search: string): CaseId[] {
 
 export function makeSlot(caseId: CaseId): CompareSlot {
   const def = getCaseDefinition(caseId);
-  return { caseId, caseFinish: def.defaultFinish, customFinish: undefined, selection: { ...def.defaultSelection },
+  return { caseId, caseFinish: def.defaultFinish, customFinish: undefined, selection: resolveCaseDefaultSelection(def, getCatalogItems()),
     spineSlotMode: getCaseDefaultSpineMode(caseId) ?? 3, partFinishes: {},
     mountOptions: structuredClone(DEFAULT_STUDIO_CONFIG.mountOptions) };
 }

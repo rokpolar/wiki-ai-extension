@@ -82,9 +82,8 @@ export function parseInitialStateFromUrl(
   const thermalParam = params.get('thermal')?.trim().toLowerCase();
   const enableThermalSim = thermalParam === '1' || thermalParam === 'true';
   const tierParam = params.get('tier');
-  // `low` is the common name for the cheapest tier; other unknown values keep the hardware recommendation.
-  const hasExplicitTier =
-    tierParam === 'high' || tierParam === 'standard' || tierParam === 'mobile' || tierParam === 'low';
+  // Only an omitted or empty tier leaves the choice to the hardware recommendation; unknown values get the cheapest.
+  const hasExplicitTier = Boolean(tierParam?.trim());
   const qualityTier: QualityTier = hasExplicitTier
     ? normalizeQualityTier(tierParam)
     : isMobileViewport()

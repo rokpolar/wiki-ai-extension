@@ -47,10 +47,19 @@ describe('resolvePostProcessMode', () => {
     for (const tier of Object.keys(QUALITY_SETTINGS)) expect(normalizeQualityTier(tier)).toBe(tier);
   });
 
-  it('resolves `low` from links and saved builds to the cheapest tier instead of high', () => {
-    const { config, hasExplicitTier } = parseInitialStateFromUrl('?tier=low', () => false);
-    expect([config.qualityTier, hasExplicitTier]).toEqual(['mobile', true]);
-    expect(parseInitialStateFromUrl('?tier=ultra', () => false).hasExplicitTier).toBe(false);
+  it('resolves unknown tiers from links and saved builds to the cheapest tier instead of high', () => {
+    const parse = (search: string) => {
+      const { config, hasExplicitTier } = parseInitialStateFromUrl(search, () => false);
+      return [config.qualityTier, hasExplicitTier];
+    };
+    for (const tier of ['low', 'nonsense', 'HIGH']) {
+      // Explicit, so boot does not replace it with the hardware recommendation.
+      expect(parse(`?tier=${tier}`), tier).toEqual(['mobile', true]);
+    }
+    expect(resolvePostProcessMode(parse('?tier=nonsense')[0] as QualityTier, apple)).toBe('off');
+    for (const tier of ['high', 'standard', 'mobile']) expect(parse(`?tier=${tier}`)).toEqual([tier, true]);
+    // Nothing requested: boot applies the hardware recommendation.
+    for (const search of ['', '?tier=', '?tier=%20']) expect(parse(search)[1], search).toBe(false);
     expect(sanitizeRestoredStudioConfig({ qualityTier: 'low' }, 'lp-p8').qualityTier).toBe('mobile');
     expect(sanitizeRestoredStudioConfig({ qualityTier: 'standard' }, 'lp-p8').qualityTier).toBe('standard');
   });

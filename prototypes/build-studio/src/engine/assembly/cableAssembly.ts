@@ -3,9 +3,13 @@ import { buildAioCoolantTubes, resolveAioTubeLengthMm } from './aioBuilder';
 import { disposeObject3D } from '../core/disposeThree';
 import { countTriangles } from '../core/geometryUtils';
 import { CATEGORY_SOCKET_PREFIX, categoryOfSocket } from './matingSystem';
+import { buildAuxCables } from './auxCables';
+import { mergeParts } from './cableConnectors';
+import { createCableMaterials, disposeUnusedCableMaterials } from './cableStyles';
+import { buildRiserCable } from './riserCableBuilder';
 import { buildPowerCables, caseLocalGeometryBounds, collectCableObstacles, type PowerCableSceneContext } from './powerCables';
 import type { MountedHardwareEntry, TrackedNode } from '../core/engineInternals';
-import type { BuildSelection, HardwareCatalogItem, SocketId, StudioConfig } from '../domain/types';
+import type { BuildSelection, CableDensity, HardwareCatalogItem, SocketId, StudioConfig } from '../domain/types';
 
 /** Removes and disposes every child of `root` (shared engine textures are preserved). */
 export function disposeChildren(root: THREE.Object3D, sharedTextures: ReadonlySet<THREE.Texture> | undefined): void {
@@ -48,12 +52,79 @@ export function buildCableSceneContext(
   return context;
 }
 
-export function buildPowerCableGroup(
-  selection: BuildSelection,
-  cableStyle: StudioConfig['cableStyle'],
-  context: PowerCableSceneContext,
-): THREE.Group {
-  return buildPowerCables(selection, cableStyle, undefined, undefined, 0, context);
+export interface CableAssemblyInput {
+  selection: BuildSelection;
+  cableStyle: StudioConfig['cableStyle'];
+  density: CableDensity;
+  context: PowerCableSceneContext;
+  mountedHardware: ReadonlyMap<SocketId, MountedHardwareEntry>;
+  caseParts?: readonly THREE.Object3D[];
+  /** Hardware is still loading: lay the main power leads only and leave the rest for the settled build. */
+  preview?: boolean;
+}
+
+/**
+ * Routes every in-case cable for the density level and merges the result to one mesh per material.
+ * `userData.leads` lists what was built, `userData.replaced` the modelled-in placeholder parts it stands in for.
+ */
+export function buildInternalCables({
+  selection, cableStyle, density, context, mountedHardware, caseParts = [], preview = false,
+}: CableAssemblyInput): THREE.Group {
+  const root = new THREE.Group();
+  root.name = 'cable_assembly';
+  if (density === 'off') return root;
+  const materials = createCableMaterials(cableStyle);
+  const built = new THREE.Group();
+  const omitted: string[] = [];
+
+  // The riser has a single plane to fold in; every other cable can go around it.
+  const card = context.mountedHardware.get('gpu');
+  const gpuPlate = [...mountedHardware.values()].find(entry => entry.group === card)?.plate;
+  const riser = preview ? null : buildRiserCable({ context, gpuPlate, caseParts }, materials);
+  const scene = riser
+    ? { ...context, obstacles: [...(context.obstacles ?? collectCableObstacles(context)), ...riser.obstacles] }
+    : context;
+  if (riser) built.add(riser.group);
+  const power = buildPowerCables(selection, cableStyle, undefined, undefined, 0, scene, preview ? 'essential' : density, materials);
+  for (const lead of [...power.children]) built.add(lead);
+  if (density === 'full' && !preview) {
+    const mounted = new Map([...mountedHardware].map(([socket, entry]) => [socket, entry.group]));
+    const aux = buildAuxCables({
+      context: scene,
+      mounted,
+      caseParts,
+      obstacles: power.userData.obstacles ?? scene.obstacles ?? [],
+      previous: power.userData.routes ?? scene.previous ?? [],
+    }, materials);
+    for (const lead of [...aux.group.children]) built.add(lead);
+    omitted.push(...aux.omitted);
+  }
+  root.userData.leads = built.children.map(child => child.name);
+  root.userData.omitted = omitted;
+  root.userData.replaced = riser?.replaced ?? [];
+  mergeByMaterial(built, root);
+  disposeUnusedCableMaterials(materials, root);
+  return root;
+}
+
+/** Bakes every mesh under `source` into one shadow-casting mesh per material on `target`, freeing the originals. */
+export function mergeByMaterial(source: THREE.Object3D, target: THREE.Object3D): void {
+  source.updateMatrixWorld(true);
+  const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  source.traverse(node => {
+    if (!(node instanceof THREE.Mesh)) return;
+    const material = node.material as THREE.Material;
+    // copy(), not clone(): parametric geometries rebuild themselves from constructor arguments.
+    const part = new THREE.BufferGeometry().copy(node.geometry).applyMatrix4(node.matrixWorld);
+    node.geometry.dispose();
+    batches.set(material, [...(batches.get(material) ?? []), part]);
+  });
+  for (const [material, parts] of batches) {
+    const mesh = new THREE.Mesh(mergeParts(parts), material);
+    mesh.name = `cables_${target.children.length}`;
+    mesh.castShadow = mesh.receiveShadow = true;
+    target.add(mesh);
+  }
 }
 
 /**
@@ -100,6 +171,7 @@ export function countHardwareTriangles(
   mountedHardware: ReadonlyMap<SocketId, MountedHardwareEntry>,
   cableRoot: THREE.Object3D | null,
   aioTubeRoot: THREE.Object3D,
+  externalCableRoot: THREE.Object3D | null = null,
 ): number {
   let hwTris = 0;
   for (const entry of mountedHardware.values()) {
@@ -111,5 +183,6 @@ export function countHardwareTriangles(
   if (aioTubeRoot.children.length > 0) {
     hwTris += countTriangles(aioTubeRoot).triangles;
   }
+  if (externalCableRoot) hwTris += countTriangles(externalCableRoot).triangles;
   return hwTris;
 }

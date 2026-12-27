@@ -398,7 +398,15 @@ class CameraPose(BaseModel):
 _ALLOWED_PRESETS = frozenset({"white-studio", "dark-gaming", "daylight-desk"})
 _ALLOWED_QUALITY_TIERS = frozenset({"high", "standard", "mobile"})
 _ALLOWED_VIEW_MODES = frozenset({"assemble", "studio", "airflow", "explode"})
-_ALLOWED_CABLE_STYLES = frozenset({"carbon-black", "titanium-grey", "black-vermilion"})
+_ALLOWED_CABLE_STYLES = frozenset({
+    "carbon-black",
+    "titanium-grey",
+    "black-vermilion",
+    "unsleeved-silicon",
+    "silver-plated",
+    "pure-white",
+})
+_ALLOWED_CABLE_DENSITIES = frozenset({"off", "essential", "full"})
 _ALLOWED_FOCAL_LENGTHS = frozenset({35, 50, 85, 135})
 _STUDIO_NUMERIC_BOUNDS: dict[str, tuple[float, float]] = {
     "exposure": (0.6, 1.8),
@@ -541,6 +549,12 @@ class SavedBuildPayload(BaseModel):
         if "cableStyle" in cleaned:
             if not isinstance(cleaned["cableStyle"], str) or cleaned["cableStyle"] not in _ALLOWED_CABLE_STYLES:
                 raise ValueError("invalid studioConfig.cableStyle")
+        if "cableDensity" in cleaned:
+            density = cleaned["cableDensity"]
+            if not isinstance(density, str) or density not in _ALLOWED_CABLE_DENSITIES:
+                raise ValueError("invalid studioConfig.cableDensity")
+            # Older clients only read the boolean, so store the two in agreement.
+            cleaned["showPowerCables"] = density != "off"
         if "focalLengthMm" in cleaned:
             fl = cleaned["focalLengthMm"]
             if isinstance(fl, bool) or not isinstance(fl, (int, float)) or not math.isfinite(fl) or int(fl) not in _ALLOWED_FOCAL_LENGTHS:

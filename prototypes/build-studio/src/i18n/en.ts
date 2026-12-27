@@ -85,7 +85,13 @@ export const en: Record<TranslationKey, string> = {
   'studio.panelClose': 'Close {panel}',
   'studio.opacity': 'Opacity ({value}%)',
   'studio.explode': 'Exploded View ({value}%)',
-  'studio.powerCables': 'Power Cables',
+  'studio.powerCables': 'Cables',
+  'studio.cableDensity.off': 'Off',
+  'studio.cableDensity.essential': 'Essential',
+  'studio.cableDensity.full': 'Full',
+  'studio.cableDensity.offHint': 'Hide cables',
+  'studio.cableDensity.essentialHint': 'Motherboard and GPU power, PCIe riser',
+  'studio.cableDensity.fullHint': 'Adds CPU power, fan and front I/O leads, desk cables',
 
   // Custom Paint Controls
   'paint.summary': 'Custom Paint',

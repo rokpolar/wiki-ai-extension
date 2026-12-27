@@ -36,11 +36,13 @@ import type { PowerCableSceneContext } from './assembly/powerCables';
 import {
   buildAioTubeGroup,
   buildCableSceneContext,
-  buildPowerCableGroup,
+  buildInternalCables,
   collectHiddenDimmContacts,
   countHardwareTriangles,
   disposeChildren,
 } from './assembly/cableAssembly';
+import { buildExternalDeskCables } from './assembly/externalDeskCables';
+import { resolveCableDensity, syncCablePatch } from './domain/cableDensity';
 import { addGroup, createContactShadow, createRoomRoot, createStudioScene } from './core/sceneSetup';
 import { objectIsPowerButton } from './simulation/systemPowerAndRgb';
 import {
@@ -55,9 +57,7 @@ import {
   resolveCaseFinish,
   type CaseDefinition,
 } from './domain/caseRegistry';
-import {
-  type SocketFrame,
-} from './assembly/matingSystem';
+import { CATEGORY_SOCKET_PREFIX, type SocketFrame } from './assembly/matingSystem';
 import {
   adoptCaseNodes,
   batchCaseNodes,
@@ -113,6 +113,7 @@ import { SocketOverlayManager } from './assembly/socketOverlay';
 import type {
   AirflowConfig,
   BuildSelection,
+  CableDensity,
   CameraAngleId,
   CameraPose,
   CaseId,
@@ -212,6 +213,13 @@ export class StudioEngine {
   private socketRoot: THREE.Group;
   private cableRoot: THREE.Group;
   private aioTubeRoot: THREE.Group;
+  /** AC cord and display cable behind the PC; lives in the room so it hides and moves with the desk. */
+  private externalCableRoot?: THREE.Group;
+  private externalCableKey = '';
+  /** Riser modelled into the chassis, hidden while the routed one is shown. */
+  private replacedRisers: readonly THREE.Object3D[] = [];
+  /** Parts still streaming in. Riser and leads wait for the last one; only the main power leads follow along. */
+  private hardwarePending = 0;
   private aioTubesDirty = false;
   private epdmSleeveTex: THREE.CanvasTexture | null = null;
   private sandboxPreview: SandboxPreview | null = null;
@@ -366,6 +374,7 @@ export class StudioEngine {
     this.socketRoot = addGroup(this.caseRoot, 'socket_root');
     this.cableRoot = addGroup(this.caseRoot, 'cable_root');
     this.aioTubeRoot = addGroup(this.caseRoot, 'aio_tube_root');
+    if (!this.owner) this.externalCableRoot = addGroup(this.roomRoot, 'external_cable_root');
     this.initSubsystems();
 
     if (this.owner) {
@@ -958,6 +967,7 @@ export class StudioEngine {
     applyCaseHardwareVisibility(this.caseDef, this.caseRoot, this.caseNodes, mounts, selection, options);
     const toFetch = mountAvailable(this.mountHost, mounts, this.glbFailedIds);
 
+    this.hardwarePending = toFetch.length;
     this.applyRgbToggle(this.config.rgbEnabled);
     this.refreshMotionAndLights();
     this.rebuildPowerCables();
@@ -987,6 +997,7 @@ export class StudioEngine {
           if (this.disposed || this.selectionVersion !== version) return;
           if (group) this.mountPooledGlb(mount, group);
           else this.mountProcedural(mount);
+          this.hardwarePending = remaining - 1;
           this.applyRgbToggle(this.config.rgbEnabled);
           this.refreshMotionAndLights();
           this.rebuildPowerCables();
@@ -1007,6 +1018,7 @@ export class StudioEngine {
               this.mountProcedural(sibling);
             }
           }
+          this.hardwarePending = remaining - 1;
           this.applyRgbToggle(this.config.rgbEnabled);
           this.refreshMotionAndLights();
           this.rebuildPowerCables();
@@ -1021,7 +1033,14 @@ export class StudioEngine {
           // Async mount finished (GLB, procedural fallback, or adapter failure): re-sync manipulation state.
           this.interactiveController?.onSelectionChanged();
           remaining = Math.max(0, remaining - 1);
-          if (!remaining) this.motionController?.refreshThermalGeometry();
+          this.hardwarePending = remaining;
+          if (!remaining) {
+            this.motionController?.refreshThermalGeometry();
+            if (this.cableRoot.userData.preview) {
+              this.rebuildPowerCables();
+              this.recomputeHardwareMetrics();
+            }
+          }
           this.callbacks.onHardwareLoadingChange?.(remaining);
         });
     }
@@ -1102,25 +1121,76 @@ export class StudioEngine {
     this.invalidate();
   }
 
+  private get cableDensity(): CableDensity {
+    return this.caseDef.supportsPowerCables === false ? 'off' : resolveCableDensity(this.config);
+  }
+
   private get showPowerCables(): boolean {
-    return this.caseDef.supportsPowerCables !== false && this.config.showPowerCables;
+    return this.cableDensity !== 'off';
   }
 
   private rebuildPowerCables(): void {
     disposeChildren(this.cableRoot, this.sharedEngineTextures);
+    this.showReplacedRisers(true);
+    this.replacedRisers = [];
+    this.externalCableKey = '';
     const moving = this.currentExplode > 0.00001 || this.spineAnimating;
+    const preview = this.hardwarePending > 0;
+    this.cableRoot.userData.preview = preview && this.showPowerCables;
     this.cableRoot.userData.routesPending = this.showPowerCables && moving;
     if (!moving && this.caseNodes.length && (this.showPowerCables || isAioCooler(getCatalogItem(this.selection.cooler)))) {
       const context = buildCableSceneContext(this.caseRoot, this.caseNodes, this.currentSpineDeltaX, this.mountedHardware);
       this.rebuildAioTubes(context);
-    if (this.showPowerCables) {
-        this.cableRoot.add(buildPowerCableGroup(this.selection, this.config.cableStyle, context));
+      if (this.showPowerCables) {
+        const cables = buildInternalCables({
+          selection: this.selection,
+          cableStyle: this.config.cableStyle,
+          density: this.cableDensity,
+          preview,
+          context,
+          mountedHardware: this.mountedHardware,
+          caseParts: this.caseNodes.map(node => node.object),
+        });
+        this.replacedRisers = cables.userData.replaced;
+        this.cableRoot.add(cables);
       }
     } else {
       this.clearAioTubes();
       this.aioTubesDirty = moving && isAioCooler(getCatalogItem(this.selection.cooler));
     }
     this.syncCableVisibility();
+  }
+
+  /** Toggles the meshes inside the placeholder parts; the parts themselves keep their own visibility state. */
+  private showReplacedRisers(visible: boolean): void {
+    for (const part of this.replacedRisers ?? []) {
+      for (const child of part.children) child.visible = visible;
+    }
+  }
+
+  /** Shows the desk cables only for an assembled, single PC on a desk preset, rebuilding them when anything moved. */
+  private syncExternalCables(): void {
+    const root = this.externalCableRoot;
+    if (!root) return;
+    root.visible = this.cableRoot.visible && this.cableDensity === 'full' && this.caseNodes.length > 0 && !this.hardwarePending
+      && isDeskStudioPreset(this.config.preset) && !(this.comparison?.hasPeers() ?? false);
+    if (!root.visible) return;
+    const key = [this.config.preset, ...this.roomRoot.position.toArray().map(n => n.toFixed(5))].join();
+    if (key === this.externalCableKey) return;
+    this.externalCableKey = key;
+    disposeChildren(root, this.sharedEngineTextures);
+    const byCategory = (prefix: string) => [...this.mountedHardware].find(([socket]) => socket.startsWith(prefix))?.[1].group;
+    const cables = buildExternalDeskCables({
+      preset: this.config.preset,
+      caseId: this.caseDef.id,
+      caseRoot: this.caseRoot,
+      deskRoot: this.roomRoot,
+      caseParts: this.caseNodes.map(node => node.object),
+      psu: byCategory(CATEGORY_SOCKET_PREFIX.psu),
+      gpu: byCategory(CATEGORY_SOCKET_PREFIX.gpu),
+    });
+    if (cables) root.add(cables);
+    this.markShadowDirty();
   }
 
   private clearAioTubes(): void {
@@ -1160,11 +1230,14 @@ export class StudioEngine {
     }
     this.cableRoot.visible = this.showPowerCables && canShow && this.currentExplode <= 0.00001;
     this.aioTubeRoot.visible = canShow && this.aioTubeRoot.children.length > 0;
+    this.showReplacedRisers(!this.cableRoot.visible);
+    this.syncExternalCables();
   }
 
   private recomputeHardwareMetrics(): void {
     collectHiddenDimmContacts(this.mountedHardware, this.dimmContacts);
-    const hwTris = countHardwareTriangles(this.mountedHardware, this.showPowerCables ? this.cableRoot : null, this.aioTubeRoot);
+    const hwTris = countHardwareTriangles(this.mountedHardware, this.showPowerCables ? this.cableRoot : null, this.aioTubeRoot,
+      this.externalCableRoot?.visible ? this.externalCableRoot : null);
     this.metrics.hardwareTriangles = hwTris;
     this.metrics.totalTriangles = this.metrics.caseTriangles + hwTris;
     this.markShadowDirty();
@@ -1182,9 +1255,10 @@ export class StudioEngine {
       const caseD = measured && measured.z > 0.05 ? measured.z : fallbackD / 1000;
       const { x, z } = computeDeskCaseOffset(caseW, caseD);
       this.roomRoot.position.set(-x, ground + floorDrop, -z);
-      return;
+    } else {
+      this.roomRoot.position.set(0, ground + floorDrop, 0);
     }
-    this.roomRoot.position.set(0, ground + floorDrop, 0);
+    this.syncExternalCables();
   }
 
   private fitShadowCamera() {
@@ -1376,8 +1450,9 @@ export class StudioEngine {
       .sort((a, b) => a.partGroup - b.partGroup || a.label.localeCompare(b.label));
   }
 
-  public updateConfig(patch: Partial<StudioConfig>): void {
+  public updateConfig(update: Partial<StudioConfig>): void {
     const prev = this.config;
+    const patch = syncCablePatch(prev, update);
     const safePatch: Partial<StudioConfig> = { ...patch };
     if (safePatch.preset !== undefined && !(safePatch.preset in STUDIO_PRESETS)) {
       delete safePatch.preset;
@@ -1455,7 +1530,7 @@ export class StudioEngine {
       this.applyCaseOpacity(this.config.caseOpacity, false);
     }
     if (
-      (patch.showPowerCables !== undefined && patch.showPowerCables !== prev.showPowerCables) ||
+      (patch.cableDensity !== undefined && patch.cableDensity !== resolveCableDensity(prev)) ||
       (patch.cableStyle !== undefined && patch.cableStyle !== prev.cableStyle)
     ) {
       this.rebuildPowerCables();
@@ -1612,6 +1687,8 @@ export class StudioEngine {
     this.socketRoot.visible = false;
     this.cableRoot.visible = false;
     this.aioTubeRoot.visible = false;
+    this.showReplacedRisers(true);
+    this.syncExternalCables();
     let selected: TrackedNode | null = null;
     for (const node of this.caseNodes) {
       const match = node.object.uuid === uuid;
@@ -1958,6 +2035,7 @@ export class StudioEngine {
     this.clearCaseNodes();
     disposeObject3D(this.cableRoot, this.sharedEngineTextures);
     disposeObject3D(this.aioTubeRoot, this.sharedEngineTextures);
+    if (this.externalCableRoot) disposeObject3D(this.externalCableRoot, this.sharedEngineTextures);
     if (this.epdmSleeveTex) {
       this.sharedEngineTextures.delete(this.epdmSleeveTex);
       this.epdmSleeveTex.dispose();

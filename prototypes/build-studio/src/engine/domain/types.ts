@@ -85,7 +85,16 @@ export type QualityTier = 'high' | 'standard' | 'mobile';
 
 export type ViewMode = 'assemble' | 'studio' | 'airflow' | 'explode';
 
-export type CableStyleId = 'carbon-black' | 'titanium-grey' | 'black-vermilion';
+export type CableStyleId =
+  | 'carbon-black'
+  | 'titanium-grey'
+  | 'black-vermilion'
+  | 'unsleeved-silicon'
+  | 'silver-plated'
+  | 'pure-white';
+
+/** off: none · essential: ATX/GPU power + PCIe riser · full: adds CPU EPS, fan/front I/O leads and desk cables */
+export type CableDensity = 'off' | 'essential' | 'full';
 
 export interface MountOptions {
   psuPosition: 'front' | 'side' | 'atx-adapter';
@@ -157,7 +166,9 @@ export interface StudioConfig {
   explodeAmount: number; // 0 .. 1
   qualityTier: QualityTier;
   viewMode: ViewMode;
+  /** Legacy on/off flag, kept in step with `cableDensity` (`'off'` <=> `false`). */
   showPowerCables: boolean;
+  cableDensity: CableDensity;
   cableStyle: CableStyleId;
   caseId: CaseId;
   spineSlotMode: SpineSlotMode;

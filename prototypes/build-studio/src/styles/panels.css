@@ -236,6 +236,11 @@ select {
   cursor: pointer;
 }
 
+.segmented.cable-style-grid {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .segmented button.active {
   background: var(--accent);
   color: #fff;

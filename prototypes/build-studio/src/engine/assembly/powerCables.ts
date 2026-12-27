@@ -1,80 +1,17 @@
-import { renderedRouteFits, caseLocalGeometryBounds, collectCableObstacles, routeCableAvoidingObstacles, type CableObstacle, type CablePort, type CableRoute, type PowerCableSceneContext } from './cableRouter3D';
+import { SAMPLE_STEP, createCableClearanceChecker, renderedRouteFits, caseLocalGeometryBounds, collectCableObstacles, routeCableAvoidingObstacles, type CableObstacle, type CablePort, type CableRoute, type PowerCableSceneContext } from './cableRouter3D';
 export * from './cableRouter3D';
-import { disposeObject3D } from '../core/disposeThree';
+import { CABLE_STYLES, createCableMaterials, disposeUnusedCableMaterials, type CableMaterials } from './cableStyles';
+export { CABLE_STYLES, type CableStyleDef } from './cableStyles';
+import { CableCombGeometry, MolexHousingGeometry } from './cableConnectors';
 import { getCatalogItem } from '../domain/hardwareCatalog';
 import * as THREE from 'three';
-import type { BuildSelection, CableStyleId, CaseId } from '../domain/types';
-
-export interface CableStyleDef {
-  id: CableStyleId;
-  label: string;
-  primaryHex: string;
-  accentHex: string;
-  combHex: string;
-}
-
-export const CABLE_STYLES: Record<CableStyleId, CableStyleDef> = {
-  'carbon-black': {
-    id: 'carbon-black',
-    label: '블랙',
-    primaryHex: '#1b1f26',
-    accentHex: '#252a34',
-    combHex: '#111419',
-  },
-  'titanium-grey': {
-    id: 'titanium-grey',
-    label: '그레이',
-    primaryHex: '#4b525e',
-    accentHex: '#697282',
-    combHex: '#1b1f27',
-  },
-  'black-vermilion': {
-    id: 'black-vermilion',
-    label: '레드 포인트',
-    primaryHex: '#1b1f26',
-    accentHex: '#c8341b',
-    combHex: '#111419',
-  },
-};
-
-/**
- * Generates a subtle braided paracord/sleeving weave texture (CanvasTexture)
- * for realistic custom SFF power cables.
- */
-function createBraidedSleeveTexture(): THREE.CanvasTexture {
-  const w = 64;
-  const h = 64;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = '#c8cdd6';
-    ctx.fillRect(0, 0, w, h);
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const d1 = Math.sin(((x + y) / w) * Math.PI * 16) * 0.5 + 0.5;
-        const d2 = Math.sin(((x - y) / w) * Math.PI * 16) * 0.5 + 0.5;
-        const weave = 0.68 + 0.32 * Math.max(d1, d2);
-        const v = Math.round(weave * 255);
-        ctx.fillStyle = `rgb(${v},${v},${v})`;
-        ctx.fillRect(x, y, 1, 1);
-      }
-    }
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(36, 2);
-  tex.colorSpace = THREE.NoColorSpace;
-  return tex;
-}
+import type { BuildSelection, CableDensity, CableStyleId, CaseId } from '../domain/types';
 
 /**
  * Computes twist-free parallel-transport frames along a sampled 3D curve so a flat
  * combed bundle of parallel strands bends smoothly without sudden Frenet flips.
  */
-function computeParallelRibbonFrames(
+export function computeParallelRibbonFrames(
   curve: THREE.Curve<THREE.Vector3>,
   samples: number,
   initialWidthAxis: THREE.Vector3
@@ -130,6 +67,10 @@ interface Terminal {
 
 interface RibbonBundleParams {
   terminals: Terminal[];
+  /** Deterministic seed for the per-strand variation. */
+  seed: number;
+  /** Case-local gravity; omit to keep the routed line. */
+  gravity?: THREE.Vector3;
   fitsComb: (comb: THREE.Mesh) => boolean;
   curve: THREE.Curve<THREE.Vector3>;
   initialWidthAxis: THREE.Vector3;
@@ -142,6 +83,43 @@ interface RibbonBundleParams {
   accentMat: THREE.Material;
   combMat: THREE.Material;
   accentCols?: Set<number>;
+}
+
+/** Small deterministic PRNG so the same build always renders the same strands. */
+export function mulberry32(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Lateral wander of one strand. Stays inside the 0.3 mm the bundle envelope reserves around the strands. */
+export const STRAND_WANDER_M = 0.00016;
+const MAX_SAG_M = 0.0045;
+/** Straight run kept at each plug and comb. */
+const SAG_LEAD_M = 0.024;
+
+/** Mid-span droop of a lead held at both ends: grows with the square of the span, like a shallow catenary. */
+export function spanSag(spanM: number): number {
+  return spanM < 0.045 ? 0 : Math.min(MAX_SAG_M, 0.22 * spanM * spanM);
+}
+
+/**
+ * Droop along the curve between fixed supports (arc positions in metres). The lobe leaves and meets each support
+ * tangentially, so combs and plugs stay square to the bundle.
+ */
+function sagProfile(supports: readonly number[], position: number): number {
+  for (let i = 1; i < supports.length; i++) {
+    const [a, b] = [supports[i - 1], supports[i]];
+    if (position < a || position > b) continue;
+    const span = b - a;
+    return span > 0 ? spanSag(span) * Math.sin(Math.PI * (position - a) / span) ** 2 : 0;
+  }
+  return 0;
 }
 
 /**
@@ -175,12 +153,12 @@ function buildCombedRibbonCable(params: RibbonBundleParams): THREE.Group {
   const startPins = params.rows === 1 ? Array.from({length: half*2}, (_,i)=>i) : pinOrder(start, frames[0]);
   const endPins = pinOrder(end, frames[samples]);
 
-  for (let r = 0; r < params.rows; r++) {
-    const rowOff = (r - (params.rows - 1) / 2) * params.strandPitch;
-    for (let c = 0; c < params.cols; c++) {
+  const strandPath = (r: number, c: number, offset?: (sample: number, target: THREE.Vector3) => void) => {
+      const rowOff = (r - (params.rows - 1) / 2) * params.strandPitch;
       const colOff = (c - (params.cols - 1) / 2) * params.strandPitch;
       const pts: THREE.Vector3[] = [];
       const index = r * params.cols + c;
+      const shift = new THREE.Vector3();
       // Use the pin grid at the backshell, then blend into the transported ribbon.
       for (let i = 0; i <= samples; i++) {
         const f = frames[i];
@@ -207,10 +185,18 @@ function buildCombedRibbonCable(params: RibbonBundleParams): THREE.Group {
             .addScaledVector(up, (Math.floor(pinIndex / half) - .5) * pitch);
           p.lerp(pin, 1 - spread);
         }
+        if (offset) {
+          offset(i, shift.set(0, 0, 0));
+          p.add(shift);
+        }
         pts.push(p);
       }
-      const strandCurve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
-      const geo = new THREE.TubeGeometry(strandCurve, samples, params.strandRadius, 6, false);
+      return new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
+  };
+  const tube = (path: THREE.Curve<THREE.Vector3>) => new THREE.TubeGeometry(path, samples, params.strandRadius, 6, false);
+  for (let r = 0; r < params.rows; r++) {
+    for (let c = 0; c < params.cols; c++) {
+      const geo = tube(strandPath(r, c));
       const useAccent = params.accentCols?.has(c) ?? false;
       const mesh = new THREE.Mesh(geo, useAccent ? params.accentMat : params.primaryMat);
       mesh.castShadow = true;
@@ -220,11 +206,10 @@ function buildCombedRibbonCable(params: RibbonBundleParams): THREE.Group {
   }
 
   // Add machined cable combs at specified curve parameters
-  if (!params.combTs.length) return group;
   const combW = params.cols * params.strandPitch + 0.0016;
   const combH = params.rows * params.strandPitch + 0.0016;
   const combLen = 0.0036;
-  const combGeo = new THREE.BoxGeometry(combW, combH, combLen);
+  const combGeo = new CableCombGeometry(params.cols, params.rows, params.strandPitch, params.strandRadius, combLen);
 
   // A comb needs a straight, fully gathered run. Test the swept sleeves
   // in the comb frame, since a bend can bring a second section alongside.
@@ -244,6 +229,7 @@ function buildCombedRibbonCable(params: RibbonBundleParams): THREE.Group {
     return crosses;
   };
   const chosen: THREE.Vector3[] = [];
+  const combSamples: number[] = [];
   for (const t of params.combTs) {
     const comb = new THREE.Mesh(combGeo, params.combMat);
     const target = Math.round(t * samples);
@@ -261,13 +247,75 @@ function buildCombedRibbonCable(params: RibbonBundleParams): THREE.Group {
       inverse.copy(comb.matrix).invert();
       if (!strands.every(encloses) || !params.fitsComb(comb)) continue;
       chosen.push(f.pos);
+      combSamples.push(idx);
       comb.castShadow = comb.receiveShadow = true;
       group.add(comb);
       break;
     }
   }
 
+  // Let the free spans hang and the strands wander once the combs have fixed the bundle in place.
+  const supports = [0, ...combSamples.map(i => length * i / samples).sort((a, b) => a - b), length];
+  const held = supports.flatMap((s, i) => i === 0 ? [SAG_LEAD_M] : i === supports.length - 1 ? [length - SAG_LEAD_M]
+    : [s - combLen, s + combLen]);
+  const sagAt = (sample: number) => {
+    const { gravity } = params;
+    const position = length * sample / samples;
+    let droop = 0;
+    for (let i = 0; i + 1 < held.length; i += 2) droop = Math.max(droop, sagProfile([held[i], held[i + 1]], position));
+    if (!gravity || !droop) return new THREE.Vector3();
+    // Slack only shows across the run. A vertical drop has nothing to sag.
+    const { tangent } = frames[sample];
+    return gravity.clone().addScaledVector(tangent, -gravity.dot(tangent)).multiplyScalar(droop);
+  };
+  const natural = (scale: number): CableDynamics => {
+    const random = mulberry32(params.seed);
+    const sag = frames.map((_, i) => sagAt(i).multiplyScalar(scale));
+    const geometries = strands.map((_, index) => {
+      const phase = [random(), random(), random(), random()].map(v => v * Math.PI * 2);
+      const waves = 1.5 + random() * 1.5;
+      const amplitude = STRAND_WANDER_M * (.45 + .55 * random());
+      return tube(strandPath(Math.floor(index / params.cols), index % params.cols, (sample, target) => {
+        const position = length * sample / samples;
+        const fixed = Math.min(...supports.map((s, i) =>
+          Math.abs(position - s) - (i === 0 || i === supports.length - 1 ? SAG_LEAD_M : combLen)));
+        const free = THREE.MathUtils.smoothstep(fixed, 0, .012);
+        target.copy(sag[sample]);
+        if (!free) return;
+        const u = position / length * Math.PI * 2;
+        // Two unit-bounded sines per axis, scaled so the combined offset never exceeds the amplitude.
+        target.addScaledVector(frames[sample].widthAxis,
+          amplitude * free * Math.SQRT1_2 * Math.sin(u * waves + phase[0]) * Math.cos(u * .5 + phase[1]))
+          .addScaledVector(frames[sample].thickAxis,
+            amplitude * free * Math.SQRT1_2 * Math.sin(u * (waves + 1) + phase[2]) * Math.cos(u * .5 + phase[3]));
+      }));
+    });
+    return { geometries, center: frames.map((f, i) => f.pos.clone().add(sag[i])), maxSag: Math.max(...sag.map(v => v.length())) };
+  };
+  group.userData.strands = strands;
+  group.userData.natural = natural;
   return group;
+}
+
+interface CableDynamics {
+  geometries: THREE.TubeGeometry[];
+  /** Bundle centre line after sagging. */
+  center: THREE.Vector3[];
+  maxSag: number;
+}
+
+/** Releases the geometry of a rejected attempt. Materials are shared by every bundle and stay alive. */
+function disposeAttempt(group: THREE.Object3D) {
+  group.traverse(node => { if (node instanceof THREE.Mesh) node.geometry.dispose(); });
+}
+
+/** A sagged centre line sampled as finely as the router's own routes. */
+function routeThrough(center: readonly THREE.Vector3[], route: CableRoute): CableRoute {
+  const curve = new THREE.CurvePath<THREE.Vector3>();
+  for (let i = 1; i < center.length; i++) {
+    if (center[i].distanceToSquared(center[i - 1]) > 1e-18) curve.add(new THREE.LineCurve3(center[i - 1], center[i]));
+  }
+  return { ...route, curve, samples: curve.getSpacedPoints(Math.ceil(curve.getLength() / SAMPLE_STEP)) };
 }
 
 export function buildPowerCables(
@@ -276,9 +324,11 @@ export function buildPowerCables(
   _mountedSockets?: ReadonlySet<string>,
   _caseId?: CaseId,
   _spineDeltaX = 0,
-  context?: PowerCableSceneContext
+  context?: PowerCableSceneContext,
+  density: CableDensity = 'essential',
+  materials?: CableMaterials,
 ): THREE.Group {
-  return context ? buildScenePowerCables(styleId, context, selection) : new THREE.Group();
+  return context && density !== 'off' ? buildScenePowerCables(styleId, context, selection, density, materials) : new THREE.Group();
 }
 
 type Axis = 'x' | 'y' | 'z';
@@ -305,7 +355,12 @@ interface ResolvedCablePorts {
   atx?: [CablePort, CablePort];
   gpu?: [CablePort, CablePort];
   alternateGpu?: [CablePort, CablePort];
+  /** CPU header, and every PSU socket the lead may use in order of preference. */
+  eps?: { board: CablePort; psu: CablePort[] };
 }
+
+/** EPS header of a datum v2 board without a marker: the rear end of the top edge, in board space (metres). */
+const EPS_FALLBACK = new THREE.Vector3(.0074, .0143, .012);
 
 export function resolveCablePorts(
   context: PowerCableSceneContext,
@@ -413,8 +468,44 @@ export function resolveCablePorts(
   }
   const psuGpu = port('psu', /^port(?:gpupwr|12v2x6|pcie8)\d*$/, /^(?:d02(?:pciecpu8p|12v2x6)|socket006)$/);
   const alternate = port('psu', /^port(?:gpupwr|12v2x6|pcie8)\d*$/, /^(?:d03(?:pciecpu8p|12v2x6)|socket004)$/, true);
+
+  let epsBoard = port('mobo', /^porteps8\d*$/, /^(?!)/, true);
+  const boardObject = context.mountedHardware.get('mobo');
+  if (!epsBoard && boardObject) {
+    const frame = inverse.clone().multiply(boardObject.matrixWorld);
+    epsBoard = {
+      host: 'mobo',
+      position: EPS_FALLBACK.clone().applyMatrix4(frame),
+      normal: new THREE.Vector3(0, 1, 0).transformDirection(frame),
+      widthAxis: new THREE.Vector3(0, 0, 1).transformDirection(frame),
+    };
+  }
+  const taken = [psuGpu, alternate].flatMap(p => p ? [p.position] : []);
+  const epsPsu = [
+    port('psu', /^port(?:eps8|cpu8|epspwr|cpupwr)\d*$/, /^(?!)/, true),
+    // Shared CPU/PCIe sockets of a modular bank, nearest the GPU leads last.
+    ...['01', '04', '05', '06', '03'].map(n => port('psu', /^(?!)/, new RegExp('^d' + n + 'pciecpu8p$'), true)),
+    ...(loki ? ['005', '004'].map(n => port('psu', /^(?!)/, new RegExp('^socket' + n + '$'), true)) : []),
+    port('psu', /^portpcie8\d*$/, /^(?!)/, true),
+  ].filter((p): p is CablePort => Boolean(p) && !taken.some(q => q.distanceTo(p!.position) < .004));
+  if (!epsPsu.length && psuGpu) {
+    // Panels without individual sockets: the neighbouring 8-pin positions around the GPU outlet.
+    const body = new THREE.Box3();
+    for (const obstacle of obstacles) if (obstacle.key === 'psu') body.union(obstacle.box);
+    const across = psuGpu.widthAxis!;
+    const up = psuGpu.normal.clone().cross(across);
+    for (const [x, y] of [[.0225, 0], [-.0225, 0], [0, -.0165], [0, .0165], [.0225, -.0165], [-.0225, -.0165]]) {
+      const position = psuGpu.position.clone().addScaledVector(across, x).addScaledVector(up, y);
+      const inset = position.clone().addScaledVector(psuGpu.normal, -.006);
+      const reach = across.clone().multiplyScalar(.0095).add(up.clone().multiplyScalar(.0055));
+      if (body.containsPoint(inset.clone().add(reach)) && body.containsPoint(inset.sub(reach))) {
+        epsPsu.push({ ...psuGpu, position, bankWidth: undefined });
+      }
+    }
+  }
   return {
     split,
+    eps: epsBoard && epsPsu.length ? { board: epsBoard, psu: epsPsu } : undefined,
     atx: board && psuAtx ? [board, psuAtx] : undefined,
     gpu: card && psuGpu ? [card, psuGpu] : undefined,
     alternateGpu: card && alternate && !alternate.position.equals(psuGpu?.position ?? card.position)
@@ -450,7 +541,7 @@ function reserveTerminations(group: THREE.Group, ribbon: THREE.Group, obstacles:
   // the wider backshells, combs and individual flared ends as well.
   group.traverse(node => {
     if (!(node instanceof THREE.Mesh)) return;
-    if (node.geometry instanceof THREE.BoxGeometry) {
+    if (node.geometry instanceof MolexHousingGeometry || node.geometry instanceof CableCombGeometry) {
       if (node.parent === group || node.parent === ribbon) {
         obstacles.push({ key: group.name, box: new THREE.Box3().setFromObject(node) });
       }
@@ -473,18 +564,30 @@ function reserveTerminations(group: THREE.Group, ribbon: THREE.Group, obstacles:
   });
 }
 
-function buildScenePowerCables(styleId: CableStyleId, context: PowerCableSceneContext, selection: BuildSelection) {
+function buildScenePowerCables(
+  styleId: CableStyleId,
+  context: PowerCableSceneContext,
+  selection: BuildSelection,
+  density: CableDensity,
+  sharedMaterials?: CableMaterials,
+) {
   const root = new THREE.Group();
   root.name = 'power_cables_root';
   const obstacles = [...(context.obstacles ?? collectCableObstacles(context))];
   const style = CABLE_STYLES[styleId];
+  const materials = sharedMaterials ?? createCableMaterials(styleId);
   const previous: CableRoute[] = [...(context.previous ?? [])];
+  const gravity = new THREE.Vector3(0, -1, 0)
+    .transformDirection(context.caseRoot.matrixWorld.clone().invert());
   const gpu = context.mountedHardware.get('gpu');
   const plan = gpu && gpuPowerPlan(gpu, getCatalogItem(selection.gpu));
 
   const ports = resolveCablePorts(context, obstacles, plan?.type);
 
-  function bundle(name: string, pairs: [CablePort, CablePort][], pins: number) {
+  /** Placed bundles (with their index in `previous`) that may still settle. */
+  const loose: { group: THREE.Group; ribbon: THREE.Group; slot: number }[] = [];
+
+  function bundle(name: string, pairs: [CablePort, CablePort][], pins: number, splitAt?: number) {
     // Fold the 24-wire ribbon into shorter rows in narrow SFF passages.
     for (const [cols, pitch] of pins === 24 ? [[12, .00185], [8, .0025], [6, .0028], [6, .002], [6, .0018]]
       : [[pins / 2, .0036], [pins / 2, .0032], [pins / 2, .0028], [pins / 2, .0022], [pins / 2, .0018], [4, .0018], [pins, .0018]]) {
@@ -516,9 +619,6 @@ function buildScenePowerCables(styleId: CableStyleId, context: PowerCableSceneCo
         const group = new THREE.Group();
         group.name = name;
         group.userData.route = route;
-        const weave = typeof document === 'undefined' ? null : createBraidedSleeveTexture();
-        const sleeve = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: .86, bumpMap: weave, bumpScale: .00015 });
-        const plugMat = new THREE.MeshStandardMaterial({ color: style.combHex, roughness: .46 });
         const terminals: Terminal[] = [];
         const split = pins === 24 && ports.split;
         for (const port of split ? [...pair, split] : pair) {
@@ -538,19 +638,19 @@ function buildScenePowerCables(styleId: CableStyleId, context: PowerCableSceneCo
           }));
           if (depth <= 0) break;
           const columns = bank ? port === split ? 4 : 8 : pins / 2;
-          terminals.push({ port, depth, columns,
-            pitch: Math.min(pins === 12 ? .003 : .0042, plugWidth / columns) });
-          const plug = new THREE.Mesh(new THREE.BoxGeometry(plugWidth, plugHeight, depth), plugMat);
+          const pinPitch = Math.min(pins === 12 ? .003 : .0042, plugWidth / columns);
+          terminals.push({ port, depth, columns, pitch: pinPitch });
+          const plug = new THREE.Mesh(new MolexHousingGeometry({
+            width: plugWidth, height: plugHeight, depth, columns, pitch: pinPitch,
+            series: pins === 12 ? 'micro-fit' : 'mini-fit', splitAt,
+          }), materials.plastic);
           plug.position.copy(port.position).addScaledVector(port.normal, depth / 2 + .00001);
           plug.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(axis, up, port.normal));
+          plug.userData.matedHost = port.host;
           plug.castShadow = true;
-          const latch = new THREE.Mesh(new THREE.BoxGeometry(plugWidth * .32, .0008, depth * .55), plugMat);
-          latch.position.set(0, -plugHeight / 2 + .0004, depth * .06);
-          plug.add(latch);
           if (pins === 12) {
-            const senseMat = new THREE.MeshStandardMaterial({color: 0x99774a, metalness: .65, roughness: .45});
             for (let sense = 0; sense < 4; sense++) {
-              const pin = new THREE.Mesh(new THREE.BoxGeometry(plugWidth * .065, .0005, depth * .15), senseMat);
+              const pin = new THREE.Mesh(new THREE.BoxGeometry(plugWidth * .065, .0005, depth * .15), materials.metal);
               pin.name = 'sense_pin';
               pin.position.set((sense - 1.5) * plugWidth * .1, plugHeight / 2 - .0004, depth * .425 + .000001);
               plug.add(pin);
@@ -558,33 +658,70 @@ function buildScenePowerCables(styleId: CableStyleId, context: PowerCableSceneCo
           }
           group.add(plug);
         }
-        if (terminals.length !== (split ? 3 : 2)) { disposeObject3D(group); continue; }
+        if (terminals.length !== (split ? 3 : 2)) { disposeAttempt(group); continue; }
         const validatedRoute = route;
         const ribbon = buildCombedRibbonCable({
           fitsComb: comb => renderedRouteFits(comb, validatedRoute, context.caseBox, obstacles, previous),
           terminals, curve: route.curve, initialWidthAxis: widthAxis,
-          cols, rows, strandRadius: pitch / 2 - .000025, strandPitch: pitch,
-          combTs: rows === 1 ? [.24, .48] : [.24, .72], primaryMat: sleeve(style.primaryHex), accentMat: sleeve(style.accentHex),
-          combMat: plugMat, accentCols: styleId === 'black-vermilion' ? new Set([cols / 2 - 1, cols / 2]) : undefined,
+          cols, rows, strandRadius: (pitch / 2 - .000025) * (style.strandScale ?? 1), strandPitch: pitch,
+          seed: [...name].reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619), 2166136261),
+          gravity,
+          combTs: rows === 1 ? [.24, .48] : [.24, .72], primaryMat: materials.sleeve, accentMat: materials.accent,
+          combMat: materials.plastic, accentCols: styleId === 'black-vermilion' ? new Set([cols / 2 - 1, cols / 2]) : undefined,
         });
         group.add(ribbon);
         if (ribbon.children.length !== pins + 2 || !renderedRouteFits(group, route, context.caseBox, obstacles, previous)) {
-          disposeObject3D(group);
+          disposeAttempt(group);
           continue;
         }
         if (rows === 1) {
           // Reserve the entire strip for subsequent leads.
           for (let i = 0; i < cols; i++) {
             const offset = (i - (cols - 1) / 2) * pitch;
-            previous.push({ ...route, samples: route.samples.map(p => p.clone().addScaledVector(widthAxis, offset)) });
+            previous.push({ ...route, samples: validatedRoute.samples.map(p => p.clone().addScaledVector(widthAxis, offset)) });
           }
-        } else previous.push(route);
+        } else {
+          loose.push({ group, ribbon, slot: previous.length });
+          previous.push(route);
+        }
         reserveTerminations(group, ribbon, obstacles);
         root.add(group);
         return;
       }
     }
   }
+
+  /**
+   * Hangs the free spans and loosens the strands, keeping the result only where it still clears everything.
+   * Runs after every bundle is placed, so slack never takes the room another lead needs.
+   */
+  function settle({ group, ribbon, slot }: typeof loose[number]) {
+    const route = previous[slot];
+    const others = previous.filter((_, i) => i !== slot);
+    const surroundings = obstacles.filter(obstacle => obstacle.key !== group.name);
+    const strands = ribbon.userData.strands as THREE.Mesh<THREE.TubeGeometry>[];
+    const natural = ribbon.userData.natural as (scale: number) => CableDynamics;
+    const original = strands.map(strand => strand.geometry);
+    const checker = createCableClearanceChecker(route.ports, context.caseBox, surroundings, route.radius, others, .00025, true);
+    ribbon.userData.sagM = 0;
+    for (const scale of [1, .5, 0]) {
+      const dynamics = natural(scale);
+      const sagged = scale ? routeThrough(dynamics.center, route) : route;
+      const clear = !scale || sagged.samples.every((p, i) => checker?.clear(sagged.samples[Math.max(0, i - 1)], p));
+      strands.forEach((strand, i) => { strand.geometry = dynamics.geometries[i]; });
+      if (clear && renderedRouteFits(group, sagged, context.caseBox, surroundings, others)) {
+        original.forEach(geometry => geometry.dispose());
+        ribbon.userData.sagM = dynamics.maxSag;
+        group.userData.route = previous[slot] = sagged;
+        obstacles.splice(0, obstacles.length, ...surroundings);
+        reserveTerminations(group, ribbon, obstacles);
+        return;
+      }
+      dynamics.geometries.forEach(geometry => geometry.dispose());
+      strands.forEach((strand, i) => { strand.geometry = original[i]; });
+    }
+  }
+
   if (ports.atx) bundle('cable_atx_24pin', [ports.atx], 24);
   if (ports.gpu && plan) {
     const inverse = context.caseRoot.matrixWorld.clone().invert();
@@ -604,8 +741,22 @@ function buildScenePowerCables(styleId: CableStyleId, context: PowerCableSceneCo
     for (let i = 0; i < plan.count; i++) {
       const pair: [CablePort, CablePort] = [connector(ports.gpu[0], i), connector(ports.gpu[1], i)];
       bundle('cable_gpu_' + plan.type + (i ? '_' + (i + 1) : ''),
-        !i && ports.alternateGpu ? [pair, ports.alternateGpu] : [pair], plan.type === '12v2x6' ? 12 : 8);
+        !i && ports.alternateGpu ? [pair, ports.alternateGpu] : [pair], plan.type === '12v2x6' ? 12 : 8,
+        plan.type === 'pcie8' ? 3 : undefined);
     }
   }
+  if (density === 'full' && ports.eps) {
+    const { board, psu } = ports.eps;
+    bundle('cable_eps_8pin', psu.map((outlet): [CablePort, CablePort] => [board, outlet]), 8, 2);
+  }
+  loose.forEach(settle);
+  root.traverse(node => {
+    delete node.userData.natural;
+    delete node.userData.strands;
+  });
+  if (!sharedMaterials) disposeUnusedCableMaterials(materials, root);
+  // Leads built later must route around everything placed here.
+  root.userData.obstacles = obstacles;
+  root.userData.routes = previous;
   return root;
 }

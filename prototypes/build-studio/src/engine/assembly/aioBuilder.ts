@@ -16,7 +16,7 @@ import {
 import * as THREE from 'three';
 import type { PartFinishOverride } from './proceduralHardware';
 import type { CableStyleId, HardwareCatalogItem } from '../domain/types';
-import { CABLE_STYLES } from './powerCables';
+import { CABLE_STYLES } from './cableStyles';
 
 export const AIO_PORT_BLOCK_1 = 'aio_port_block_1';
 export const AIO_PORT_BLOCK_2 = 'aio_port_block_2';

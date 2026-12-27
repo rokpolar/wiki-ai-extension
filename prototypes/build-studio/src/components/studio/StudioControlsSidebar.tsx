@@ -3,7 +3,8 @@ import { PowerRgbControls } from '../PowerRgbControls';
 import { SheetHandle } from './SheetHandle';
 import { useStudioActions, useStudioState } from '../../state/studioStore';
 import { STUDIO_PRESETS } from '../../engine/domain/presets';
-import { CABLE_STYLES } from '../../engine/assembly/powerCables';
+import { CABLE_STYLES } from '../../engine/assembly/cableStyles';
+import { CABLE_DENSITIES, resolveCableDensity, syncCablePatch } from '../../engine/domain/cableDensity';
 import {
   translateCableStyle,
   translateSidePanelLabel,
@@ -36,6 +37,7 @@ export function StudioControlsSidebar({
     standard: t('studio.tier.standard'),
     mobile: t('studio.tier.mobile'),
   };
+  const cableDensity = resolveCableDensity(config);
   return (
     <aside
       id="studio-sheet"
@@ -186,17 +188,25 @@ export function StudioControlsSidebar({
 
         {activeCaseDef.supportsPowerCables !== false && (
           <>
-            <label className="toggle-row">
+            <div className="toggle-row">
               <span>{t('studio.powerCables')}</span>
-              <input
-                type="checkbox"
-                checked={config.showPowerCables}
-                onChange={(e) => patchConfig({ showPowerCables: e.target.checked })}
-              />
-            </label>
+            </div>
+            <div className="segmented" role="group" aria-label={t('studio.powerCables')}>
+              {CABLE_DENSITIES.map((id) => (
+                <button
+                  key={id}
+                  className={cableDensity === id ? 'active' : ''}
+                  aria-pressed={cableDensity === id}
+                  title={t(`studio.cableDensity.${id}Hint`)}
+                  onClick={() => patchConfig(syncCablePatch(config, { cableDensity: id }))}
+                >
+                  {t(`studio.cableDensity.${id}`)}
+                </button>
+              ))}
+            </div>
 
-            {config.showPowerCables && (
-              <div className="segmented">
+            {cableDensity !== 'off' && (
+              <div className="segmented cable-style-grid">
                 {(Object.keys(CABLE_STYLES) as CableStyleId[]).map((id) => (
                   <button
                     key={id}

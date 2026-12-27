@@ -352,6 +352,7 @@ export const DEFAULT_STUDIO_CONFIG: StudioConfig = {
   qualityTier: 'high',
   viewMode: 'studio',
   showPowerCables: true,
+  cableDensity: 'essential',
   cableStyle: 'carbon-black',
   caseId: 'lp-p8',
   spineSlotMode: 3.0,

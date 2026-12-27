@@ -84,7 +84,8 @@ export function collectHiddenDimmContacts(
   out: THREE.Object3D[],
 ): void {
   out.length = 0;
-  if (mountedHardware.get('socket_mobo_itx')?.group.name !== 'glb_rog-b850i') return;
+  const board = [...mountedHardware].find(([id]) => id.startsWith(CATEGORY_SOCKET_PREFIX.mobo))?.[1];
+  if (board?.group.name !== 'glb_rog-b850i') return;
   for (const [socketId, { group: ram }] of mountedHardware) {
     if (!socketId.startsWith(CATEGORY_SOCKET_PREFIX.ram) || ram.name !== 'glb_trident-z5-rgb') continue;
     ram.traverse(obj => {

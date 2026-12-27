@@ -134,11 +134,17 @@ export function batchStaticMeshes(root: THREE.Object3D, options: BatchOptions = 
     const parts = sources.map(m => bake(m, inverse.clone().multiply(m.matrixWorld), floor));
     // Store per-source local AABBs as JSON-safe tuples so Object3D.clone() preserves exact cable/AIO obstacle gaps
     const sourceLocalBoxes: Array<[number, number, number, number, number, number]> = [];
+    /** First corner and corner count of each source, parallel to `sourceLocalBoxes`. */
+    const sourceRanges: Array<[number, number]> = [];
+    let start = 0;
     for (const part of parts) {
+      const count = part.index?.count ?? part.attributes.position.count;
       if (part.boundingBox && !part.boundingBox.isEmpty()) {
         const { min, max } = part.boundingBox;
         sourceLocalBoxes.push([min.x, min.y, min.z, max.x, max.y, max.z]);
+        sourceRanges.push([start, count]);
       }
+      start += count;
     }
     const geometry = mergeGeometries(parts, false);
     parts.forEach(g => g.dispose());
@@ -148,6 +154,7 @@ export function batchStaticMeshes(root: THREE.Object3D, options: BatchOptions = 
     const batch = new THREE.Mesh(geometry, first.material);
     batch.name = 'batch_' + first.material.name;
     batch.userData.sourceLocalBoxes = sourceLocalBoxes;
+    batch.userData.sourceRanges = sourceRanges;
     batch.castShadow = first.castShadow;
     batch.receiveShadow = first.receiveShadow;
     batch.renderOrder = first.renderOrder;

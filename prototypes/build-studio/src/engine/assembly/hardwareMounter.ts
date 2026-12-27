@@ -7,6 +7,7 @@ import {
   AIO_PORT_RAD_2,
   isAioCooler,
 } from './aioBuilder';
+import { alignAioRadiatorTank, detectAioBlockHoseLocalDir } from './aioOrientation';
 import { assetUrl } from '../core/assetUrl';
 import { isNearBlack } from '../rendering/caseMaterials';
 import type { CaseDefinition } from '../domain/caseRegistry';
@@ -28,6 +29,7 @@ import { batchStaticMeshes } from '../core/meshBatcher';
 import type { AluminumGrainSet } from '../rendering/pbrTextures';
 import { buildProceduralPart, buildSocketCpuMount, type ProceduralKind } from './proceduralHardware';
 import { canFitFanAtSocket, getFanSizeMm } from './fanSlotLayout';
+import { radiatorInterface, radiatorZoneRank } from './radiatorSlots';
 import { chooseMount, seatPart } from './variableMounting';
 import type {
   MountMeta,
@@ -53,6 +55,54 @@ function findPort(root: THREE.Object3D, legacy: string, standard: string) {
     if (!hit && (name === legacy || name === standard)) hit = node;
   });
   return hit;
+}
+
+/**
+ * Gives a waterblock GLB the hose ports it lacks: two fittings on its -Z face, or a twin beside the one port it
+ * has. Markers point their +Z outward, like authored ones.
+ */
+export function addFallbackBlockPorts(wrapper: THREE.Object3D, inner: THREE.Object3D): void {
+  const names = [AIO_PORT_BLOCK_1, AIO_PORT_BLOCK_2] as const;
+  const authored = names.map((name, i) => findPort(inner, name, `port_tube_${i + 1}`));
+  const missing = names.filter((_, i) => !authored[i]);
+  if (missing.length === 0) return;
+  wrapper.updateWorldMatrix(true, true);
+  const toLocal = wrapper.matrixWorld.clone().invert();
+  const body = new THREE.Box3().setFromObject(inner).applyMatrix4(toLocal);
+  const center = body.isEmpty() ? new THREE.Vector3() : body.getCenter(new THREE.Vector3());
+  const addMarker = (name: string) => {
+    const marker = new THREE.Object3D();
+    marker.name = name;
+    wrapper.add(marker);
+    return marker;
+  };
+
+  const twin = authored.find(Boolean);
+  if (twin) {
+    const side = detectAioBlockHoseLocalDir(wrapper) ?? new THREE.Vector3(0, 0, -1);
+    const marker = addMarker(missing[0]);
+    toLocal.multiply(twin.matrixWorld).decompose(marker.position, marker.quaternion, new THREE.Vector3());
+    const along = new THREE.Vector3(side.z, 0, -side.x);
+    const toCenter = along.dot(center.sub(marker.position)) < 0 ? -1 : 1;
+    marker.position.addScaledVector(along, 0.022 * toCenter);
+    return;
+  }
+
+  const fittingMat = new THREE.MeshStandardMaterial({ color: '#2b313c', metalness: 0.85, roughness: 0.25, fog: false });
+  // Datum cooler frame: +Y = away from the IHS. Stay on the body, whatever sticks out of it.
+  const faceZ = body.isEmpty() ? -0.038 : THREE.MathUtils.clamp(body.min.z, -0.06, -0.025);
+  const y = body.isEmpty() ? 0.024 : Math.min(0.024, Math.max(0.008, body.max.y - 0.008));
+  names.forEach((name, i) => {
+    const x = center.x + (i === 0 ? 0.011 : -0.011);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.0064, 0.014, 14), fittingMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.set(x, y, faceZ - 0.005);
+    collar.castShadow = true;
+    wrapper.add(collar);
+    const marker = addMarker(name);
+    marker.position.set(x, y, faceZ - 0.012);
+    marker.rotation.y = Math.PI;
+  });
 }
 
 // ---- GLB hardware pool ------------------------------------------------------------------------------------
@@ -114,31 +164,7 @@ export async function loadPooledHardwareGlb(
         !findPort(inner, AIO_PORT_BLOCK_1, 'port_tube_1') ||
         !findPort(inner, AIO_PORT_BLOCK_2, 'port_tube_2')
       )) {
-        const fittingMat = new THREE.MeshStandardMaterial({
-          color: '#2b313c',
-          metalness: 0.85,
-          roughness: 0.25,
-          fog: false,
-        });
-        const blockPorts = [AIO_PORT_BLOCK_1, AIO_PORT_BLOCK_2] as const;
-        // Datum cooler frame: +Y = away from the IHS, -Z = exhaust side
-        const xOffsets = [0.011, -0.011];
-        for (let i = 0; i < 2; i++) {
-          if (findPort(inner, blockPorts[i], `port_tube_${i + 1}`)) continue;
-          const collar = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.006, 0.0064, 0.014, 14),
-            fittingMat
-          );
-          collar.rotation.x = Math.PI / 2;
-          collar.position.set(xOffsets[i], 0.024, -0.043);
-          collar.castShadow = true;
-          wrapper.add(collar);
-
-          const marker = new THREE.Object3D();
-          marker.name = blockPorts[i];
-          marker.position.set(xOffsets[i], 0.024, -0.05);
-          wrapper.add(marker);
-        }
+        addFallbackBlockPorts(wrapper, inner);
       }
 
       if (loader.disposed) {
@@ -256,6 +282,8 @@ export function planMounts(
   const warnings: string[] = [];
   /** `exclusiveGroup`s already taken by a planned mount (shared by parts, radiator and every fan zone). */
   const claimedGroups = new Set<string>();
+  /** Fan slots behind a radiator that is mounted on them. */
+  const coveredFanSlots = new Set<SocketId>();
   const claimGroupOf = (socketId: SocketId) => {
     const group = frames.get(socketId)?.exclusiveGroup;
     if (group) claimedGroups.add(group);
@@ -280,7 +308,7 @@ export function planMounts(
     const sideOccupied = aioActive && item.category === 'psu' && mountOptions.psuPosition === 'side'
       && frames.has('socket_psu_sfx_side') && frames.get('socket_rad_top')?.exclusiveGroup === 'side_bay';
     if (sideOccupied) warnings.push('측면 라디에이터와 간섭을 피하기 위해 전면 SFX 브래킷을 사용합니다.');
-    const choice = sideOccupied ? undefined : chooseMount(frames, item, mountInterface, mountOptions);
+    const choice = sideOccupied ? undefined : chooseMount(frames, item, mountInterface, mountOptions, caseSocketFrames);
     if (choice) {
       mounts.push({ item, kind, isAioRadiator, ...choice });
       claimGroupOf(choice.socketId);
@@ -288,7 +316,9 @@ export function planMounts(
     }
     const family = socketFramesByPrefix(frames, prefix);
     if (family.length === 0) return; // the case simply has no such slot
-    const hosts = matchSockets(frames, prefix, mountInterface).slice(0, limit);
+    const hosts = matchSockets(frames, prefix, mountInterface);
+    if (isAioRadiator) hosts.sort((a, b) => radiatorZoneRank(a.name) - radiatorZoneRank(b.name));
+    hosts.splice(limit);
     if (hosts.length === 0) {
       warnMismatch(item, mountInterface, family);
       return;
@@ -296,6 +326,7 @@ export function planMounts(
     for (const host of hosts) {
       mounts.push({ item, kind, socketId: host.name, isAioRadiator });
       claimGroupOf(host.name);
+      for (const slot of host.coversFanSlots ?? []) coveredFanSlots.add(slot);
     }
   };
   const warnMismatch = (item: HardwareCatalogItem, mountInterface: string, family: readonly SocketFrame[]) => {
@@ -334,6 +365,11 @@ export function planMounts(
     for (const frame of family) {
       const partId = fanSlots?.[frame.name]?.partId;
       if (partId === null) continue;
+      if (coveredFanSlots.has(frame.name)) {
+        const item = partId ? getCatalogItem(partId) : undefined;
+        if (item) warnings.push(`${item.name}은(는) ${frame.name} 소켓에 라디에이터가 있어 장착되지 않았습니다`);
+        continue;
+      }
       const groupTaken = Boolean(frame.exclusiveGroup && claimedGroups.has(frame.exclusiveGroup));
       if (typeof partId === 'string') {
         const item = getCatalogItem(partId);
@@ -382,15 +418,16 @@ export function planMounts(
     const limit = category === 'ram' ? Number.POSITIVE_INFINITY : 1;
     claim(item, CATEGORY_SOCKET_PREFIX[category], mountInterface, category, limit);
   }
-  // When an AIO is active, the top sockets belong to its radiator, not to a standalone fan
-  if (!aioActive) {
+  // The radiator claims its bay (`exclusiveGroup`) before any fan zone is planned.
+  if (aioActive && cooler && mounts.some(m => m.kind === 'cooler')) {
+    const size = cooler.specs.radiatorSizeMm;
+    claim(cooler, RAD_SOCKET_PREFIX, size ? radiatorInterface(size) : MOUNT_INTERFACES.rad, 'aio_radiator', 1, true);
+  }
+  // With an AIO the top sockets belong to its radiator, not to a standalone fan, unless that sits in another zone.
+  if (!aioActive || mounts.some(m => m.isAioRadiator && !m.socketId.startsWith('socket_rad_top'))) {
     const topItem = getCatalogItem(selection.fan_top);
     planFanZone(CATEGORY_SOCKET_PREFIX.fan_top, 'fan_top',
       topItem ? { item: topItem, limit: Number.POSITIVE_INFINITY } : undefined);
-  }
-  // The radiator claims its bay (`exclusiveGroup`) before any fan zone is planned.
-  if (aioActive && cooler && mounts.some(m => m.kind === 'cooler')) {
-    claim(cooler, RAD_SOCKET_PREFIX, MOUNT_INTERFACES.rad, 'aio_radiator', 1, true);
   }
   const rearItem = getCatalogItem(selection.fan_rear);
   planFanZone(CATEGORY_SOCKET_PREFIX.fan_rear, 'fan_rear',
@@ -469,8 +506,10 @@ export interface HardwareMountHost {
 
 export function seatHardware(host: HardwareMountHost, mount: PlannedMount, socket: SocketAnchor, group: THREE.Group, pooled: boolean) {
   const plate = mount.adapter && host.glbHardwarePool.get(mount.adapter.glbUrl);
-  if (mount.isAioRadiator) mountToSocket(socket.anchor, group);
-  else seatPart(socket.anchor, group, mount.item, host.mountOptions,
+  if (mount.isAioRadiator) {
+    mountToSocket(socket.anchor, group);
+    alignAioRadiatorTank(group);
+  } else seatPart(socket.anchor, group, mount.item, host.mountOptions,
     isAioCooler(mount.item), mount.adapter, plate, mount.socketId, socket.frame.fanDefaultDir);
   host.mountedHardware.set(mount.socketId, { group, pooled, plate });
   host.mountMeta.set(mount.socketId, {

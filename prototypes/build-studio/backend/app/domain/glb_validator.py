@@ -345,6 +345,7 @@ def _origin(rule, m):
 MATE = RULES["datumNodes"]["mate"]
 FAN_INTERFACES = {f"fan.{mm}.v1" for mm in RULES["socketFanExtrasSchema"]["sizesMm"]}
 RAD_INTERFACES = {f"rad.{mm}.v1" for mm in RULES["socketFanExtrasSchema"]["radSupportMm"]}
+MOBO_SOCKET_INTERFACES = set(RULES["datumNodes"]["moboSocketInterfaces"])
 GPU_SOCKET_INTERFACES = set(RULES["datumNodes"]["gpuSocketInterfaces"])
 INTERFACES = (
     set(RULES["mountInterfaces"].values())
@@ -634,6 +635,19 @@ def _case_finishes_from_extras(
     return finishes, fixed, ("pass", " / ".join(summary))
 
 
+def _has_required_node(pattern: str, positions: dict[str, Any], extras: dict[str, Any]) -> bool:
+    """An exact node name, or a family such as ``socket_mobo_*``. A board socket may not declare another interface."""
+    if not pattern.endswith("*"):
+        return pattern in positions
+    family = re.compile(re.escape(pattern[:-1]) + r"[a-z0-9_]+")
+    return any(
+        family.fullmatch(name) and (
+            pattern != "socket_mobo_*" or "mountInterface" not in (e := extras.get(name) or {})
+            or _interface(e["mountInterface"]) in MOBO_SOCKET_INTERFACES)
+        for name in positions
+    )
+
+
 def _validate(data, category, target_dims, max_bytes, file_name, wiki_title):
     rule = RULES["categories"][category]
     budget = rule["budgets"]
@@ -677,7 +691,7 @@ def _validate(data, category, target_dims, max_bytes, file_name, wiki_title):
     )
     severity, detail = _datum(rule, positions, extras, worlds)
     add("datum", "메카니컬 데이텀 v2", severity, detail)
-    missing = [n for n in rule["requiredNodes"] if n not in positions]
+    missing = [n for n in rule["requiredNodes"] if not _has_required_node(n, positions, extras)]
     stray = [
         n
         for n, p in positions.items()

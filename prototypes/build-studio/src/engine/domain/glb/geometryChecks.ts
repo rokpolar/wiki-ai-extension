@@ -24,9 +24,10 @@ function minAxisAssignmentError(actual3: [number, number, number], targets: numb
   return best;
 }
 
-/** Units/bbox sanity, DB dimension comparison, and negative/non-unit scale checks. */
+/** Units/bbox sanity (full size), DB dimension comparison (body only), and negative/non-unit scale checks. */
 export function geometryChecks(
   dimsMm: [number, number, number],
+  bodyDimsMm: [number, number, number],
   targetDims: TargetDimensionsMm | undefined,
   hasNegativeScale: boolean,
   nonUnitScaleNodes: number
@@ -62,28 +63,29 @@ export function geometryChecks(
   const expectedList = [targetDims?.widthMm, targetDims?.heightMm, targetDims?.depthMm].filter(
     (v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0
   );
-  if (expectedList.length > 0 && maxDim <= 2000) {
-    const diffRounded = Number(minAxisAssignmentError(dimsMm, expectedList).toFixed(1));
-    if (diffRounded <= 5) {
+  if (expectedList.length > 0) {
+    const diff = minAxisAssignmentError(bodyDimsMm, expectedList);
+    const diffDisplay = Number(diff.toFixed(1));
+    if (diff <= 5) {
       checks.push({
         id: 'db-dims',
         label: 'SFFWiki DB 실측 치수 대조 (±5mm)',
         severity: 'pass',
-        detail: `최대 오차 ${diffRounded}mm (목표 ${expectedList.join(' / ')} mm 이내 일치)`,
+        detail: `최대 오차 ${diffDisplay}mm (목표 ${expectedList.join(' / ')} mm 이내 일치)`,
       });
-    } else if (diffRounded <= 60) {
+    } else if (diff <= 60) {
       checks.push({
         id: 'db-dims',
         label: 'SFFWiki DB 실측 치수 대조 (±5mm)',
         severity: 'warn',
-        detail: `최대 오차 ${diffRounded}mm — 스펙(${expectedList.join(' / ')} mm)과 다소 차이가 있습니다.`,
+        detail: `최대 오차 ${diffDisplay}mm — 스펙(${expectedList.join(' / ')} mm)과 다소 차이가 있습니다.`,
       });
     } else {
       checks.push({
         id: 'db-dims',
         label: 'SFFWiki DB 실측 치수 대조 (±5mm)',
         severity: 'fail',
-        detail: `최대 오차 ${diffRounded}mm 초과 — 목표 스펙(${expectedList.join(' / ')} mm)과 모델 치수를 확인하세요.`,
+        detail: `최대 오차 ${diffDisplay}mm 초과 — 목표 스펙(${expectedList.join(' / ')} mm)과 모델 치수를 확인하세요.`,
       });
     }
   }

@@ -21,13 +21,13 @@ SFFWiki MCP(ChatGPT, Claude, Codex, Cursor 등 OAuth 2.1 지원 MCP 클라이언
 
 ## 2. 카테고리별 원점(Origin) & 필수 기준 Empty 규약
 
-[asset_compat_rules.json](../prototypes/build-studio/backend/data/asset_compat_rules.json)이 브라우저와 서버가 함께 사용하는 규격 원본입니다. `GET /api/studio/spec-rules` 또는 **부품 호환성 규칙** 탭에서 확인할 수 있습니다. `requiredNodes`에 지정된 Empty 이름은 대소문자까지 일치해야 하며 하나라도 빠지면 **FAIL - 제출 불가**입니다. `optionalNodes`는 생략할 수 있습니다.
+[asset_compat_rules.json](../prototypes/build-studio/backend/data/asset_compat_rules.json)이 브라우저와 서버가 함께 사용하는 규격 원본입니다. `GET /api/studio/spec-rules` 또는 **부품 호환성 규칙** 탭에서 확인할 수 있습니다. `requiredNodes`에 지정된 Empty 이름은 대소문자까지 일치해야 하며(`socket_mobo_*`는 `socket_mobo_itx` / `socket_mobo_matx` / `socket_mobo_atx` 중 1개 이상) 하나라도 빠지면 **FAIL - 제출 불가**입니다. `optionalNodes`는 생략할 수 있습니다.
 
 Mechanical Datum Contract v2에서 부품 원점은 곧 `mate_primary`입니다. 장착은 그 원점(항등 회전, 단위 스케일)을 부모의 6-DoF `socket_*` 프레임에 일치시키는 한 번의 강체 결합이며, 치수나 별도의 장착 회전으로 위치를 보정하지 않습니다. 메인보드가 없으면 `socket_cooler_cpu` / `socket_dimm_*` / `socket_gpu_pcie` 기본 프레임을 쓰고, 보드 GLB에 같은 이름의 Empty가 있으면 그 포즈가 우선합니다. AIO는 모델의 `port_tube_*`를 우선 사용하고, 없는 쪽에만 기본 연결점을 만듭니다.
 
 | 카테고리 | 원점 `(0, 0, 0)` = `mate_primary` | 성장, 방향 | 필수 Empty | `mountInterface` |
 |---|---|---|---|---|
-| **케이스 (`case`)** | 발바닥 접지면 중심 (`min Y = 0`) | 전면 `+Z`, 창/좌측 `-X`, 후면 `-Z` | `mate_primary`, `socket_mobo_itx`, 1개 이상 `socket_gpu_*` | `case.chassis.v1` |
+| **케이스 (`case`)** | 발바닥 접지면 중심 (`min Y = 0`) | 전면 `+Z`, 창/좌측 `-X`, 후면 `-Z` | `mate_primary`, 1개 이상 `socket_mobo_*`, 1개 이상 `socket_gpu_*` | `case.chassis.v1` |
 | **메인보드 (`mobo`)** | 후면 I/O 스탠드오프 기준점 (PCB 밑면 `Y = 0`) | 부품면 `+Y`, 전면 `+X`, 확장 `+Z` | `mate_primary`, `socket_cooler_cpu`, `socket_dimm_1`, `socket_gpu_pcie` | `mobo.atx_family.v1` / `mobo.matx.v1` / `mobo.atx.v1` |
 | **그래픽카드 (`gpu`)** | PCIe x16 골드핑거 삽입 기준점 | 브래킷 `-Z`, 길이 `+Z`, 카드 높이 `-X`, 두께 `-Y`, 백플레이트 `+Y` | `mate_primary` | `pcie.x16.v1` |
 | **CPU 공랭 (`cooler`)** | 히트스프레더 접촉면 중심 (`Y = 0`) | 높이 `+Y`, 송풍 `-Z` | `mate_primary` | `cooler.cpu.v1` |
@@ -250,7 +250,7 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 - 외곽 W×D×H mm: [166 × 366 × 259]
 - mountInterface: "case.chassis.v1"
 - mate_primary = 발바닥 접지면 중심, min Y = 0. 전면 +Z, 창/좌측 -X, 후면 -Z.
-- 필수 Empty: mate_primary, socket_mobo_itx ("mobo.atx_family.v1"), 1개 이상 socket_gpu_* ("pcie.x16.v1", 선택 label — 슬롯 위치와 장착 방향을 6-DoF로 지정하며 장착 위치가 여러 곳이면 모두 정의).
+- 필수 Empty: mate_primary, socket_mobo_itx ("mobo.atx_family.v1", mATX·ATX 전용 케이스는 socket_mobo_matx "mobo.matx.v1" / socket_mobo_atx "mobo.atx.v1"), 1개 이상 socket_gpu_* ("pcie.x16.v1", 선택 label — 슬롯 위치와 장착 방향을 6-DoF로 지정하며 장착 위치가 여러 곳이면 모두 정의).
 - 선택 6-DoF 소켓: socket_psu_sfx ("psu.sfx.v1"), socket_psu_atx ("psu.atx.v1"), socket_rad_top ("rad.240.v1"). 여러 규격을 받으면 compatibleInterfaces 배열에 모두 적는다.
 - 샌드위치 구조는 mate_primary extras에 chassisLayout="sandwich"를 적는다 (일반 구조는 "direct").
 - 선택 팬 소켓: 실물 장착 위치마다 socket_fan_<zone>_<n> (top|bottom|front|rear|side, 로컬 +Y는 케이스 안쪽, mountInterface "fan.<size>.v1"). 다중 크기 지원 시 sizes_mm만 추가하면 자동 인식. default_dir, max_thickness_mm, rad_support_mm, 레일(rail_axis / rail_min_mm / rail_max_mm)은 필요 시 선택.

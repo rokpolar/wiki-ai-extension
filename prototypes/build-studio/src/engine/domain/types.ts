@@ -190,6 +190,16 @@ export interface SpineModeLimits extends Omit<CaseSpineModeSpec, 'spineSlot'> {
   maxRamHeightMm: number;
 }
 
+/** Case-specific limits beyond the common ones; see `specs` in the seed catalog. */
+export interface CaseFitLimits {
+  maxGpuHeightMm?: number;
+  maxAtxPsuLengthMm?: number;
+  maxGpuLengthWithAtxMm?: number;
+  combinedCoolerGpuMm?: number;
+  tallGpuThresholdMm?: number;
+  tallGpuPenaltyMm?: number;
+}
+
 export interface CaseSpecSummary {
   maxGpuThicknessMm?: number;
   id: CaseId;
@@ -205,6 +215,12 @@ export interface CaseSpecSummary {
   psuFormFactors: string[];
   /** Datum v2 `mountInterface`s the case's `socket_psu_*` Empties accept (e.g. `psu.sfx.v1`) */
   psuInterfaces?: string[];
+  /** Board form factors the case takes, for choosing default parts. */
+  motherboards?: string[];
+  layout?: string;
+  /** Fan sizes (mm) the top slots take, when stated. */
+  topFanSizesMm?: number[];
+  limits?: CaseFitLimits;
   supportsSpine: boolean;
   wikiTitle?: string;
 }

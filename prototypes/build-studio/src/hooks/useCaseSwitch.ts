@@ -1,6 +1,7 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { DEFAULT_STUDIO_CONFIG } from '../engine/domain/presets';
 import { getCaseDefinition, getCaseDefaultSpineMode } from '../engine/domain/caseRegistry';
+import { ALL_PART_CATEGORIES, resolveCaseDefaultSelection } from '../engine/domain/defaultBuildSelection';
 import { makeSlot, type CompareSlot } from '../engine/domain/multiCaseCompare';
 import type { StudioEngine } from '../engine/StudioEngine';
 import type { RemoteCaseSpec } from '../api/studioApi';
@@ -14,33 +15,12 @@ import type {
   StudioConfig,
 } from '../engine/domain/types';
 
-function retainModeledParts(
-  selection: BuildSelection,
-  catalog: HardwareCatalogItem[],
-  fallback?: BuildSelection
-): BuildSelection {
-  const next = { ...selection };
-  for (const category of Object.keys(next) as PartCategory[]) {
-    const id = next[category];
-    const isFan = category === 'fan_top' || category === 'fan_rear';
-    if (
-      id &&
-      !catalog.some(
-        (item) =>
-          item.id === id &&
-          (isFan ? item.category === 'fan_top' || item.category === 'fan_rear' : item.category === category) &&
-          (item.glbUrl || category === 'fan_rear'),
-      )
-    ) {
-      next[category] = fallback?.[category] ?? null;
-    }
-  }
-  return next;
-}
-
 export interface CaseSwitchOptions {
   engineRef: MutableRefObject<StudioEngine | null>;
   loadSeqRef: MutableRefObject<number>;
+  caseIdRef: MutableRefObject<CaseId>;
+  selectionRef: MutableRefObject<BuildSelection>;
+  untouchedDefaultSlotsRef: MutableRefObject<Set<PartCategory>>;
   config: StudioConfig;
   setConfig: Dispatch<SetStateAction<StudioConfig>>;
   selection: BuildSelection;
@@ -61,7 +41,8 @@ export interface CaseSwitchOptions {
 
 /** Returns the case-switch handler (comparison-slot aware, with stale-load guard via `loadSeqRef`). */
 export function useCaseSwitch({
-  engineRef, loadSeqRef, config, setConfig, selection, setSelection, comparing, slots, active, editSlot,
+  engineRef, loadSeqRef, caseIdRef, selectionRef, untouchedDefaultSlotsRef,
+  config, setConfig, selection, setSelection, comparing, slots, active, editSlot,
   remoteCases, catalogParts, setLoading, setError, setSandboxPreviewActive, setSavedBuildId, setShareUrl,
   closeSocketPopover,
 }: CaseSwitchOptions): (nextCaseId: CaseId) => Promise<void> {
@@ -73,11 +54,7 @@ export function useCaseSwitch({
     const localDef = getCaseDefinition(nextCaseId);
     const remoteMeta = remoteCases?.find((c) => c.id === nextCaseId);
     const nextFinish = (remoteMeta?.defaultFinish ?? localDef.defaultFinish) as CaseFinishId;
-    const nextSelection = retainModeledParts(
-      { ...localDef.defaultSelection, ...remoteMeta?.defaultSelection },
-      catalogParts,
-      retainModeledParts(localDef.defaultSelection, catalogParts)
-    );
+    const nextSelection = resolveCaseDefaultSelection(localDef, catalogParts, remoteMeta?.defaultSelection);
     if (comparing) {
       const next = [...slots];
       next[active] = {
@@ -95,6 +72,7 @@ export function useCaseSwitch({
     const seq = ++loadSeqRef.current;
     const prevConfig = config;
     const prevSelection = selection;
+    const prevUntouched = untouchedDefaultSlotsRef.current;
 
     setLoading(true);
     setError(null);
@@ -102,6 +80,9 @@ export function useCaseSwitch({
     setSavedBuildId(null);
     setShareUrl(null);
     setSelection(nextSelection);
+    caseIdRef.current = nextCaseId;
+    selectionRef.current = nextSelection;
+    untouchedDefaultSlotsRef.current = new Set(remoteCases ? [] : ALL_PART_CATEGORIES);
     const nextConfig: StudioConfig = {
       ...config,
       caseId: nextCaseId,
@@ -127,6 +108,7 @@ export function useCaseSwitch({
       if (seq !== loadSeqRef.current) return;
       setConfig(prevConfig);
       setSelection(prevSelection);
+      untouchedDefaultSlotsRef.current = prevUntouched;
       engine.updateConfig({ ...prevConfig, caseId: undefined });
       engine.setBuildSelection(prevSelection);
       const msg = err instanceof Error ? err.message : String(err);

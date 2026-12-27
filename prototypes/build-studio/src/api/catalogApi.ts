@@ -27,6 +27,7 @@ export interface RemoteCaseSpec {
   maxGpuSlots: number;
   maxCoolerHeightMm: number;
   supportedMotherboards?: string[];
+  fanSupport?: Record<string, Array<number | number[]>>;
   supportedPsuInterfaces?: string[];
   maxGpuThicknessMm?: number | null;
   supportedPsuFormFactors: string[];

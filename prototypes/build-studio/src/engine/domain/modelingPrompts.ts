@@ -101,7 +101,7 @@ function categoryNarrative(category: ModelingPromptCategory, iface: string): str
       return [
         '원점 mate_primary = 발바닥 접지면 중심. min Y = 0.',
         '전면 +Z, 창/좌측 -X, 후면 -Z.',
-        `필수 6-DoF 소켓 socket_mobo_itx 의 mountInterface 는 "${rules.mountInterfaces.mobo}".`,
+        `필수 6-DoF 메인보드 소켓 (1개 이상): ITX 를 지원하면 socket_mobo_itx (mountInterface "${rules.mountInterfaces.mobo}"), mATX·ATX 전용이면 socket_mobo_matx ("mobo.matx.v1") / socket_mobo_atx ("mobo.atx.v1").`,
         `필수 6-DoF GPU 소켓 (1개 이상): 실물 GPU 장착 위치마다 슬롯 위치(PCIe 골드핑거 기준점)와 장착 방향(회전)만 socket_gpu_* (mountInterface "${rules.mountInterfaces.gpu}", 선택 label)로 둔다. GPU 로컬 축은 브래킷 -Z, 길이 +Z, 높이 -X, 두께 -Y, 백플레이트 +Y. 장착 위치가 2곳 이상이면 socket_gpu_pcie 외에 socket_gpu_vertical / socket_gpu_2 등을 모두 둔다.`,
         `선택 소켓: socket_psu_sfx, socket_psu_atx, socket_rad_top 및 실물 모든 팬 장착 위치의 socket_fan_<zone>_<n> (${fan.zones.join(' | ')}, 예: socket_fan_top_1, socket_fan_front_1, socket_fan_rear_1, socket_fan_bottom_1, socket_fan_side_1, 로컬 +Y는 케이스 안쪽, mountInterface "fan.<size>.v1").`,
         `팬 소켓 선택 extras: 다중 규격 지원 시 sizes_mm (${fan.sizesMm.join(', ')})만 적으면 엔진이 호환 규격을 자동 인식한다. 필요 시 default_dir (${fan.defaultDirs.join(' | ')}), max_thickness_mm, rad_support_mm (${fan.radSupportMm.join(' | ')}) 추가.`,

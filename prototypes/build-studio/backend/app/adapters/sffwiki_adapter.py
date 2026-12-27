@@ -24,7 +24,9 @@ from urllib.parse import quote
 import httpx
 
 from .case_appearance import AppearanceInput, CaseAppearanceExtractor, extract_appearance_rules
-from .case_derivation import GENERIC_SUBTITLES, SELECTION_SLOTS, case_profile, default_selection, subtitle
+from .case_derivation import (
+    GENERIC_SUBTITLES, SELECTION_SLOTS, case_profile, default_selection, fill_default_selection, subtitle,
+)
 from .legacy_case_profiles import legacy_profile
 from .submissions import PUBLIC_PREFIX, SubmissionStore, asset_slot_for, default_part_id
 from ..config import SEED_PATH, StudioSettings
@@ -213,9 +215,11 @@ class SffwikiAdapter:
         metadata = getattr(metrics, "socketMetadata", None) or {}
         profile = case_profile(metrics, live)
         categories: list[PartCategory] = []
-        if "socket_mobo_itx" in sockets:
+        if any(n.startswith("socket_mobo_") for n in sockets):
             categories.extend(["mobo", "ram", "gpu", "cooler"])
-        if profile["supportedPsuFormFactors"]:
+        elif any(n.startswith("socket_gpu_") for n in sockets):
+            categories.append("gpu")
+        if profile["supportedPsuFormFactors"] or any(n.startswith("socket_psu_") for n in sockets):
             categories.append("psu")
         if any(n.startswith("socket_fan_top_") for n in sockets):
             categories.append("fan_top")
@@ -361,7 +365,9 @@ class SffwikiAdapter:
         # A model published for a page goes before one that was moved or redirected there. Radiators go
         # last: they attach to whatever part their waterblock ended up on.
         queue.sort(key=lambda entry: (asset_slot_for(entry[0].category), links[entry[0].id].moved))
-        new_case_subs: dict[str, ModelSubmission] = {}
+        # The submission each case's current model comes from, and the cases that exist only through one.
+        case_subs: dict[str, ModelSubmission] = {}
+        new_cases: set[str] = set()
         for sub, revision in queue:
             glb_url = revision.publishedGlbUrl if revision else sub.publishedGlbUrl
             if not glb_url:
@@ -419,7 +425,7 @@ class SffwikiAdapter:
                 if category == "case":
                     match = self._community_case(sub, live, common, parts=catalog.parts)
                     catalog.cases.append(match)
-                    new_case_subs[match.id] = sub
+                    new_cases.add(match.id)
                 else:
                     match = HardwarePartSpec(
                         **common, category=cast(PartCategory, category), socketId=SOCKETS[category],
@@ -468,6 +474,7 @@ class SffwikiAdapter:
             match.mountInterface = sub.validation.mount_interface or match.mountInterface
             match._community_asset = True
             if isinstance(match, CaseSpec):
+                case_subs[match.id] = sub
                 glb_finishes = list(getattr(sub.validation.metrics, "finishes", None) or [])
                 glb_fixed = list(getattr(sub.validation.metrics, "fixedParts", None) or [])
                 if glb_finishes:
@@ -499,7 +506,8 @@ class SffwikiAdapter:
         gone = {item.id for item in products if item.id in stripped and not _has_model(item)}
         catalog.cases = [case for case in catalog.cases if case.id not in gone]
         catalog.parts = [part for part in catalog.parts if part.id not in gone or _is_live_row(part)]
-        # Re-derive default builds once community parts and unlisted removals have settled.
+        # Derive or complete default builds once community parts and unlisted removals have settled.
+        modeled = [part for part in catalog.parts if part.glbUrl]
         for idx, case in enumerate(catalog.cases):
             override = custom_finishes.get(case.id) or (
                 custom_finishes.get(case._revision_part_id) if case._revision_part_id else None)
@@ -512,11 +520,15 @@ class SffwikiAdapter:
                 if fixed_override:
                     case.fixedParts = list(fixed_override)
                 catalog.cases[idx] = case
-            if sub := new_case_subs.get(case.id):
-                metrics = sub.validation.metrics
-                case.defaultSelection = default_selection(
-                    case, catalog.parts, metrics.detectedNodes, getattr(metrics, "socketMetadata", None) or {},
-                )
+            sockets: list[str] = []
+            metadata: dict[str, Any] = {}
+            if case_sub := case_subs.get(case.id):
+                metrics = case_sub.validation.metrics
+                sockets, metadata = metrics.detectedNodes, getattr(metrics, "socketMetadata", None) or {}
+            derive = default_selection if case.id in new_cases else fill_default_selection
+            selection = derive(case, modeled, sockets, metadata)
+            if selection != case.defaultSelection:
+                catalog.cases[idx] = case.model_copy(update={"defaultSelection": selection})
         return catalog, complete
 
     @staticmethod

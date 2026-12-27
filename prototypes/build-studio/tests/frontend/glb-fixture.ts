@@ -7,11 +7,12 @@ export function makeGlb({
   material = 'SFF_PCB_Matte',
 } = {}) {
   const positions = new Float32Array([...min, ...max, min[0], max[1], max[2]]);
+  const nested = new Set(nodes.flatMap(({ children }) => (children as number[] | undefined) ?? []));
   const doc = {
     asset: { version: '2.0' },
     scene: 0,
     scenes: [{ nodes: [0] }],
-    nodes: [{ ...(panels ? {} : { mesh: 0 }), scale, children: nodes.map((_, i) => i + 1) }, ...nodes],
+    nodes: [{ ...(panels ? {} : { mesh: 0 }), scale, children: nodes.map((_, i) => i + 1).filter(i => !nested.has(i)) }, ...nodes],
     meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }],
     materials: [{ name: material }],
     accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min, max }],

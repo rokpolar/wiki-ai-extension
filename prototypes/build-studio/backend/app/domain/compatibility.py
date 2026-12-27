@@ -29,6 +29,11 @@ def _spine_for(case: CaseSpec, mode: Optional[float]) -> Optional[SpineModeLimit
     return next((m for m in case.spineModes if m.spineSlot == DEFAULT_SPINE), case.spineModes[0])
 
 
+def default_spine_limits(case: CaseSpec) -> Optional[SpineModeLimits]:
+    """The limits a case with a movable spine opens with; None for every other case."""
+    return _spine_for(case, None)
+
+
 def _suggest_spine(case: CaseSpec, cooler_h: Optional[float], gpu_slots: Optional[float],
                    gpu_thick: Optional[float]) -> Optional[SpineModeLimits]:
     """Spine mode satisfying both cooler height and GPU thickness (most GPU room wins)."""

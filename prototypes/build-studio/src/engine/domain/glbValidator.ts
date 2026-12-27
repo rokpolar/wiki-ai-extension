@@ -104,7 +104,7 @@ export async function validateGlbBuffer(
     });
   }
 
-  checks.push(...geometryChecks(scene.dimsMm, targetDims, scene.hasNegativeScale, scene.nonUnitScaleNodes));
+  checks.push(...geometryChecks(scene.dimsMm, scene.bodyDimsMm, targetDims, scene.hasNegativeScale, scene.nonUnitScaleNodes));
   checks.push(...datumChecks(category, scene));
   const budgetResult = budgetChecks(category, buffer, scene, gltf.parser.json.materials?.length);
   checks.push(...budgetResult.checks);

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BOARD_SOCKET_DEFAULTS } from '../domain/datumDefaults';
 import { isAioCooler } from './aioBuilder';
 import { getCatalogItem } from '../domain/hardwareCatalog';
-import { MOUNT_INTERFACES, RAD_SOCKET_PREFIX, categoryOfSocket, composeChildFrame, extractSocketFrames, isGpuSocket, socketAcceptsInterface, useBoardPcieSlot, type SocketFrame } from './matingSystem';
+import { CATEGORY_SOCKET_PREFIX, MOUNT_INTERFACES, RAD_SOCKET_PREFIX, categoryOfSocket, composeChildFrame, extractSocketFrames, isGpuSocket, socketAcceptsInterface, socketFramesByPrefix, useBoardPcieSlot, type SocketFrame } from './matingSystem';
 import { formatSocketLabel, type SocketOverlayManager, type SocketPinState } from './socketOverlay';
 import { applyRailOffset } from './variableMounting';
 import {
@@ -83,11 +83,20 @@ export function setBoardFrames(host: SocketAnchorHost, board: THREE.Object3D | n
   const own = board ? extractSocketFrames(board) : new Map<string, SocketFrame>();
   const inherited = new Map<SocketId, SocketFrame>();
   for (const [name, frame] of own) {
-    if (name !== 'socket_mobo_itx') inherited.set(name, frame);
+    if (!name.startsWith(CATEGORY_SOCKET_PREFIX.mobo)) inherited.set(name, frame);
   }
   host.boardSocketFrames = inherited.size > 0 ? inherited : defaultBoardFrames();
   syncSocketAnchors(host);
   host.layoutDirty = true;
+}
+
+/** The case socket board-local frames are relative to: the one holding the board, else ITX, else the first. */
+export function boardAnchorId(
+  host: Pick<SocketAnchorHost, 'caseSocketFrames' | 'mountMeta' | 'mountedHardware'>,
+): SocketId | undefined {
+  const ids = socketFramesByPrefix(host.caseSocketFrames, CATEGORY_SOCKET_PREFIX.mobo).map((frame) => frame.name);
+  const mounted = host.mountedHardware ?? host.mountMeta;
+  return ids.find((id) => mounted?.has(id)) ?? ids.find((id) => id === 'socket_mobo_itx') ?? ids[0];
 }
 
 /** (Re)creates one anchor per case socket plus the board sockets the case does not override. */
@@ -95,17 +104,18 @@ export function syncSocketAnchors(host: SocketAnchorHost): void {
   const { sockets } = host;
   const wanted = new Map<SocketId, { frame: SocketFrame; parentSocket?: SocketId }>();
   for (const [name, frame] of host.caseSocketFrames) wanted.set(name, { frame });
-  const hasBoardAnchor = host.caseSocketFrames.has('socket_mobo_itx');
+  const boardAnchor = boardAnchorId(host);
   // A case with explicit direct GPU socket(s) (e.g. riser/sandwich or multi-slot chassis) owns GPU placement;
   // only inherit the board's PCIe slot when the case authors no direct pcie.x16.v1 socket (or opt-in board override).
   const caseOwnsDirectGpu = [...host.caseSocketFrames.values()].some(
     (f) => isGpuSocket(f.name) && socketAcceptsInterface(f, MOUNT_INTERFACES.gpu),
   );
   for (const [name, frame] of host.boardSocketFrames) {
-    if (!hasBoardAnchor) continue;
-    const blockedByCaseGpu = isGpuSocket(name) && caseOwnsDirectGpu && !useBoardPcieSlot(host.caseSocketFrames, frame);
-    if (!blockedByCaseGpu && (!wanted.has(name) || useBoardPcieSlot(host.caseSocketFrames, frame))) {
-      wanted.set(name, { frame, parentSocket: 'socket_mobo_itx' });
+    if (!boardAnchor) continue;
+    const ownSlot = useBoardPcieSlot(host.caseSocketFrames, frame, boardAnchor);
+    const blockedByCaseGpu = isGpuSocket(name) && caseOwnsDirectGpu && !ownSlot;
+    if (!blockedByCaseGpu && (!wanted.has(name) || ownSlot)) {
+      wanted.set(name, { frame, parentSocket: boardAnchor });
     }
   }
   for (const [id, sock] of [...sockets]) {
@@ -237,6 +247,10 @@ export function pinnableSockets(host: SocketPinHost): PinnableSocket[] {
   const hasBoard = [...(host.mountedSocketIds?.keys() ?? [])].some((id) => id.startsWith('socket_mobo_'));
   const aioActive = isAioCooler(getCatalogItem(host.coolerId));
   const hasRadSocket = [...(host.sockets?.keys() ?? [])].some((id) => id.startsWith(RAD_SOCKET_PREFIX));
+  const mounted = host.mountedSocketIds;
+  const radOnTop = aioActive && hasRadSocket
+    && ![...(mounted?.keys() ?? [])].some((id) => id.startsWith(RAD_SOCKET_PREFIX) && !id.startsWith('socket_rad_top'));
+  const covered = new Set([...(host.sockets ?? [])].flatMap(([id, { frame }]) => (mounted?.has(id) ? frame.coversFanSlots ?? [] : [])));
   const out: PinnableSocket[] = [];
   for (const [id, sock] of host.sockets ?? []) {
     if (id === 'socket_cpu') continue;
@@ -244,7 +258,7 @@ export function pinnableSockets(host: SocketPinHost): PinnableSocket[] {
     if (!category || (sock.parentSocket && !hasBoard)) continue;
     // Standalone top fan sockets are superseded by the radiator while an AIO is mounted.
     // Front / bottom / side fan sockets stay pinnable alongside the radiator.
-    if (id.startsWith('socket_fan_top_') && aioActive && hasRadSocket) continue;
+    if (covered.has(id) || (radOnTop && id.startsWith('socket_fan_top_'))) continue;
     out.push({ id, sock, category });
   }
   return out;

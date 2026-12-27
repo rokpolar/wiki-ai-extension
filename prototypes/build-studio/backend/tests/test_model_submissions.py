@@ -37,7 +37,7 @@ BROWSER = {
 }
 CARD = "NVIDIA GeForce RTX 5090 Founders Edition"
 REQUIRED = {
-    "case": ["mate_primary", "socket_mobo_itx"],
+    "case": ["mate_primary", "socket_mobo_*"],
     "mobo": ["mate_primary", "socket_cooler_cpu", "socket_dimm_1", "socket_gpu_pcie"],
     "aio": ["mate_primary", "port_tube_1", "port_tube_2"],
     "aio_rad": ["mate_primary", "port_rad_1", "port_rad_2"],
@@ -76,6 +76,7 @@ def scene(category="gpu"):
     bmin, bmax = bounds
     nodes = [{"mesh": 0}]
     for i, n in enumerate(REQUIRED[category]):
+        n = n.replace("*", "itx")
         if n == "mate_primary":
             nodes.append(
                 dict(
@@ -399,6 +400,11 @@ def test_budgets_dimensions_materials():
         ([304, 304], "fail"),
     ]:
         assert levels(validate_glb_bytes(pack(doc), "gpu", target))["db-dims"] == severity
+    # The threshold applies to the exact difference, although 5.04 mm is shown as 5.0, and to models of any size.
+    for size, target, severity in [(24.96, 30, "warn"), (25.0, 30, "pass"), (2100, 2100, "pass"), (2100, 300, "fail")]:
+        sized = scene()
+        sized["accessors"][0].update(min=[0, 0, 0], max=[0.1, 0.1, size / 1000])
+        assert levels(validate_glb_bytes(pack(sized), "gpu", [target]))["db-dims"] == severity, (size, target)
     doc["accessors"].append(dict(count=900003))
     doc["meshes"][0]["primitives"][0]["indices"] = 1
     doc["materials"] = [
@@ -409,6 +415,21 @@ def test_budgets_dimensions_materials():
     result = validate_glb_bytes(pack(doc), "gpu")
     assert levels(result)["tris"] == "fail" and levels(result)["materials"] == "warn"
     assert len(result.metrics.materialIssues) == 3
+
+
+@pytest.mark.parametrize("name,interface,passes", [
+    ("socket_mobo_atx", "mobo.atx.v1", True), ("socket_mobo_matx", "mobo.matx.v1", True),
+    ("socket_mobo_itx", "mobo.atx_family.v1", True), ("socket_mobo_atx", None, True),
+    ("socket_mobo_atx", "psu.atx.v1", False), ("socket_mobo_", "mobo.atx.v1", False),
+    ("socket_mobo_atx.001", "mobo.atx.v1", False), ("socket_board", "mobo.atx.v1", False)])
+def test_case_needs_a_board_socket_of_any_size(name, interface, passes):
+    doc = scene("case")
+    node = next(n for n in doc["nodes"] if n.get("name") == "socket_mobo_itx")
+    node.update(name=name, extras={"role": "socket", **({"mountInterface": interface} if interface else {})})
+    result = validate_glb_bytes(pack(doc), "case")
+    assert (levels(result)["nodes"] != "fail") is passes and (result.verdict != "fail") is passes
+    detail = next(check.detail for check in result.checks if check.id == "nodes")
+    assert ("socket_mobo_*" in detail) is not passes
 
 
 def test_nodes_excluded_from_body_bounds():

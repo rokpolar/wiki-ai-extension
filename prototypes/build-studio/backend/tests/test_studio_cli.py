@@ -818,6 +818,8 @@ def test_addon_export_options_follow_the_datum_contract():
 def test_addon_detects_required_nodes_renamed_by_blender():
     names = ["mate_primary.001", "Body.001", "socket_mobo_itx"]
     assert addon.renamed_nodes(names, ["mate_primary", "socket_mobo_itx"]) == ["mate_primary.001"]
+    names = ["mate_primary", "socket_mobo_atx.002", "socket_mobo_itx"]
+    assert addon.renamed_nodes(names, ["mate_primary", "socket_mobo_*"]) == ["socket_mobo_atx.002"]
 
 
 def test_preview_error_redacts_json_escaped_token(run, glb, tmp_path):

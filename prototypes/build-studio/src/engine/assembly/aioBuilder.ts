@@ -1,4 +1,5 @@
 import {
+  RouteEffort,
   SAMPLE_STEP,
   createCableClearanceChecker,
   measureClearRay,
@@ -332,6 +333,14 @@ const hoseRadius = .0056;
 const barbRadius = .0042;
 const maxBarbReach = .020;
 const minOrganicBendRadius = Math.max(hoseRadius * 2.5, 0.015);
+/**
+ * Work allowed to route a first hose (see `RouteEffort`), about 0.2 s, and again for the second one beside it. A build
+ * without a way for the hoses would otherwise search the whole case for every port, order and fitting. The hardest
+ * real build (Apollo S V5 with a KrakenCore 240) needs 19e6 for the first hose and 46e6 for both.
+ */
+const maxHoseWork = 25e6;
+/** The same for the first pass around the boxes, whose failure must leave time for the faces. */
+const maxCoarseHoseWork = 8e6;
 const localBodyCache = new WeakMap<THREE.Object3D, THREE.Box3>();
 
 function getCachedLocalBody(object: THREE.Object3D): THREE.Box3 {
@@ -521,6 +530,7 @@ function routeTwinOrganicHoses(
   previous: readonly CableRoute[],
   targetTubeLengthM: number,
   gravityDir: THREE.Vector3,
+  effort: RouteEffort,
 ): TwinOrganicResult {
   const openDir = computeSharedOpenDir(pair0, pair1, bounds, gravityDir);
   const sepDir = pair1[0].position.clone().sub(pair0[0].position)
@@ -538,7 +548,8 @@ function routeTwinOrganicHoses(
   let firstMatched = false;
 
   for (const margin of [0.0025, 0.0006]) {
-    const checker0 = createCableClearanceChecker(pair0, bounds, obstacles, hoseRadius, previous, margin);
+    if (effort.spent) break;
+    const checker0 = createCableClearanceChecker(pair0, bounds, obstacles, hoseRadius, previous, margin, false, undefined, effort);
     if (!checker0) continue;
     const free0A = measureClearRay(pair0[0].position, pair0[0].normal, checker0, 0.12);
     const free0B = measureClearRay(pair0[1].position, pair0[1].normal, checker0, 0.12);
@@ -554,7 +565,7 @@ function routeTwinOrganicHoses(
       );
       if (!first) continue;
       firstMatched = true;
-      const checker1 = createCableClearanceChecker(pair1, bounds, obstacles, hoseRadius, [...previous, first], margin);
+      const checker1 = createCableClearanceChecker(pair1, bounds, obstacles, hoseRadius, [...previous, first], margin, false, undefined, effort);
       if (!checker1) continue;
       const free1A = measureClearRay(pair1[0].position, pair1[0].normal, checker1, 0.12);
       const free1B = measureClearRay(pair1[1].position, pair1[1].normal, checker1, 0.12);
@@ -592,7 +603,35 @@ function clearance(point: THREE.Vector3, host: string, obstacles: readonly Cable
   return gap;
 }
 
-function swivel(port: CablePort, obstacles: readonly CableObstacle[], bounds: THREE.Box3): CablePort {
+/**
+ * Exit direction of a radiator port: the first one that leads out of the body, stays inside the case and clears the
+ * other parts. The authored direction comes first, unless the marker was never turned (`authored` is false); then
+ * it says nothing and the datum's "into the case" is tried before it.
+ */
+export function outwardRadiatorNormal(
+  port: CablePort,
+  toCase: THREE.Matrix4,
+  obstacles: readonly CableObstacle[],
+  caseBox: THREE.Box3,
+  authored: boolean,
+): THREE.Vector3 {
+  const own = obstacles.filter((obstacle) => obstacle.key === port.host);
+  const at = (axis: THREE.Vector3) => port.position.clone().addScaledVector(axis, .012);
+  const [x, y, z] = [0, 1, 2].map((i) => new THREE.Vector3().setFromMatrixColumn(toCase, i).normalize());
+  const fromOrigin = port.position.clone().sub(new THREE.Vector3().setFromMatrixPosition(toCase));
+  if (fromOrigin.dot(x) < 0) x.negate();
+  if (fromOrigin.dot(z) < 0) z.negate();
+  const room = caseBox.clone().expandByScalar(-barbRadius);
+  const isFree = (axis: THREE.Vector3) => room.containsPoint(at(axis))
+    && clearance(at(axis), port.host, obstacles) >= barbRadius
+    // An authored outlet into the case may be recessed in the body.
+    && ((authored && axis === port.normal && axis.dot(y) > .5) || own.every(({ box }) => box.distanceToPoint(at(axis)) >= barbRadius));
+  const order = authored ? [port.normal, y, z, x] : [y, port.normal, z, x];
+  return [...order, y.clone().negate()].find(isFree) ?? port.normal;
+}
+
+/** `coarse` holds the solid boxes, which show whether the fitting would turn into its own part. */
+function swivel(port: CablePort, obstacles: readonly CableObstacle[], coarse: readonly CableObstacle[], bounds: THREE.Box3): CablePort {
   const tangent = new THREE.Vector3(Math.abs(port.normal.x) < .8 ? 1 : 0,
     Math.abs(port.normal.x) < .8 ? 0 : 1, 0).cross(port.normal).normalize();
   let best = -Infinity;
@@ -604,7 +643,7 @@ function swivel(port: CablePort, obstacles: readonly CableObstacle[], bounds: TH
       const p = port.position.clone().addScaledVector(axis, step * .001);
       const wall = p.clone().sub(bounds.min).min(bounds.max.clone().sub(p));
       const gap = Math.min(wall.x, wall.y, wall.z, clearance(p, port.host, obstacles));
-      if (gap < barbRadius + .0003 || obstacles.some(o => o.key === port.host && o.box.containsPoint(p))) break;
+      if (gap < barbRadius + .0003 || coarse.some(o => o.key === port.host && o.box.containsPoint(p))) break;
       score += Math.min(hoseRadius, gap);
     }
     if (score > best) {
@@ -619,17 +658,19 @@ function routeHose(
   pair: [CablePort, CablePort],
   bounds: THREE.Box3,
   obstacles: readonly CableObstacle[],
+  coarse: readonly CableObstacle[],
   previous: readonly CableRoute[],
   splineOptions: SmoothSplineOptions,
+  effort: RouteEffort,
 ) {
   const tight = pair.map(port => clearance(port.position, port.host, obstacles) < hoseRadius + .0005);
   if (!tight.some(Boolean)) {
-    const direct = routeCableAvoidingObstacles(pair, bounds, obstacles, hoseRadius, previous, .021, false, undefined, .056, splineOptions);
+    const direct = routeCableAvoidingObstacles(pair, bounds, obstacles, hoseRadius, previous, .021, false, undefined, .056, splineOptions, effort);
     if (direct) return direct;
     // A clear outlet may still need a swivel to get past the pump cover.
     tight[0] = true;
   }
-  const rotated: [CablePort, CablePort] = [swivel(pair[0], obstacles, bounds), swivel(pair[1], obstacles, bounds)];
+  const rotated: [CablePort, CablePort] = [swivel(pair[0], obstacles, coarse, bounds), swivel(pair[1], obstacles, coarse, bounds)];
   for (const length of [.014, maxBarbReach]) {
     const radiusAt = (point: THREE.Vector3) => {
       const distance = Math.min(tight[0] ? point.distanceTo(pair[0].position) : Infinity,
@@ -637,7 +678,7 @@ function routeHose(
       return THREE.MathUtils.lerp(barbRadius, hoseRadius, THREE.MathUtils.smoothstep(distance, length - .01, length));
     };
     for (const ports of [rotated, pair]) {
-      const route = routeCableAvoidingObstacles(ports, bounds, obstacles, hoseRadius, previous, .021, false, radiusAt, .056, splineOptions);
+      const route = routeCableAvoidingObstacles(ports, bounds, obstacles, hoseRadius, previous, .021, false, radiusAt, .056, splineOptions, effort);
       if (route) return route;
       if (pair.every((port, i) => port.normal.equals(rotated[i].normal))) break;
     }
@@ -737,7 +778,7 @@ export function buildAioCoolantTubes(
   targetTubeLengthM = 0.4,
 ): THREE.Group {
   // Hoses follow rigid mount datums. An obstructed fitting cannot move hardware.
-  const obstacles = context.obstacles ?? collectCableObstacles(context);
+  const coarse = context.obstacles ?? collectCableObstacles(context);
   const root = new THREE.Group();
   root.name = 'aio_coolant_tubes_root';
   context.caseRoot.updateWorldMatrix(true, true);
@@ -759,38 +800,40 @@ export function buildAioCoolantTubes(
       const objInv = object.matrixWorld.clone().invert();
       const markerInObj = objInv.clone().multiply(marker.matrixWorld);
       const relQuat = new THREE.Quaternion().setFromRotationMatrix(markerInObj);
-      if (Math.abs(relQuat.w) > .999999) {
+      const unturned = Math.abs(relQuat.w) > .999999;
+      if (kind === 'rad') {
+        const toCase = inverse.clone().multiply(object.matrixWorld);
+        normal.copy(outwardRadiatorNormal({ host, position, normal }, toCase, coarse, context.caseBox, !unturned));
+      } else if (unturned) {
         let faceSnapped = false;
-        if (kind === 'block') {
-          const localPos = new THREE.Vector3().setFromMatrixPosition(markerInObj);
-          const localBody = getCachedLocalBody(object);
-          if (!localBody.isEmpty()) {
-            const worldScale = object.getWorldScale(new THREE.Vector3());
-            const scaleRef = Math.max(1e-4, (Math.abs(worldScale.x) + Math.abs(worldScale.y) + Math.abs(worldScale.z)) / 3);
-            const distMaxZ = Math.abs(localBody.max.z - localPos.z) * scaleRef;
-            if (distMaxZ > 0.005) {
-              const faces: Array<[number, THREE.Vector3]> = [
-                [Math.abs(localBody.max.y - localPos.y) * Math.abs(worldScale.y || 1), new THREE.Vector3(0, 1, 0)],
-                [Math.abs(localBody.max.x - localPos.x) * Math.abs(worldScale.x || 1), new THREE.Vector3(1, 0, 0)],
-                [Math.abs(localPos.x - localBody.min.x) * Math.abs(worldScale.x || 1), new THREE.Vector3(-1, 0, 0)],
-                [Math.abs(localPos.z - localBody.min.z) * Math.abs(worldScale.z || 1), new THREE.Vector3(0, 0, -1)],
-              ];
-              faces.sort((u, v) => u[0] - v[0]);
-              if (faces[0][0] <= 0.0025) {
-                const objFrame = inverse.clone().multiply(object.matrixWorld);
-                const candidate = faces[0][1].clone().transformDirection(objFrame).normalize();
-                const probe = position.clone().addScaledVector(candidate, 0.008);
-                if (context.caseBox.containsPoint(probe) && clearance(probe, host, obstacles) >= barbRadius) {
-                  normal.copy(candidate);
-                  faceSnapped = true;
-                }
+        const localPos = new THREE.Vector3().setFromMatrixPosition(markerInObj);
+        const localBody = getCachedLocalBody(object);
+        if (!localBody.isEmpty()) {
+          const worldScale = object.getWorldScale(new THREE.Vector3());
+          const scaleRef = Math.max(1e-4, (Math.abs(worldScale.x) + Math.abs(worldScale.y) + Math.abs(worldScale.z)) / 3);
+          const distMaxZ = Math.abs(localBody.max.z - localPos.z) * scaleRef;
+          if (distMaxZ > 0.005) {
+            const faces: Array<[number, THREE.Vector3]> = [
+              [Math.abs(localBody.max.y - localPos.y) * Math.abs(worldScale.y || 1), new THREE.Vector3(0, 1, 0)],
+              [Math.abs(localBody.max.x - localPos.x) * Math.abs(worldScale.x || 1), new THREE.Vector3(1, 0, 0)],
+              [Math.abs(localPos.x - localBody.min.x) * Math.abs(worldScale.x || 1), new THREE.Vector3(-1, 0, 0)],
+              [Math.abs(localPos.z - localBody.min.z) * Math.abs(worldScale.z || 1), new THREE.Vector3(0, 0, -1)],
+            ];
+            faces.sort((u, v) => u[0] - v[0]);
+            if (faces[0][0] <= 0.0025) {
+              const objFrame = inverse.clone().multiply(object.matrixWorld);
+              const candidate = faces[0][1].clone().transformDirection(objFrame).normalize();
+              const probe = position.clone().addScaledVector(candidate, 0.008);
+              if (context.caseBox.containsPoint(probe) && clearance(probe, host, coarse) >= barbRadius) {
+                normal.copy(candidate);
+                faceSnapped = true;
               }
             }
           }
         }
         if (!faceSnapped) {
           const body = new THREE.Box3();
-          for (const obstacle of obstacles) if (obstacle.key === host) body.union(obstacle.box);
+          for (const obstacle of coarse) if (obstacle.key === host) body.union(obstacle.box);
           const outward = position.clone().sub(body.getCenter(new THREE.Vector3())).normalize();
           if (normal.dot(outward) <= 0 && outward.lengthSq()) normal.copy(outward);
         }
@@ -840,7 +883,7 @@ export function buildAioCoolantTubes(
     }
   };
 
-  const tryAssembleRoutes = (candidateRoutes: CableRoute[]): boolean => {
+  const tryAssembleRoutes = (candidateRoutes: CableRoute[], obstacles: readonly CableObstacle[]): boolean => {
     for (const route of candidateRoutes) {
       flareBarb(route, obstacles, [...(context.previous ?? []), ...candidateRoutes.filter(other => other !== route)]);
     }
@@ -893,36 +936,48 @@ export function buildAioCoolantTubes(
     return true;
   };
 
-  // Stage 1: Prefer synchronized organic twin-hose curves (natural drape + smooth sweep)
-  for (const [p, q] of choices) {
-    const attempt1 = routeTwinOrganicHoses([a, p], [b, q], context.caseBox, obstacles, context.previous ?? [], resolvedTargetM, gravityDir);
-    if (attempt1.pair && tryAssembleRoutes(attempt1.pair)) {
-      return root;
-    }
-    // Only retry reversed order if the first hose succeeded (second hose blocked by first)
-    if (attempt1.firstMatched) {
-      const attempt2 = routeTwinOrganicHoses([b, q], [a, p], context.caseBox, obstacles, context.previous ?? [], resolvedTargetM, gravityDir);
-      if (attempt2.pair && tryAssembleRoutes(attempt2.pair)) {
-        return root;
+  const routeAround = (obstacles: readonly CableObstacle[], hoseWork: number): boolean => {
+    const effort = new RouteEffort(hoseWork);
+    let extended = false;
+    // Stage 1: Prefer synchronized organic twin-hose curves (natural drape + smooth sweep)
+    for (const [p, q] of choices) {
+      const attempt1 = routeTwinOrganicHoses([a, p], [b, q], context.caseBox, obstacles, context.previous ?? [], resolvedTargetM, gravityDir, effort);
+      if (attempt1.pair && tryAssembleRoutes(attempt1.pair, obstacles)) {
+        return true;
+      }
+      // Only retry reversed order if the first hose succeeded (second hose blocked by first)
+      if (attempt1.firstMatched) {
+        const attempt2 = routeTwinOrganicHoses([b, q], [a, p], context.caseBox, obstacles, context.previous ?? [], resolvedTargetM, gravityDir, effort);
+        if (attempt2.pair && tryAssembleRoutes(attempt2.pair, obstacles)) {
+          return true;
+        }
       }
     }
-  }
-  // Stage 2: Obstacle-avoiding 3D grid fallback with target-length drape + wide adaptive fillets
-  const splineOptions: SmoothSplineOptions = {
-    targetLength: resolvedTargetM,
-    gravityDir,
-    minBendRadius: Math.max(hoseRadius * 2.5, 0.014),
+    // Stage 2: Obstacle-avoiding 3D grid fallback with target-length drape + wide adaptive fillets
+    const splineOptions: SmoothSplineOptions = {
+      targetLength: resolvedTargetM,
+      gravityDir,
+      minBendRadius: Math.max(hoseRadius * 2.5, 0.014),
+    };
+    for (const [p,q] of choices) {
+      const pairs: [CablePort, CablePort][] = [[a,p], [b,q]];
+      for (const order of [pairs, pairs.slice().reverse()]) {
+        const first = routeHose(order[0], context.caseBox, obstacles, coarse, context.previous ?? [], splineOptions, effort);
+        if (!first) continue;
+        // Only a build that lets a hose through gets the work to fit the second one beside it, and only once.
+        if (!extended) effort.extend(hoseWork);
+        extended = true;
+        const second = routeHose(order[1], context.caseBox, obstacles, coarse, [...(context.previous ?? []), first], splineOptions, effort);
+        if (second && tryAssembleRoutes([first, second], obstacles)) {
+          return true;
+        }
+      }
+    }
+    return false;
   };
-  for (const [p,q] of choices) {
-    const pairs: [CablePort, CablePort][] = [[a,p], [b,q]];
-    for (const order of [pairs, pairs.slice().reverse()]) {
-      const first = routeHose(order[0], context.caseBox, obstacles, context.previous ?? [], splineOptions);
-      if (!first) continue;
-      const second = routeHose(order[1], context.caseBox, obstacles, [...(context.previous ?? []), first], splineOptions);
-      if (second && tryAssembleRoutes([first, second])) {
-        return root;
-      }
-    }
+  // The boxes fill in L-shaped VRM sinks and rounded covers. Bound what is next to an outlet by its faces if they leave no way out.
+  if (!routeAround(coarse, maxCoarseHoseWork)) {
+    routeAround(collectCableObstacles(context, [a, b, c, d].map(port => port.position)), maxHoseWork);
   }
   return root;
 }

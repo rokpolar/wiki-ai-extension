@@ -105,6 +105,7 @@ export interface AssetCompatRules {
     socketExtras: string[];
     mateExtras: string[];
     extraSocketInterfaces: string[];
+    moboSocketInterfaces: string[];
     gpuSocketInterfaces: string[];
   };
   matingRelationships: MatingRelationshipRule[];

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { adapters } from '../../../backend/data/sffwiki_seed.json';
 import { gpuSocketFrames, mountToSocket, socketAcceptsInterface, type SocketFrame } from './matingSystem';
+import { computeAioBlockUnifiedYawRad } from './aioOrientation';
 import { isFanSocket, resolveFanSlotDirection } from './fanSlotLayout';
 import type { HardwareCatalogItem, MountOptions, SocketId, SocketMarkerInfo } from '../domain/types';
 
@@ -46,8 +47,10 @@ function mountGpuAt(host: SocketFrame, iface: string): { socketId: string; adapt
   return undefined;
 }
 
+/** `chassis` are the sockets of the case itself, without those a board brings along. */
 export function chooseMount(frames: ReadonlyMap<string, SocketFrame>, item: HardwareCatalogItem,
-  iface: string, options: MountOptions): { socketId: string; adapter?: Adapter } | undefined {
+  iface: string, options: MountOptions, chassis: ReadonlyMap<string, SocketFrame> = frames,
+): { socketId: string; adapter?: Adapter } | undefined {
   const psu = item.category === 'psu' && iface === 'psu.sfx.v1';
   const side = frames.get('socket_psu_sfx_side');
   if (psu && options.psuPosition === 'side' && side && socketAcceptsInterface(side, iface))
@@ -72,6 +75,14 @@ export function chooseMount(frames: ReadonlyMap<string, SocketFrame>, item: Hard
       const host = frames.get('socket_gpu_vertical') ?? gpuSocketFrames(frames)[1];
       if (host) return mountGpuAt(host, iface);
     }
+    // A chassis whose own GPU sockets are all vertical has no room at the board's slot.
+    const own = gpuSocketFrames(chassis);
+    if (!own.some((host) => socketAcceptsInterface(host, iface))) {
+      for (const host of own) {
+        const mounted = mountGpuAt(host, iface);
+        if (mounted) return mounted;
+      }
+    }
   }
 }
 
@@ -87,7 +98,9 @@ export function seatPart(anchor: THREE.Object3D, part: THREE.Group, item: Hardwa
   mountToSocket(anchor, part);
   if (item.category === 'psu' && options.psuFlip) part.rotateZ(Math.PI);
   if (item.category === 'cooler')
-    part.rotateY(THREE.MathUtils.degToRad(aio ? options.aioHoseOrientationDeg : options.coolerOrientationDeg));
+    part.rotateY(aio
+      ? computeAioBlockUnifiedYawRad(part, anchor, options.aioHoseOrientationDeg)
+      : THREE.MathUtils.degToRad(options.coolerOrientationDeg));
   const intake = socketId && isFanSocket(socketId)
     ? resolveFanSlotDirection(socketId, options, socketDefaultDir) === 'intake'
     : item.category === 'fan_top' ? options.fanTopDirection === 'intake'

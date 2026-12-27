@@ -35,6 +35,7 @@ export function acceptedMountInterfaces(category: SandboxAssetCategory): string[
   return mountInterfaces ?? (mountInterface ? [mountInterface] : []);
 }
 
+export const MOBO_SOCKET_INTERFACES = new Set<string>(ASSET_COMPAT_RULES.datumNodes.moboSocketInterfaces);
 export const GPU_SOCKET_INTERFACES = new Set<string>(ASSET_COMPAT_RULES.datumNodes.gpuSocketInterfaces);
 
 /** Fan socket extras: mountInterface fan.<size>.v1 (or sizes_mm) is enough; optional fields are checked only if present. */

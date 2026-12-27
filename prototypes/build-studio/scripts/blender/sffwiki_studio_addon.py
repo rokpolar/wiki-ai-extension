@@ -4,6 +4,7 @@
 "SFFWiki Studio" 탭을 연다. HTTP 관련 함수는 bpy 없이도 import하고 테스트할 수 있다.
 """
 
+import fnmatch
 import json
 import os
 import re
@@ -189,7 +190,9 @@ def format_validation(result):
 
 def renamed_nodes(names, required):
     """Required nodes Blender renamed ("mate_primary.001") because the scene already had that name."""
-    return sorted(name for name in names if re.sub(r"\.\d{3,}$", "", name) in required and name not in required)
+    def is_required(name):
+        return any(fnmatch.fnmatchcase(name, pattern) for pattern in required)  # "socket_mobo_*" is a family
+    return sorted(name for name in names if (base := re.sub(r"\.\d{3,}$", "", name)) != name and is_required(base))
 
 
 def _json_object(body):

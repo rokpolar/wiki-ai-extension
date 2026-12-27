@@ -1,11 +1,28 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
-import { makeSlot, type CompareSlot } from '../engine/domain/multiCaseCompare';
+import { hasUnknownCompareId, makeSlot, resolveCompareIds, type CompareSlot } from '../engine/domain/multiCaseCompare';
+import { getCaseDefinition } from '../engine/domain/caseRegistry';
+import { ALL_PART_CATEGORIES, reconcileUntouchedDefaultSelection } from '../engine/domain/defaultBuildSelection';
 import { evaluateCompatibility } from '../engine/domain/hardwareCatalog';
+import type { RemoteCaseSpec } from '../api/studioApi';
 import type { StudioEngine } from '../engine/StudioEngine';
-import type { BuildSelection, CasePartInfo, CaseId, HardwareCatalogItem, StudioConfig } from '../engine/domain/types';
+import type {
+  BuildSelection,
+  CasePartInfo,
+  CaseId,
+  HardwareCatalogItem,
+  PartCategory,
+  StudioConfig,
+} from '../engine/domain/types';
 
 export interface StudioComparisonOptions {
   initialIds: CaseId[];
+  /** Raw `?compare=` IDs from the URL before live catalog registration filters community cases. */
+  rawCompareIds?: readonly string[];
+  catalogSettled: boolean;
+  remoteCases: RemoteCaseSpec[] | null;
+  caseIdRef: MutableRefObject<CaseId>;
+  selectionRef: MutableRefObject<BuildSelection>;
+  untouchedDefaultSlotsRef: MutableRefObject<Set<PartCategory>>;
   engineRef: MutableRefObject<StudioEngine | null>;
   config: StudioConfig;
   selection: BuildSelection;
@@ -29,12 +46,20 @@ export interface StudioComparison {
   mergeWarnings: (engineList: readonly string[] | undefined, slot: CompareSlot) => string[] | undefined;
   warnings: (index: number) => string[] | undefined;
   mountWarnings: string[];
-  editSlot: (next: CompareSlot[], index: number) => void;
+  /** The default build the live catalog serves for a case, once it is known. */
+  defaultsOf: (caseId: CaseId) => BuildSelection | undefined;
+  editSlot: (next: CompareSlot[], index: number, clonedFrom?: number) => void;
   toggleComparison: () => void;
 }
 
 export function useStudioComparison({
   initialIds,
+  rawCompareIds,
+  catalogSettled,
+  remoteCases,
+  caseIdRef,
+  selectionRef,
+  untouchedDefaultSlotsRef,
   engineRef,
   config,
   selection,
@@ -48,10 +73,17 @@ export function useStudioComparison({
   setShareUrl,
   setError,
 }: StudioComparisonOptions): StudioComparison {
-  const [compareOpen, setCompareOpen] = useState<boolean>(() => initialIds.length >= 2);
-  const [savedSlots, setSavedSlots] = useState<CompareSlot[]>(() => initialIds.map(makeSlot));
+  const rawIds = rawCompareIds ?? initialIds;
+  // Community cases are only known once the live registry has loaded, so links that name one wait for it.
+  const [pendingCompare, setPendingCompare] = useState<boolean>(() => !catalogSettled && hasUnknownCompareId(rawIds));
+  const [compareOpen, setCompareOpen] = useState<boolean>(() => !pendingCompare && initialIds.length >= 2);
+  const [savedSlots, setSavedSlots] = useState<CompareSlot[]>(() => (pendingCompare ? [] : initialIds.map((id) => makeSlot(id))));
   const [active, setActive] = useState(0);
   const [warnTick, refreshWarnings] = useState(0);
+  // Which parts of each slot are still untouched defaults. `untouchedDefaultSlotsRef` holds the active slot's.
+  const untouchedBySlotRef = useRef<Set<PartCategory>[]>(savedSlots.map(() => new Set(ALL_PART_CATEGORIES)));
+  const userModifiedRef = useRef(false);
+  const linkResolvedRef = useRef(!pendingCompare);
 
   const slots = useMemo(() => {
     const { caseId, caseFinish, partFinishes, mountOptions, spineSlotMode, customFinish } = config;
@@ -61,6 +93,47 @@ export function useStudioComparison({
       : [current];
   }, [config, selection, savedSlots, active, compareOpen]);
   const hasMultiSlots = compareOpen && slots.length >= 2;
+
+  const defaultsOf = (caseId: CaseId) => remoteCases?.find((c) => c.id === caseId)?.defaultSelection;
+
+  // Opens a waiting `?compare=` link, then moves untouched defaults of the other slots to the live catalog's.
+  // `refreshCatalog` has already reconciled the active slot.
+  useEffect(() => {
+    if (!catalogSettled) return;
+    if (!linkResolvedRef.current && !userModifiedRef.current) {
+      setPendingCompare(false);
+      // Without a live catalog the bundled cases open now, and the whole link once a later refresh succeeds.
+      linkResolvedRef.current = Boolean(remoteCases);
+      const ids = resolveCompareIds(rawIds);
+      if (ids.length < 2) return;
+      const next = ids.map((id) => makeSlot(id, catalogParts, defaultsOf(id)));
+      const keepActive = ids[0] === config.caseId;
+      if (keepActive) next[0] = { ...slots[active], selection: selectionRef.current };
+      untouchedBySlotRef.current = next.map(() => new Set(remoteCases ? [] : ALL_PART_CATEGORIES));
+      setSavedSlots(next);
+      setActive(0);
+      setCompareOpen(true);
+      if (!keepActive) {
+        const { selection: parts, ...settings } = next[0];
+        // Boot may still be adding the parts this link names, so none of these count as the user's yet.
+        untouchedDefaultSlotsRef.current = new Set(ALL_PART_CATEGORIES);
+        caseIdRef.current = settings.caseId;
+        selectionRef.current = parts;
+        setConfig((prev) => ({ ...prev, ...settings, customFinish: settings.customFinish }));
+        setSelection(parts);
+      }
+      return;
+    }
+    if (!remoteCases) return;
+    const reconciled = savedSlots.map((slot, i) => {
+      const parts = i === active ? slot.selection : reconcileUntouchedDefaultSelection(
+        slot.selection, untouchedBySlotRef.current[i], getCaseDefinition(slot.caseId), catalogParts, defaultsOf(slot.caseId));
+      return parts === slot.selection ? slot : { ...slot, selection: parts };
+    });
+    untouchedBySlotRef.current = savedSlots.map(() => new Set());
+    if (reconciled.some((slot, i) => slot !== savedSlots[i])) setSavedSlots(reconciled);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catalogSettled, remoteCases, catalogParts]);
 
   const specWarningsFor = (slot: CompareSlot): string[] =>
     evaluateCompatibility(slot.selection, slot.caseId, slot.spineSlotMode, slot.mountOptions)
@@ -88,9 +161,21 @@ export function useStudioComparison({
     [hasMultiSlots, active, primaryWarnings, slots, catalogParts, warnTick]
   );
 
-  function editSlot(next: CompareSlot[], index: number) {
+  /** `clonedFrom` is the slot a newly added one was copied from; any other new slot starts with its case's defaults. */
+  function editSlot(next: CompareSlot[], index: number, clonedFrom?: number) {
+    userModifiedRef.current = true;
     const safeIndex = Math.max(0, Math.min(index, next.length - 1));
     const { selection: parts, ...settings } = next[safeIndex];
+    const untouched = [...untouchedBySlotRef.current];
+    untouched[active] = untouchedDefaultSlotsRef.current;
+    untouchedBySlotRef.current = next.map((slot) => {
+      const from = slots.indexOf(slot);
+      const source = from >= 0 ? from : clonedFrom;
+      return new Set(source === undefined ? (remoteCases ? [] : ALL_PART_CATEGORIES) : untouched[source]);
+    });
+    untouchedDefaultSlotsRef.current = new Set(untouchedBySlotRef.current[safeIndex]);
+    caseIdRef.current = settings.caseId;
+    selectionRef.current = parts;
     setSavedSlots(next);
     setActive(safeIndex);
     setConfig(prev => ({ ...prev, ...settings, customFinish: settings.customFinish }));
@@ -102,14 +187,16 @@ export function useStudioComparison({
   }
 
   // Engine comparison sync + `?compare=` URL query sync.
-  const wasMultiSlotsRef = useRef(initialIds.length >= 2);
+  const wasMultiSlotsRef = useRef(!pendingCompare && initialIds.length >= 2);
   useEffect(() => {
-    if (loading) return;
+    if (loading || pendingCompare) return;
     if (compareOpen && slots.length >= 2) {
       wasMultiSlotsRef.current = true;
       engineRef.current?.syncComparison(slots, index => editSlot(slots, index),
         () => refreshWarnings(n => n + 1));
       refreshWarnings(n => n + 1);
+      // The link stays as it is while it still names cases that only the live registry knows.
+      if (!linkResolvedRef.current && !userModifiedRef.current) return;
       const url = new URL(window.location.href);
       const nextCompare = slots.map(s => s.caseId).join(',');
       if (url.searchParams.get('compare') !== nextCompare) {
@@ -122,18 +209,23 @@ export function useStudioComparison({
       engineRef.current?.syncComparison([], () => {}, () => {});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slots, compareOpen, loading]);
+  }, [slots, compareOpen, loading, pendingCompare]);
 
   function toggleComparison() {
+    userModifiedRef.current = true;
+    setPendingCompare(false);
     if (compareOpen) {
       const keep = slots[active] ?? slots[0];
       engineRef.current?.syncComparison([], () => {}, () => {});
       setCompareOpen(false);
       setSavedSlots([]);
+      untouchedBySlotRef.current = [];
       setActive(0);
       const { selection: parts, ...settings } = keep;
       setConfig(prev => ({ ...prev, ...settings }));
       setSelection(parts);
+      caseIdRef.current = settings.caseId;
+      selectionRef.current = parts;
       const url = new URL(window.location.href);
       if (url.searchParams.has('compare')) {
         url.searchParams.delete('compare');
@@ -143,6 +235,7 @@ export function useStudioComparison({
     } else {
       setCompareOpen(true);
       setSavedSlots([slots[0]]);
+      untouchedBySlotRef.current = [new Set()];
       setActive(0);
     }
   }
@@ -156,6 +249,7 @@ export function useStudioComparison({
     mergeWarnings,
     warnings,
     mountWarnings,
+    defaultsOf,
     editSlot,
     toggleComparison,
   };

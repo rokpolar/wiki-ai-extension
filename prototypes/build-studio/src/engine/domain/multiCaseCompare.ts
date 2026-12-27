@@ -1,7 +1,9 @@
 import { CASE_IDS } from './types';
 import { getCaseDefinition, getCaseDefaultSpineMode } from './caseRegistry';
+import { resolveCaseDefaultSelection } from './defaultBuildSelection';
+import { getCatalogItems } from './hardwareCatalog';
 import { DEFAULT_STUDIO_CONFIG } from './presets';
-import type { CaseId, BuildSelection, StudioConfig } from './types';
+import type { CaseId, BuildSelection, HardwareCatalogItem, StudioConfig } from './types';
 
 export const compareIds: readonly CaseId[] = CASE_IDS;
 export type CompareSlot = Pick<StudioConfig, 'caseId' | 'caseFinish' | 'spineSlotMode' | 'mountOptions' | 'partFinishes'> & {
@@ -9,31 +11,53 @@ export type CompareSlot = Pick<StudioConfig, 'caseId' | 'caseFinish' | 'spineSlo
   selection: BuildSelection;
 };
 
-export function parseCompare(search: string): CaseId[] {
-  const ids = new URLSearchParams(search).get('compare')?.split(',')
-    .map(id => id.trim()).filter((id): id is CaseId => compareIds.some(key => key === id)).slice(0, 4) ?? [];
+/** Raw non-empty `?compare=` case IDs from the URL, before live catalog registration filters them. */
+export function parseRawCompare(search: string): string[] {
+  return new URLSearchParams(search).get('compare')?.split(',')
+    .map(id => id.trim()).filter(Boolean) ?? [];
+}
+
+/** Filters raw compare IDs against currently registered cases, capped at four (empty when fewer than two match). */
+export function resolveCompareIds(rawIds: readonly string[]): CaseId[] {
+  const ids = rawIds.filter((id): id is CaseId => compareIds.some(key => key === id)).slice(0, 4);
   return ids.length >= 2 ? ids : [];
 }
 
-export function makeSlot(caseId: CaseId): CompareSlot {
+/** Whether a comparison link names a case that is not registered (yet). */
+export function hasUnknownCompareId(rawIds: readonly string[]): boolean {
+  return rawIds.length >= 2 && rawIds.some((id) => !compareIds.some((key) => key === id));
+}
+
+export function parseCompare(search: string): CaseId[] {
+  return resolveCompareIds(parseRawCompare(search));
+}
+
+export function makeSlot(
+  caseId: CaseId,
+  catalogParts: readonly HardwareCatalogItem[] = getCatalogItems(),
+  remoteDefaultSelection?: Partial<BuildSelection> | null,
+): CompareSlot {
   const def = getCaseDefinition(caseId);
-  return { caseId, caseFinish: def.defaultFinish, customFinish: undefined, selection: { ...def.defaultSelection },
+  return { caseId, caseFinish: def.defaultFinish, customFinish: undefined,
+    selection: resolveCaseDefaultSelection(def, catalogParts, remoteDefaultSelection),
     spineSlotMode: getCaseDefaultSpineMode(caseId) ?? 3, partFinishes: {},
     mountOptions: structuredClone(DEFAULT_STUDIO_CONFIG.mountOptions) };
 }
 
-export function addSlot(slots: CompareSlot[], cloneIndex?: number, caseId?: CaseId) {
+type ServerDefaults = Partial<BuildSelection> | null;
+
+export function addSlot(slots: CompareSlot[], cloneIndex?: number, caseId?: CaseId, remoteDefaultSelection?: ServerDefaults) {
   if (slots.length >= 4) return slots;
   if (cloneIndex !== undefined) {
     return [...slots, structuredClone(slots[cloneIndex])];
   }
   const id = caseId ?? compareIds.find(item => !slots.some(slot => slot.caseId === item)) ?? compareIds[0];
-  return [...slots, makeSlot(id)];
+  return [...slots, makeSlot(id, undefined, remoteDefaultSelection)];
 }
 
-export function replaceSlotCase(slots: CompareSlot[], index: number, caseId: CaseId) {
+export function replaceSlotCase(slots: CompareSlot[], index: number, caseId: CaseId, remoteDefaultSelection?: ServerDefaults) {
   if (index < 0 || index >= slots.length) return slots;
-  return slots.map((slot, i) => (i === index ? makeSlot(caseId) : slot));
+  return slots.map((slot, i) => (i === index ? makeSlot(caseId, undefined, remoteDefaultSelection) : slot));
 }
 
 export function removeSlot(slots: CompareSlot[], index: number, minSlots = 2) {

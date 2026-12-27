@@ -9,6 +9,9 @@ import {
   setRuntimeCaseSpineModes,
 } from '../engine/domain/caseRegistry';
 import { HARDWARE_CATALOG } from '../engine/domain/hardwareCatalog';
+import {
+  ALL_PART_CATEGORIES, reconcileUntouchedDefaultSelection, resolveCaseDefaultSelection,
+} from '../engine/domain/defaultBuildSelection';
 import { formatMissingParts, sanitizeRestoredSelection, sanitizeRestoredStudioConfig } from '../utils/studioConfig';
 import { useI18n } from '../i18n';
 import type { StudioEngine } from '../engine/StudioEngine';
@@ -23,7 +26,9 @@ import type { SaveBuildDraft } from '../components/SaveBuildModal';
 import type {
   AirflowConfig,
   BuildSelection,
+  CaseId,
   HardwareCatalogItem,
+  PartCategory,
   QualityTier,
   StudioConfig,
 } from '../engine/domain/types';
@@ -49,6 +54,11 @@ export interface BuildPersistenceOptions {
   loadSeqRef: MutableRefObject<number>;
   activeTier: MutableRefObject<QualityTier>;
   initialBuildId: string | null;
+  caseIdRef: MutableRefObject<CaseId>;
+  selectionRef: MutableRefObject<BuildSelection>;
+  /** Slots of the active build that still hold the case's default part. */
+  untouchedDefaultSlotsRef: MutableRefObject<Set<PartCategory>>;
+  latestCatalogRef: MutableRefObject<CatalogResult | null>;
   config: StudioConfig;
   setConfig: Dispatch<SetStateAction<StudioConfig>>;
   selection: BuildSelection;
@@ -80,7 +90,7 @@ export interface BuildPersistence {
   applySavedBuildRecord: (
     engine: StudioEngine,
     rec: SavedBuildRecord,
-    opts?: { isCancelled?: () => boolean; catalog?: HardwareCatalogItem[] }
+    opts?: { isCancelled?: () => boolean }
   ) => Promise<void>;
   handleOpenSaveModal: () => void;
   handleSubmitSaveBuild: (draft: SaveBuildDraft) => Promise<void>;
@@ -95,6 +105,10 @@ export function useBuildPersistence({
   loadSeqRef,
   activeTier,
   initialBuildId,
+  caseIdRef,
+  selectionRef,
+  untouchedDefaultSlotsRef,
+  latestCatalogRef,
   config,
   setConfig,
   selection,
@@ -138,14 +152,22 @@ export function useBuildPersistence({
       partFinishes: p.partFinishes ?? {},
       qualityTier: activeTier.current,
     };
+    const live = latestCatalogRef.current;
+    const parts = live?.parts ?? catalogParts;
     const { selection: restoredSelection, missing: missingParts } = sanitizeRestoredSelection(
       p.selection,
-      nextCaseDef.defaultSelection,
-      opts?.catalog ?? catalogParts,
+      resolveCaseDefaultSelection(nextCaseDef, parts, live?.cases.find((c) => c.id === p.caseId)?.defaultSelection),
+      parts,
     );
     setLoading(true);
     setError(null);
     closeSocketPopover();
+    // A saved build owns every slot it states, also an empty one. Slots it leaves out are defaults, which the live
+    // catalog may still correct if it has not arrived yet.
+    untouchedDefaultSlotsRef.current = new Set(
+      live ? [] : ALL_PART_CATEGORIES.filter((slot) => p.selection?.[slot] === undefined));
+    caseIdRef.current = p.caseId;
+    selectionRef.current = restoredSelection;
     try {
       engine.updateConfig({
         ...restoredConfig,
@@ -159,7 +181,8 @@ export function useBuildPersistence({
       updateBuildLocation(rec.id);
       setConfig(restoredConfig);
       setShowParticles(p.airflow?.showParticles === true);
-      setSelection(restoredSelection);
+      // The catalog may have reconciled the slots left out while the case was loading.
+      setSelection(selectionRef.current);
       setSavedBuildId(rec.id);
       setShareUrl(nextUrl);
 
@@ -215,6 +238,7 @@ export function useBuildPersistence({
       });
       const url = buildShareUrl(rec.id);
       updateBuildLocation(rec.id);
+      untouchedDefaultSlotsRef.current = new Set();
       setSavedBuildId(rec.id);
       setShareUrl(url);
       setApiConnected(true);
@@ -286,7 +310,7 @@ export function useBuildPersistence({
         setApiConnected(true);
         return cat;
       }
-      syncApprovedCases(cat.cases);
+      syncApprovedCases(cat.cases, cat.parts);
       for (const rc of cat.cases) {
         setRuntimeCaseAppearance(rc.id, rc.finishes, rc.fixedParts);
         setRuntimeCaseSpineModes(rc.id, rc.spineModes, rc.defaultSpineSlot);
@@ -295,7 +319,20 @@ export function useBuildPersistence({
       setCatalogParts(cat.parts);
       setRemoteCases(cat.cases);
       setApiConnected(true);
-      engineRef.current?.setCatalog(cat.parts);
+      latestCatalogRef.current = cat;
+      const nextSelection = reconcileUntouchedDefaultSelection(
+        selectionRef.current,
+        untouchedDefaultSlotsRef.current,
+        getCaseDefinition(caseIdRef.current),
+        cat.parts,
+        cat.cases.find((c) => c.id === caseIdRef.current)?.defaultSelection,
+      );
+      const changed = nextSelection !== selectionRef.current;
+      if (changed) {
+        selectionRef.current = nextSelection;
+        setSelection(nextSelection);
+      }
+      engineRef.current?.setCatalog(cat.parts, changed ? nextSelection : undefined);
       engineRef.current?.setCommunityCases(cat.cases);
       return cat;
     } catch {

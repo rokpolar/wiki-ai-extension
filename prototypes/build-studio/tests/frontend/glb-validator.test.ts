@@ -184,3 +184,57 @@ it('uses the shared names and aliases in the engine and the asset scripts', () =
     expect(rules.categories.psu.mountInterfaces).toContain(deriveMountInterface('psu', formFactor));
   }
 });
+
+it('leaves nodes marked excludeFromBodyBounds out of the DB dimension comparison, like the server', async () => {
+  const dims = { widthMm: 170, heightMm: 30, depthMm: 170 };
+  const compare = async (extras: Record<string, unknown>, options: { panels?: boolean; target?: object } = {}) => {
+    // Root node (body mesh) > marked bracket > its own part 200 mm further out.
+    const buffer = makeGlb({ panels: options.panels, nodes: [{ extras, children: [2] }, { mesh: 0, translation: [0, 0, 0.2] }] });
+    const text = new TextDecoder().decode(new Uint8Array(buffer));
+    expect(text).toContain('"children":[2]');
+    const report = await validateGlbBuffer(buffer, 'test.glb', 'mobo', options.target ?? dims);
+    report.dispose();
+    return { check: report.checks.find(c => c.id === 'db-dims')!.severity, dims: report.metrics.dimensionsMm };
+  };
+  expect(await compare({ excludeFromBodyBounds: true })).toEqual({ check: 'pass', dims: [170, 30, 370] });
+  // Only the boolean counts.
+  expect((await compare({ excludeFromBodyBounds: 'yes' })).check).toBe('fail');
+  expect((await compare({})).check).toBe('fail');
+  // Nothing left to compare: the full size is used.
+  expect((await compare({ excludeFromBodyBounds: true }, { panels: true })).check).toBe('pass');
+});
+
+it.each([
+  ['socket_mobo_atx', 'mobo.atx.v1', true], ['socket_mobo_matx', 'mobo.matx.v1', true],
+  ['socket_mobo_itx', 'mobo.atx_family.v1', true], ['socket_mobo_atx', undefined, true],
+  ['socket_mobo_atx', 'psu.atx.v1', false], ['socket_mobo_', 'mobo.atx.v1', false],
+  ['socket_mobo_atx.001', 'mobo.atx.v1', false], ['socket_board', 'mobo.atx.v1', false],
+] as const)('lets a case pass with a board socket of any size, like the server: %s %s', async (name, mountInterface, passes) => {
+  const panel = (label: string, panelRole: string, part: number, x: number) => ({
+    mesh: 0, extras: { part, label, panelRole, travelSpace: 'gltf', travel: [x, 0, 0] },
+  });
+  const report = await check('case', {
+    panels: true, min: [-0.075, 0, -0.165], max: [0.075, 0.262, 0.165],
+    nodes: [
+      mate('case.chassis.v1'), { name, extras: { role: 'socket', ...(mountInterface && { mountInterface }) } },
+      socket('socket_gpu_pcie', 'pcie.x16.v1'), panel('Left', 'left', 1, -120), panel('Right', 'right', 2, 120),
+    ],
+  });
+  const nodes = report.checks.find((c) => c.id === 'nodes')!;
+  expect(nodes.severity !== 'fail').toBe(passes);
+  expect(report.eligibleForSubmission).toBe(passes);
+  if (!passes) expect(nodes.detail).toContain('socket_mobo_*');
+});
+
+it.each([
+  [24.96, 30, 'warn'], // 5.04 mm off, shown as 5
+  [25, 30, 'pass'],
+  [90.04, 30, 'fail'], // 60.04 mm off, shown as 60
+  [2100, 2100, 'pass'], [2100, 300, 'fail'], // models of any size are compared
+] as const)('compares the exact DB dimensions, like the server: %d mm for %d mm', async (size, target, severity) => {
+  const report = await validateGlbBuffer(makeGlb({ min: [0, 0, 0], max: [0.1, 0.1, size / 1000] }), 'test.glb', 'gpu', { depthMm: target });
+  report.dispose();
+  const compared = report.checks.find((c) => c.id === 'db-dims');
+  expect(compared?.severity).toBe(severity);
+  if (size === 24.96) expect(compared!.detail).toContain('5mm');
+});

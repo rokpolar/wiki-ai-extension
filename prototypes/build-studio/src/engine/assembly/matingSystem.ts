@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import assetCompatRules from '../../../backend/data/asset_compat_rules.json';
 import { canonicalMountInterface } from '../domain/glb/rules';
 import { fitRadiatorFan } from './radiatorFan';
+import { deriveRadiatorFrames, radiatorInterface } from './radiatorSlots';
 import type { PartCategory } from '../domain/types';
 
 /**
@@ -72,6 +73,17 @@ export const CATEGORY_SOCKET_PREFIX: Record<PartCategory, string> = {
 };
 export const RAD_SOCKET_PREFIX = 'socket_rad_';
 
+const BOARD_INTERFACE_BY_TOKEN: Record<string, string> = { matx: 'mobo.matx.v1', atx: 'mobo.atx.v1', eatx: 'mobo.atx.v1' };
+
+/**
+ * Interface of a board socket that states none: the size in its name, else the shared datum that takes Mini-ITX
+ * boards. The server chooses boards by the same rule (`_mobo_socket_interfaces` in `case_derivation.py`).
+ */
+function boardInterfaceByName(socketName: string): string {
+  const token = /^socket_mobo_([a-z]+)/.exec(socketName)?.[1] ?? '';
+  return BOARD_INTERFACE_BY_TOKEN[token] ?? MOUNT_INTERFACES.mobo;
+}
+
 /** Inverse of {@link CATEGORY_SOCKET_PREFIX} (radiator sockets belong to the cooler). */
 export function categoryOfSocket(socketName: string): PartCategory | null {
   if (socketName.startsWith(RAD_SOCKET_PREFIX)) return 'cooler';
@@ -98,6 +110,8 @@ export interface SocketFrame {
   rearFanDepthMm?: number;
   rail?: { axis: THREE.Vector3; min: number; max: number };
   exclusiveGroup?: string;
+  /** Fan sockets a radiator on this socket takes up (radiator sockets derived from fan slots only). */
+  coversFanSlots?: readonly string[];
   /** Case part label prefix whose explode travel this socket follows */
   followPartPrefix?: string;
   /** 1 = rides with the sliding spine */
@@ -116,7 +130,7 @@ const asVec3 = (value: unknown): [number, number, number] =>
 
 /**
  * Reads every `socket_*` Empty below `root` as a 6-DoF frame relative to `root`'s own space
- * (the node's glTF `extras` arrive as `userData`).
+ * (the node's glTF `extras` arrive as `userData`). Fan slots that take a radiator also yield a `socket_rad_*` frame.
  */
 export function extractSocketFrames(root: THREE.Object3D): Map<string, SocketFrame> {
   root.updateWorldMatrix(true, true);
@@ -132,7 +146,8 @@ export function extractSocketFrames(root: THREE.Object3D): Map<string, SocketFra
     matrix.multiplyMatrices(inverse, node.matrixWorld).decompose(position, quaternion, scale);
     const compatible = Array.isArray(extras.compatibleInterfaces)
       ? extras.compatibleInterfaces.filter((v: unknown): v is string => typeof v === 'string')
-      : [];
+      // Shape-based designs cannot carry lists of strings.
+      : typeof extras.compatibleInterfaces === 'string' ? extras.compatibleInterfaces.split(/[,\s]+/).filter(Boolean) : [];
     const fanSizesMm = Array.isArray(extras.sizes_mm)
       ? extras.sizes_mm
         .filter((v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0)
@@ -143,6 +158,12 @@ export function extractSocketFrames(root: THREE.Object3D): Map<string, SocketFra
       for (const mm of fanSizesMm) merged.add(fanInterfaceForSize(mm));
       compatible.splice(0, compatible.length, ...merged);
     }
+    if (/^socket_(fan|rad)_/.test(node.name) && typeof extras.rad_support_mm === 'number') {
+      const id = radiatorInterface(extras.rad_support_mm);
+      if (extras.mountInterface !== id && !compatible.includes(id)) compatible.push(id);
+    }
+    const declared = typeof extras.mountInterface === 'string' ? extras.mountInterface : '';
+    const undeclaredBoard = node.name.startsWith(CATEGORY_SOCKET_PREFIX.mobo) && !declared && !compatible.some(Boolean);
     const label = typeof extras.label === 'string' && extras.label.trim() ? extras.label.trim() : undefined;
     const fanDefaultDir = extras.default_dir === 'intake' || extras.default_dir === 'exhaust'
       ? extras.default_dir
@@ -150,7 +171,7 @@ export function extractSocketFrames(root: THREE.Object3D): Map<string, SocketFra
     frames.set(node.name, {
       name: node.name,
       label,
-      mountInterface: typeof extras.mountInterface === 'string' ? extras.mountInterface : '',
+      mountInterface: undeclaredBoard ? boardInterfaceByName(node.name) : declared,
       compatibleInterfaces: compatible,
       fanSizesMm: fanSizesMm?.length ? fanSizesMm : undefined,
       fanDefaultDir,
@@ -167,6 +188,7 @@ export function extractSocketFrames(root: THREE.Object3D): Map<string, SocketFra
       quaternion: quaternion.normalize(),
     });
   });
+  for (const frame of deriveRadiatorFrames(frames)) frames.set(frame.name, frame);
   return frames;
 }
 
@@ -254,9 +276,13 @@ export function composeChildFrame(
 
 
 /** An opt-in board can replace the standard 159 mm ATX placeholder, never a displaced riser. */
-export function useBoardPcieSlot(frames: ReadonlyMap<string, SocketFrame>, frame: SocketFrame): boolean {
+export function useBoardPcieSlot(
+  frames: ReadonlyMap<string, SocketFrame>,
+  frame: SocketFrame,
+  boardSocket = 'socket_mobo_itx',
+): boolean {
   if (frame.name !== 'socket_gpu_pcie' || !frame.preferBoardSlot) return false;
-  const board = frames.get('socket_mobo_itx');
+  const board = frames.get(boardSocket);
   const gpu = frames.get(frame.name);
   if (!gpu || !board || !socketAcceptsInterface(board, 'mobo.atx.v1')) return false;
   const local = gpu.position.clone().sub(board.position).applyQuaternion(board.quaternion.clone().invert());

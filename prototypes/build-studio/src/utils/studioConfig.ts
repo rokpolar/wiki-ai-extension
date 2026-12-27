@@ -1,5 +1,6 @@
 import { CASE_IDS } from '../engine/domain/types';
 import { SPINE_MODES, getCaseDefinition, getCaseFinishes } from '../engine/domain/caseRegistry';
+import { isRestorablePart, resolveCaseDefaultSelection } from '../engine/domain/defaultBuildSelection';
 import { detectOsAndMobile } from '../engine/core/gpuProfile';
 import { HARDWARE_CATALOG } from '../engine/domain/hardwareCatalog';
 import { createTranslator, translateCategory, type Locale } from '../i18n';
@@ -120,7 +121,7 @@ export function parseInitialStateFromUrl(
     (p) => p.id === coolerParam && p.category === 'cooler' && Boolean(p.glbUrl)
   );
   const selection: BuildSelection = {
-    ...caseDef.defaultSelection,
+    ...resolveCaseDefaultSelection(caseDef, catalogParts),
     ...(matchedPart ? { [matchedPart.category]: matchedPart.id } : {}),
     ...(matchedCooler ? { cooler: matchedCooler.id } : {}),
   };
@@ -340,21 +341,6 @@ function normalizeHex(hex: string): string {
 export interface MissingRestoredPart {
   category: PartCategory;
   id: string;
-}
-
-/** Whether `id` is a currently selectable (3D-modelled) part of `category` in `catalog`. */
-export function isRestorablePart(
-  catalog: readonly HardwareCatalogItem[],
-  category: PartCategory,
-  id: string,
-): boolean {
-  const isFan = category === 'fan_top' || category === 'fan_rear';
-  return catalog.some(
-    (item) =>
-      item.id === id &&
-      (isFan ? item.category === 'fan_top' || item.category === 'fan_rear' : item.category === category) &&
-      (Boolean(item.glbUrl) || category === 'fan_rear'),
-  );
 }
 
 /**

@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import {
-  ASSET_COMPAT_RULES, GPU_SOCKET_INTERFACES, KNOWN_SOCKET_INTERFACES, SANDBOX_CATEGORY_BUDGETS,
+  ASSET_COMPAT_RULES, GPU_SOCKET_INTERFACES, KNOWN_SOCKET_INTERFACES, MOBO_SOCKET_INTERFACES, SANDBOX_CATEGORY_BUDGETS,
   acceptedMountInterfaces, canonicalMountInterface, validFanExtras,
 } from './rules';
 import type { SceneInspection } from './sceneInspection';
@@ -64,7 +64,17 @@ export function datumChecks(
       : `${datum.mate} 원점 일치 / ${mateNode?.userData.mountInterface}`),
   });
 
-  const missing = budget.requiredNodes.filter(name => !positions.has(name));
+  // An exact node name, or a family such as `socket_mobo_*`. A board socket may not declare another interface.
+  const hasRequiredNode = (pattern: string): boolean => {
+    if (!pattern.endsWith('*')) return positions.has(pattern);
+    const prefix = pattern.slice(0, -1);
+    return [...positions.keys()].some((name) => {
+      if (!name.startsWith(prefix) || !/^[a-z0-9_]+$/.test(name.slice(prefix.length))) return false;
+      const declared = socketNodes.find((obj) => obj.name === name)?.userData.mountInterface;
+      return pattern !== 'socket_mobo_*' || declared === undefined || MOBO_SOCKET_INTERFACES.has(declared);
+    });
+  };
+  const missing = budget.requiredNodes.filter((name) => !hasRequiredNode(name));
   const expanded = bbox.clone().expandByScalar(0.08);
   const stray = [...positions].filter(([, pos]) => !expanded.containsPoint(pos)).map(([name]) => name);
   const notes: string[] = [];

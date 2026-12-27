@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { ChassisSolid } from './chassisSolid';
 export interface CableObstacle {
   key: string;
   box: THREE.Box3;
@@ -11,6 +12,8 @@ export interface PowerCableSceneContext {
   mountedHardware: ReadonlyMap<string, THREE.Object3D>;
   obstacles?: readonly CableObstacle[];
   previous?: readonly CableRoute[];
+  /** Exact chassis surfaces; power leads and their connectors stay clear of them. */
+  chassis?: ChassisSolid | null;
 }
 
 export interface CablePort {
@@ -232,6 +235,12 @@ class RouteQueue {
   }
 }
 
+/** Distance to the nearest edge of the box (the second-smallest wall distance). */
+function edgeDistance(p: THREE.Vector3, bounds: THREE.Box3): number {
+  const gaps = axes.map(a => Math.min(p[a] - bounds.min[a], bounds.max[a] - p[a])).sort((a, b) => a - b);
+  return gaps[1];
+}
+
 function gridPath(
   start: THREE.Vector3,
   end: THREE.Vector3,
@@ -239,6 +248,7 @@ function gridPath(
   clear: (a: THREE.Vector3, b: THREE.Vector3) => boolean,
   step: number,
   effort?: RouteEffort,
+  hugWalls = 0,
 ): THREE.Vector3[] | undefined {
   // Bound the search cost for oversized community scenes.
   const size = bounds.getSize(new THREE.Vector3());
@@ -299,13 +309,43 @@ function gridPath(
     }
     return false;
   };
+  // A long search without a work budget usually means one end is shut in (a PSU chamber, say). Flooding back from the
+  // goal finds that out after filling the small side, instead of exhausting the whole case first.
+  const flood = [target];
+  const flooded = new Uint8Array(count);
+  flooded[target] = 1;
+  let met = false;
+  /** False once the goal's surroundings are exhausted without reaching the start. */
+  const stillReachable = () => {
+    for (let n = 0; n < 4 && !met; n++) {
+      const id = flood.pop();
+      if (id === undefined) return false;
+      for (let axis = 0; axis < 3; axis++) {
+        const coordinate = Math.floor(id / strides[axis]) % coordinates[axis].length;
+        for (const dir of [-1, 1]) {
+          if (coordinate + dir < 0 || coordinate + dir >= coordinates[axis].length) continue;
+          const next = id + dir * strides[axis];
+          if (flooded[next]) continue;
+          if (next === source || costs[next] < Infinity) met = true;
+          flooded[next] = 1;
+          if (isOpen(next)) flood.push(next);
+        }
+      }
+    }
+    return true;
+  };
 
   costs[source] = 0;
   queue.push({ id: source, cost: 0, priority: 0 });
+  let expanded = 0;
   for (let current = queue.pop(); current && !effort?.spent; current = queue.pop()) {
     const { id, cost } = current;
     if (cost !== costs[id]) continue;
-    if (id !== target && isSealed()) return undefined;
+    if (effort) {
+      if (id !== target && isSealed()) return undefined;
+    } else if (++expanded > 1500 && !met && !stillReachable()) {
+      return undefined;
+    }
     if (id === target) {
       const path = [];
       for (let i = target; i !== -1; i = parents[i]) path.push(point(i));
@@ -323,7 +363,9 @@ function gridPath(
         const turn = parents[id] >= 0 && id - parents[id] !== dir * stride ? 0.004 : 0;
         const wall = Math.min(q.x - bounds.min.x, bounds.max.x - q.x, q.y - bounds.min.y,
           bounds.max.y - q.y, q.z - bounds.min.z, bounds.max.z - q.z);
-        const nextCost = cost + p.distanceTo(q) + turn + Math.max(0, .004 - wall) * .1;
+        // Leads tucked into the chassis edges pay for every step away from the nearest two walls.
+        const open = hugWalls ? Math.min(1, edgeDistance(q, bounds) / .03) * hugWalls : 0;
+        const nextCost = cost + p.distanceTo(q) * (1 + open) + turn + Math.max(0, .004 - wall) * .1;
         if (nextCost >= costs[next] || !clear(p, q)) continue;
         costs[next] = nextCost;
         parents[next] = id;
@@ -349,6 +391,17 @@ export interface CableClearanceChecker {
   clear: (a: THREE.Vector3, b: THREE.Vector3) => boolean;
 }
 
+export interface ChassisClearance {
+  solid: ChassisSolid;
+  /** Centre lines checked besides the route itself, for ribbons wider than the swept radius. */
+  offsets?: readonly THREE.Vector3[];
+  /** Smallest passage worth trying, when it is larger than the swept radius. */
+  passage?: number;
+}
+
+/** Free distance a bundle needs right at its connectors, before the strands have gathered. */
+const FAN_OUT_CLEARANCE = .0018;
+
 export function createCableClearanceChecker(
   ports: readonly [CablePort, CablePort],
   caseBox: THREE.Box3,
@@ -359,6 +412,7 @@ export function createCableClearanceChecker(
   verifyPlugMesh = false,
   radiusAt?: CableRoute['radiusAt'],
   effort?: RouteEffort,
+  chassis?: ChassisClearance,
 ): CableClearanceChecker | undefined {
   if (!(radius > 0) || !Number.isFinite(radius)
     || !Number.isFinite(caseBox.getSize(new THREE.Vector3()).lengthSq())
@@ -415,8 +469,16 @@ export function createCableClearanceChecker(
   const probe = new THREE.Vector3();
   const nearest = new THREE.Vector3();
   const segment = new THREE.Box3();
+  // Strands leave a connector fanned out between brackets and gather with distance; the finished meshes decide there.
+  const chassisNeed = (p: THREE.Vector3) => Math.min(Math.max(radiusAt?.(p) ?? radius, chassis?.passage ?? 0) + Math.min(margin, .0006),
+    FAN_OUT_CLEARANCE + .6 * Math.min(p.distanceTo(ports[0].position), p.distanceTo(ports[1].position)));
+  const [from, to, back] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const clearOfChassis = (a: THREE.Vector3, b: THREE.Vector3) => !chassis || (chassis.solid.segmentClear(a, b, chassisNeed)
+    && (chassis.offsets ?? []).every(offset => chassis.solid.segmentClear(from.copy(a).add(offset), to.copy(b).add(offset),
+      p => chassisNeed(back.copy(p).sub(offset)))));
   const clear = (a: THREE.Vector3, b: THREE.Vector3) => {
     if (effort?.spent) return false;
+    if (!clearOfChassis(a, b)) return false;
     const steps = Math.ceil(a.distanceTo(b) / SAMPLE_STEP);
     segment.makeEmpty().expandByPoint(a).expandByPoint(b).expandByScalar(1e-9);
     let filtered: number | undefined;
@@ -687,6 +749,16 @@ function buildSmoothSplineFromAnchors(
   return curve;
 }
 
+/** A shortcut may only skip points that already lie next to it, so a tucked run is not pulled into the open. */
+function staysTucked(grid: readonly THREE.Vector3[], from: number, to: number): boolean {
+  const chord = new THREE.Line3(grid[from], grid[to]);
+  const nearest = new THREE.Vector3();
+  for (let i = from + 1; i < to; i++) {
+    if (chord.closestPointToPoint(grid[i], true, nearest).distanceTo(grid[i]) > .007) return false;
+  }
+  return true;
+}
+
 export function routeCableAvoidingObstacles(
   ports: readonly [CablePort, CablePort],
   caseBox: THREE.Box3,
@@ -699,6 +771,9 @@ export function routeCableAvoidingObstacles(
   maxBendRadius?: number,
   smoothSpline: boolean | SmoothSplineOptions = false,
   effort?: RouteEffort,
+  /** > 0 keeps the run along the chassis edges instead of cutting across the interior. */
+  hugWalls = 0,
+  chassis?: ChassisClearance,
 ): CableRoute | undefined {
   if (!Number.isFinite(bendRadius) || bendRadius <= 0) return undefined;
   const adaptiveFillet = Boolean(maxBendRadius && maxBendRadius > bendRadius);
@@ -720,7 +795,7 @@ export function routeCableAvoidingObstacles(
   // envelope and sampling allowance are mandatory in both passes.
   for (const margin of radiusAt ? [.00035] : [0.0025, 0.00025]) {
     if (effort?.spent) return undefined;
-    const checker = createCableClearanceChecker(ports, caseBox, obstacles, radius, previous, margin, verifyPlugMesh, radiusAt, effort);
+    const checker = createCableClearanceChecker(ports, caseBox, obstacles, radius, previous, margin, verifyPlugMesh, radiusAt, effort, chassis);
     if (!checker) return undefined;
     const { bounds, clear } = checker;
     const lead = (port: CablePort) => {
@@ -734,15 +809,15 @@ export function routeCableAvoidingObstacles(
     };
     const [start, end] = ports.map(lead);
     if (!start || !end) continue;
-    const grid = clear(start, end) ? [start, end] : gridPath(start, end, bounds, clear, 0.006, effort)
-      ?? gridPath(start, end, bounds, clear, 0.004, effort);
+    const grid = !hugWalls && clear(start, end) ? [start, end] : gridPath(start, end, bounds, clear, 0.006, effort, hugWalls)
+      ?? gridPath(start, end, bounds, clear, 0.004, effort, hugWalls);
     if (!grid) continue;
 
     let anchors = [ports[0].position];
     for (let i = 0; i < grid.length - 1;) {
       anchors.push(grid[i]);
       let next = grid.length - 1;
-      while (next > i + 1 && !clear(grid[i], grid[next])) next--;
+      while (next > i + 1 && !(clear(grid[i], grid[next]) && (!hugWalls || staysTucked(grid, i, next)))) next--;
       i = next;
     }
     anchors.push(end, ports[1].position);
@@ -844,14 +919,29 @@ export function renderedRouteFits(
     if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
     const box = node.geometry.boundingBox.clone().applyMatrix4(node.matrixWorld);
     const nearby = obstacles.filter(o => o.box.intersectsBox(box));
+    const blocked = (p: THREE.Vector3, o: CableObstacle) => o.box.containsPoint(p)
+      && !route.ports.some(port => port.host === o.key && p.distanceTo(port.position) < portSocketRadius(port));
+    // A seated plug sits in its host's connector cutout, which the host's aggregate boxes fill in. Its envelope
+    // corners are held to them; the molded detail in between only has to clear everything else.
+    const matedHost = node.userData.matedHost as string | undefined;
+    const strict = matedHost ? nearby.filter(o => o.key !== matedHost) : nearby;
+    if (matedHost) {
+      const { min, max } = node.geometry.boundingBox;
+      for (let i = 0; i < 8; i++) {
+        point.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).applyMatrix4(node.matrixWorld);
+        if (nearby.some(o => blocked(point, o))) {
+          fits = false;
+          return;
+        }
+      }
+    }
     const leads = prior.filter(o => o.box.intersectsBox(box)).map(o => ({
       ...o, samples: o.samples.filter(p => box.distanceToPoint(p) <= o.radius),
     }));
     const positions = node.geometry.getAttribute('position');
     for (let i = 0; i < positions.count; i++) {
       point.fromBufferAttribute(positions, i).applyMatrix4(node.matrixWorld);
-      if (!bounds.containsPoint(point) || nearby.some(o => o.box.containsPoint(point)
-        && !route.ports.some(port => port.host === o.key && point.distanceTo(port.position) < portSocketRadius(port)))
+      if (!bounds.containsPoint(point) || strict.some(o => blocked(point, o))
         || leads.some(o => o.box.containsPoint(point) && o.samples.some(p => point.distanceToSquared(p) <= (o.radiusAt ? o.radiusAt(p) + SAMPLE_STEP / 2 : o.radius) ** 2))) {
         fits = false;
         return;

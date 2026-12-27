@@ -83,7 +83,13 @@ export const ko = {
   'studio.panelClose': '{panel} 닫기',
   'studio.opacity': '불투명도 ({value}%)',
   'studio.explode': '분해도 ({value}%)',
-  'studio.powerCables': '전원 케이블',
+  'studio.powerCables': '케이블',
+  'studio.cableDensity.off': '끔',
+  'studio.cableDensity.essential': '기본',
+  'studio.cableDensity.full': '전체',
+  'studio.cableDensity.offHint': '케이블 숨김',
+  'studio.cableDensity.essentialHint': '메인보드·그래픽카드 전원과 PCIe 라이저',
+  'studio.cableDensity.fullHint': 'CPU 전원, 팬·전면 I/O 배선, 책상 케이블까지 표시',
 
   // Custom Paint Controls
   'paint.summary': '커스텀 도색',

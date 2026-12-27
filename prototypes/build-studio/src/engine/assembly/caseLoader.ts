@@ -7,6 +7,7 @@ import { getCaseProfile } from '../domain/caseProfiles';
 import { CASE_REGISTRY, type CaseDefinition } from '../domain/caseRegistry';
 import { blenderMmToThree, ensureBoxUVs } from '../core/geometryUtils';
 import { MATE_NODE, extractSocketFrames, type SocketFrame } from './matingSystem';
+import { mayCarryRiser } from './riserCableBuilder';
 import { batchStaticMeshes } from '../core/meshBatcher';
 import { createPerforatedMeshTextures, type PerforatedMeshTextureSet, type PerforatedVariant } from '../rendering/pbrTextures';
 import type { TrackedNode } from '../core/engineInternals';
@@ -198,7 +199,8 @@ export function batchCaseNodes(caseRoot: THREE.Object3D, nodes: readonly Tracked
   batchStaticMeshes(caseRoot, {
     motionKey: child => {
       const n = tracked.get(child);
-      if (n) return [n.partGroup, n.spineFactor, ...n.travelMeters.toArray()].join(',');
+      // A modelled-in riser is swapped for the routed one on its own, so it must not hold up a whole batch.
+      if (n && !mayCarryRiser(child)) return [n.partGroup, n.spineFactor, ...n.travelMeters.toArray()].join(',');
     },
     onBatch: (batch, sources) => {
       let part: THREE.Object3D = sources[0];

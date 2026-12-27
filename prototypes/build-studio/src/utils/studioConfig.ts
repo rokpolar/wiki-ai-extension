@@ -1,12 +1,15 @@
 import { CASE_IDS } from '../engine/domain/types';
 import { SPINE_MODES, getCaseDefinition, getCaseFinishes } from '../engine/domain/caseRegistry';
 import { isRestorablePart, resolveCaseDefaultSelection } from '../engine/domain/defaultBuildSelection';
+import { CABLE_STYLES } from '../engine/assembly/cableStyles';
+import { isCableDensity, resolveCableDensity } from '../engine/domain/cableDensity';
 import { detectOsAndMobile, normalizeQualityTier } from '../engine/core/gpuProfile';
 import { HARDWARE_CATALOG } from '../engine/domain/hardwareCatalog';
 import { createTranslator, translateCategory, type Locale } from '../i18n';
 import { CAMERA_PRESETS, cloneRgbConfig, DEFAULT_RGB_CONFIG, DEFAULT_STUDIO_CONFIG, STUDIO_PRESETS } from '../engine/domain/presets';
 import type {
   BuildSelection,
+  CableStyleId,
   CameraAngleId,
   CaseFinishId,
   CaseId,
@@ -101,6 +104,14 @@ export function parseInitialStateFromUrl(
   try {
     mountOptions = sanitizeMountOptions(JSON.parse(params.get('mountOptions') ?? '{}'));
   } catch { /* Ignore malformed links. */ }
+  // Same rules as a restored build: `cableDensity` wins over the older `showPowerCables` switch.
+  const lower = (name: string) => params.get(name)?.trim().toLowerCase();
+  const legacyCables: Record<string, boolean | undefined> = { true: true, 1: true, false: false, 0: false };
+  const cableConfig = sanitizeRestoredStudioConfig({
+    cableDensity: lower('cableDensity'),
+    showPowerCables: legacyCables[lower('showPowerCables') ?? ''],
+    cableStyle: lower('cableStyle'),
+  }, caseId);
   const config: StudioConfig = {
     ...DEFAULT_STUDIO_CONFIG,
     mountOptions,
@@ -112,6 +123,7 @@ export function parseInitialStateFromUrl(
     viewMode: 'assemble',
     rgbConfig: cloneRgbConfig(DEFAULT_RGB_CONFIG),
     ...(presetParam && Object.hasOwn(STUDIO_PRESETS, presetParam) ? { preset: presetParam } : {}),
+    ...cableConfig,
   };
   const paintFinish = parseCustomFinishParam(params.get('paint'));
   if (paintFinish) config.customFinish = paintFinish;
@@ -235,8 +247,8 @@ export function sanitizeRestoredStudioConfig(
   if (raw.viewMode === 'assemble' || raw.viewMode === 'studio' || raw.viewMode === 'airflow' || raw.viewMode === 'explode') {
     out.viewMode = raw.viewMode === 'explode' ? 'explode' : 'assemble';
   }
-  if (raw.cableStyle === 'carbon-black' || raw.cableStyle === 'titanium-grey' || raw.cableStyle === 'black-vermilion') {
-    out.cableStyle = raw.cableStyle;
+  if (typeof raw.cableStyle === 'string' && Object.hasOwn(CABLE_STYLES, raw.cableStyle)) {
+    out.cableStyle = raw.cableStyle as CableStyleId;
   }
   if (typeof raw.rtLightingEnabled === 'boolean') out.rtLightingEnabled = raw.rtLightingEnabled;
   if (typeof raw.rgbEnabled === 'boolean') out.rgbEnabled = raw.rgbEnabled;
@@ -244,7 +256,15 @@ export function sanitizeRestoredStudioConfig(
   const rgb = sanitizeRgbConfig(raw.rgbConfig);
   if (rgb) out.rgbConfig = rgb;
   if (typeof raw.sidePanelOpen === 'boolean') out.sidePanelOpen = raw.sidePanelOpen;
-  if (typeof raw.showPowerCables === 'boolean') out.showPowerCables = raw.showPowerCables;
+  const showPowerCables = typeof raw.showPowerCables === 'boolean' ? raw.showPowerCables : undefined;
+  if (isCableDensity(raw.cableDensity)) {
+    out.cableDensity = raw.cableDensity;
+    out.showPowerCables = raw.cableDensity !== 'off';
+  } else if (showPowerCables !== undefined) {
+    // Builds saved before `cableDensity` only carry the boolean.
+    out.showPowerCables = showPowerCables;
+    out.cableDensity = resolveCableDensity({ showPowerCables });
+  }
   const customFinish = sanitizeCustomCaseFinish(raw.customFinish);
   if (customFinish) out.customFinish = customFinish;
   return out;

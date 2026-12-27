@@ -1348,3 +1348,24 @@ def test_mount_options_fan_slots_roundtrip(client):
     for bad in ({"partId": "   "}, {"railOffsetMm": 601}, {"direction": "sideways"}):
         bad_payload = build_payload(studioConfig={"mountOptions": {"fanSlots": {"socket_fan_top_1": bad}}})
         assert client.post("/api/studio/builds", json=bad_payload).status_code == 422
+
+
+def test_build_cable_density_and_styles(client):
+    def save(**config):
+        return client.post("/api/studio/builds", json=build_payload(studioConfig=config))
+
+    for density, shown in (("off", False), ("essential", True), ("full", True)):
+        res = save(cableDensity=density, showPowerCables=not shown)
+        assert res.status_code == 201, res.text
+        stored = client.get(f"/api/studio/builds/{res.json()['id']}").json()["payload"]["studioConfig"]
+        assert stored == {"cableDensity": density, "showPowerCables": shown}
+
+    # Builds saved by older clients keep only the boolean.
+    legacy = save(showPowerCables=False)
+    assert legacy.status_code == 201
+    assert legacy.json()["payload"]["studioConfig"] == {"showPowerCables": False}
+
+    for style in ("unsleeved-silicon", "silver-plated", "pure-white", "carbon-black"):
+        assert save(cableStyle=style).status_code == 201
+    for bad in ({"cableDensity": "dense"}, {"cableDensity": 2}, {"cableDensity": None}, {"cableStyle": "rainbow"}):
+        assert save(**bad).status_code == 422, bad

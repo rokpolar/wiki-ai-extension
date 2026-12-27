@@ -7,7 +7,7 @@ import type {
 } from '../engine/domain/types';
 import { CATEGORY_LABELS } from '../engine/domain/hardwareCatalog';
 import { CAMERA_PRESETS, STUDIO_PRESETS } from '../engine/domain/presets';
-import { CABLE_STYLES } from '../engine/assembly/powerCables';
+import { CABLE_STYLES } from '../engine/assembly/cableStyles';
 import { CUSTOM_COLOR_SWATCHES, CUSTOM_TEXTURE_PRESETS, TWO_TONE_SWATCHES } from '../engine/rendering/caseMaterials';
 import { SANDBOX_CATEGORY_BUDGETS, type SandboxAssetCategory } from '../engine/domain/glbValidator';
 import type { Locale } from './types';
@@ -53,6 +53,9 @@ const EN_CABLE_STYLES: Record<CableStyleId, string> = {
   'carbon-black': 'Black',
   'titanium-grey': 'Grey',
   'black-vermilion': 'Red Accent',
+  'unsleeved-silicon': 'Unsleeved',
+  'silver-plated': 'Silver',
+  'pure-white': 'White',
 };
 
 export function translateCableStyle(id: CableStyleId, locale: Locale): string {

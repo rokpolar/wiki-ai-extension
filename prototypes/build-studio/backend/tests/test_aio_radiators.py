@@ -4,12 +4,14 @@
 import sqlite3
 from contextlib import closing
 from pathlib import Path
+from urllib.parse import unquote
 
 import pytest
 
 from app.adapters.submissions import SubmissionStore
+from app.adapters.wiki_auth import WikiUser
 from app.domain.glb_validator import validate_glb_bytes
-from test_model_submissions import ADMIN, API, QUEUE, browser, pack, scene, upload
+from test_model_submissions import ADMIN, API, QUEUE, auth_client, browser, pack, scene, upload
 from test_studio_revisions import (
     SERVICE,
     approve,
@@ -124,6 +126,67 @@ def test_radiator_then_waterblock(studio):
     assert both["glbUrl"] == first["publishedGlbUrl"] and both["previewUrl"] == first["publishedPreviewUrl"]
     assert both["radiatorGlbUrl"] == second["publishedGlbUrl"] and both["mountInterface"] == "cooler.cpu.v1"
     assert both["specs"]["heightMm"] == 47
+
+
+# A community-only cooler: neither half is in the seed, so only the wiki title ties them together.
+EK, EK_ID = "EK-Nucleus AIO CR240 Lux D-RGB White", "ek-nucleus-aio-cr240-lux-d-rgb-white"
+EK_RADIATOR = MODELS / "EK-Nucleus-CR240-White-Rad-82267970.glb"
+
+
+@pytest.fixture(params=[False, True], ids=["no-wiki-row", "wiki-row"])
+def ek(request, settings):
+    """A studio whose wiki has the EK page and a redirect to it, with or without a product database row."""
+    def filter_get(url):
+        listed = request.param and unquote(url).endswith("/CPU쿨러")
+        return {"items": [{"page_title": EK, "display": {"높이": "61.6mm", "라디에이터크기": "240mm"}}] if listed else []}
+
+    settings.SFFWIKI_FILTER_API_URL = "https://filter.example"
+    client, _ = auth_client(settings, filter_get=filter_get, alice=WikiUser(True, "Alice", 1, ("*", "user")))
+    with client:
+        client.wiki.add(EK)
+        client.wiki.add("EK CR240 Lux White", to=EK)
+        yield client
+
+
+def send_ek(client, category, title=EK):
+    data = EK_RADIATOR.read_bytes() if category == "aio_rad" else None
+    res = upload(client, title, category, data=data, headers=ALICE)
+    assert res.status_code == 201, res.text
+    return res.json()
+
+
+def nucleus(client):
+    return {p["id"]: p for p in client.get(API + "/catalog").json()["parts"] if "nucleus" in p["id"]}
+
+
+@pytest.mark.parametrize("order", [("aio", "aio_rad"), ("aio_rad", "aio")])
+@pytest.mark.parametrize("title", [EK, EK.replace(" ", "_"), "EK CR240 Lux White"], ids=["same", "underscores", "redirect"])
+def test_community_aio_halves_are_linked_in_either_order(ek, order, title):
+    subs = {order[0]: send_ek(ek, order[0]), order[1]: send_ek(ek, order[1], title)}
+    assert [sub["status"] for sub in subs.values()] == ["approved", "approved"]
+    parts = nucleus(ek)
+    assert list(parts) == [EK_ID]
+    part = parts[EK_ID]
+    assert part["wikiTitle"] == EK and part["mountInterface"] == "cooler.cpu.v1"
+    assert part["glbUrl"] == subs["aio"]["publishedGlbUrl"]
+    assert part["radiatorGlbUrl"] == subs["aio_rad"]["publishedGlbUrl"]
+    assert part["specs"]["coolerStyle"] == "aio" and part["specs"]["radiatorSizeMm"] == 240
+
+
+@pytest.mark.parametrize("order", [("aio", "aio_rad"), ("aio_rad", "aio")])
+def test_another_colour_is_another_product(ek, order):
+    send_ek(ek, order[0])
+    send_ek(ek, order[1], EK.replace("White", "Black"))
+    parts = nucleus(ek)
+    assert set(parts) == {EK_ID, EK_ID.replace("white", "black")}
+    assert all(bool(part["glbUrl"]) != bool(part["radiatorGlbUrl"]) for part in parts.values())
+
+
+def test_a_similar_title_waits_for_a_review(ek):
+    """The wiki does not tie this spelling to the page, so the radiator is not attached on a guess."""
+    send_ek(ek, "aio")
+    assert send_ek(ek, "aio_rad", "EK Nucleus AIO CR240 Lux D RGB White")["status"] == "pending"
+    assert nucleus(ek)[EK_ID]["radiatorGlbUrl"] is None
 
 
 def test_updates_stay_in_their_slot(studio):

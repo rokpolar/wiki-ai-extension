@@ -270,7 +270,7 @@ def test_forged_caption_cannot_verify_product_match(monkeypatch):
     )
     monkeypatch.setattr(
         "app.images.candidates.fetch_external_image",
-        lambda url: (
+        lambda url, **_: (
             b"png",
             {
                 "sha256": "d" * 64,

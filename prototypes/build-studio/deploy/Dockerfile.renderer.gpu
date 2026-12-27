@@ -1,0 +1,22 @@
+# GPU renderer: the official Blender build, which includes the Cycles GPU kernels.
+# Same Blender version as the Debian package in Dockerfile.renderer, so renders match.
+ARG PYTHON_IMAGE=python:3.13-slim-trixie
+FROM ${PYTHON_IMAGE}
+ARG BLENDER_VERSION=4.3.2
+ARG BLENDER_SHA256=4da1c956673c0485e63054e563ee69198cc8f80d8157dd7592dffc8a6a5592e6
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates curl xz-utils \
+      libegl1 libgl1 libgomp1 libice6 libsm6 libx11-6 libxfixes3 libxi6 libxkbcommon0 libxrender1 libxxf86vm1 \
+ && rm -rf /var/lib/apt/lists/* \
+ && curl -fsSL -o /tmp/blender.tar.xz \
+      "https://download.blender.org/release/Blender${BLENDER_VERSION%.*}/blender-${BLENDER_VERSION}-linux-x64.tar.xz" \
+ && echo "${BLENDER_SHA256}  /tmp/blender.tar.xz" | sha256sum -c - \
+ && mkdir /opt/blender \
+ && tar -xJf /tmp/blender.tar.xz -C /opt/blender --strip-components=1 \
+ && rm /tmp/blender.tar.xz \
+ && ln -s /opt/blender/blender /usr/bin/blender
+WORKDIR /srv/studio/backend
+RUN pip install --no-cache-dir pydantic pydantic-settings
+COPY backend/app ./app
+ENV PATH=/usr/bin:/bin
+CMD ["/usr/local/bin/python", "-m", "app.model_jobs"]

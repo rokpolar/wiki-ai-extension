@@ -1,0 +1,23 @@
+# Optional NVIDIA GPU rendering for studio_renderer. Needs an x86_64 host with the NVIDIA driver and
+# Container Toolkit. Without this file the renderer stays CPU-only.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile render up -d --build studio_renderer
+services:
+  studio_renderer:
+    build:
+      context: .
+      dockerfile: Dockerfile.renderer.gpu
+    platform: linux/amd64
+    environment:
+      STUDIO_RENDER_DEVICE: ${STUDIO_RENDER_DEVICE:-auto}
+      # OptiX comes with the driver's "graphics" libraries, CUDA with "compute".
+      NVIDIA_DRIVER_CAPABILITIES: compute,graphics,utility
+      # The root filesystem is read-only; /tmp is the only writable place for the kernel cache.
+      OPTIX_CACHE_PATH: /tmp/optix-cache
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: ${STUDIO_RENDER_GPU_COUNT:-1}
+              capabilities: [gpu]

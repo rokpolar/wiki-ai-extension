@@ -18,7 +18,8 @@ def register_tools(mcp):
         post order with Referer checks handled automatically. Resized copies are merged and
         every candidate's bytes are checked (up to 20 via limit). Manufacturer, press and
         Wikimedia Commons images rank first (source_type=official_or_commons);
-        review_or_third_party images carry a note. Pass chosen URLs to upload_wiki_image.
+        review_or_third_party images carry a note. When a site refuses access (403 or a bot
+        check), fallback lists the permitted next steps; do not retry or bypass it. Pass chosen URLs to upload_wiki_image.
         Nothing is uploaded.
         """
         await run_sync(context._session)

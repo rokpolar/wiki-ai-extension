@@ -51,6 +51,9 @@ services:
       HOME: /tmp
       TMPDIR: /tmp
       STUDIO_RENDER_THREADS: "2"
+      # auto | cpu | optix | cuda | hip | metal | oneapi. auto falls back to the CPU, which is what this
+      # image always uses; docker-compose.gpu.yml adds a GPU.
+      STUDIO_RENDER_DEVICE: ${STUDIO_RENDER_DEVICE:-auto}
     volumes:
       - studio_jobs:/jobs
     network_mode: none

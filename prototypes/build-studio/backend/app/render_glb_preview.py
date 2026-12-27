@@ -7,6 +7,10 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
+# Blender runs this file as a script, so the backend directory is not on its path yet.
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+from app.cycles_device import configure_cycles_device  # noqa: E402
+
 job = Path(sys.argv[-1])
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(job / "preview-input.glb"))
@@ -45,6 +49,7 @@ background = scene.world.node_tree.nodes.get("Background")
 background.inputs["Color"].default_value = (0.035, 0.04, 0.05, 1)
 
 scene.render.engine = "CYCLES"
+configure_cycles_device(scene)
 scene.cycles.samples = 16
 scene.cycles.use_denoising = False
 scene.render.resolution_x = 640

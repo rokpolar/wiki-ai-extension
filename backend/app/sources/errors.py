@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
-import re
+from collections.abc import Mapping
 
 import requests
 
-from app.integrations.http import FetchError
+from app.integrations.http import FetchError, FetchResult
+from app.integrations.source_fetch import is_challenge, is_challenge_response
+from app.sources.fallbacks import blocked_source_fallback
 
 # Nonstandard remote automation-blocking codes; 468 was observed on Danawa/manufacturer sites.
-_BLOCK_STATUSES = frozenset({401, 403, 406, 468})
+BLOCK_STATUSES = frozenset({401, 403, 406, 468})
+_CHALLENGE_MESSAGE = "The site answered with a bot-protection challenge instead of the page."
 
 
 def _failure(url: str, status, error_type: str, retryable: bool, message: str) -> dict:
@@ -23,19 +26,34 @@ def _failure(url: str, status, error_type: str, retryable: bool, message: str) -
     }
 
 
-def http_failure(url: str, status: int) -> dict:
-    """Classify non-2xx HTTP responses by error_type."""
+def _blocked(failure: dict, *, challenge: bool) -> dict:
+    return {
+        **failure,
+        "fallback": blocked_source_fallback([failure["url"]], challenge=challenge),
+    }
+
+
+def http_failure(url: str, status: int, result: FetchResult | None = None) -> dict:
+    """Classify non-2xx HTTP responses by error_type; a refusal also says what to do instead.
+
+    ``result`` lets a bot-protection challenge be told apart from a plain refusal.
+    """
+    if result is not None and is_challenge_response(result):
+        return _blocked(
+            _failure(url, status, "remote_block", False, _CHALLENGE_MESSAGE), challenge=True
+        )
     if status == 404:
         error_type, retryable = "not_found", False
     elif status == 429:
         error_type, retryable = "rate_limited", True
-    elif status in _BLOCK_STATUSES:
+    elif status in BLOCK_STATUSES:
         error_type, retryable = "remote_block", False
     elif status >= 500:
         error_type, retryable = "unknown", True
     else:
         error_type, retryable = "unknown", False
-    return _failure(url, status, error_type, retryable, f"Remote server returned HTTP {status}.")
+    failure = _failure(url, status, error_type, retryable, f"Remote server returned HTTP {status}.")
+    return _blocked(failure, challenge=False) if error_type == "remote_block" else failure
 
 
 def fetch_failure(url: str, exc: BaseException) -> dict:
@@ -68,39 +86,13 @@ def invalid_url_failure(url: str, exc: ValueError) -> dict:
     }
 
 
-# Bot-protection interstitials served with HTTP 200 instead of the page.
-_CHALLENGE = (
-    "_Incapsula_Resource",
-    "/cdn-cgi/challenge-platform",
-    "cf-chl-",
-    "<title>Just a moment...</title>",
-    "Attention Required! | Cloudflare",
-    "px-captcha",
-    "_pxCaptcha",
-    "/_sec/cp_challenge",
-)
-
-
-def challenge_failure(url: str, status: int, html: str) -> dict | None:
+def challenge_failure(
+    url: str, status: int, html: str, headers: Mapping[str, str] | None = None
+) -> dict | None:
     """A 200 response that is a bot-protection challenge rather than the page. Reading it as
     the page would report an empty source as read."""
-    head = (html or "")[:20000]
-    if not any(marker in head for marker in _CHALLENGE):
+    if not is_challenge(status, headers, html):
         return None
-    # A real page that merely loads such a script still has its own text.
-    visible = re.sub(
-        r"\s+",
-        " ",
-        re.sub(
-            r"<script.*?</script>|<style.*?</style>|<[^>]+>", " ", html or "", flags=re.S | re.I
-        ),
-    )
-    if len(visible.strip()) > 400:
-        return None
-    return _failure(
-        url,
-        status,
-        "remote_block",
-        False,
-        "The site answered with a bot-protection challenge instead of the page.",
+    return _blocked(
+        _failure(url, status, "remote_block", False, _CHALLENGE_MESSAGE), challenge=True
     )

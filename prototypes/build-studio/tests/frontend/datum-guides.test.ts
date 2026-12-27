@@ -34,6 +34,15 @@ describe('v2 datum guides', () => {
     disposeDatumGuide(guide);
   });
 
+  it('outlines a radiator lengthwise along Z instead of the CPU footprint', () => {
+    const guide = buildDatumGuide('aio_rad');
+    const size = new THREE.Box3().setFromObject(guide.getObjectByName('rad_240_outline')!).getSize(new THREE.Vector3());
+    expect(size.x).toBeCloseTo(0.12);
+    expect(size.z).toBeCloseTo(0.277);
+    expect(guide.getObjectByName('am5_ihs')).toBeUndefined();
+    disposeDatumGuide(guide);
+  });
+
   it('places Mini-ITX standoffs on the B850-I datum corner', () => {
     const guide = buildDatumGuide('mobo');
     const holes: THREE.Vector3[] = [];

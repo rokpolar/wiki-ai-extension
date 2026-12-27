@@ -1059,11 +1059,12 @@ export class StudioEngine {
   public mountSandboxPreviewPart(
     category: PartCategory,
     sourceGroup: THREE.Group,
-    transform?: { rotDeg: [number, number, number]; offsetMm: [number, number, number] }
+    transform?: { rotDeg: [number, number, number]; offsetMm: [number, number, number] },
+    radiator = false,
   ): boolean {
     if (this.disposed || this.isCapturing) return false;
     // The preview shows the contributor's GLB exactly where a datum-v2 part of that category would sit.
-    const target = findSandboxSocket(this.sockets, category);
+    const target = findSandboxSocket(this.sockets, category, radiator);
     if (!target) return false;
     this.interactiveController?.resetAllImmediate();
     this.interactiveController?.setEnabled(false);

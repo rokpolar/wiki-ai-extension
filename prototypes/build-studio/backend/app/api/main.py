@@ -219,7 +219,11 @@ def create_app(settings: Optional[StudioSettings] = None, store: Optional[BuildS
     def asset_by_page(request: Request, response: Response, title: str = Query(..., min_length=1, max_length=160)) -> AssetLookupResponse:
         enforce_read_limit(request)
         response.headers["Cache-Control"] = "no-cache"
-        return adapter.lookup_asset_by_page(title)
+        result = adapter.lookup_asset_by_page(title)
+        if not result.found:
+            # Nginx must not keep a miss: the page may just have been moved or its model published.
+            response.headers["Cache-Control"] = "no-store"
+        return result
 
     @app.get("/api/studio/cases/{case_id}/appearance", response_model=CaseAppearanceProfile)
     def case_appearance(case_id: str, request: Request) -> CaseAppearanceProfile:

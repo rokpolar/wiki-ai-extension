@@ -39,6 +39,8 @@ V2_TOOLS = (
     "register_3d_model",
     "get_3d_model_info",
     "create_model_upload_session",
+    "delete_3d_model",
+    "set_case_finishes",
 )
 
 

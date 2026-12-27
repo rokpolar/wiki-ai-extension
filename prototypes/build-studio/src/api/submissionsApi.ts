@@ -1,4 +1,5 @@
 import { timedSignal } from './timedSignal';
+import type { CaseFinishSpec, CaseFixedPartSpec } from '../engine/domain/types';
 import type { AssetCompatRules, SandboxAssetCategory } from '../engine/domain/glbValidator';
 import { assetUrl } from '../engine/core/assetUrl';
 import {
@@ -135,11 +136,21 @@ export interface ModelDetailResponse {
   requiredNodes?: string[];
   activeRevision?: number | null;
   revisionCount?: number;
+  /** The radiator of an AIO has its own history. */
+  radiatorActiveRevision?: number | null;
+  radiatorRevisionCount?: number;
+  radiatorMountInterface?: string | null;
+  finishes?: CaseFinishSpec[];
+  fixedParts?: CaseFixedPartSpec[];
 }
+
+/** `radiator` is the `aio_rad` model of an AIO cooler; every other model is `primary`. */
+export type AssetSlot = 'primary' | 'radiator';
 
 /** One entry of a model's append-only publication history. */
 export interface ModelRevision {
   partId: string;
+  assetSlot?: AssetSlot;
   revision: number;
   submissionId: string;
   wikiTitle: string;
@@ -166,11 +177,24 @@ export interface ModelRevisionListResponse {
 export interface ModelRollbackRequest {
   targetRevision: number;
   note?: string;
+  /** Defaults to `primary`. */
+  assetSlot?: AssetSlot;
 }
 
 export interface ModelRollbackResponse {
   partId: string;
   revision: ModelRevision;
+}
+
+export type ModelDeleteSlot = 'all' | AssetSlot;
+
+export interface ModelDeleteResponse {
+  partId: string;
+  removedSlots: AssetSlot[];
+  /** False when an official model that the community model had replaced is served again. */
+  unlistedFromCatalog: boolean;
+  previousRevisions: Partial<Record<AssetSlot, number | null>>;
+  note?: string;
 }
 
 export const API_TOKEN_SCOPES = ['models:read', 'models:validate', 'models:convert', 'models:submit'] as const;
@@ -340,14 +364,25 @@ export function getModelDetail(partId: string, signal?: AbortSignal) {
   return fetchJson<ModelDetailResponse>(`/api/studio/models/${encodeURIComponent(partId)}`, { ...SESSION, signal });
 }
 
-export function listModelRevisions(partId: string, signal?: AbortSignal) {
-  return fetchJson<ModelRevisionListResponse>(`/api/studio/models/${encodeURIComponent(partId)}/revisions`, { ...SESSION, signal });
+export function listModelRevisions(partId: string, signal?: AbortSignal, slot: AssetSlot = 'primary') {
+  const query = slot === 'primary' ? '' : `?slot=${slot}`;
+  return fetchJson<ModelRevisionListResponse>(
+    `/api/studio/models/${encodeURIComponent(partId)}/revisions${query}`, { ...SESSION, signal });
 }
 
 /** Republishes an older revision as a new one; only the model's owner or an admin may do this. */
 export function rollbackModelRevision(partId: string, body: ModelRollbackRequest) {
   return fetchJson<ModelRollbackResponse>(`/api/studio/models/${encodeURIComponent(partId)}/rollback`, {
     method: 'POST', ...SESSION, body: JSON.stringify(body),
+  });
+}
+
+/** Takes a published model out of the public catalog. Files, revisions and the wiki page are kept. */
+export function deletePublishedModel(partId: string, options: { slot?: ModelDeleteSlot; note?: string } = {}) {
+  const query = new URLSearchParams({ slot: options.slot ?? 'all' });
+  if (options.note) query.set('note', options.note);
+  return fetchJson<ModelDeleteResponse>(`/api/studio/models/${encodeURIComponent(partId)}?${query}`, {
+    method: 'DELETE', ...SESSION,
   });
 }
 
@@ -375,6 +410,32 @@ export function createApiToken(request: ApiTokenCreateRequest) {
 export function revokeApiToken(tokenId: string) {
   return fetchJson<ApiTokenRevokeResponse>(`/api/studio/tokens/${encodeURIComponent(tokenId)}`, {
     method: 'DELETE', ...SESSION,
+  });
+}
+
+export interface ModelFinishesUpdateRequest {
+  finishes?: Array<Partial<CaseFinishSpec> & { label: string; albedoHex: string }>;
+  fixedParts?: CaseFixedPartSpec[];
+  clear?: boolean;
+}
+
+export interface ModelFinishesResponse {
+  partId: string;
+  finishes: CaseFinishSpec[];
+  fixedParts: CaseFixedPartSpec[];
+  defaultFinish: string;
+  source: 'seed' | 'wiki-rules' | 'wiki-llm' | 'model';
+}
+
+/** PUT /api/studio/models/{part_id}/finishes → set or clear custom/two-tone case finishes. */
+export function updateCaseFinishes(
+  partId: string, body: ModelFinishesUpdateRequest, signal?: AbortSignal,
+): Promise<ModelFinishesResponse> {
+  return fetchJson<ModelFinishesResponse>(`/api/studio/models/${encodeURIComponent(partId)}/finishes`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
   });
 }
 

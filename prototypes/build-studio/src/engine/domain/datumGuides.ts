@@ -247,6 +247,18 @@ function addCooler(parent: THREE.Object3D): void {
   addArrow(parent, 'growth_arrow', new THREE.Vector3(0, 1, 0), mm(46), '#fb7185');
 }
 
+/** 240 mm class radiator (120 x 277 mm) with its two fans; other sizes keep the same origin and axes. */
+function addRadiator(parent: THREE.Object3D): void {
+  parent.add(solidLoop('rad_240_outline', rectXZ(mm(120), mm(277), 0.0006), '#a5b4fc'));
+  const pitch = mm(105 / 2);
+  for (const center of [mm(-60), mm(60)]) {
+    for (const x of [-pitch, pitch]) {
+      for (const z of [-pitch, pitch]) addHole(parent, 'rad_fan_screw', x, 0.0007, center + z, 'y');
+    }
+  }
+  addArrow(parent, 'growth_arrow', new THREE.Vector3(0, 1, 0), mm(52), '#fb7185');
+}
+
 function addGpu(parent: THREE.Object3D): void {
   const finger = new THREE.Line(
     new THREE.BufferGeometry().setFromPoints([
@@ -318,6 +330,9 @@ export function buildDatumGuide(category: SandboxAssetCategory, options: DatumGu
     case 'cooler':
     case 'aio':
       addCooler(root);
+      break;
+    case 'aio_rad':
+      addRadiator(root);
       break;
     case 'gpu':
       addGpu(root);

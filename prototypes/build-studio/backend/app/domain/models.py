@@ -30,6 +30,110 @@ class SpineModeLimits(BaseModel):
     maxGpuSlots: float
 
 
+_HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+_FINISH_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
+MAX_CUSTOM_FINISHES = 16
+MAX_CUSTOM_FIXED_PARTS = 8
+
+
+def _slug_finish_id(raw: str) -> str:
+    slug = re.sub(r"[^a-z0-9_-]+", "-", raw.strip().lower()).strip("-_")
+    return slug[:48]
+
+
+def _parse_hex(value: Any, field_name: str) -> str:
+    if not isinstance(value, str) or not _HEX_COLOR_RE.fullmatch(value.strip()):
+        raise ValueError(f"{field_name} must be a 6-digit hex color like #e7eaef")
+    return value.strip().lower()
+
+
+def _parse_unit_float(value: Any, field_name: str, default: float) -> float:
+    if value is None:
+        return default
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(f"{field_name} must be a finite number between 0 and 1")
+    num = float(value)
+    if not (0.0 <= num <= 1.0):
+        raise ValueError(f"{field_name} must be between 0 and 1")
+    return num
+
+
+def normalize_case_finishes(raw: Any) -> list["CaseFinishSpec"]:
+    """Validate and normalize 1..16 custom/two-tone case finishes from GLB extras or API input."""
+    if not isinstance(raw, list) or not (1 <= len(raw) <= MAX_CUSTOM_FINISHES):
+        raise ValueError(f"finishes must be a list of 1 to {MAX_CUSTOM_FINISHES} items")
+    out: list[CaseFinishSpec] = []
+    seen: set[str] = set()
+    for idx, entry in enumerate(raw):
+        data = entry.model_dump() if isinstance(entry, CaseFinishSpec) else entry
+        if not isinstance(data, dict):
+            raise ValueError(f"finishes[{idx}] must be an object")
+        label = data.get("label")
+        if not isinstance(label, str) or not (1 <= len(label.strip()) <= 64):
+            raise ValueError(f"finishes[{idx}].label must be 1..64 characters")
+        label = label.strip()
+        raw_id = data.get("id")
+        if raw_id is None or (isinstance(raw_id, str) and not raw_id.strip()):
+            fid = _slug_finish_id(label)
+        elif isinstance(raw_id, str):
+            fid = raw_id.strip().lower()
+        else:
+            raise ValueError(f"finishes[{idx}].id must be a string")
+        if not _FINISH_ID_RE.fullmatch(fid):
+            raise ValueError(f"finishes[{idx}].id '{fid}' must match [a-z0-9][a-z0-9_-]{{0,47}}")
+        if fid in seen:
+            raise ValueError(f"duplicate finish id '{fid}'")
+        seen.add(fid)
+        albedo = _parse_hex(data.get("albedoHex"), f"finishes[{idx}].albedoHex")
+        swatch = _parse_hex(data["swatchHex"], f"finishes[{idx}].swatchHex") if data.get("swatchHex") is not None else albedo
+        secondary = _parse_hex(data["secondaryHex"], f"finishes[{idx}].secondaryHex") if data.get("secondaryHex") is not None else albedo
+        rail = _parse_hex(data["railHex"], f"finishes[{idx}].railHex") if data.get("railHex") is not None else secondary
+        metalness = _parse_unit_float(data.get("metalness"), f"finishes[{idx}].metalness", 0.8)
+        roughness = _parse_unit_float(data.get("roughness"), f"finishes[{idx}].roughness", 0.3)
+        raw_two = data.get("isTwoTone")
+        if raw_two is None:
+            is_two_tone = secondary != albedo
+        elif isinstance(raw_two, bool):
+            is_two_tone = raw_two
+        else:
+            raise ValueError(f"finishes[{idx}].isTwoTone must be a boolean")
+        out.append(CaseFinishSpec(
+            id=fid, label=label, swatchHex=swatch, albedoHex=albedo,
+            secondaryHex=secondary, railHex=rail, metalness=metalness,
+            roughness=roughness, isTwoTone=is_two_tone,
+        ))
+    return out
+
+
+def normalize_case_fixed_parts(raw: Any) -> list["CaseFixedPartSpec"]:
+    """Validate and normalize 0..8 fixed material parts from GLB extras or API input."""
+    if not isinstance(raw, list) or len(raw) > MAX_CUSTOM_FIXED_PARTS:
+        raise ValueError(f"fixedParts must be a list of at most {MAX_CUSTOM_FIXED_PARTS} items")
+    out: list[CaseFixedPartSpec] = []
+    for idx, entry in enumerate(raw):
+        data = entry.model_dump() if isinstance(entry, CaseFixedPartSpec) else entry
+        if not isinstance(data, dict):
+            raise ValueError(f"fixedParts[{idx}] must be an object")
+        role = data.get("role")
+        if not isinstance(role, str) or not (1 <= len(role.strip()) <= 48):
+            raise ValueError(f"fixedParts[{idx}].role must be 1..48 characters")
+        label = data.get("label")
+        if label is not None and (not isinstance(label, str) or len(label.strip()) > 64):
+            raise ValueError(f"fixedParts[{idx}].label must be at most 64 characters")
+        hex_color = _parse_hex(data.get("hex"), f"fixedParts[{idx}].hex")
+        match_raw = data.get("materialMatch") or []
+        if not isinstance(match_raw, list) or len(match_raw) > 16 or not all(
+                isinstance(tok, str) and 1 <= len(tok.strip()) <= 64 for tok in match_raw):
+            raise ValueError(f"fixedParts[{idx}].materialMatch must be a list of up to 16 non-empty strings")
+        out.append(CaseFixedPartSpec(
+            role=role.strip(),
+            label=label.strip() if isinstance(label, str) and label.strip() else None,
+            hex=hex_color,
+            materialMatch=[tok.strip() for tok in match_raw],
+        ))
+    return out
+
+
 class CaseFinishSpec(BaseModel):
     id: str
     label: str
@@ -58,7 +162,7 @@ class LedProfileSpec(BaseModel):
 class CaseAppearanceProfile(BaseModel):
     caseId: str
     wikiTitle: Optional[str] = None
-    source: Literal["seed", "wiki-rules", "wiki-llm"] = "seed"
+    source: Literal["seed", "wiki-rules", "wiki-llm", "model"] = "seed"
     finishes: list[CaseFinishSpec] = Field(default_factory=list)
     fixedParts: list[CaseFixedPartSpec] = Field(default_factory=list)
     defaultLed: Optional[LedProfileSpec] = None
@@ -124,7 +228,7 @@ class CaseSpec(WikiLinkedModel):
     finishes: list[CaseFinishSpec] = Field(default_factory=list)
     fixedParts: list[CaseFixedPartSpec] = Field(default_factory=list)
     defaultLed: Optional[LedProfileSpec] = None
-    appearanceSource: Literal["seed", "wiki-rules", "wiki-llm"] = "seed"
+    appearanceSource: Literal["seed", "wiki-rules", "wiki-llm", "model"] = "seed"
     defaultSelection: dict[str, Optional[str]]
     spineModes: Optional[list[SpineModeLimits]] = None
     defaultSpineSlot: Optional[SpineSlotMode] = None
@@ -518,7 +622,16 @@ class BuildLikeResponse(BaseModel):
     alreadyLiked: bool = False
 
 
-AssetCategory = Literal["case", "aio", PartCategory]
+AssetCategory = Literal["case", "aio", "aio_rad", PartCategory]
+# An AIO cooler is one catalog part made of two published models, each with its own revision history.
+AssetSlot = Literal["primary", "radiator"]
+
+
+def catalog_category(category: str) -> str:
+    """The catalog category an asset category is filed under: both halves of an AIO are coolers."""
+    return "cooler" if category in ("aio", "aio_rad") else category
+
+
 SubmissionStatus = Literal["draft", "pending", "approved", "rejected"]
 SubmissionType = Literal["new", "update"]
 SubmissionSource = Literal["web_upload", "gpt_plugin", "api_token"]
@@ -565,6 +678,8 @@ class GlbValidationMetrics(BaseModel):
     # Cases only. Absent from records stored before these were extracted.
     chassisLayout: ChassisLayout | None = None
     socketMetadata: dict[str, SocketMetadata] = Field(default_factory=dict)
+    finishes: list[CaseFinishSpec] = Field(default_factory=list)
+    fixedParts: list[CaseFixedPartSpec] = Field(default_factory=list)
     hasNegativeScale: bool
     nonUnitScaleNodes: int
 
@@ -575,6 +690,8 @@ class GlbValidationResult(BaseModel):
     eligibleForSubmission: bool
     metrics: GlbValidationMetrics
     checks: list[GlbValidationCheck]
+    # Without nodes marked excludeFromBodyBounds. Set by the validator only, never stored.
+    _body_dimensions_mm: Optional[Vector] = PrivateAttr(default=None)
 
     @property
     def mount_interface(self) -> str | None:
@@ -622,6 +739,12 @@ class ModelDetailResponse(BaseModel):
     requiredNodes: list[str] = Field(default_factory=list)
     activeRevision: Optional[int] = None
     revisionCount: int = 0
+    # History of an AIO's separately published radiator; the two fields above cover ``glbUrl`` only.
+    radiatorActiveRevision: Optional[int] = None
+    radiatorRevisionCount: int = 0
+    radiatorMountInterface: Optional[str] = None
+    finishes: list[CaseFinishSpec] = Field(default_factory=list)
+    fixedParts: list[CaseFixedPartSpec] = Field(default_factory=list)
 
 
 class ModelRevision(BaseModel):
@@ -642,6 +765,8 @@ class ModelRevision(BaseModel):
     active: bool
     rolledBackFrom: Optional[int] = None
     note: str = ""
+    # Revisions are numbered and activated per slot.
+    assetSlot: AssetSlot = "primary"
 
 
 class ModelRevisionListResponse(BaseModel):
@@ -650,14 +775,64 @@ class ModelRevisionListResponse(BaseModel):
     revisions: list[ModelRevision]
 
 
+class CatalogDeletionRequest(BaseModel):
+    model_config = {"extra": "forbid", "strict": True}
+    phase: Literal["check", "stage", "commit", "restore"] = "check"
+    operationId: str = Field(pattern=r"^[a-f0-9]{32}$")
+    wikiTitle: str = Field(min_length=1, max_length=255)
+    pageId: int = Field(gt=0)
+    expectedRevision: int = Field(gt=0)
+
+
 class ModelRollbackRequest(BaseModel):
     targetRevision: int = Field(ge=1)
     note: str = Field(default="", max_length=500)
+    assetSlot: AssetSlot = "primary"
 
 
 class ModelRollbackResponse(BaseModel):
     partId: str
     revision: ModelRevision
+
+
+ModelDeleteSlot = Literal["all", "primary", "radiator"]
+
+
+class ModelDeleteResponse(BaseModel):
+    """A model taken out of the public catalog; its files, revisions, and wiki page are kept."""
+
+    partId: str
+    removedSlots: list[AssetSlot]
+    # False when an official model that the community model had replaced is served again.
+    unlistedFromCatalog: bool
+    # The revision each removed slot was serving; None for models without a history.
+    previousRevisions: dict[str, Optional[int]]
+    note: str = ""
+
+
+class ModelFinishesUpdateRequest(BaseModel):
+    """Custom/two-tone color finishes for a case, stored independently of backend code."""
+
+    finishes: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_CUSTOM_FINISHES)
+    fixedParts: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_CUSTOM_FIXED_PARTS)
+    # When true, removes the explicit API override so GLB/wiki finishes take over again.
+    clear: bool = False
+
+    @model_validator(mode="after")
+    def _validate_entries(self):
+        if self.clear:
+            return self
+        normalize_case_finishes(self.finishes)
+        normalize_case_fixed_parts(self.fixedParts)
+        return self
+
+
+class ModelFinishesResponse(BaseModel):
+    partId: str
+    finishes: list[CaseFinishSpec]
+    fixedParts: list[CaseFixedPartSpec] = Field(default_factory=list)
+    defaultFinish: str
+    source: Literal["seed", "wiki-rules", "wiki-llm", "model"] = "model"
 
 
 class WikiPageVerification(BaseModel):

@@ -1,4 +1,4 @@
-"""Read glTF metadata without fetching resources or decoding mesh buffers."""
+"""Read glTF metadata without fetching resources; only small uncompressed meshes are decoded, for a hint."""
 
 from __future__ import annotations
 
@@ -9,15 +9,19 @@ import re
 import struct
 from itertools import permutations, product
 from pathlib import Path
-from typing import cast, get_args
+from typing import Any, cast, get_args
 
 from .models import (
     RADIATOR_SIZES_MM,
+    CaseFinishSpec,
+    CaseFixedPartSpec,
     ChassisLayout,
     GlbValidationCheck,
     GlbValidationMetrics,
     GlbValidationResult,
     SocketMetadata,
+    normalize_case_finishes,
+    normalize_case_fixed_parts,
 )
 
 RULES_PATH = Path(__file__).resolve().parents[2] / "data" / "asset_compat_rules.json"
@@ -145,10 +149,12 @@ def _scene(doc):
     worlds = {}
     low = [math.inf] * 3
     high = [-math.inf] * 3
+    body_low = [math.inf] * 3
+    body_high = [-math.inf] * 3
     negative = False
     scaled = triangles = meshes = primitives = 0
 
-    def visit(index, parent, depth):
+    def visit(index, parent, depth, in_body=True):
         nonlocal negative, scaled, triangles, meshes, primitives
         node = _at(nodes, index)
         _require(index not in seen and depth <= 64, "Repeated or deeply nested scene node")
@@ -165,6 +171,8 @@ def _scene(doc):
             worlds[name] = world
         if "extras" in node:
             extras[name or index] = node["extras"]
+            if isinstance(node["extras"], dict) and node["extras"].get("excludeFromBodyBounds") is True:
+                in_body = False
         if "mesh" in node:
             meshes += 1
             mesh = _at(doc["meshes"], node["mesh"])
@@ -187,12 +195,17 @@ def _scene(doc):
                         _require(math.isfinite(v), "Invalid world bounds")
                         low[i] = min(low[i], v)
                         high[i] = max(high[i], v)
+                        if in_body:
+                            body_low[i] = min(body_low[i], v)
+                            body_high[i] = max(body_high[i], v)
         for child in node.get("children", []):
-            visit(child, world, depth + 1)
+            visit(child, world, depth + 1, in_body)
 
     for index in roots:
         visit(index, IDENTITY, 1)
     _require(primitives, "No active mesh primitives")
+    if body_low[0] == math.inf:  # everything is excluded
+        body_low, body_high = low, high
     return (
         dict(
             meshes=meshes,
@@ -207,7 +220,80 @@ def _scene(doc):
         positions,
         extras,
         worlds,
+        tuple(b - a for a, b in zip(body_low, body_high)),
     )
+
+
+MAX_FACE_CHECK_TRIANGLES = 40_000  # about 20 ms
+_INDEX_FORMAT = {5121: "B", 5123: "H", 5125: "I"}
+_COMPONENT_BYTES = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5126: 4}
+
+
+def _view(doc, data, accessor, item_bytes):
+    """(bytes from the accessor's first item on, stride), or None unless it is plain data in the BIN chunk."""
+    if "sparse" in accessor or "bufferView" not in accessor:
+        return None
+    view = doc["bufferViews"][accessor["bufferView"]]
+    if view.get("extensions") or view["buffer"] != 0 or "uri" in doc["buffers"][0]:
+        return None
+    stride = view.get("byteStride") or item_bytes
+    start = 28 + struct.unpack_from("<I", data, 12)[0] + view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+    return data[start : start + accessor["count"] * stride], stride
+
+
+def _opposing_faces(doc, data) -> int:
+    """Triangles lying on another one of the same mesh with the opposite winding.
+
+    Only a hint: compressed meshes are skipped, and so are those that no longer fit in
+    MAX_FACE_CHECK_TRIANGLES, smallest first.
+    """
+    accessors = doc["accessors"]
+    meshes = []
+    for mesh in doc["meshes"]:
+        prims = [p for p in mesh["primitives"] if p.get("mode", 4) == 4]
+        corners = sum(accessors[p.get("indices", p["attributes"]["POSITION"])]["count"] for p in prims)
+        # Few triangles may still index a huge vertex buffer.
+        vertices = sum(accessors[p["attributes"]["POSITION"]]["count"] for p in prims)
+        meshes.append((max(corners, vertices), prims))
+    found, left = 0, MAX_FACE_CHECK_TRIANGLES * 3
+    for cost, prims in sorted(meshes, key=lambda entry: entry[0]):
+        if cost > left:
+            break
+        left -= cost
+        found += _opposing_faces_in(doc, data, prims)
+    return found
+
+
+def _opposing_faces_in(doc, data, prims) -> int:
+    welded: dict[bytes, int] = {}  # exporters split vertices by normal, so compare positions
+    seen: set[tuple[int, int, int]] = set()
+    found = 0
+    for prim in prims:
+        position = doc["accessors"][prim["attributes"]["POSITION"]]
+        size = 3 * _COMPONENT_BYTES[position["componentType"]]
+        source = _view(doc, data, position, size)
+        if source is None:
+            continue
+        raw, stride = source
+        ids = [welded.setdefault(raw[i * stride : i * stride + size], len(welded)) for i in range(position["count"])]
+        if "indices" in prim:
+            indices = doc["accessors"][prim["indices"]]
+            index_format = _INDEX_FORMAT[indices["componentType"]]
+            source = _view(doc, data, indices, struct.calcsize(index_format))
+            if source is None:
+                continue
+            ids = [ids[i] for i in struct.unpack(f"<{indices['count']}{index_format}", source[0])]
+        for a, b, c in zip(ids[::3], ids[1::3], ids[2::3]):
+            if a == b or b == c or a == c:
+                continue
+            # Start at the smallest vertex, which keeps the winding.
+            if b < a and b < c:
+                a, b, c = b, c, a
+            elif c < a and c < b:
+                a, b, c = c, a, b
+            found += (a, c, b) in seen
+            seen.add((a, b, c))
+    return found
 
 
 def _materials(doc):
@@ -513,23 +599,57 @@ def dimension_error(dims, targets) -> float:
 
 
 DIMENSION_TOLERANCE_MM = 5
+# Low-profile brackets, handles and dials stick out of the stated body size, so only a gross mismatch fails.
+DIMENSION_FAIL_MM = 60
+SOCKET_OUTSIDE_MM = 15
+_RGB_TITLE = re.compile(r"(?<![a-z0-9])(?<!non[- ])[ad]?rgb(?![a-z0-9])", re.IGNORECASE)
 
 
 def _budget(value, target, maximum):
     return "pass" if value <= target else "warn" if value <= maximum else "fail"
 
 
-def _validate(data, category, target_dims, max_bytes, file_name):
+def _case_finishes_from_extras(
+    extras: dict[str, Any],
+) -> tuple[list[CaseFinishSpec], list[CaseFixedPartSpec], tuple[str, str] | None]:
+    """Extract optional case finishes & fixedParts declared in mate_primary.extras."""
+    mate = extras.get(MATE)
+    if not isinstance(mate, dict):
+        return [], [], None
+    has_finishes = "finishes" in mate and mate["finishes"] is not None
+    has_fixed = "fixedParts" in mate and mate["fixedParts"] is not None
+    if not has_finishes and not has_fixed:
+        return [], [], None
+    try:
+        finishes = normalize_case_finishes(mate["finishes"]) if has_finishes else []
+        fixed = normalize_case_fixed_parts(mate["fixedParts"]) if has_fixed else []
+    except ValueError as exc:
+        return [], [], ("fail", str(exc))
+    summary = []
+    if finishes:
+        labels = ", ".join(f.label for f in finishes[:4]) + ("…" if len(finishes) > 4 else "")
+        summary.append(f"{len(finishes)}종 ({labels})")
+    if fixed:
+        summary.append(f"고정 파츠 {len(fixed)}개")
+    return finishes, fixed, ("pass", " / ".join(summary))
+
+
+def _validate(data, category, target_dims, max_bytes, file_name, wiki_title):
     rule = RULES["categories"][category]
     budget = rule["budgets"]
     doc = _document(data, min(max_bytes, budget["maxUploadBytes"]))
-    scene, positions, extras, worlds = _scene(doc)
+    scene, positions, extras, worlds, body_dims = _scene(doc)
     interface = _mate_interface(extras)
+    case_finishes, case_fixed_parts, finishes_check = (
+        _case_finishes_from_extras(extras) if category == "case" else ([], [], None)
+    )
     m = GlbValidationMetrics(
         fileName=file_name, fileBytes=len(data), **scene, **_materials(doc),
         mountInterface=interface if interface in _accepted_interfaces(rule) else None,
         chassisLayout=_chassis_layout(extras) if category == "case" else None,
         socketMetadata=_socket_metadata(extras) if category == "case" else {},
+        finishes=case_finishes,
+        fixedParts=case_fixed_parts,
     )
     checks = []
 
@@ -541,8 +661,8 @@ def _validate(data, category, target_dims, max_bytes, file_name):
     add("units", "단위", "pass" if units else "fail", " × ".join(f"{v:g}" for v in dims) + " mm")
     if target_dims:
         targets = list(target_dims.values()) if isinstance(target_dims, dict) else target_dims
-        error = dimension_error(dims, targets)
-        add("db-dims", "DB 치수", _budget(error, DIMENSION_TOLERANCE_MM, 15), f"최대 오차 {error:g} mm")
+        error = dimension_error(body_dims, targets)
+        add("db-dims", "DB 치수", _budget(error, DIMENSION_TOLERANCE_MM, DIMENSION_FAIL_MM), f"최대 오차 {error:g} mm")
     add(
         "scale",
         "스케일",
@@ -568,11 +688,8 @@ def _validate(data, category, target_dims, max_bytes, file_name):
         notes.append("누락: " + ", ".join(missing))
     if stray:
         notes.append("범위 밖: " + ", ".join(stray))
-    if (
-        category == "aio"
-        and not missing
-        and math.dist(positions["port_tube_1"], positions["port_tube_2"]) < 2
-    ):
+    ports = {"aio": ("port_tube_1", "port_tube_2"), "aio_rad": ("port_rad_1", "port_rad_2")}.get(category)
+    if ports and not missing and math.dist(positions[ports[0]], positions[ports[1]]) < 2:
         notes.append("튜브 포트 간격 2mm 미만")
     add(
         "nodes",
@@ -587,6 +704,13 @@ def _validate(data, category, target_dims, max_bytes, file_name):
             bad = [n for n in fans if not _fan(extras[n], n)]
             add("fan-sockets", "팬 소켓", "warn" if bad else "pass", ", ".join(bad) or f"정상 ({len(fans)}개)")
         add("case-extras", "분해도", *_case_scene_check(doc))
+        outside = [n for n, p in positions.items()
+                   if n.startswith(("socket_psu_", "socket_mobo_")) and not _inside(p, m, SOCKET_OUTSIDE_MM)]
+        if outside:
+            add("socket-bounds", "소켓 위치", "warn",
+                f"섀시 범위를 {SOCKET_OUTSIDE_MM}mm 넘게 벗어남, 개구부와 맞는지 확인하세요: " + ", ".join(outside))
+        if finishes_check is not None:
+            add("finishes", "색상 팔레트", *finishes_check)
     add("tris", "삼각형", _budget(m.triangles, budget["recTris"], budget["maxTris"]), str(m.triangles))
     add(
         "size",
@@ -601,22 +725,35 @@ def _validate(data, category, target_dims, max_bytes, file_name):
         "info" if not m.materialCount else "pass" if standard and not m.materialIssues else "warn",
         f"SFF {m.standardMaterialCount}/{m.materialCount} " + ", ".join(sorted(set(m.materialIssues))),
     )
+    try:
+        opposing = _opposing_faces(doc, data)
+    except (ValueError, TypeError, KeyError, IndexError, AttributeError, struct.error):
+        opposing = 0  # mesh data was never a reason to reject a file
+    if opposing:
+        add("opposing-faces", "겹친 면", "warn",
+            f"같은 위치에 방향만 반대인 삼각형 {opposing}개 - 음영이 깨질 수 있습니다. 한쪽을 지우거나 두께를 주세요")
+    if wiki_title and _RGB_TITLE.search(wiki_title) and not any(n.startswith("SFF_LED_") for n in m.materialNames):
+        add("led-material", "RGB 재질", "warn",
+            "RGB 제품이지만 SFF_LED_* 재질이 없습니다. 이 모델에 조명이 있으면 발광부에 SFF_LED_ARGB를 쓰세요")
     levels = {c.severity for c in checks}
     verdict = "fail" if "fail" in levels else "warn" if "warn" in levels else "pass"
-    return GlbValidationResult(
+    result = GlbValidationResult(
         category=category,
         metrics=m,
         checks=checks,
         verdict=verdict,
         eligibleForSubmission=verdict != "fail",
     )
+    result._body_dimensions_mm = body_dims
+    return result
 
 
 def validate_glb_bytes(
-    data: bytes, category: str, target_dims=None, max_bytes=MAX_BYTES, file_name="model.glb"
+    data: bytes, category: str, target_dims=None, max_bytes=MAX_BYTES, file_name="model.glb",
+    wiki_title: str | None = None,
 ) -> GlbValidationResult:
     try:
-        return _validate(data, category, target_dims, max_bytes, file_name)
+        return _validate(data, category, target_dims, max_bytes, file_name, wiki_title)
     except GlbParseError:
         raise
     except (

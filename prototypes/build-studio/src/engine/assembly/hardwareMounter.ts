@@ -614,14 +614,15 @@ export function clearMountedHardware(
 
 // ---- Sandbox preview --------------------------------------------------------------------------------------
 
-/** First socket a datum-v2 part of `category` would occupy. */
+/** First socket a datum-v2 part of `category` would occupy; an AIO's radiator goes to the case instead of the CPU. */
 export function findSandboxSocket(
   sockets: ReadonlyMap<SocketId, SocketAnchor>,
   category: PartCategory,
+  radiator = false,
 ): { socketId: SocketId; socket: SocketAnchor } | null {
   const frames = new Map<SocketId, SocketFrame>();
   for (const [id, sock] of sockets) frames.set(id, sock.frame);
-  const host = socketFramesByPrefix(frames, CATEGORY_SOCKET_PREFIX[category])[0];
+  const host = socketFramesByPrefix(frames, radiator ? RAD_SOCKET_PREFIX : CATEGORY_SOCKET_PREFIX[category])[0];
   const socketId = host?.name;
   const socket = socketId ? sockets.get(socketId) : undefined;
   return socketId && socket ? { socketId, socket } : null;

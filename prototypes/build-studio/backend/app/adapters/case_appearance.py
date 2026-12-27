@@ -125,6 +125,35 @@ KNOWN_FINISH_PRESETS: dict[str, dict[str, Any]] = {
     },
 }
 
+# https://hyte.com/ko/store/y70/cs-hyte-y70-ww
+# Official swatches and approximate powder coat albedos from the gallery.
+# The two-tone editions use a dark tray, floor and rear frame.
+_Y70_FINISHES = (
+    ("snow-white", "Snow White", "#e5e5e5", "#eeeeef", "#eeeeef"),
+    ("panda", "Panda", "#ffffff", "#eeeeef", "#25262a"),
+    ("pitch-black", "Pitch Black", "#0d0d0d", "#26272a", "#26272a"),
+    ("black-cherry", "Black Cherry", "#d00000", "#b9181e", "#25262a"),
+    ("matcha", "Matcha", "#a6c169", "#c6df87", "#c6df87"),
+    ("strawberry-milk", "Strawberry Milk", "#f88fa2", "#f2afbf", "#f2afbf"),
+    ("taro-milk", "Taro Milk", "#6c68c4", "#9890dd", "#9890dd"),
+    ("blueberry-milk", "Blueberry Milk", "#3f9de2", "#329dd3", "#329dd3"),
+)
+
+
+def _y70_appearance(wiki_title: Optional[str]) -> CaseAppearanceProfile:
+    return CaseAppearanceProfile(
+        caseId="hyte-y70", wikiTitle=wiki_title, source="seed",
+        finishes=[
+            CaseFinishSpec(
+                id=slug, label=label, swatchHex=swatch, albedoHex=shell,
+                secondaryHex=frame, railHex=frame, isTwoTone=shell != frame,
+                metalness=0.24, roughness=0.46,
+            )
+            for slug, label, swatch, shell, frame in _Y70_FINISHES
+        ],
+    )
+
+
 # Ordered token matchers (most specific first)
 _FINISH_RULES: list[tuple[str, re.Pattern[str]]] = [
     ("two-tone", re.compile(r"투톤|two[\s\-]?tone", re.IGNORECASE)),
@@ -161,6 +190,8 @@ def extract_appearance_rules(
     description_text: str = "",
 ) -> CaseAppearanceProfile:
     """Deterministically parse official finishes & fixed parts from SFFWiki text."""
+    if case_id == "hyte-y70":
+        return _y70_appearance(wiki_title)
     combined_colors = color_text.strip()
     seen: list[str] = []
     if combined_colors:
@@ -433,6 +464,8 @@ class CaseAppearanceExtractor:
         on_llm_cache_miss: Optional[Callable[[AppearanceInput], None]] = None,
     ) -> CaseAppearanceProfile:
         """Extract appearance profile with SQLite caching by content hash."""
+        if case_id == "hyte-y70":
+            return _y70_appearance(wiki_title)
         source_text = f"colors: {color_text.strip()}\ndesc: {description_text.strip()}".strip()
         content_hash = hashlib.sha256(source_text.encode("utf-8")).hexdigest()[:24]
 

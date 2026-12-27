@@ -2,7 +2,7 @@
 
 SFFWiki MCP(ChatGPT, Claude, Codex, Cursor 등 OAuth 2.1 지원 MCP 클라이언트 공통)는 승인된 SFFWiki 회원 전용이며 pending 계정은 Build Studio 웹 업로드(`/build-studio/?mode=submit`)로 검수 대기열에 제출합니다.
 
-V2는 15개 도구를 제공합니다. 등록 코드는 `backend/app/mcp_server/tools/__init__.py`의 `register_tools`, 정확한 입력·설명·annotation 계약은 `backend/tests/fixtures/mcp_*contracts.json`, 작성 지침은 `backend/app/mcp_server/instructions.py`에 있습니다.
+V2는 17개 도구를 제공합니다. 등록 코드는 `backend/app/mcp_server/tools/__init__.py`의 `register_tools`, 정확한 입력·설명·annotation 계약은 `backend/tests/fixtures/mcp_*contracts.json`, 작성 지침은 `backend/app/mcp_server/instructions.py`에 있습니다.
 
 | 도구 | 종류 | 하는 일 |
 |---|---|---|
@@ -12,18 +12,48 @@ V2는 15개 도구를 제공합니다. 등록 코드는 `backend/app/mcp_server/
 | `save_wiki_page` | 쓰기(게시) | 문서 작성·수정의 단일 경로(제품·일반 문서 모두 허용, 대표 사진 및 `gallery_filenames` 지원). 아래 참고 |
 | `submit_review` | 쓰기 | 사용자가 준 후기나 게시글 URL에서 추출한 원문·사진(최대 20장, `extract_source_photos=true` 또는 `photo_urls`)을 `<문서>/후기/<연결 계정>`으로 게시(제품·일반 문서 모두 연결 가능) |
 | `move_wiki_page` | 쓰기 | 명시적 요청이 있을 때 문서 이동. 기본 `dry_run=true` |
-| `delete_wiki_page` | 쓰기 | 명시적 요청이 있을 때 문서 삭제. 기본 `dry_run=true`, 본인 후기 사진 동시 삭제 |
+| `delete_wiki_page` | 쓰기 | 명시적 요청이 있을 때 문서 삭제. 기본 `dry_run=true`, 본인 후기 사진 또는 공개 커뮤니티 모델 동시 삭제 지원 |
 | `find_page_images` | 외부 조회 | 최대 5개 페이지에서 대표·본문 사진 후보 탐색(최대 20장, 디시인사이드 게시글 본문 이미지 및 Referer 처리 지원). 업로드하지 않음 |
 | `upload_wiki_image` | 쓰기(업로드) | 이미지 URL(`image_url`/`image_urls`), 원본 게시글 본문 사진 일괄 추출(`extract_from_source_page=true` + `source_page_url`, 최대 20장), 또는 ChatGPT 첨부(`photo`) 업로드. 문서는 바꾸지 않음 |
 | `fetch_source_url` | 외부 조회 | 공개 웹 페이지를 읽기 쉬운 텍스트와 본문 이미지 목록(`images`, `image_count`)으로 추출(SSRF 방어). 디시인사이드 게시글은 갤러리 UI를 제외한 깔끔한 본문·메타데이터(`post`)·사진 목록을 반환 |
 | `get_profile` | 조회 | 연결 계정(`username`, `groups`, `is_admin`, `can_write`)과 `server_version`·`build_commit`·`tool_contract_hash`·`tools`. 작성 전에 부를 필요 없음 |
 
+## 3D 모델만 삭제
+
+`delete_3d_model(page_title, slot="all", reason="", part_id=None, dry_run=true)`은 **위키 문서를 유지한 채** 공개 모델만 카탈로그에서 내립니다. 사용자가 모델 삭제를 명시적으로 요청한 경우에만 사용합니다.
+
+1. 기본값 `dry_run=true`로 대상 모델, 소유자, `slots_to_remove`를 확인합니다. 한 문서를 여러 색상이나 변형이 공유하면 `part_id`로 지정하며, 문서 제목과 맞지 않으면 `page_title_mismatch`로 거부합니다.
+2. 사용자가 확인하면 `dry_run=false`로 실행합니다. `deleted=true`여야 완료입니다. `studio_outcome_unknown`이면 `get_3d_model_info`로 확인한 뒤에만 다시 시도합니다.
+
+AIO는 `slot`으로 워터블록(`primary`)과 라디에이터(`radiator`)를 따로 지정할 수 있습니다. 권한, 복원 규칙은 [Build Studio API 가이드 7.2](build-studio-api-guide.md)와 같습니다.
+
+## 제품 문서와 공개 모델 함께 삭제
+
+사용자가 **문서와 공개 모델 둘 다 삭제**하라고 명시한 경우에만 `delete_wiki_page`에 아래 두 인자를 함께 추가합니다. 두 인자를 모두 생략하면 기존 문서 삭제 동작을 유지합니다.
+
+1. `get_wiki_page`로 원문 제목과 `expected_page_id`, `base_revision_id`에 넣을 값을 확인합니다.
+2. `get_3d_model_info`의 `id`를 `catalog_part_id`에, `activeRevision`을 `expected_model_revision`에 넣습니다.
+3. `page_title`, 두 문서 식별자, 두 모델 식별자, `reason`을 전달해 기본값 `dry_run=true`로 확인합니다. `ready=true`이면 같은 값으로 `dry_run=false`를 명시해 실행합니다.
+4. `deleted`, `verified`, `catalog_removed`가 모두 참이어야 완료입니다. 모델 파일과 버전 이력, 비공개 초안, 사진, 다른 제품은 유지됩니다. 이미 배포된 GLB의 직접 URL은 계속 열릴 수 있습니다.
+
+연결 계정에는 위키의 문서 삭제 권한과 Studio의 활성 모델 소유권 또는 Studio 관리자 권한이 필요합니다. AIO는 워터블록과 라디에이터를 함께 내리고 함께 복원하므로 둘 다 소유해야 하며, 라디에이터만 있는 모델은 거부합니다. 원문 ID를 기록하지 않은 구형 모델, 리디렉션, 공유 문서, 버전 충돌은 거부합니다. Studio API를 먼저 배포하고 MCP를 갱신한 뒤 클라이언트의 도구 메타데이터를 새로 읽으세요.
+
+### 실패 복구
+
+MCP는 내부 `POST /api/studio/models/{part_id}/catalog-deletion`으로 활성 버전을 내려놓고 위키 삭제를 요청합니다. 위키가 명시적으로 거부하면 같은 버전을 다시 활성화합니다. 결과가 불분명하면 자동 복구와 재삭제를 중단합니다.
+
+- `catalog_operation`이 있으면 운영자가 `catalog_part_id` 및 해당 작업의 페이지 ID와 위키 삭제 로그를 대조합니다. 응답 자체가 유실되면 Studio DB의 `studio_catalog_deletions`에서 `state='staged'`인 작업의 ID, 모델 ID, 버전, 문서 ID 및 계정을 확인합니다.
+- 위키 삭제가 확인되면 관리자 인증으로 위 엔드포인트에 `catalog_operation` 객체의 `operationId`, `wikiTitle`, `pageId`, `expectedRevision`과 `phase="commit"`을 전송합니다. 삭제되지 않았음을 확인한 경우에만 `phase="restore"`를 보냅니다. 위키 삭제를 다시 요청하지 마세요.
+- 같은 종료 단계는 재전송할 수 있습니다. 미완료 작업 동안 해당 모델과 문서의 신규 게시를 차단합니다. `check`는 읽기 전용입니다.
+
 ## Build Studio
 
 - `generate_3d_model`: 승인된 SFFWiki 회원과 관리자가 mm 단위 형상 목록을 Blender로 렌더링해 GLB와 6면 검수 시트(WebP)를 생성합니다. 응답의 `existing_model`로 신규/수정 여부를 알 수 있습니다. `publish=true`면 검증 통과 시 바로 Studio 카탈로그에 공개합니다.
 - `register_3d_model`: 본인이 만든 `job_id` 또는 파일 첨부를 지원하는 MCP 호스트(ChatGPT 등)의 GLB(+ 선택 프리뷰)를 Studio에 등록합니다. 로컬 `.glb`/`.blend` 파일이 있는 데스크톱/CLI MCP 클라이언트(Claude, Codex, Cursor 등)는 `create_model_upload_session`으로 직접 업로드합니다. `submission_type`은 `new`(모델 없는 제품) / `update`(기존 모델 수정·교체) / 생략(자동 판별), `license`는 `CC-BY-4.0`·`CC0-1.0`·`SFFWIKI-COMMUNITY`입니다.
-- `get_3d_model_info`: 위키 문서 제목(또는 별칭)으로 기존 3D 모델의 GLB·프리뷰 URL, 치수, 마운트 인터페이스, 필수 노드, 출처, 최근 버전 이력, 카테고리 검증 규격(`specRules`: `originCheck` 포함)과 SFFWiki 모델링 규칙(`modelingRules`: 표준 소켓 Euler 회전·표준 치수·설명서 부재 시 폴백 배치 규칙)을 조회합니다. 모델이 없어도 `category`를 함께 넘기면 `{found: false, title, category, specRules, modelingRules}`를 반환하므로 신규 모델링 전에 먼저 호출해 규칙을 확인합니다.
-- `create_model_upload_session`: 승인된 회원과 관리자에게 문서 하나와 카테고리 하나에만 쓸 수 있는 15분짜리 토큰(`sff_upl_...`)과 검증·변환·제출 URL을 발급합니다. 로컬 `.glb`/`.blend` 파일을 채팅에 올리지 않고 Build Studio API나 CLI로 직접 보낼 때 사용합니다. 제출할 때는 응답의 `wikiTitle`을 그대로 써야 하며, 토큰은 공개하면 안 됩니다.
+- `get_3d_model_info`: 위키 문서 제목(또는 별칭)으로 기존 3D 모델의 GLB·프리뷰 URL, 치수, 마운트 인터페이스, 필수 노드, 출처, 최근 버전 이력, 카테고리 검증 규격(`specRules`: `originCheck` 포함)과 SFFWiki 모델링 규칙(`modelingRules`: 필수 레퍼런스 시점 `requiredReferenceViews`, 실물 3D 지오메트리·UV/라벨 방향·자체 검수 기준 `craftsmanshipRules`, 표준 소켓 Euler 회전 `standardSocketPoses`, 케이스/메인보드 실부품 가조립 검증 절차 `visualFitCheck`, 표준 치수, 설명서 부재 시 폴백 배치 규칙)을 조회합니다. 모델이 없어도 `category`를 함께 넘기면 `{found: false, title, category, specRules, modelingRules}`를 반환하므로 신규 모델링 전에 먼저 호출해 규칙을 확인합니다.
+- `create_model_upload_session`: 승인된 회원과 관리자에게 문서 하나와 카테고리 하나에만 쓸 수 있는 15분짜리 토큰(`sff_upl_...`)과 검증·변환·제출 URL을 발급합니다. 로컬 `.glb`/`.blend` 파일을 채팅에 올리지 않고 Build Studio API나 CLI로 직접 보낼 때 사용하며, 로컬 Blender 제작 시 필수 다각도 레퍼런스 확보·실물 3D 지오메트리/라벨 정방향·케이스/메인보드 실부품 가조립 시각 검증 원칙을 함께 안내합니다. 제출할 때는 응답의 `wikiTitle`을 그대로 써야 하며, 토큰은 공개하면 안 됩니다.
+- `set_case_finishes`: 게시된 케이스 모델의 공식 멀티 컬러·투톤 색상 팔레트(`finishes`, 선택 `fixed_parts`)를 GLB 재업로드나 백엔드 코드 수정 없이 즉시 설정하거나(`clear=true`로 해제) 갱신합니다. 케이스 GLB의 `mate_primary.extras.finishes`에 직접 선언해 업로드하는 방식도 동일하게 지원합니다.
+- AIO 쿨러는 같은 문서에 모델이 둘입니다. 워터블록은 `category="aio"`, 라디에이터와 팬은 `category="aio_rad"`로 따로 생성·등록·업로드하며 서로 덮어쓰지 않습니다. `get_3d_model_info`는 AIO에 `radiatorGlbUrl`, `radiatorActiveRevision`, `radiatorRevisionCount`를 함께 돌려주고, `category="aio_rad"`를 주면 라디에이터의 규격과 버전 이력을 보여 줍니다.
 
 | 계정 | `publish=false` | `publish=true` |
 |---|---|---|

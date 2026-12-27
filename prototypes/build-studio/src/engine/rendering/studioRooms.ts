@@ -155,92 +155,83 @@ function addBox(
 }
 
 /**
- * Builds a true 3D curved infinity cyclorama studio sweep (flat floor curving
- * smoothly into a tall seamless back wall) with clean UVs.
+ * Builds a seamless 360° radial infinity cyclorama studio sweep (flat circular floor curving
+ * smoothly upward in every direction into a tall seamless wall) with seam-free UVs and exact
+ * inward/upward normals so orbiting to any angle shows a clean studio backdrop.
  */
-function createCycloramaSweepGeometry(
-  width: number,
-  frontZ: number,
-  curveStartZ: number,
-  radius: number,
+function createRadialCycloramaGeometry(
+  flatRadius: number,
+  coveRadius: number,
   wallTopY: number,
-  curveSegments = 20
+  uvScale: number,
+  curveSegments = 24,
+  radialSegments = 72
 ): THREE.BufferGeometry {
-  const profile: Array<[number, number]> = [];
-  // Flat floor from frontZ -> curveStartZ (y = 0)
-  profile.push([0, frontZ]);
-  profile.push([0, curveStartZ]);
+  // Profile rings from inner floor to top of vertical wall: [r, y, nr, ny, arcLen]
+  const rings: Array<[number, number, number, number, number]> = [
+    [flatRadius * 0.5, 0, 0, 1, flatRadius * 0.5],
+    [flatRadius, 0, 0, 1, flatRadius],
+  ];
 
-  // Smooth quarter-circle cove curving upward toward backZ = curveStartZ - radius
+  // Smooth quarter-circle cove curving upward toward outer wall radius = flatRadius + coveRadius
   for (let i = 1; i <= curveSegments; i++) {
-    const theta = (i / curveSegments) * (Math.PI / 2);
-    const z = curveStartZ - Math.sin(theta) * radius;
-    const y = radius - Math.cos(theta) * radius;
-    profile.push([y, z]);
+    const phi = (i / curveSegments) * (Math.PI / 2);
+    const r = flatRadius + Math.sin(phi) * coveRadius;
+    const y = coveRadius * (1 - Math.cos(phi));
+    const nr = -Math.sin(phi);
+    const ny = Math.cos(phi);
+    const arcLen = flatRadius + phi * coveRadius;
+    rings.push([r, y, nr, ny, arcLen]);
   }
 
-  // Vertical wall from y = radius -> wallTopY at z = curveStartZ - radius
-  profile.push([wallTopY, curveStartZ - radius]);
+  // Tall seamless vertical wall continuing upward from the cove
+  const outerRadius = flatRadius + coveRadius;
+  const wallArcLen = flatRadius + (Math.PI / 2) * coveRadius + (wallTopY - coveRadius);
+  rings.push([outerRadius, wallTopY, -1, 0, wallArcLen]);
 
-  // Compute cumulative arc length for clean non-stretched V coordinates
-  const arcLen: number[] = [0];
-  for (let i = 1; i < profile.length; i++) {
-    const dy = profile[i][0] - profile[i - 1][0];
-    const dz = profile[i][1] - profile[i - 1][1];
-    arcLen.push(arcLen[i - 1] + Math.hypot(dy, dz));
-  }
-
-  const positions: number[] = [];
-  const uvs: number[] = [];
+  const positions: number[] = [0, 0, 0];
+  const normals: number[] = [0, 1, 0];
+  const uvs: number[] = [0, 0];
   const indices: number[] = [];
-  const halfW = width / 2;
 
-  for (let i = 0; i < profile.length; i++) {
-    const [y, z] = profile[i];
-    const v = arcLen[i] / width;
-    positions.push(-halfW, y, z);
-    uvs.push(0, v);
-    positions.push(halfW, y, z);
-    uvs.push(1, v);
+  for (const [r, y, nr, ny, arcLen] of rings) {
+    for (let j = 0; j < radialSegments; j++) {
+      const theta = (j / radialSegments) * Math.PI * 2;
+      const cosT = Math.cos(theta);
+      const sinT = Math.sin(theta);
+      positions.push(r * cosT, y, r * sinT);
+      normals.push(nr * cosT, ny, nr * sinT);
+      uvs.push((arcLen * cosT) / uvScale, (arcLen * sinT) / uvScale);
+    }
   }
 
-  for (let i = 0; i < profile.length - 1; i++) {
-    const a = i * 2;
-    const b = a + 1;
-    const c = a + 2;
-    const d = a + 3;
-    // Winding faces upward (+Y) on the floor and forward (+Z) on the back wall
-    indices.push(a, b, d);
-    indices.push(a, d, c);
+  // Center fan connecting vertex 0 to first ring (winding faces +Y)
+  for (let j = 0; j < radialSegments; j++) {
+    const jNext = (j + 1) % radialSegments;
+    indices.push(0, 1 + jNext, 1 + j);
+  }
+
+  // Quad strips between consecutive rings (winding faces +Y on floor and inward on cove/wall)
+  for (let k = 0; k < rings.length - 1; k++) {
+    const ringStart = 1 + k * radialSegments;
+    const nextRingStart = ringStart + radialSegments;
+    for (let j = 0; j < radialSegments; j++) {
+      const jNext = (j + 1) % radialSegments;
+      const a = ringStart + j;
+      const b = ringStart + jNext;
+      const c = nextRingStart + j;
+      const d = nextRingStart + jNext;
+      indices.push(a, b, d);
+      indices.push(a, d, c);
+    }
   }
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
-  geo.computeVertexNormals();
   return geo;
-}
-
-function createStudioSoftboxFixture(
-  width: number,
-  depth: number,
-  glowHex: string,
-  intensity = 1.6
-): THREE.Group {
-  const g = new THREE.Group();
-  const housingMat = makeStandardMat({ color: '#1b1f27', metalness: 0.65, roughness: 0.42 });
-  const diffuserMat = makeStandardMat({
-    color: glowHex,
-    emissive: glowHex,
-    emissiveIntensity: intensity,
-    roughness: 0.2,
-    metalness: 0,
-  });
-
-  addBox(g, width, 0.055, depth, 0, 0.028, 0, housingMat, false, false);
-  addBox(g, width * 0.92, 0.008, depth * 0.92, 0, -0.002, 0, diffuserMat, false, false);
-  return g;
 }
 
 /**
@@ -335,74 +326,12 @@ export function buildStudioRoom(
   });
 
   if (presetId === 'white-studio') {
-    // 1. Curved 3D infinity cyclorama studio sweep (wide enough for ATX towers & multi-case compare)
-    const sweepGeo = createCycloramaSweepGeometry(5.6, 2.2, -0.75, 0.85, 3.0, 24);
+    // Seamless 360° infinity cyclorama bowl — clean studio background from every orbit angle
+    const sweepGeo = createRadialCycloramaGeometry(4.2, 3.0, 5.4, 5.6, 24, 72);
     const sweepMesh = new THREE.Mesh(sweepGeo, primarySurfaceMat);
+    sweepMesh.name = 'white_cyclorama_sweep';
     sweepMesh.receiveShadow = true;
     root.add(sweepMesh);
-
-    // Lower studio subfloor beyond sweep
-    const subFloorMat = makeStandardMat({ color: '#cfd6e0', roughness: 0.9, metalness: 0.02 });
-    const subFloor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), subFloorMat);
-    subFloor.rotation.x = -Math.PI / 2;
-    subFloor.position.y = -0.004;
-    subFloor.receiveShadow = true;
-    root.add(subFloor);
-
-    // Overhead suspended 3D studio softbox rig & truss (elevated clear of ATX towers & compare framing)
-    const rigGroup = new THREE.Group();
-    rigGroup.userData.hideInPathtrace = true;
-    const trussMat = makeStandardMat({ color: '#262c36', metalness: 0.72, roughness: 0.36 });
-    const poleMat = makeStandardMat({ color: '#333b48', metalness: 0.8, roughness: 0.3 });
-
-    addBox(rigGroup, 3.6, 0.026, 0.026, 0, 2.15, -0.65, trussMat, false, false);
-    addBox(rigGroup, 3.6, 0.026, 0.026, 0, 2.15, 0.45, trussMat, false, false);
-
-    const overheadBox = createStudioSoftboxFixture(1.1, 0.65, '#ffffff', 1.45);
-    overheadBox.position.set(-0.22, 2.06, 0.06);
-    overheadBox.rotation.z = -0.18;
-    rigGroup.add(overheadBox);
-
-    const rimBox = createStudioSoftboxFixture(1.15, 0.3, '#fff7ea', 1.35);
-    rimBox.position.set(0.18, 1.92, -0.88);
-    rimBox.rotation.x = 0.52;
-    rigGroup.add(rimBox);
-    root.add(rigGroup);
-
-    // Back-left & back-right slender C-stand lighting poles (outside wide compare camera frustum)
-    const backProps = new THREE.Group();
-    backProps.userData.hideInPathtrace = true;
-    for (const [sx, sz] of [
-      [-2.1, -1.35],
-      [2.1, -1.35],
-    ] as const) {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.014, 2.15, 12), poleMat);
-      pole.position.set(sx, 1.075, sz);
-      backProps.add(pole);
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.018, 18), trussMat);
-      base.position.set(sx, 0.009, sz);
-      backProps.add(base);
-    }
-    root.add(backProps);
-    wallGuards.push({ group: backProps, axis: 'z', threshold: -1.45, keepAbove: true });
-
-    // Subtle right & left studio bounce flats (far enough not to crowd ATX or compare shots)
-    const flatMat = makeStandardMat({ color: '#dde3ec', roughness: 0.88, metalness: 0.02 });
-    const rightWall = new THREE.Group();
-    const rightFlat = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 3.0), flatMat);
-    rightFlat.position.set(2.55, 1.5, 0.2);
-    rightFlat.rotation.y = -Math.PI / 2;
-    rightWall.add(rightFlat);
-    root.add(rightWall);
-    wallGuards.push({ group: rightWall, axis: 'x', threshold: 2.35, keepAbove: false });
-
-    const leftWall = new THREE.Group();
-    const leftFlat = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 3.0), flatMat);
-    leftFlat.position.set(-2.55, 1.5, 0.2);
-    leftFlat.rotation.y = Math.PI / 2;
-    leftWall.add(leftFlat);
-    root.add(leftWall);
-    wallGuards.push({ group: leftWall, axis: 'x', threshold: -2.35, keepAbove: true });
   } else if (presetId === 'daylight-desk') {
     // 'daylight-desk' — Natural Left-Window Korean Home Office + Modular Oak Desk Workstation
     const floorY = -0.74;

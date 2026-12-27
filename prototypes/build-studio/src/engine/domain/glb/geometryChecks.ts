@@ -58,7 +58,7 @@ export function geometryChecks(
     });
   }
 
-  // 2. Target DB dimension comparison (±5mm pass, ±15mm warn, >15mm fail)
+  // 2. Target DB dimension comparison (±5mm pass, ±60mm warn, >60mm fail; same as the server)
   const expectedList = [targetDims?.widthMm, targetDims?.heightMm, targetDims?.depthMm].filter(
     (v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0
   );
@@ -71,7 +71,7 @@ export function geometryChecks(
         severity: 'pass',
         detail: `최대 오차 ${diffRounded}mm (목표 ${expectedList.join(' / ')} mm 이내 일치)`,
       });
-    } else if (diffRounded <= 15) {
+    } else if (diffRounded <= 60) {
       checks.push({
         id: 'db-dims',
         label: 'SFFWiki DB 실측 치수 대조 (±5mm)',

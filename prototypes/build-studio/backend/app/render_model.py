@@ -18,7 +18,7 @@ materials: dict[tuple, bpy.types.Material] = {}
 material_name_counts: dict[str, int] = {}
 PERF_TILE_PX = (128, 256)
 DEFAULT_PERF_PITCH_MM = 4.0
-DEFAULT_PERF_OPEN_RATIO = 0.45
+DEFAULT_PERF_OPEN_RATIO = 0.32
 LOFT_SMOOTH_ANGLE = math.radians(40)
 basis = Euler((math.pi / 2, 0, 0)).to_matrix()
 
@@ -537,6 +537,7 @@ DEFAULT_INTERFACES = {
     "gpu": "pcie.x16.v1",
     "cooler": "cooler.cpu.v1",
     "aio": "cooler.cpu.v1",
+    "aio_rad": "rad.240.v1",
     "psu": "psu.sfx.v1",
     "ram": "dimm.ddr5.v1",
     "fan_top": "fan.120.v1",
@@ -555,6 +556,10 @@ if "assetSpecVersion" not in mate:
     mate["assetSpecVersion"] = "2.0"
 if design.get("chassis_layout"):
     mate["chassisLayout"] = design["chassis_layout"]
+if design.get("finishes"):
+    mate["finishes"] = design["finishes"]
+if design.get("fixed_parts"):
+    mate["fixedParts"] = design["fixed_parts"]
 
 bpy.context.view_layer.update()
 

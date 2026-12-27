@@ -116,6 +116,7 @@ const EN_SANDBOX_CATEGORIES: Record<SandboxAssetCategory, string> = {
   psu: 'Power Supply (PSU)',
   cooler: 'CPU Cooler',
   aio: 'AIO Liquid Cooler',
+  aio_rad: 'AIO Radiator',
   fan_top: 'Top / Case Fan',
   fan_rear: 'Rear Fan',
 };

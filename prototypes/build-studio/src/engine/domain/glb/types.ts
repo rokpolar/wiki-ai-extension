@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import type assetCompatRules from '../../../../backend/data/asset_compat_rules.json';
 import type { PartCategory } from '../types';
 
-export type SandboxAssetCategory = 'case' | PartCategory | 'aio';
+export type SandboxAssetCategory = 'case' | PartCategory | 'aio' | 'aio_rad';
 
 export type CheckSeverity = 'pass' | 'warn' | 'fail' | 'info';
 
@@ -60,7 +60,7 @@ export interface GlbValidationReport {
 }
 
 export interface MatingRelationshipRule {
-  parentCategory: SandboxAssetCategory | 'rad';
+  parentCategory: SandboxAssetCategory;
   childCategory: SandboxAssetCategory;
   parentNode: string;
   /** Datum v2 interface both sides must agree on */

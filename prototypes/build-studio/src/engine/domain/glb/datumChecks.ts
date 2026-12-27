@@ -70,9 +70,10 @@ export function datumChecks(
   const notes: string[] = [];
   if (missing.length) notes.push(`제출 불가 - Blender에서 필수 Empty를 추가하고 다시 내보내세요 (${missing.join(', ')})`);
   if (stray.length) notes.push(`모델 범위에서 80mm 초과 이탈 - ${stray.join(', ')}`);
-  const first = positions.get('port_tube_1');
-  const second = positions.get('port_tube_2');
-  if (category === 'aio' && first && second && first.distanceTo(second) < 0.002) {
+  const port = category === 'aio' ? 'port_tube_' : category === 'aio_rad' ? 'port_rad_' : null;
+  const first = port && positions.get(port + '1');
+  const second = port && positions.get(port + '2');
+  if (first && second && first.distanceTo(second) < 0.002) {
     notes.push('튜브 포트 간격을 2mm 이상으로 조정하세요.');
   }
   checks.push({

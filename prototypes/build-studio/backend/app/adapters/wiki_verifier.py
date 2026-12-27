@@ -14,6 +14,7 @@ from ..domain.models import (
     WikiSearchResponse,
     WikiModelAuditItem,
     WikiModelAuditResponse,
+    catalog_category,
 )
 from ..domain.wiki_titles import _BLOCKED, build_wiki_page_url, clean_title  # noqa: F401  (re-exported)
 from ..domain.wiki_titles import DEFAULT_SITE_URL, clean_product_title, title_key
@@ -50,7 +51,7 @@ def _safe_url(url):
 def _records(cat, category):
     if category in (None, "case"):
         yield from cat.cases
-    target = "cooler" if category == "aio" else category
+    target = catalog_category(category) if category else None
     for part in cat.parts:
         if target is None or part.category == target:
             yield part
@@ -90,17 +91,21 @@ def _match_page(cat, page: WikiPageIdentity, requested, category):
     return None
 
 
-def _metadata(item):
+def _metadata(item, category=None):
+    """What the catalog knows; the existing model is the radiator when that is what ``category`` asks about."""
     if not item:
         return {}
     case = isinstance(item, CaseSpec)
-    has_model = bool(item.glbUrl) if case else item.modelTier == "glb"
+    radiator = category == "aio_rad" and not case
+    glb_url = item.radiatorGlbUrl if radiator else item.glbUrl
+    has_model = bool(glb_url)
     return dict(
         matchedId=item.id,
         hasExistingModel=has_model,
         specs={"dimensionsMm": item.dimensionsMm} if case else item.specs.model_dump(exclude_none=True),
-        existingGlbUrl=item.glbUrl if has_model else None,
-        existingPreviewUrl=item.previewUrl if has_model else None,
+        existingGlbUrl=glb_url or None,
+        # A part has one preview, which shows the waterblock once there is one.
+        existingPreviewUrl=item.previewUrl if has_model and not (radiator and item.glbUrl) else None,
     )
 
 
@@ -226,7 +231,7 @@ class WikiPageVerifier:
                 wikiTitle=canonical,
                 matchedKind=kind,
                 wikiUrl=_safe_url(url) or build_wiki_page_url(canonical, self.site),
-                **self._existing(_metadata(match)),
+                **self._existing(_metadata(match, category)),
             )
             page._wiki_dimensions = _wiki_dimensions(match)
             page._specs_unavailable = cat._incomplete
@@ -237,7 +242,7 @@ class WikiPageVerifier:
                 page = self.identify_page(title)
             except WikiLookupFailed:
                 # An outage says nothing about the page, but a model the catalog knows is still there.
-                return missing("mediawiki", _UNAVAILABLE, **_metadata(item))
+                return missing("mediawiki", _UNAVAILABLE, **_metadata(item, category))
             if page.status == "missing":
                 result = missing("mediawiki")
             else:
@@ -269,6 +274,7 @@ class WikiPageVerifier:
                 serving = None
             if serving is not None:
                 meta["existingRenderJobId"] = serving.renderJobId
+                meta["existingPreviewUrl"] = meta.get("existingPreviewUrl") or serving.publishedPreviewUrl
         return meta
 
     def search_pages(self, q="", category=None, limit=15) -> WikiSearchResponse:
@@ -287,7 +293,7 @@ class WikiPageVerifier:
                     category="case" if case else item.category,
                     brand=item.brand,
                     source=_source(cat, item),
-                    **_metadata(item),
+                    **_metadata(item, category),
                 )
             )
 

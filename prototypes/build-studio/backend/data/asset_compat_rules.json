@@ -87,7 +87,7 @@
     },
     {
       "childCategory": "aio",
-      "parentCategory": "rad",
+      "parentCategory": "aio_rad",
       "parentNode": "port_rad_1",
       "mountInterface": "rad.240.v1",
       "childOrigin": "port_tube_1",
@@ -95,11 +95,19 @@
     },
     {
       "childCategory": "aio",
-      "parentCategory": "rad",
+      "parentCategory": "aio_rad",
       "parentNode": "port_rad_2",
       "mountInterface": "rad.240.v1",
       "childOrigin": "port_tube_2",
       "description": "AIO 워터블록의 port_tube_2를 라디에이터의 port_rad_2로 연결합니다"
+    },
+    {
+      "childCategory": "aio_rad",
+      "parentCategory": "case",
+      "parentNode": "socket_rad_top",
+      "mountInterface": "rad.240.v1",
+      "childOrigin": "라디에이터 장착 나사면 중심 (Y=0, 본체·팬 +Y, 길이 방향 Z)",
+      "description": "AIO 라디에이터의 mate_primary를 case의 socket_rad_top에 일치시킵니다"
     },
     {
       "childCategory": "psu",
@@ -184,10 +192,10 @@
       "budgets": {
         "recTris": 300000,
         "maxTris": 500000,
-        "targetBytes": 5242880,
+        "targetBytes": 10485760,
         "warnBytes": 52428800,
         "maxUploadBytes": 52428800,
-        "maxTexPx": 2048
+        "maxTexPx": 4096
       }
     },
     "mobo": {
@@ -242,12 +250,12 @@
         "mobo.atx.v1"
       ],
       "budgets": {
-        "recTris": 90000,
-        "maxTris": 150000,
-        "targetBytes": 1572864,
+        "recTris": 160000,
+        "maxTris": 300000,
+        "targetBytes": 8388608,
         "warnBytes": 52428800,
         "maxUploadBytes": 52428800,
-        "maxTexPx": 2048
+        "maxTexPx": 4096
       }
     },
     "gpu": {
@@ -302,12 +310,12 @@
       ],
       "mountInterface": "pcie.x16.v1",
       "budgets": {
-        "recTris": 90000,
-        "maxTris": 150000,
-        "targetBytes": 1572864,
+        "recTris": 160000,
+        "maxTris": 300000,
+        "targetBytes": 8388608,
         "warnBytes": 52428800,
         "maxUploadBytes": 52428800,
-        "maxTexPx": 2048
+        "maxTexPx": 4096
       }
     },
     "cooler": {
@@ -343,12 +351,12 @@
       "optionalNodes": [],
       "mountInterface": "cooler.cpu.v1",
       "budgets": {
-        "recTris": 50000,
-        "maxTris": 90000,
-        "targetBytes": 1048576,
+        "recTris": 100000,
+        "maxTris": 200000,
+        "targetBytes": 6291456,
         "warnBytes": 52428800,
         "maxUploadBytes": 52428800,
-        "maxTexPx": 512
+        "maxTexPx": 4096
       }
     },
     "aio": {
@@ -389,12 +397,63 @@
       ],
       "mountInterface": "cooler.cpu.v1",
       "budgets": {
-        "recTris": 50000,
-        "maxTris": 90000,
-        "targetBytes": 1048576,
+        "recTris": 100000,
+        "maxTris": 200000,
+        "targetBytes": 6291456,
         "warnBytes": 52428800,
         "maxUploadBytes": 52428800,
-        "maxTexPx": 512
+        "maxTexPx": 4096
+      }
+    },
+    "aio_rad": {
+      "label": "AIO 라디에이터",
+      "targetPartCategory": "cooler",
+      "socketId": "socket_rad_top",
+      "originSummary": "라디에이터 장착 나사면 중심 (Y=0)",
+      "orientationSummary": "본체·팬 +Y, 길이 방향 Z",
+      "originCheck": {
+        "type": "datumBounds",
+        "checks": [
+          {
+            "axis": "y",
+            "bound": "min",
+            "rangeMm": [
+              -2,
+              2
+            ]
+          },
+          {
+            "axis": "y",
+            "bound": "max",
+            "rangeMm": [
+              20,
+              null
+            ]
+          }
+        ]
+      },
+      "requiredNodes": [
+        "mate_primary",
+        "port_rad_1",
+        "port_rad_2"
+      ],
+      "optionalNodes": [],
+      "mountInterface": "rad.240.v1",
+      "mountInterfaces": [
+        "rad.120.v1",
+        "rad.140.v1",
+        "rad.240.v1",
+        "rad.280.v1",
+        "rad.360.v1",
+        "rad.420.v1"
+      ],
+      "budgets": {
+        "recTris": 120000,
+        "maxTris": 240000,
+        "targetBytes": 8388608,
+        "warnBytes": 52428800,
+        "maxUploadBytes": 52428800,
+        "maxTexPx": 4096
       }
     },
     "psu": {
@@ -454,12 +513,12 @@
         "psu.tfx.v1"
       ],
       "budgets": {
-        "recTris": 50000,
-        "maxTris": 90000,
-        "targetBytes": 1048576,
+        "recTris": 100000,
+        "maxTris": 200000,
+        "targetBytes": 6291456,
         "warnBytes": 52428800,
         "maxUploadBytes": 52428800,
-        "maxTexPx": 512
+        "maxTexPx": 4096
       }
     },
     "ram": {
@@ -511,12 +570,12 @@
       "optionalNodes": [],
       "mountInterface": "dimm.ddr5.v1",
       "budgets": {
-        "recTris": 25000,
-        "maxTris": 50000,
-        "targetBytes": 614400,
+        "recTris": 60000,
+        "maxTris": 120000,
+        "targetBytes": 6291456,
         "warnBytes": 52428800,
         "maxUploadBytes": 52428800,
-        "maxTexPx": 512
+        "maxTexPx": 4096
       }
     },
     "fan_top": {
@@ -575,12 +634,12 @@
         "fan.180.v1"
       ],
       "budgets": {
-        "recTris": 25000,
-        "maxTris": 50000,
-        "targetBytes": 614400,
+        "recTris": 60000,
+        "maxTris": 120000,
+        "targetBytes": 6291456,
         "warnBytes": 52428800,
         "maxUploadBytes": 52428800,
-        "maxTexPx": 512
+        "maxTexPx": 4096
       }
     },
     "fan_rear": {
@@ -639,12 +698,12 @@
         "fan.180.v1"
       ],
       "budgets": {
-        "recTris": 25000,
-        "maxTris": 50000,
-        "targetBytes": 614400,
+        "recTris": 60000,
+        "maxTris": 120000,
+        "targetBytes": 6291456,
         "warnBytes": 52428800,
         "maxUploadBytes": 52428800,
-        "maxTexPx": 512
+        "maxTexPx": 4096
       }
     }
   },
@@ -682,7 +741,9 @@
     "mateExtras": [
       "role",
       "mountInterface",
-      "assetSpecVersion"
+      "assetSpecVersion",
+      "finishes",
+      "fixedParts"
     ],
     "extraSocketInterfaces": [
       "mobo.itx.v1",
@@ -795,12 +856,106 @@
         "TFX": [85, 175, 65]
       }
     },
+    "requiredReferenceViews": {
+      "sufficiencyPolicy": "Collect and visually inspect every required angle for the category BEFORE modeling (from official product galleries, manuals, or hardware teardown reviews). Never fabricate or approximate unseen critical faces with 'reconstructed' or 'illustrative' guesses—if a critical angle cannot be found after searching alternate official/review sources, report the missing angle to the user or pause instead of publishing guessed geometry.",
+      "categories": {
+        "case": [
+          "front (panel profile, mesh/grille pattern, front I/O and power button)",
+          "rear (motherboard I/O shield cutout, PCIe slot bay, PSU mount/inlet, rear vents)",
+          "left and right sides (window/vent/perforation layout, fasteners, seams, handles)",
+          "top and bottom (ventilation, feet height/shape, dust filters)",
+          "open-panel interior or official manual (motherboard tray, spine, PSU/fan/radiator brackets)"
+        ],
+        "mobo": [
+          "straight top orthographic (PCB layout, VRM/M.2 heatsinks, PCIe/DIMM/CPU sockets, headers, silkscreen)",
+          "rear I/O plate (exact ports, audio jacks, antenna connectors)",
+          "angled oblique view (heatsink heights, I/O shroud depth, stacked M.2 armor)"
+        ],
+        "gpu": [
+          "fan/shroud face (exact fan count, blade count/shape, shroud contours and cutouts)",
+          "backplate/reverse side (flow-through vent cutouts, branding, bracket retention)",
+          "top and bottom edges (side logo/RGB bar, 12V-2x6 or 8-pin power connector position, fin stack visibility)",
+          "rear I/O bracket (exact HDMI/DP port layout, slot count, exhaust vent geometry)"
+        ],
+        "cooler": [
+          "front/fan side (fan count, mounting clips, fin stack silhouette)",
+          "side profile (tower offset/asymmetry, heatpipe bends, RAM clearance cutout)",
+          "top plate/cap (heatpipe end caps, top cover finish, logo)",
+          "bottom/coldplate and mounting crossbar"
+        ],
+        "aio": [
+          "top face (pump block silhouette, cap/screen/ARGB diffuser, logo)",
+          "side profiles (pump housing height, rotary barb exit side and spacing)",
+          "bottom coldplate and retention bracket"
+        ],
+        "aio_rad": [
+          "fan face (fan count and size, blade count/shape, frame edges, hub badge)",
+          "bare radiator face opposite the fans (fin/tube core, frame lip, mounting screw holes)",
+          "long side profile (radiator and fan thickness, side branding, cable routing)",
+          "tank end (hose fitting positions, spacing and orientation, fill port)"
+        ],
+        "psu": [
+          "fan grille face (-Y: grille bar/cutout geometry, fan blade count, center badge)",
+          "rear AC inlet face (Z=0: C14 inlet, rocker switch, eco/zero-RPM button, exhaust vent)",
+          "modular connector face (+Z: exact connector grid and printed port labels)",
+          "both long side faces (side branding and electrical rating sticker orientation)"
+        ],
+        "ram": [
+          "front and rear heatspreader faces (silhouette, surface grooves, logo and spec label)",
+          "top edge (RGB light bar diffuser or brushed metallic top strip)",
+          "angled end view (module thickness and chamfer/bevel transitions)"
+        ],
+        "fan_top": [
+          "intake/front face (exact blade count, sweep curvature, hub ring/badge, rubber corner pads)",
+          "exhaust/rear face (stator struts, motor hub sticker)",
+          "side edge (frame thickness, side trim/infinity mirror/airflow arrows)"
+        ],
+        "fan_rear": [
+          "intake/front face (exact blade count, sweep curvature, hub ring/badge, rubber corner pads)",
+          "exhaust/rear face (stator struts, motor hub sticker)",
+          "side edge (frame thickness, side trim/infinity mirror/airflow arrows)"
+        ]
+      }
+    },
+    "craftsmanshipRules": {
+      "geometryFirst": "Clay-first: in plain gray, before any texture, the primary form, logos/emblems, panel seams, chamfers/bevels, vents, and fasteners must already read as real 3D relief. Model fin stacks at their real height steps, heatpipes as continuous curved sweeps (never short cylinder segments), and closed fan blades with the real count, curvature, and spin direction (some triple-fan GPUs reverse the center fan). Reserve flat SFF_Perf_Mesh alpha/perf_pattern for dense micro-perforation, never for large grilles, slots, or vents.",
+      "texturesAndLabels": "Never photo-bash raw product photos onto flat surfaces. Clean high-resolution vector/procedural textures (2048-4096px) are fine for PCB traces/silkscreen, rating plates, woodgrain, and fine micro-patterns. Use standard SFF_* PBR materials with faithful metallic/roughness separation; KHR_materials_iridescence survives server optimization.",
+      "portsAndSlots": "Physically open or recess every visible port and slot, with contacts inside, and check that no internal plate, bracket, or heatsink blocks it. case: front/top/rear USB-A/C, audio, power-button gap. mobo: rear I/O plus top-side DDR5/PCIe slots, 24-pin/8-pin power, USB headers, SATA. gpu: distinct DP and HDMI profiles, clear space behind the bracket, 12V-2x6/8-pin. psu: AC inlet and modular pin holes.",
+      "argbSeparation": "Give fan blades and diffusers their real LED-off color (e.g. milky white plastic); never bake rainbow colors onto them. Apply SFF_LED_ARGB only to the lit zones and check both LED ON and OFF views.",
+      "surfaceAndMesh": "Avoid decals closer than 0.05mm to a surface (Z-fighting) and opposing duplicate faces on mesh sheets. Give mesh panels 0.4-0.8mm thickness and a finish-linked material (SFF_Perf_Mesh or SFF_Case_Primary).",
+      "protrusions": "Optional: set node extras.excludeFromBodyBounds = true on removable handles, optional brackets, or protruding knobs/dials so they are left out of the comparison with the product's stated dimensions.",
+      "uvAndOrientation": "Verify every logo, port label, and rating sticker reads upright and unmirrored in Build Studio's +Y-up glTF view (for example, PSU side branding and modular labels must read right-side-up in +Y-up even though the fan grille faces -Y; GPU side branding upright in horizontal mount; motherboard silkscreen legible from +Y).",
+      "selfRefinement": "Treat validation PASS as only the mechanical floor, never visual completion. Re-import the exported GLB, render multi-angle views (including rear, underside, and intricate faces), compare directly against every collected reference photo, and refine proportions, bevels, materials, and labels until indistinguishable from the real product."
+    },
+    "visualFitCheck": {
+      "appliesTo": ["case", "mobo"],
+      "purpose": "Visually confirm 6-DoF socket positions, orientations, airflow directions, and physical clearances before publishing—catching reversed parts, floating brackets, or clipping that bounding-box checks alone miss.",
+      "procedure": [
+        "1. Fetch live Build Studio reference part GLBs via get_3d_model_info(title) -> glbUrl matching the target form factors (e.g., Mini-ITX mobo, GPU, SFX/ATX PSU, low-profile cooler, 120/140 mm fan, RAM).",
+        "2. In a temporary Blender verification scene, import your exported case/mobo GLB and snap each reference part's origin (mate_primary) onto the corresponding socket_* Empty transform (position + rotation).",
+        "3. Open or hide removable panels and render assembled 3/4, side, and rear views to confirm: motherboard rear I/O sits flush in the rear cutout, GPU bracket aligns with the PCIe bay with fans facing the intended intake, PSU inlet/switch align cleanly, and cooler/RAM/fans clear walls and neighboring parts with zero clipping.",
+        "4. Fix any misaligned socket or clearance issue in your build, and verify the final exported GLB contains ONLY the empty standalone case or motherboard (zero test-fit parts)."
+      ],
+      "canonicalReferenceParts": {
+        "mobo_itx": "ASUS ROG STRIX B850-I GAMING WIFI",
+        "gpu_2slot": "NVIDIA GeForce RTX 5090 Founders Edition",
+        "gpu_compact": "MSI 지포스 RTX 5060 벤투스 2X OC D7 8GB",
+        "psu_sfx": "Corsair SF1000 (2024)",
+        "psu_sfxl": "ASUS ROG LOKI SFX-L 1000W Platinum",
+        "psu_atx": "Seasonic FOCUS GX-850 (2024)",
+        "psu_flex": "Enhance ENP-7660L",
+        "cooler_low_profile": "Thermalright AXP90-X47 FULL",
+        "ram": "G.SKILL Trident Z5 RGB DDR5",
+        "fan_120": "Noctua NF-A12x25 PWM",
+        "fan_140": "Noctua NF-A14x25 G2"
+      }
+    },
     "noManualFallbackRules": {
       "evidenceHierarchy": [
         "1. Official manual or dimensioned mechanical drawing",
         "2. Multi-angle product photos and build/review interior photos (especially rear I/O, PCIe slots, and open-panel views)",
         "3. SFFWiki infobox and official spec limits (external WxDxH, max GPU length/thickness/slots, max CPU cooler height, supported mobo/PSU/fan/rad)",
-        "4. Standard PC mechanical fallback rules below (never invent arbitrary or disconnected coordinates)"
+        "4. Standard PC mechanical fallback rules below (for exact internal offsets when CAD dimensions are unpublished; never invent unseen exterior faces or arbitrary disconnected coordinates)"
       ],
       "categories": {
         "case": {
@@ -828,6 +983,10 @@
         "aio": {
           "origin": "Coldplate bottom center at (0,0,0) with minY=0, pump housing growing +Y (no tubes, radiator, or fans).",
           "placementFallback": "Center the pump block on X and Z. Place port_tube_1 and port_tube_2 at the visible barb side from photos; if unclear, place them on the right/front side 14 mm apart (always >= 2 mm)."
+        },
+        "aio_rad": {
+          "origin": "Center of the radiator's mounting screw face at (0,0,0) with minY=0, radiator body and fans growing +Y, length along Z (no waterblock or hoses).",
+          "placementFallback": "Center the radiator-fan stack on X and the fan screw pattern on Z, so tank ends may extend unevenly. Place port_rad_1 and port_rad_2 on the hose fittings at the tank end shown in photos; if unclear, put them on one Z end about 40 mm apart along X (always >= 2 mm)."
         },
         "psu": {
           "origin": "AC inlet screw face center at (0,0,0) with body extending +Z (0..depth), top +Y, fan grille -Y.",

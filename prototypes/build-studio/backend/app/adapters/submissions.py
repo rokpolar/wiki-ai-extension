@@ -6,6 +6,7 @@ import base64
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 import hashlib
+import json
 import logging
 from pathlib import Path
 import re
@@ -19,7 +20,8 @@ from urllib.parse import urlsplit
 
 from ..config import StudioSettings
 from . import r2
-from ..domain.models import ModelRevision, ModelSubmission, SubmissionListResponse
+from ..domain.models import (AssetSlot, CaseFinishSpec, CaseFixedPartSpec, ModelRevision, ModelSubmission,
+                             SubmissionListResponse)
 from .sffwiki_parser import _norm, slugify
 from .tokens import _canonical_mw_username
 
@@ -36,7 +38,7 @@ _MAX_PREVIEW_BYTES = 512 * 1024
 
 _REVISION_COLUMNS = (
     "part_id,revision,submission_id,wiki_title,category,author,wiki_user_id,published_glb_url,"
-    "published_preview_url,sha256,created_at,active,rolled_back_from,note"
+    "published_preview_url,sha256,created_at,active,rolled_back_from,note,asset_slot"
 )
 
 
@@ -59,7 +61,18 @@ class ActiveRevisionChanged(SubmissionConflict):
     """The model was republished after the caller was authorized against its active revision."""
 
 
-_SCHEMA = """
+_REVISIONS_TABLE = """
+    CREATE TABLE IF NOT EXISTS {name} (
+        id TEXT PRIMARY KEY, part_id TEXT NOT NULL, revision INTEGER NOT NULL,
+        submission_id TEXT NOT NULL, wiki_title TEXT NOT NULL, category TEXT NOT NULL,
+        author TEXT NOT NULL, wiki_user_id INTEGER, published_glb_url TEXT NOT NULL,
+        published_preview_url TEXT, sha256 TEXT NOT NULL, created_at TEXT NOT NULL,
+        active INTEGER NOT NULL DEFAULT 0, rolled_back_from INTEGER,
+        note TEXT NOT NULL DEFAULT '', asset_slot TEXT NOT NULL DEFAULT 'primary',
+        UNIQUE(part_id, asset_slot, revision)
+    )"""
+
+_SCHEMA = f"""
     PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS studio_objects (
         filename TEXT PRIMARY KEY, url TEXT NOT NULL
@@ -71,17 +84,85 @@ _SCHEMA = """
     );
     CREATE UNIQUE INDEX IF NOT EXISTS pending_model ON studio_model_submissions
         (sha256,title_norm) WHERE status='pending';
-    CREATE TABLE IF NOT EXISTS studio_model_revisions (
-        id TEXT PRIMARY KEY, part_id TEXT NOT NULL, revision INTEGER NOT NULL,
-        submission_id TEXT NOT NULL, wiki_title TEXT NOT NULL, category TEXT NOT NULL,
-        author TEXT NOT NULL, wiki_user_id INTEGER, published_glb_url TEXT NOT NULL,
-        published_preview_url TEXT, sha256 TEXT NOT NULL, created_at TEXT NOT NULL,
-        active INTEGER NOT NULL DEFAULT 0, rolled_back_from INTEGER,
-        note TEXT NOT NULL DEFAULT '', UNIQUE(part_id, revision)
+    {_REVISIONS_TABLE.format(name="studio_model_revisions")};
+    CREATE TABLE IF NOT EXISTS studio_catalog_deletions (
+        operation_id TEXT PRIMARY KEY, part_id TEXT NOT NULL, revision INTEGER NOT NULL,
+        page_id INTEGER NOT NULL, actor TEXT NOT NULL, created_at TEXT NOT NULL,
+        state TEXT NOT NULL CHECK (state IN ('staged','committed','restored')),
+        radiator_revision INTEGER
     );
+    CREATE UNIQUE INDEX IF NOT EXISTS pending_catalog_deletion
+        ON studio_catalog_deletions(part_id) WHERE state='staged';
+    CREATE UNIQUE INDEX IF NOT EXISTS pending_page_deletion
+        ON studio_catalog_deletions(page_id) WHERE state='staged';
     CREATE UNIQUE INDEX IF NOT EXISTS active_revision ON studio_model_revisions
-        (part_id) WHERE active=1;
+        (part_id, asset_slot) WHERE active=1;
+    -- Models hidden although no revision serves them. part_id is a catalog part (hides whatever it would
+    -- fall back to, official models included) or one submission approved before revisions existed.
+    CREATE TABLE IF NOT EXISTS studio_unlisted_models (
+        part_id TEXT NOT NULL,
+        asset_slot TEXT NOT NULL DEFAULT 'primary',
+        actor TEXT NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        unlisted_at TEXT NOT NULL,
+        PRIMARY KEY (part_id, asset_slot)
+    );
+    CREATE TABLE IF NOT EXISTS studio_model_finishes (
+        part_id TEXT PRIMARY KEY,
+        finishes_json TEXT NOT NULL,
+        fixed_parts_json TEXT NOT NULL DEFAULT '[]',
+        actor TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    );
 """
+
+
+def _columns(db: sqlite3.Connection, table: str) -> list[str]:
+    return [row[1] for row in db.execute(f"PRAGMA table_info({table})")]
+
+
+def _needs_migration(db: sqlite3.Connection) -> bool:
+    return any(columns and column not in columns for columns, column in (
+        (_columns(db, "studio_model_revisions"), "asset_slot"),
+        (_columns(db, "studio_catalog_deletions"), "radiator_revision")))
+
+
+def _migrate(db: sqlite3.Connection) -> None:
+    """Upgrade tables made before radiators had their own history; does nothing to any other database.
+
+    SQLite cannot change a UNIQUE constraint in place, so the revisions are copied to a new table.
+    It all happens in one transaction: other processes see either the old table or the new one.
+    """
+    if not _needs_migration(db):
+        return
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        columns = _columns(db, "studio_model_revisions")  # another process may have finished meanwhile
+        if columns and "asset_slot" not in columns:
+            names = ",".join(["rowid", *columns])  # rowids are part of catalog_version()
+            db.execute("DROP TABLE IF EXISTS studio_model_revisions_new")
+            db.execute(_REVISIONS_TABLE.format(name="studio_model_revisions_new"))
+            db.execute(f"INSERT INTO studio_model_revisions_new ({names}) SELECT {names} FROM studio_model_revisions")
+            db.execute("DROP TABLE studio_model_revisions")  # and its active_revision index
+            db.execute("ALTER TABLE studio_model_revisions_new RENAME TO studio_model_revisions")
+            db.execute("CREATE UNIQUE INDEX active_revision ON studio_model_revisions (part_id, asset_slot)"
+                       " WHERE active=1")
+        columns = _columns(db, "studio_catalog_deletions")
+        if columns and "radiator_revision" not in columns:
+            db.execute("ALTER TABLE studio_catalog_deletions ADD COLUMN radiator_revision INTEGER")
+        db.commit()
+    except BaseException:
+        db.rollback()
+        raise
+
+
+def asset_slot_for(category: str) -> AssetSlot:
+    """Which of a part's published models a submission of ``category`` replaces."""
+    return "radiator" if category == "aio_rad" else "primary"
+
+
+def sibling_slot(asset_slot: AssetSlot) -> AssetSlot:
+    return "primary" if asset_slot == "radiator" else "radiator"
 
 
 def _now():
@@ -103,11 +184,12 @@ def _submission(row: tuple) -> ModelSubmission:
 
 def _revision(row: tuple) -> ModelRevision:
     (part_id, number, submission_id, title, category, author, user_id, glb_url, preview_url,
-     sha256, created_at, active, rolled_back_from, note) = row
+     sha256, created_at, active, rolled_back_from, note, asset_slot) = row
     return ModelRevision(
         partId=part_id, revision=number, submissionId=submission_id, wikiTitle=title, category=category,
         author=author, wikiUserId=user_id, publishedGlbUrl=glb_url, publishedPreviewUrl=preview_url,
         sha256=sha256, createdAt=created_at, active=bool(active), rolledBackFrom=rolled_back_from, note=note,
+        assetSlot=asset_slot,
     )
 
 
@@ -184,6 +266,7 @@ class SubmissionStore:
             with closing(sqlite3.connect(self.db, timeout=10)) as db, db:
                 if not self.ready:
                     with self._init_lock:
+                        _migrate(db)
                         db.executescript(_SCHEMA)
                     self.ready = True
                 if write:
@@ -350,10 +433,16 @@ class SubmissionStore:
             return [_submission(row) for row in rows]
 
     def catalog_version(self) -> tuple:
-        """Changes with every approval and rollback, whichever store instance made it."""
+        """Changes with every approval, rollback, and deletion, whichever store instance made it."""
         with self._connection() as db:
             return db.execute(
                 "SELECT (SELECT count(*) FROM studio_model_revisions), (SELECT max(rowid) FROM studio_model_revisions),"
+                # Deleting a model only deactivates its revision; publishing again adds a new one.
+                " (SELECT count(*) FROM studio_model_revisions WHERE active=1),"
+                " (SELECT count(*) FROM studio_unlisted_models), (SELECT max(rowid) FROM studio_unlisted_models),"
+                " (SELECT count(*) FROM studio_model_finishes), (SELECT max(updated_at) FROM studio_model_finishes),"
+                " (SELECT count(*) FROM studio_catalog_deletions),"
+                " (SELECT count(*) FROM studio_catalog_deletions WHERE state='restored'),"
                 " count(*), max(reviewed) FROM studio_model_submissions WHERE status='approved'"
             ).fetchone()
 
@@ -491,42 +580,170 @@ class SubmissionStore:
                 f"SELECT {_REVISION_COLUMNS} FROM studio_model_revisions {clause}", params).fetchall()
         return [_revision(row) for row in rows]
 
-    def list_revisions(self, part_id: str) -> list[ModelRevision]:
-        """The model's whole history, newest first."""
-        return self._query_revisions("WHERE part_id=? ORDER BY revision DESC", (part_id,))
+    def list_revisions(self, part_id: str, asset_slot: AssetSlot | None = None) -> list[ModelRevision]:
+        """The history of one slot, or of every slot, newest first."""
+        if asset_slot is None:
+            return self._query_revisions("WHERE part_id=? ORDER BY asset_slot, revision DESC", (part_id,))
+        return self._query_revisions(
+            "WHERE part_id=? AND asset_slot=? ORDER BY revision DESC", (part_id, asset_slot))
 
     def list_all_revisions(self) -> list[ModelRevision]:
-        return self._query_revisions("ORDER BY part_id, revision")
+        return self._query_revisions("ORDER BY part_id, asset_slot, revision")
 
-    def get_active_revision(self, part_id: str) -> ModelRevision | None:
-        return next(iter(self._query_revisions("WHERE part_id=? AND active=1", (part_id,))), None)
+    def get_active_revision(self, part_id: str, asset_slot: AssetSlot = "primary") -> ModelRevision | None:
+        return next(iter(self._query_revisions(
+            "WHERE part_id=? AND asset_slot=? AND active=1", (part_id, asset_slot))), None)
 
-    def list_active_revisions(self) -> dict[str, ModelRevision]:
-        return {rev.partId: rev for rev in self._query_revisions("WHERE active=1")}
+    def list_active_revisions(self, asset_slot: AssetSlot = "primary") -> dict[str, ModelRevision]:
+        return {rev.partId: rev for rev in self._query_revisions(
+            "WHERE asset_slot=? AND active=1", (asset_slot,))}
 
     @staticmethod
-    def _active_number(db, part_id: str) -> int:
-        """Number of the active revision, or 0 when the model has no history."""
+    def _active_number(db, part_id: str, asset_slot: AssetSlot = "primary") -> int:
+        """Number of the slot's active revision, or 0 when it has none."""
         row = db.execute(
-            "SELECT revision FROM studio_model_revisions WHERE part_id=? AND active=1", (part_id,)).fetchone()
+            "SELECT revision FROM studio_model_revisions WHERE part_id=? AND asset_slot=? AND active=1",
+            (part_id, asset_slot)).fetchone()
         return row[0] if row else 0
 
-    def _check_expected_active(self, db, part_id: str, expected: int | None) -> None:
-        if expected is not None and self._active_number(db, part_id) != expected:
+    def _check_expected_active(self, db, part_id: str, expected: int | None,
+                               asset_slot: AssetSlot = "primary") -> None:
+        if expected is not None and self._active_number(db, part_id, asset_slot) != expected:
             raise ActiveRevisionChanged("the active revision changed; try again")
+
+    def stage_catalog_deletion(self, operation: str, part_id: str, revision: int, page_id: int,
+                               actor: str, *, expected_radiator: int | None = None) -> None:
+        """Unlist the exact revision and reserve its key while MCP contacts MediaWiki.
+
+        An AIO's radiator belongs to the same page, so it is unlisted, and restored, along with it.
+        """
+        with self._connection(True) as db:
+            self._check_expected_active(db, part_id, revision)
+            self._check_expected_active(db, part_id, expected_radiator, "radiator")
+            shared = db.execute(
+                "SELECT 1 FROM studio_model_submissions s LEFT JOIN studio_model_revisions r "
+                "ON r.submission_id=s.id WHERE s.status='approved' AND (r.active=1 OR r.id IS NULL) "
+                "AND (r.part_id IS NULL OR r.part_id<>?) AND json_extract(s.payload,'$.wikiPageId')=?",
+                (part_id, page_id)).fetchone()
+            if shared:
+                raise SubmissionConflict("multiple publications share this wiki page")
+            try:
+                db.execute("INSERT INTO studio_catalog_deletions (operation_id,part_id,revision,page_id,actor,"
+                           "created_at,state,radiator_revision) VALUES (?,?,?,?,?,?,'staged',?)",
+                           (operation, part_id, revision, page_id, actor, _now(),
+                            self._active_number(db, part_id, "radiator") or None))
+            except sqlite3.IntegrityError as exc:
+                raise SubmissionConflict("catalog deletion already requested") from exc
+            db.execute("UPDATE studio_model_revisions SET active=0 WHERE part_id=? AND active=1", (part_id,))
+
+    def finish_catalog_deletion(self, operation: str, part_id: str, revision: int, page_id: int,
+                                actor: str | None, *, restore: bool) -> None:
+        """Idempotent completion. Only administrators may reconcile another actor's operation."""
+        target = "restored" if restore else "committed"
+        with self._connection(True) as db:
+            row = db.execute("SELECT state,actor,radiator_revision FROM studio_catalog_deletions WHERE operation_id=? "
+                             "AND part_id=? AND revision=? AND page_id=?",
+                             (operation, part_id, revision, page_id)).fetchone()
+            if not row or (actor is not None and actor != row[1]):
+                raise SubmissionConflict("no matching deletion")
+            if row[0] == target:
+                return
+            if row[0] != "staged":
+                raise SubmissionConflict("catalog deletion already resolved")
+            slots: tuple[tuple[AssetSlot, int | None], ...] = (("primary", revision), ("radiator", row[2]))
+            for slot, number in slots:
+                self._check_expected_active(db, part_id, 0, slot)
+                if restore and number:
+                    db.execute("UPDATE studio_model_revisions SET active=1 "
+                               "WHERE part_id=? AND asset_slot=? AND revision=?", (part_id, slot, number))
+            db.execute("UPDATE studio_catalog_deletions SET state=? WHERE operation_id=?", (target, operation))
+
+    def page_deletion_state(self, part_id: str) -> Literal["staged", "committed"] | None:
+        """Whether the part is unlisted because its wiki page is being, or was, deleted."""
+        with self._connection() as db:
+            row = db.execute(
+                "SELECT state FROM studio_catalog_deletions WHERE part_id=? AND state<>'restored' AND created_at>="
+                "coalesce((SELECT max(created_at) FROM studio_model_revisions WHERE part_id=?),'') "
+                "ORDER BY created_at DESC LIMIT 1", (part_id, part_id)).fetchone()
+        return row[0] if row else None
+
+    def unlist_model(self, part_id: str, slots: list[AssetSlot], *, actor_name: str, note: str = "",
+                     expected_active: dict[AssetSlot, int] | None = None,
+                     suppress_fallback: bool = False) -> dict[AssetSlot, int | None]:
+        """Stop serving ``slots``, keeping files and history; returns the revisions they were serving.
+
+        ``suppress_fallback`` also hides what the catalog would serve instead, until the next revision.
+        """
+        previous: dict[AssetSlot, int | None] = {}
+        with self._connection(True) as db:
+            if db.execute("SELECT 1 FROM studio_catalog_deletions WHERE part_id=? AND state='staged'",
+                          (part_id,)).fetchone():
+                raise SubmissionConflict("page deletion in progress")
+            for slot in slots:
+                self._check_expected_active(db, part_id, (expected_active or {}).get(slot), slot)
+                previous[slot] = self._active_number(db, part_id, slot) or None
+                db.execute("UPDATE studio_model_revisions SET active=0 WHERE part_id=? AND asset_slot=? AND active=1",
+                           (part_id, slot))
+                if suppress_fallback:
+                    db.execute("INSERT INTO studio_unlisted_models (part_id,asset_slot,actor,note,unlisted_at) "
+                               "VALUES (?,?,?,?,?) ON CONFLICT(part_id,asset_slot) DO UPDATE SET "
+                               "actor=excluded.actor,note=excluded.note,unlisted_at=excluded.unlisted_at",
+                               (part_id, slot, actor_name, note, _now()))
+        return previous
+
+    def list_unlisted_slots(self) -> set[tuple[str, AssetSlot]]:
+        with self._connection() as db:
+            return {(row[0], row[1]) for row in db.execute("SELECT part_id,asset_slot FROM studio_unlisted_models")}
+
+    def set_model_finishes(self, part_id: str, finishes: list[CaseFinishSpec],
+                           fixed_parts: list[CaseFixedPartSpec], *, actor_name: str) -> None:
+        finishes_json = json.dumps([f.model_dump() for f in finishes], ensure_ascii=False)
+        fixed_json = json.dumps([fp.model_dump() for fp in fixed_parts], ensure_ascii=False)
+        with self._connection(True) as db:
+            db.execute(
+                "INSERT INTO studio_model_finishes (part_id,finishes_json,fixed_parts_json,actor,updated_at) "
+                "VALUES (?,?,?,?,?) ON CONFLICT(part_id) DO UPDATE SET "
+                "finishes_json=excluded.finishes_json,fixed_parts_json=excluded.fixed_parts_json,"
+                "actor=excluded.actor,updated_at=excluded.updated_at",
+                (part_id, finishes_json, fixed_json, actor_name, _now()),
+            )
+
+    def delete_model_finishes(self, part_id: str) -> bool:
+        with self._connection(True) as db:
+            cur = db.execute("DELETE FROM studio_model_finishes WHERE part_id=?", (part_id,))
+            return cur.rowcount > 0
+
+    def list_model_finishes(self) -> dict[str, tuple[list[CaseFinishSpec], list[CaseFixedPartSpec]]]:
+        with self._connection() as db:
+            rows = db.execute("SELECT part_id,finishes_json,fixed_parts_json FROM studio_model_finishes").fetchall()
+        out: dict[str, tuple[list[CaseFinishSpec], list[CaseFixedPartSpec]]] = {}
+        for part_id, finishes_json, fixed_json in rows:
+            finishes = [CaseFinishSpec.model_validate(item) for item in json.loads(finishes_json)]
+            fixed = [CaseFixedPartSpec.model_validate(item) for item in json.loads(fixed_json)]
+            if finishes:
+                out[part_id] = (finishes, fixed)
+        return out
 
     @staticmethod
     def _append_revision(db, rev: ModelRevision) -> ModelRevision:
         """Number and activate ``rev`` inside the caller's write transaction."""
+        if db.execute("SELECT 1 FROM studio_catalog_deletions d JOIN studio_model_submissions s "
+                      "ON s.id=? WHERE d.state='staged' AND (d.part_id=? OR "
+                      "d.page_id=json_extract(s.payload,'$.wikiPageId'))",
+                      (rev.submissionId, rev.partId)).fetchone():
+            raise SubmissionConflict("page deletion in progress")
         last = db.execute(
-            "SELECT max(revision) FROM studio_model_revisions WHERE part_id=?", (rev.partId,)).fetchone()[0]
+            "SELECT max(revision) FROM studio_model_revisions WHERE part_id=? AND asset_slot=?",
+            (rev.partId, rev.assetSlot)).fetchone()[0]
         rev = rev.model_copy(update={"revision": (last or 0) + 1, "active": True})
-        db.execute("UPDATE studio_model_revisions SET active=0 WHERE part_id=? AND active=1", (rev.partId,))
+        db.execute("DELETE FROM studio_unlisted_models WHERE part_id=? AND asset_slot=?", (rev.partId, rev.assetSlot))
+        db.execute("UPDATE studio_model_revisions SET active=0 WHERE part_id=? AND asset_slot=? AND active=1",
+                   (rev.partId, rev.assetSlot))
         db.execute(
-            f"INSERT INTO studio_model_revisions (id,{_REVISION_COLUMNS}) VALUES (?{',?' * 14})",
+            f"INSERT INTO studio_model_revisions (id,{_REVISION_COLUMNS}) VALUES (?{',?' * 15})",
             (secrets.token_urlsafe(12), rev.partId, rev.revision, rev.submissionId, rev.wikiTitle, rev.category,
              rev.author, rev.wikiUserId, rev.publishedGlbUrl, rev.publishedPreviewUrl, rev.sha256, rev.createdAt,
-             1, rev.rolledBackFrom, rev.note),
+             1, rev.rolledBackFrom, rev.note, rev.assetSlot),
         )
         return rev
 
@@ -536,22 +753,23 @@ class SubmissionStore:
 
     def rollback_revision(self, part_id: str, target_revision: int, *, actor_name: str,
                           actor_user_id: int | None = None, note: str = "",
-                          expected_active: int | None = None) -> ModelRevision | None:
+                          expected_active: int | None = None,
+                          asset_slot: AssetSlot = "primary") -> ModelRevision | None:
         """Republish an older revision as a new one; None if the target does not exist.
 
         ``expected_active`` is the active revision the caller was authorized against.
         """
         target = next(iter(self._query_revisions(
-            "WHERE part_id=? AND revision=?", (part_id, target_revision))), None)
+            "WHERE part_id=? AND asset_slot=? AND revision=?", (part_id, asset_slot, target_revision))), None)
         if target is None:
             return None
         # Rows never change apart from ``active``, so the asset can be checked before the transaction.
         available = self._asset_available(target.publishedGlbUrl)
         with self._connection(True) as db:
-            self._check_expected_active(db, part_id, expected_active)
+            self._check_expected_active(db, part_id, expected_active, asset_slot)
             active = db.execute(
                 "SELECT revision,submission_id,published_glb_url FROM studio_model_revisions "
-                "WHERE part_id=? AND active=1", (part_id,)).fetchone()
+                "WHERE part_id=? AND asset_slot=? AND active=1", (part_id, asset_slot)).fetchone()
             if active and (active[0] == target.revision
                            or active[1:] == (target.submissionId, target.publishedGlbUrl)):
                 raise SubmissionConflict("target revision is already active")
@@ -564,8 +782,14 @@ class SubmissionStore:
 
     # --- review ---------------------------------------------------------------------------
 
+    def _check_expected_slots(self, db, record: ModelSubmission, part_id: str, expected_active: int | None,
+                              expected_sibling: int | None) -> None:
+        slot = asset_slot_for(record.category)
+        self._check_expected_active(db, part_id, expected_active, slot)
+        self._check_expected_active(db, part_id, expected_sibling, sibling_slot(slot))
+
     def _review(self, submission_id, approve, note, published, part_id=None, expected_active=None,
-                wiki_page_id=None):
+                expected_sibling=None, wiki_page_id=None):
         record = self.get_submission(submission_id)
         if not record:
             raise FileNotFoundError(submission_id)
@@ -577,14 +801,16 @@ class SubmissionStore:
         if approve:
             with self._connection() as db:
                 # Fail before the slow work; checked again when the approval is recorded.
-                self._check_expected_active(
-                    db, part_id or default_part_id(record.wikiTitle, record.partId, record.id), expected_active)
+                self._check_expected_slots(
+                    db, record, part_id or default_part_id(record.wikiTitle, record.partId, record.id),
+                    expected_active, expected_sibling)
             data = pending.read_bytes()
             if hashlib.sha256(data).hexdigest() != record.sha256:
                 raise SubmissionConflict("pending file changed")
             with self._work_slots:
                 self._publish_files(record, data, published)
-        self._record_review(record, approve, note, part_id, expected_active, wiki_page_id, published)
+        self._record_review(record, approve, note, part_id, expected_active, expected_sibling, wiki_page_id,
+                            published)
         if not approve:
             pending.unlink(missing_ok=True)
         return record
@@ -629,7 +855,7 @@ class SubmissionStore:
             record.publishedPreviewUrl = urls[1]
 
     def _record_review(self, record: ModelSubmission, approve: bool, note: str, part_id: str | None,
-                       expected_active: int | None, wiki_page_id: int | None,
+                       expected_active: int | None, expected_sibling: int | None, wiki_page_id: int | None,
                        published: dict[str, str | None]) -> None:
         submission_id = record.id
         part_id = part_id or default_part_id(record.wikiTitle, record.partId, record.id)
@@ -638,7 +864,7 @@ class SubmissionStore:
             if self._get(db, submission_id).status != "pending":
                 raise SubmissionConflict("submission already reviewed")
             if approve:
-                self._check_expected_active(db, part_id, expected_active)
+                self._check_expected_slots(db, record, part_id, expected_active, expected_sibling)
             db.executemany("INSERT OR REPLACE INTO studio_objects VALUES (?,?)", objects)
             if wiki_page_id is not None:
                 record.wikiPageId = wiki_page_id
@@ -656,20 +882,23 @@ class SubmissionStore:
                     category=record.category, author=record.author, wikiUserId=record.wikiUserId,
                     publishedGlbUrl=record.publishedGlbUrl, publishedPreviewUrl=record.publishedPreviewUrl,
                     sha256=record.sha256, createdAt=record.reviewedAt, active=True, note=record.note,
+                    assetSlot=asset_slot_for(record.category),
                 ))
 
     def approve_submission(self, submission_id, review_note="", *, part_id=None, expected_active=None,
-                           wiki_page_id=None):
-        """Publish a pending submission as the next, active revision of ``part_id``.
+                           expected_sibling=None, wiki_page_id=None):
+        """Publish a pending submission as the next, active revision of its slot of ``part_id``.
 
         ``expected_active`` (0 for no history) refuses the approval if the model has been
-        republished since the caller was authorized. ``wiki_page_id`` is the page the caller checked.
+        republished since the caller was authorized; ``expected_sibling`` does the same for the
+        part's other slot. ``wiki_page_id`` is the page the caller checked.
         Published files are never deleted.
         """
         published: dict[str, str | None] = {}
         with self._submission_locks.hold(submission_id):
             try:
-                return self._review(submission_id, True, review_note, published, part_id, expected_active, wiki_page_id)
+                return self._review(submission_id, True, review_note, published, part_id, expected_active,
+                                    expected_sibling, wiki_page_id)
             except BaseException:
                 if published:
                     # Files and the database cannot change together. Nothing refers to these, and a

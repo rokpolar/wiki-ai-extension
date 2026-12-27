@@ -7,10 +7,11 @@ import pytest
 
 from app.adapters import case_derivation, sffwiki_adapter
 from app.adapters.legacy_case_profiles import _PROFILES
-from app.adapters.sffwiki_adapter import SffwikiAdapter
+from app.adapters.sffwiki_adapter import SffwikiAdapter, _seed_parts
 from app.adapters.sffwiki_parser import _norm, parse_sffwiki_group_payload
+from app.domain.compatibility import evaluate as evaluate_compat
 from app.domain.glb_validator import validate_glb_bytes
-from app.domain.models import GlbValidationMetrics, ModelSubmission
+from app.domain.models import CompatibilityRequest, GlbValidationMetrics, ModelSubmission
 from test_model_submissions import (  # noqa: F401
     ADMIN, API, QUEUE, FakeWikiAuth, media_client, pack, scene, settings, upload,
 )
@@ -342,3 +343,132 @@ def test_parser_excludes_non_lengths_and_negated_options():
                 메인보드_호환="Mini-ITX<BR>ATX (장착 불가)")
     assert "maxGpuLengthMm" not in case and "layout" not in case
     assert case["supportedMotherboards"] == ["Mini-ITX"]
+
+
+# ---------- default_selection
+def _compat_warnings(case):
+    parts = {p.id: p for p in _seed_parts()}
+    res = evaluate_compat(CompatibilityRequest(caseId=case.id, selection=case.defaultSelection), case, parts)
+    return [n.message for n in res.notices if n.level == "warn"]
+
+
+def test_default_selection_for_atx_tower():
+    case = derive({
+        "socket_mobo_itx": socket("mobo.atx_family.v1", compatibleInterfaces=["mobo.matx.v1", "mobo.atx.v1"]),
+        "socket_psu_atx": socket("psu.atx.v1"),
+        "socket_fan_top_1": socket("fan.120.v1"),
+    }, {"chassisLayout": "direct"}, wiki(
+        메인보드_호환="ATX, Micro-ATX, Mini-ITX", 파워서플라이_호환="ATX",
+        GPU_크기="길이 420 mm, 두께 80 mm", CPU_높이="180 mm",
+    ))
+    assert case.defaultSelection == {
+        "mobo": "atx-x870e",
+        "ram": "trident-z5-rgb",
+        "gpu": "rtx-5090-fe",
+        "cooler": "nh-u12a-chromax-black",
+        "psu": "seasonic-focus-gx-1000",
+        "fan_top": "nf-a12x25-brown",
+        "fan_rear": None,
+    }
+    assert _compat_warnings(case) == []
+
+
+def test_default_selection_respects_mobo_socket_interface():
+    # Wiki claims Micro-ATX, but the GLB board socket only accepts mobo.atx_family.v1 -> must pick ITX.
+    case = derive({
+        "socket_mobo_itx": socket("mobo.atx_family.v1"),
+        "socket_psu_sfx": socket("psu.sfx.v1"),
+    }, live=wiki(메인보드_호환="Micro-ATX, Mini-ITX", 파워서플라이_호환="SFX, SFX-L",
+                 GPU_크기="길이 330 mm", CPU_높이="155 mm"))
+    assert case.defaultSelection["mobo"] == "rog-b850i"
+    assert case.defaultSelection["psu"] == "sf1000"  # prefers SFX over warning-prone SFX-L
+    assert case.defaultSelection["cooler"] == "pa120-mini"
+    assert _compat_warnings(case) == []
+
+
+def test_default_selection_for_ultra_compact_flex_case():
+    case = derive({
+        "socket_mobo_itx": socket("mobo.atx_family.v1"),
+        "socket_psu_sfx": socket("psu.flex_atx.v1"),
+    }, {"chassisLayout": "sandwich"}, wiki(
+        파워서플라이_호환="Flex ATX", GPU_크기="길이 175 mm, 두께 43 mm", CPU_높이="37 mm",
+    ))
+    assert case.defaultSelection == {
+        "mobo": "rog-b850i",
+        "ram": "trident-z5-rgb",
+        "gpu": "emtek-rtx-3050-storm-x-nano",
+        "cooler": "nh-l9a-am5",
+        "psu": "enhance-enp-7660l",
+        "fan_top": None,
+        "fan_rear": None,
+    }
+    assert _compat_warnings(case) == []
+
+
+def test_default_selection_for_tfx_and_top_fan_constraints():
+    case_slim = derive({
+        "socket_mobo_itx": socket("mobo.atx_family.v1"),
+        "socket_psu_tfx": socket("psu.tfx.v1"),
+        "socket_fan_top_1": socket("fan.120.v1", max_thickness_mm=15),
+    }, live=wiki(GPU_크기="길이 210 mm, 두께 42 mm", CPU_높이="50 mm"))
+    assert case_slim.defaultSelection["psu"] == "tfx-500w"
+    assert case_slim.defaultSelection["gpu"] == "emtek-rtx-3050-storm-x-nano"  # 300W <= 500W TFX
+    assert case_slim.defaultSelection["cooler"] == "axp90-x47-cu"
+    assert case_slim.defaultSelection["fan_top"] == "nf-a12x15-slim"
+    assert _compat_warnings(case_slim) == []
+
+    case_140 = derive({
+        "socket_mobo_itx": socket("mobo.atx_family.v1"),
+        "socket_psu_sfx": socket("psu.sfx.v1"),
+        "socket_fan_top_1": socket("fan.140.v1"),
+    })
+    assert case_140.defaultSelection["fan_top"] == "nf-a14x25"
+
+    case_untagged_fan = derive({
+        "socket_mobo_itx": socket("mobo.atx_family.v1"),
+        "socket_psu_sfx": socket("psu.sfx.v1"),
+        "socket_fan_top_1": {},
+    })
+    assert case_untagged_fan.defaultSelection["fan_top"] is None
+
+
+def test_default_selection_for_legacy_profiles_has_zero_warnings():
+    for title in ("Velkase Velka 3", "Cooler Master MasterBox NR200P", "SSUPD Meshroom S V2",
+                  "Fractal Design Era 2", "LIAN LI A3-mATX", "MCPRUE Apollo SE Air"):
+        nodes = ["socket_mobo_itx", "socket_psu_sfx"]
+        if "A3-mATX" in title:
+            nodes.extend(["socket_mobo_matx", "socket_psu_atx"])
+        old = SimpleNamespace(dimensionsMm=[170, 260, 340], detectedNodes=nodes)
+        sub = SimpleNamespace(wikiTitle=title, validation=SimpleNamespace(metrics=old))
+        case = SffwikiAdapter._community_case(sub, {}, dict(id="legacy", name=title, brand="b", subtitle="Community"))
+        for slot in ("mobo", "ram", "gpu", "cooler", "psu"):
+            assert case.defaultSelection[slot], f"{title} missing default {slot}"
+        assert _compat_warnings(case) == [], f"{title} warnings: {_compat_warnings(case)}"
+
+
+def test_published_case_catalog_gets_compatible_default_selection_and_skips_unlisted(settings):  # noqa: F811
+    data = case_glb({
+        "socket_mobo_itx": socket("mobo.atx_family.v1"),
+        "socket_psu_sfx": socket("psu.sfx.v1"),
+        "socket_fan_top_1": socket("fan.120.v1"),
+    }, {"chassisLayout": "sandwich"})
+    with media_client(settings, set(), wiki_auth=FakeWikiAuth()) as client:
+        pending = upload(client, TITLE, "case", data=data).json()
+        client.post(f"{QUEUE}/{pending['id']}/approve", headers=ADMIN)
+        catalog = client.get(API + "/catalog").json()
+        case, = [c for c in catalog["cases"] if c["wikiTitle"] == TITLE]
+        assert case["defaultSelection"] == {
+            "mobo": "rog-b850i",
+            "ram": "trident-z5-rgb",
+            "gpu": "rtx-5090-fe",
+            "cooler": "axp90-x47-cu",
+            "psu": "sf1000",
+            "fan_top": "nf-a12x25-brown",
+            "fan_rear": None,
+        }
+        # Unlisting the preferred GPU makes the community case fall back to another modeled GPU.
+        del_resp = client.request("DELETE", f"{API}/models/rtx-5090-fe", headers=ADMIN, json={"reason": "test"})
+        assert del_resp.status_code == 200
+        catalog_after = client.get(API + "/catalog").json()
+        case_after, = [c for c in catalog_after["cases"] if c["wikiTitle"] == TITLE]
+        assert case_after["defaultSelection"]["gpu"] not in (None, "rtx-5090-fe")

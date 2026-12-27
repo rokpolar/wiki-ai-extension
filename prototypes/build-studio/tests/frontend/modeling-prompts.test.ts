@@ -3,7 +3,7 @@ import {
   buildGptPluginPrompt, buildModelingPrompt, REFERENCE_SLOT, type ModelingPromptCategory,
 } from '../../src/engine/domain/modelingPrompts';
 
-const categories: ModelingPromptCategory[] = ['case', 'mobo', 'gpu', 'cooler', 'aio', 'ram', 'psu', 'fan'];
+const categories: ModelingPromptCategory[] = ['case', 'mobo', 'gpu', 'cooler', 'aio', 'aio_rad', 'ram', 'psu', 'fan'];
 
 describe('buildModelingPrompt', () => {
   it('encodes Mechanical Datum Contract v2 for every category', () => {
@@ -57,7 +57,7 @@ describe('buildModelingPrompt', () => {
     expect(buildModelingPrompt({ category: 'mobo' })).toContain('socket_dimm_1');
     expect(buildModelingPrompt({ category: 'mobo' })).toContain('socket_gpu_pcie');
     expect(buildModelingPrompt({ category: 'mobo' })).toContain('mobo.atx_family.v1');
-    expect(buildModelingPrompt({ category: 'mobo' })).toContain('150000');
+    expect(buildModelingPrompt({ category: 'mobo' })).toContain('300000');
 
     const gpu = buildModelingPrompt({ category: 'gpu' });
     expect(gpu).toContain('pcie.x16.v1');
@@ -68,6 +68,12 @@ describe('buildModelingPrompt', () => {
     expect(buildModelingPrompt({ category: 'aio' })).toContain('port_tube_1');
     expect(buildModelingPrompt({ category: 'aio' })).toContain('port_tube_2');
     expect(buildModelingPrompt({ category: 'aio' })).toContain('rad.240.v1');
+    const radiator = buildModelingPrompt({ category: 'aio_rad', mode: 'update' });
+    for (const term of ['port_rad_1', 'port_rad_2', 'mountInterface: "rad.240.v1"', 'rad.360.v1', 'radiatorGlbUrl',
+      '--category aio_rad', 'pull <part_id> --radiator', '튜브와 워터블록/펌프를 넣지 않는다']) {
+      expect(radiator).toContain(term);
+    }
+    expect(radiator).not.toContain('AIO는 워터블록/펌프만');
     expect(buildModelingPrompt({ category: 'ram' })).toContain('dimm.ddr5.v1');
     expect(buildModelingPrompt({ category: 'fan' })).toContain('fan.120.v1');
     expect(buildModelingPrompt({ category: 'fan_top' })).toContain('socket_fan_top_');
@@ -76,8 +82,8 @@ describe('buildModelingPrompt', () => {
     expect(buildModelingPrompt({ category: 'psu' })).toContain('psu.sfx.v1');
     expect(buildModelingPrompt({ category: 'psu', mountInterface: 'psu.atx.v1' })).toContain('psu.atx.v1');
     expect(buildModelingPrompt({ category: 'psu', mountInterface: 'psu' })).toContain('psu.sfx.v1');
-    expect(buildModelingPrompt({ category: 'cooler' })).toContain('90000');
-    expect(buildModelingPrompt({ category: 'ram' })).toContain('50000');
+    expect(buildModelingPrompt({ category: 'cooler' })).toContain('200000');
+    expect(buildModelingPrompt({ category: 'ram' })).toContain('120000');
   });
 
   it('switches to the update workflow and keeps the datum contract', () => {

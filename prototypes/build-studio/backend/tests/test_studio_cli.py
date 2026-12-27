@@ -104,7 +104,7 @@ class Server:
                 self.end_headers()
                 self.wfile.write(raw)
 
-            do_GET = do_POST = do_DELETE = handle_any
+            do_GET = do_POST = do_PUT = do_DELETE = handle_any
 
             def log_message(self, *args):
                 pass
@@ -302,6 +302,48 @@ def test_pull_downloads_the_model_without_the_token(server, run, tmp_path):
     assert code == 0 and json.loads(out)["model"]["glbUrl"] == server.url + "/models/rtx.glb"
     assert (tmp_path / "sub" / "x.glb").read_bytes() == GLB
     assert not list(tmp_path.rglob("*.part"))
+
+
+def test_pull_radiator(server, run, tmp_path):
+    server.reply("GET", "/models/aio", {**MODEL, "radiatorGlbUrl": "/build-studio/models/rad.glb",
+                                        "radiatorActiveRevision": 4, "radiatorRevisionCount": 5})
+    server.reply("GET", "/build-studio/models/rad.glb", GLB)
+    code, out, _ = run("pull", "aio", "--radiator")
+    assert code == 0 and "라디에이터 activeRevision: 4 (총 5개)" in out
+    assert (tmp_path / "aio-radiator.glb").read_bytes() == GLB and not (tmp_path / "aio.glb").exists()
+
+    server.reply("GET", "/models/rtx", MODEL)
+    code, _, err = run("pull", "rtx", "--radiator")
+    assert code == 1 and "no_glb" in err
+
+
+def test_pull_unpack(server, run, tmp_path, monkeypatch):
+    server.reply("GET", "/models/rtx", MODEL)
+    server.reply("GET", "/build-studio/models/rtx.glb", GLB)
+    monkeypatch.setattr(cli.shutil, "which", lambda name: None)
+    code, _, err = run("pull", "rtx", "--unpack")
+    assert code == 1 and "brew install meshoptimizer" in err and not (tmp_path / "rtx.glb").exists()
+
+    commands = []
+
+    def gltfpack(command, **kwargs):
+        commands.append(command)
+        assert Path(command[2]).read_bytes() == GLB
+        Path(command[4]).write_bytes(GLB + b"unpacked")
+
+    monkeypatch.setattr(cli.shutil, "which", lambda name: "/bin/gltfpack")
+    monkeypatch.setattr(cli.subprocess, "run", gltfpack)
+    assert run("pull", "rtx", "--unpack")[0] == 0
+    assert (tmp_path / "rtx.glb").read_bytes() == GLB + b"unpacked"
+    assert commands[0][0] == "/bin/gltfpack" and commands[0][5:] == ["-noq", "-kn", "-km", "-ke"]
+
+    def broken(command, **kwargs):
+        raise subprocess.CalledProcessError(1, command, stderr=b"bad mesh")
+
+    monkeypatch.setattr(cli.subprocess, "run", broken)
+    code, _, err = run("pull", "rtx", "--unpack", "--force")
+    assert code == 1 and "bad mesh" in err
+    assert (tmp_path / "rtx.glb").read_bytes() == GLB + b"unpacked"  # a failure keeps the old file
 
 
 def test_pull_rejects_a_non_glb_response(server, run, tmp_path):
@@ -504,6 +546,48 @@ def test_revisions_and_rollback(server, run):
     code, out, _ = run("rollback", "rtx", "--to", 1, "--note", "복원")
     assert code == 0 and "r3" in out
     assert json.loads(server.requests[1]["body"]) == {"targetRevision": 1, "note": "복원"}
+
+    assert run("revisions", "rtx", "--slot", "radiator")[0] == 0
+    assert run("rollback", "rtx", "--to", 1, "--slot", "radiator")[0] == 0
+    assert server.requests[2]["path"].endswith("/models/rtx/revisions?slot=radiator")
+    assert json.loads(server.requests[3]["body"]) == {"targetRevision": 1, "note": "", "assetSlot": "radiator"}
+
+
+def test_delete(server, run):
+    result = {"partId": "aio", "removedSlots": ["radiator"], "unlistedFromCatalog": True,
+              "previousRevisions": {"radiator": 2}, "note": "중복"}
+    server.reply("DELETE", "/models/aio", result)
+    code, out, _ = run("delete", "aio", "--slot", "radiator", "--note", "중복")
+    assert code == 0 and "radiator" in out and "공개 카탈로그에서 내렸습니다" in out
+    code, out, _ = run("delete", "aio", "--json")
+    assert code == 0 and json.loads(out) == result
+    assert [request["path"].removeprefix(API) for request in server.requests] == [
+        "/models/aio?slot=radiator&note=%EC%A4%91%EB%B3%B5", "/models/aio?slot=all"]
+    server.reply("DELETE", "/models/aio", {**result, "unlistedFromCatalog": False})
+    assert "공식 모델" in run("delete", "aio")[1]
+    server.reply("DELETE", "/models/aio", {"detail": {"code": "not_model_owner", "message": "x"}}, status=403)
+    code, _, err = run("delete", "aio")
+    assert code == 1 and "not_model_owner" in err
+
+
+def test_finishes(server, run, tmp_path):
+    finishes = [{"id": "snow-white", "label": "Snow White", "albedoHex": "#f4f5f7"}]
+    reply = {"partId": "y70", "finishes": finishes, "fixedParts": [], "defaultFinish": "snow-white", "source": "model"}
+    palette_file = tmp_path / "finishes.json"
+    palette_file.write_text(json.dumps(finishes), encoding="utf-8")
+
+    server.reply("PUT", "/models/y70/finishes", reply)
+    code, out, _ = run("finishes", "y70", "--file", palette_file)
+    assert code == 0 and "색상 1종을 반영했습니다" in out and "Snow White" in out
+    assert json.loads(server.requests[0]["body"]) == {"finishes": finishes}
+
+    code, out, _ = run("finishes", "y70", "--clear", "--json")
+    assert code == 0 and json.loads(out) == reply
+    assert json.loads(server.requests[1]["body"]) == {"clear": True}
+
+    server.reply("GET", "/models/y70", {**MODEL, "id": "y70", "category": "case", "finishes": finishes})
+    code, out, _ = run("info", "y70")
+    assert code == 0 and "색상 (1종): Snow White" in out
 
 
 # --- CLI errors --------------------------------------------------------------------------------

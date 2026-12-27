@@ -7,9 +7,11 @@ import react from '@vitejs/plugin-react';
 // rejected locally so a dev session can never write to the live database.
 const liveTarget = process.env.STUDIO_API_TARGET;
 
-export default defineConfig({
-  // Deployed under https://sffwiki.org/build-studio/ with VITE_BASE=/build-studio/
-  base: process.env.VITE_BASE ?? '/',
+export default defineConfig(({ command, isPreview }) => ({
+  // Deployed under https://sffwiki.org/build-studio/. Default builds (and `vite preview`)
+  // to /build-studio/ so `npm run build` cannot accidentally emit root /assets/ paths;
+  // `vite dev` keeps / and VITE_BASE still overrides any mode.
+  base: process.env.VITE_BASE ?? (command === 'build' || isPreview ? '/build-studio/' : '/'),
   plugins: [react()],
   build: {
     // vendor-three-core (three/build, minified) is ~565 kB and cannot be split
@@ -59,4 +61,4 @@ export default defineConfig({
           },
     },
   },
-});
+}));

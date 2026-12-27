@@ -14,7 +14,8 @@ COPY backend/app ./app
 COPY backend/data/sffwiki_seed.json ./data/sffwiki_seed.json
 COPY backend/data/asset_compat_rules.json ./data/asset_compat_rules.json
 COPY dist /srv/studio/dist
-RUN test -s /srv/studio/dist/motion/check.mjs
+RUN test -s /srv/studio/dist/motion/check.mjs \
+    && grep -q '/build-studio/assets/' /srv/studio/dist/index.html
 
 ENV STUDIO_STATIC_DIR=/srv/studio/dist \
     STUDIO_DB_PATH=/data/studio_builds.db

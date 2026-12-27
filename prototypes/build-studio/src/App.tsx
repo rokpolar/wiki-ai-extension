@@ -174,6 +174,8 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
   const caseOptions = useMemo(() => Object.values(CASE_REGISTRY).flatMap((def) => {
     const remote = remoteCases?.find((item) => item.id === def.id);
     const seed = seedCases.find((item) => item.id === def.id);
+    // The bundled definitions are a fallback: an official case missing from the live catalog was unlisted.
+    if (remoteCases && !remote) return [];
     if (!(remote?.glbUrl ?? def.glbUrl)) return [];
     return [{
       value: def.id,

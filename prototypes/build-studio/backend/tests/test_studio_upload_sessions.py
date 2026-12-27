@@ -220,6 +220,7 @@ def test_forbidden_routes(studio):
     headers = session(studio)
     for res in (
         studio.post(f"{API}/models/rtx-5090-fe/rollback", headers=headers, json={"targetRevision": 1}),
+        studio.delete(f"{API}/models/rtx-5090-fe", headers=headers),
         studio.post(API + "/render", headers=headers, json=RENDER_PAYLOAD),
         studio.get(f"{API}/render/{'a' * 24}", headers=headers),
         studio.post(f"{API}/render/{'a' * 24}/register", headers=headers),

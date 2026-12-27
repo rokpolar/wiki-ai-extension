@@ -380,6 +380,16 @@ describe('closing a draft while it is still loading', () => {
     expect(engine.mountSandboxPreviewPart).toHaveBeenCalledTimes(1);
   });
 
+  it.each([['aio_rad', true], ['aio', false]] as const)('mounts %s on its own socket', async (category, radiator) => {
+    window.history.replaceState(null, '', '/');
+    buffer.resolve(bytes);
+    await render(<Harness />);
+    await act(() => sandbox.previewModelFile(new File([], 'a.glb'), category, () => false));
+    expect(engine.mountSandboxPreviewPart).toHaveBeenCalledTimes(1);
+    const [target, , , onRadiatorSocket] = engine.mountSandboxPreviewPart.mock.calls[0];
+    expect([target, onRadiatorSocket]).toEqual(['cooler', radiator]);
+  });
+
   it('ignores metadata that arrives after close', async () => {
     buffer.resolve(bytes);
     const metadata = deferred<unknown>();

@@ -16,7 +16,10 @@ import json
 import mimetypes
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import uuid
 from collections.abc import Mapping
 from http.client import HTTPException
@@ -29,7 +32,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 VERSION = "1.0.0"
 DEFAULT_URL = "https://sffwiki.org/build-studio"
 DEFAULT_TIMEOUT = 120.0
-CATEGORIES = ("case", "mobo", "gpu", "cooler", "aio", "ram", "psu", "fan_top", "fan_rear")
+CATEGORIES = ("case", "mobo", "gpu", "cooler", "aio", "aio_rad", "ram", "psu", "fan_top", "fan_rear")
+SLOTS = ("primary", "radiator")  # an AIO part has a separate model and history for its radiator
 LICENSES = ("CC-BY-4.0", "SFFWIKI-COMMUNITY", "CC0-1.0")
 STATUSES = ("draft", "pending", "approved", "rejected")
 PREVIEW_EXTENSIONS = (".webp", ".jpg", ".jpeg")
@@ -311,6 +315,27 @@ def write_file(path: Path, data: bytes) -> None:
         raise StudioError(f"파일을 저장할 수 없습니다: {path} ({exc.strerror})") from None
 
 
+def unpack_glb(data: bytes) -> bytes:
+    """Undo Meshopt compression and quantization, keeping the nodes, materials and extras Studio relies on."""
+    executable = shutil.which("gltfpack")
+    if not executable:
+        raise StudioError("--unpack에는 gltfpack이 필요합니다. 설치: brew install meshoptimizer "
+                          "(또는 npm install -g gltfpack)", code="gltfpack_missing")
+    try:
+        with tempfile.TemporaryDirectory(prefix="sffwiki-unpack-") as directory:
+            source, output = Path(directory) / "in.glb", Path(directory) / "out.glb"
+            source.write_bytes(data)
+            subprocess.run([executable, "-i", str(source), "-o", str(output), "-noq", "-kn", "-km", "-ke"],
+                           check=True, timeout=120, capture_output=True)
+            unpacked = output.read_bytes()
+    except (OSError, subprocess.SubprocessError) as exc:
+        reason = (getattr(exc, "stderr", None) or b"").decode(errors="replace").strip() or str(exc)
+        raise StudioError(f"gltfpack으로 압축을 풀지 못했습니다: {reason}", code="unpack_failed") from None
+    if unpacked[:4] != b"glTF":
+        raise StudioError("gltfpack 출력이 GLB가 아닙니다.", code="unpack_failed")
+    return unpacked
+
+
 def require_extension(path: Path, allowed: tuple[str, ...], hint: str) -> None:
     if path.suffix.lower() not in allowed:
         raise StudioError(f"지원하지 않는 파일 형식입니다: {path.name}. {hint}")
@@ -361,7 +386,7 @@ def cmd_me(client: StudioClient, args: argparse.Namespace) -> Result:
 
 
 def _model_lines(model: Mapping[str, Any]) -> list[str]:
-    return [
+    lines = [
         f"{model.get('id')} / {model.get('name')} [{model.get('category')}]",
         f"위키 문서: {model.get('wikiTitle') or '-'}",
         f"치수: {format_dimensions(model.get('dimensionsMm'))}",
@@ -371,6 +396,14 @@ def _model_lines(model: Mapping[str, Any]) -> list[str]:
         f"출처: {model.get('source')} / 소유자: {model.get('owner') or '-'}",
         f"GLB: {model.get('glbUrl') or '-'}",
     ]
+    if model.get("radiatorGlbUrl"):
+        lines += [f"라디에이터 GLB: {model['radiatorGlbUrl']}",
+                  f"라디에이터 activeRevision: {model.get('radiatorActiveRevision') or '-'} "
+                  f"(총 {model.get('radiatorRevisionCount') or 0}개)"]
+    if model.get("finishes"):
+        labels = ", ".join(str(f.get("label") or f.get("id") or "") for f in model["finishes"])
+        lines.append(f"색상 ({len(model['finishes'])}종): {labels}")
+    return lines
 
 
 def _absolute_model(client: StudioClient, model: dict[str, Any]) -> dict[str, Any]:
@@ -401,12 +434,16 @@ def cmd_info(client: StudioClient, args: argparse.Namespace) -> Result:
 
 
 def cmd_pull(client: StudioClient, args: argparse.Namespace) -> Result:
-    output = args.output or Path(sanitize_filename(args.part_id + ".glb"))
+    output = args.output or Path(sanitize_filename(args.part_id + ("-radiator.glb" if args.radiator else ".glb")))
     check_output(output, explicit=args.output is not None, force=args.force)
     model = _absolute_model(client, client.json("GET", f"/models/{_segment(args.part_id)}"))
-    if not model.get("glbUrl"):
-        raise StudioError("이 부품에는 아직 3D 모델이 없습니다.", code="no_glb")
-    data = client.download_glb(model["glbUrl"])
+    url = model.get("radiatorGlbUrl" if args.radiator else "glbUrl")
+    if not url:
+        missing = "라디에이터 모델" if args.radiator else "3D 모델"
+        raise StudioError(f"이 부품에는 아직 {missing}이 없습니다.", code="no_glb")
+    data = client.download_glb(url)
+    if args.unpack:
+        data = unpack_glb(data)
     write_file(output, data)
     return (EXIT_OK, {"model": model, "output": str(output), "bytes": len(data)},
             [*_model_lines(model), f"저장: {output} ({len(data):,} bytes)"])
@@ -509,7 +546,8 @@ def cmd_mine(client: StudioClient, args: argparse.Namespace) -> Result:
 
 
 def cmd_revisions(client: StudioClient, args: argparse.Namespace) -> Result:
-    result = client.json("GET", f"/models/{_segment(args.part_id)}/revisions")
+    query = {"slot": args.slot} if args.slot != SLOTS[0] else None
+    result = client.json("GET", f"/models/{_segment(args.part_id)}/revisions", query=query)
     lines = []
     for rev in result.get("revisions") or []:
         origin = f"  (r{rev['rolledBackFrom']}에서 복원)" if rev.get("rolledBackFrom") else ""
@@ -520,10 +558,47 @@ def cmd_revisions(client: StudioClient, args: argparse.Namespace) -> Result:
 
 
 def cmd_rollback(client: StudioClient, args: argparse.Namespace) -> Result:
-    result = client.json("POST", f"/models/{_segment(args.part_id)}/rollback",
-                         body={"targetRevision": args.to, "note": args.note or ""})
+    body = {"targetRevision": args.to, "note": args.note or ""}
+    if args.slot != SLOTS[0]:
+        body["assetSlot"] = args.slot
+    result = client.json("POST", f"/models/{_segment(args.part_id)}/rollback", body=body)
     revision = result.get("revision") or {}
     return EXIT_OK, result, [f"{result.get('partId')}: r{args.to} 내용을 r{revision.get('revision')}(으)로 다시 게시했습니다."]
+
+
+def cmd_delete(client: StudioClient, args: argparse.Namespace) -> Result:
+    query = {"slot": args.slot, **({"note": args.note} if args.note else {})}
+    result = client.json("DELETE", f"/models/{_segment(args.part_id)}", query=query)
+    removed = ", ".join(result.get("removedSlots") or [])
+    state = ("공개 카탈로그에서 내렸습니다." if result.get("unlistedFromCatalog")
+             else "커뮤니티 모델을 내렸고, 원래의 공식 모델이 다시 제공됩니다.")
+    return EXIT_OK, result, [f"{result.get('partId')} ({removed}): {state}",
+                             "위키 문서, 모델 파일, 버전 기록은 유지됩니다."]
+
+
+def cmd_finishes(client: StudioClient, args: argparse.Namespace) -> Result:
+    if args.clear:
+        body: dict[str, Any] = {"clear": True}
+    else:
+        raw = read_file(args.file)
+        try:
+            loaded = json.loads(raw)
+        except ValueError as exc:
+            raise StudioError(f"JSON 파일을 파싱할 수 없습니다: {args.file} ({exc})") from None
+        if isinstance(loaded, list):
+            body = {"finishes": loaded}
+        elif isinstance(loaded, dict):
+            body = {
+                "finishes": loaded.get("finishes") or [],
+                "fixedParts": loaded.get("fixedParts") or [],
+            }
+        else:
+            raise StudioError("색상 JSON은 finishes 배열 또는 {finishes, fixedParts} 객체여야 합니다.")
+    result = client.json("PUT", f"/models/{_segment(args.part_id)}/finishes", body=body)
+    finishes = result.get("finishes") or []
+    labels = ", ".join(str(f.get("label") or f.get("id") or "") for f in finishes)
+    action = "커스텀 색상 오버라이드를 해제했습니다." if args.clear else f"색상 {len(finishes)}종을 반영했습니다."
+    return EXIT_OK, result, [f"{result.get('partId')}: {action}", f"적용 색상 ({result.get('source')}): {labels}"]
 
 
 # --- command line ------------------------------------------------------------------------------
@@ -574,6 +649,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub = command("pull", cmd_pull, "게시된 모델의 GLB 다운로드")
     sub.add_argument("part_id")
+    sub.add_argument("--radiator", action="store_true",
+                     help="AIO의 라디에이터 모델 받기 (기본 파일명 <part_id>-radiator.glb)")
+    sub.add_argument("--unpack", action="store_true",
+                     help="Meshopt 압축을 풀어 Blender 등에서 바로 열 수 있게 저장 (gltfpack 필요)")
     output_options(sub, "<part_id>.glb")
 
     sub = command("convert", cmd_convert, "모델링 파일을 GLB로 변환")
@@ -612,13 +691,30 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--limit", type=int, help="최대 50 (기본 20)")
     sub.add_argument("--offset", type=int)
 
+    def slot_option(sub: argparse.ArgumentParser) -> None:
+        sub.add_argument("--slot", choices=SLOTS, default=SLOTS[0], help="AIO 라디에이터의 기록은 radiator (기본 primary)")
+
     sub = command("revisions", cmd_revisions, "모델 버전 기록")
     sub.add_argument("part_id")
+    slot_option(sub)
 
     sub = command("rollback", cmd_rollback, "이전 버전으로 되돌리기")
     sub.add_argument("part_id")
     sub.add_argument("--to", type=int, required=True, metavar="REVISION")
     sub.add_argument("--note")
+    slot_option(sub)
+
+    sub = command("delete", cmd_delete, "게시된 모델을 공개 카탈로그에서 내리기 (위키 문서와 버전 기록은 유지)")
+    sub.add_argument("part_id")
+    sub.add_argument("--slot", choices=("all", *SLOTS), default="all",
+                     help="AIO에서 워터블록만은 primary, 라디에이터만은 radiator (기본 all)")
+    sub.add_argument("--note")
+
+    sub = command("finishes", cmd_finishes, "게시된 케이스의 커스텀/투톤 색상 팔레트 설정 또는 해제")
+    sub.add_argument("part_id")
+    mode = sub.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--file", type=Path, help="finishes 배열 또는 {finishes, fixedParts} JSON 파일")
+    mode.add_argument("--clear", action="store_true", help="API 색상 오버라이드를 해제하고 GLB/위키 기본값 복원")
     return parser
 
 

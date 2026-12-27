@@ -98,7 +98,8 @@ export function useModelSandbox({
       items.push({
         wikiTitle: item.wikiTitle, wikiUrl: item.wikiUrl || wikiLink(item.wikiTitle),
         kind: category === 'case' ? 'case' : 'part', source: 'local', matchedId: item.id,
-        hasExistingModel: !!item.glbUrl, brand: 'brand' in item ? item.brand : '',
+        hasExistingModel: !!(category === 'aio_rad' && 'radiatorGlbUrl' in item ? item.radiatorGlbUrl : item.glbUrl),
+        brand: 'brand' in item ? item.brand : '',
         specs: 'specs' in item ? item.specs : { dimensionsMm: item.dimensionsMm },
       });
     }
@@ -168,7 +169,8 @@ export function useModelSandbox({
       setPage(result);
       setTitle(result.wikiTitle);
       if (result.exists) {
-        const specs = result.specs ?? {};
+        // A cooler page states the size of the waterblock, which says nothing about its radiator.
+        const specs = category === 'aio_rad' ? {} : result.specs ?? {};
         const [w, h, d] = Array.isArray(specs.dimensionsMm) ? specs.dimensionsMm :
           specs.fanSizeMm ? [specs.fanSizeMm, specs.fanThicknessMm ?? specs.heightMm, specs.fanSizeMm]
             : [specs.widthMm, specs.heightMm, specs.lengthMm];

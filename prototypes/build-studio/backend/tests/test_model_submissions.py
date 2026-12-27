@@ -40,6 +40,7 @@ REQUIRED = {
     "case": ["mate_primary", "socket_mobo_itx"],
     "mobo": ["mate_primary", "socket_cooler_cpu", "socket_dimm_1", "socket_gpu_pcie"],
     "aio": ["mate_primary", "port_tube_1", "port_tube_2"],
+    "aio_rad": ["mate_primary", "port_rad_1", "port_rad_2"],
     "gpu": ["mate_primary"],
     "cooler": ["mate_primary"],
     "psu": ["mate_primary"],
@@ -53,6 +54,7 @@ INTERFACES = {
     "gpu": "pcie.x16.v1",
     "cooler": "cooler.cpu.v1",
     "aio": "cooler.cpu.v1",
+    "aio_rad": "rad.240.v1",
     "psu": "psu.sfx.v1",
     "ram": "dimm.ddr5.v1",
     "fan_top": "fan.120.v1",
@@ -69,6 +71,7 @@ def scene(category="gpu"):
         "ram": ([-0.067, 0.0, -0.004], [0.067, 0.044, 0.004]),
         "fan_top": ([-0.06, 0.0, -0.06], [0.06, 0.025, 0.06]),
         "fan_rear": ([-0.06, 0.0, -0.06], [0.06, 0.025, 0.06]),
+        "aio_rad": ([-0.06, 0.0, -0.1385], [0.06, 0.052, 0.1385]),
     }.get(category, ([-0.0475, 0.0, -0.04725], [0.0475, 0.047, 0.04725]))
     bmin, bmax = bounds
     nodes = [{"mesh": 0}]
@@ -192,8 +195,11 @@ def test_rules(client):
     rules = client.get(API + "/spec-rules").json()
     assert rules["specVersion"] == "2.0"
     assert len(rules["standardMaterialPrefixes"]) == 14
-    assert len(rules["categories"]) == 9
+    assert len(rules["categories"]) == 10
     assert rules["categories"]["aio"]["targetPartCategory"] == "cooler"
+    assert rules["categories"]["aio_rad"]["targetPartCategory"] == "cooler"
+    assert {(r["childCategory"], r["parentCategory"], r["parentNode"]) for r in rules["matingRelationships"]} >= {
+        ("aio_rad", "case", "socket_rad_top"), ("aio", "aio_rad", "port_rad_1"), ("aio", "aio_rad", "port_rad_2")}
     assert rules["categories"]["case"]["budgets"]["maxUploadBytes"] == 50 * 1024**2
     assert rules["categories"]["psu"]["mountInterfaces"] == [
         "psu.sfx.v1", "psu.atx.v1", "psu.flex_atx.v1", "psu.tfx.v1"]
@@ -209,6 +215,17 @@ def test_rules(client):
     }
     assert len(modeling["noManualFallbackRules"]["evidenceHierarchy"]) >= 4
     assert set(modeling["noManualFallbackRules"]["categories"]) == set(rules["categories"])
+    assert modeling["requiredReferenceViews"]["sufficiencyPolicy"]
+    assert set(modeling["requiredReferenceViews"]["categories"]) == set(rules["categories"])
+    assert all(len(v) >= 3 for v in modeling["requiredReferenceViews"]["categories"].values())
+    assert set(modeling["craftsmanshipRules"]) >= {
+        "geometryFirst", "texturesAndLabels", "uvAndOrientation", "selfRefinement"
+    }
+    fit_check = modeling["visualFitCheck"]
+    assert set(fit_check["appliesTo"]) == {"case", "mobo"}
+    assert len(fit_check["procedure"]) >= 3
+    seed_titles = {p.get("wikiTitle") for p in load_seed()["parts"] if p.get("wikiTitle")}
+    assert set(fit_check["canonicalReferenceParts"].values()) <= seed_titles
 
 
 @pytest.mark.parametrize("schema,key", [(CaseSpec, "cases"), (HardwarePartSpec, "parts")])
@@ -316,7 +333,7 @@ def levels(result):
 
 
 @pytest.mark.parametrize(
-    "category", ["case", "gpu", "mobo", "cooler", "aio", "ram", "psu", "fan_top", "fan_rear"]
+    "category", ["case", "gpu", "mobo", "cooler", "aio", "aio_rad", "ram", "psu", "fan_top", "fan_rear"]
 )
 def test_valid_scene(category):
     result = validate_glb_bytes(pack(scene(category)), category)
@@ -366,9 +383,10 @@ def test_extras_and_nodes():
     fan["translation"] = [1, 0, 0]
     checks = levels(validate_glb_bytes(pack(doc), "case"))
     assert checks["fan-sockets"] == checks["nodes"] == "warn"
-    doc = scene("aio")
-    doc["nodes"][3]["translation"] = [0.01, 0, 0]
-    assert levels(validate_glb_bytes(pack(doc), "aio"))["nodes"] == "warn"
+    for category in ("aio", "aio_rad"):
+        doc = scene(category)
+        doc["nodes"][3]["translation"] = [0.01, 0, 0]
+        assert levels(validate_glb_bytes(pack(doc), category))["nodes"] == "warn"
 
 
 def test_budgets_dimensions_materials():
@@ -377,10 +395,11 @@ def test_budgets_dimensions_materials():
         ([304, 137], "pass"),
         ([45], "pass"),
         ([55], "warn"),
+        ([304, 190], "warn"),
         ([304, 304], "fail"),
     ]:
         assert levels(validate_glb_bytes(pack(doc), "gpu", target))["db-dims"] == severity
-    doc["accessors"].append(dict(count=450003))
+    doc["accessors"].append(dict(count=900003))
     doc["meshes"][0]["primitives"][0]["indices"] = 1
     doc["materials"] = [
         dict(
@@ -390,6 +409,67 @@ def test_budgets_dimensions_materials():
     result = validate_glb_bytes(pack(doc), "gpu")
     assert levels(result)["tris"] == "fail" and levels(result)["materials"] == "warn"
     assert len(result.metrics.materialIssues) == 3
+
+
+def test_nodes_excluded_from_body_bounds():
+    doc = scene()
+    doc["nodes"] += [dict(extras=dict(excludeFromBodyBounds=True), children=[len(doc["nodes"]) + 1]),
+                     dict(mesh=0, translation=[0, 0, 0.1])]  # the flag covers descendants
+    doc["scenes"][0]["nodes"].append(len(doc["nodes"]) - 2)
+    result = validate_glb_bytes(pack(doc), "gpu", [304, 137, 40])
+    assert levels(result)["db-dims"] == "pass" and result.metrics.dimensionsMm[2] == pytest.approx(404)
+    doc["nodes"][-2]["extras"]["excludeFromBodyBounds"] = "yes"
+    assert levels(validate_glb_bytes(pack(doc), "gpu", [304, 137, 40]))["db-dims"] == "fail"
+    doc["nodes"][-2]["extras"]["excludeFromBodyBounds"] = doc["nodes"][0].setdefault(
+        "extras", {})["excludeFromBodyBounds"] = True
+    assert levels(validate_glb_bytes(pack(doc), "gpu", [404]))["db-dims"] == "pass"  # nothing left: full size
+
+
+def with_triangles(doc, faces):
+    """``doc`` drawing ``faces`` of a 4-vertex sheet, each with vertices of its own as flat shading exports them."""
+    low, high = doc["accessors"][0]["min"], doc["accessors"][0]["max"]
+    corners = [low, [high[0], low[1], low[2]], high, [low[0], high[1], high[2]]]
+    points = [corners[i] for face in faces for i in face]
+    binary = struct.pack(f"<{3 * len(points)}f", *(v for point in points for v in point))
+    doc["accessors"][0]["count"] = len(points)
+    doc["bufferViews"][0]["byteLength"] = doc["buffers"][0]["byteLength"] = len(binary)
+    raw = json.dumps(doc).encode()
+    raw += b" " * (-len(raw) % 4)
+    return (struct.pack("<4sIII4s", b"glTF", 2, 28 + len(raw) + len(binary), len(raw), b"JSON") + raw
+            + struct.pack("<I4s", len(binary), b"BIN\0") + binary)
+
+
+def test_opposing_faces_only_warn():
+    result = validate_glb_bytes(with_triangles(scene(), [(0, 1, 2), (0, 2, 3), (1, 0, 2)]), "gpu")
+    assert levels(result)["opposing-faces"] == "warn" and result.eligibleForSubmission
+    for faces in ([(0, 1, 2), (0, 2, 3)], [(0, 1, 2), (1, 2, 0)]):
+        assert "opposing-faces" not in levels(validate_glb_bytes(with_triangles(scene(), faces), "gpu"))
+    # Mesh data that cannot be read is not a new reason to reject a file.
+    doc = scene()
+    doc["meshes"].append({"primitives": [{}]})
+    doc["bufferViews"] = []
+    assert validate_glb_bytes(pack(doc), "gpu").eligibleForSubmission
+
+
+def test_case_socket_outside_the_chassis_only_warns():
+    doc = scene("case")
+    socket = next(n for n in doc["nodes"] if n.get("name") == "socket_mobo_itx")
+    socket["translation"] = [0.095, 0.05, 0]  # 10 mm outside
+    assert "socket-bounds" not in levels(validate_glb_bytes(pack(doc), "case"))
+    socket["translation"] = [0.105, 0.05, 0]
+    result = validate_glb_bytes(pack(doc), "case")
+    assert levels(result)["socket-bounds"] == "warn" and result.eligibleForSubmission
+
+
+@pytest.mark.parametrize("title,expected", [
+    ("Fan 120 ARGB White", True), ("CR240 Lux D-RGB", True), ("Beast rgb", True), ("RGB팬", True),
+    ("Fan 120 White", False), ("Non-RGB Kit", False), ("RGBX", False), (None, False)])
+def test_rgb_title_without_led_material_only_warns(title, expected):
+    doc = scene("fan_top")
+    result = validate_glb_bytes(pack(doc), "fan_top", wiki_title=title)
+    assert ("led-material" in levels(result)) is expected and result.eligibleForSubmission
+    doc["materials"].append({"name": "SFF_LED_ARGB"})
+    assert "led-material" not in levels(validate_glb_bytes(pack(doc), "fan_top", wiki_title=title))
 
 
 @pytest.mark.parametrize(
@@ -592,7 +672,7 @@ def test_origin_units_and_file_budget():
     doc["nodes"][0]["translation"] = [0, 0, 0.1]
     raw = pack(doc)
     assert levels(validate_glb_bytes(raw, "gpu"))["origin"] == "warn"
-    for size, expected in [(2 * 1024**2, "warn"), (50 * 1024**2, "warn")]:
+    for size, expected in [(8 * 1024**2, "pass"), (9 * 1024**2, "warn"), (50 * 1024**2, "warn")]:
         assert levels(validate_glb_bytes(raw.ljust(size, b"\0"), "gpu"))["size"] == expected
     with pytest.raises(ValueError, match="Invalid GLB size"):
         validate_glb_bytes(raw.ljust(50 * 1024**2 + 1, b"\0"), "gpu")

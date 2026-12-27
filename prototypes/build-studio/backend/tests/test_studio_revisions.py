@@ -115,7 +115,7 @@ def test_new_model_starts_a_history(studio, title, category, part_id):
     body = history(studio, part_id)
     assert body["activeRevision"] == 1 and len(body["revisions"]) == 1
     assert body["revisions"][0] == {
-        "partId": part_id, "revision": 1, "submissionId": sub["id"], "wikiTitle": title, "category": category,
+        "partId": part_id, "assetSlot": "primary", "revision": 1, "submissionId": sub["id"], "wikiTitle": title, "category": category,
         "author": "Alice", "wikiUserId": 1, "publishedGlbUrl": sub["publishedGlbUrl"],
         "publishedPreviewUrl": sub["publishedPreviewUrl"], "sha256": sub["sha256"],
         "createdAt": sub["reviewedAt"], "active": True, "rolledBackFrom": None, "note": "first"}
@@ -415,3 +415,61 @@ def test_approved_case_is_selectable_without_seed_or_restart(studio):
     assert [c["glbUrl"] for c in matches()] == [updated["publishedGlbUrl"]]
     assert rollback(studio, ADMIN, 1, key).status_code == 200
     assert matches() == [case]
+
+
+@pytest.fixture
+def catalog_delete(studio, two):
+    def invoke(phase="check", headers=SERVICE, **overrides):
+        body = dict(operationId="a" * 32, wikiTitle=COOLER, expectedRevision=2, pageId=two[1]["wikiPageId"], phase=phase)
+        return studio.post(f"{API}/models/{COOLER_ID}/catalog-deletion", headers=headers, json={**body, **overrides})
+
+    return invoke
+
+
+def test_catalog_delete_guards(studio, two, catalog_delete):
+    for headers in ({}, browser("alice"), bearer(token(studio))):
+        assert catalog_delete("stage", headers=headers).status_code in (401, 403)
+    for mismatch in (dict(expectedRevision=1), dict(pageId=41), dict(wikiTitle="Another")):
+        assert catalog_delete("stage", **mismatch).status_code == 409
+    studio.live.user = BLOCKED_ALICE
+    assert catalog_delete("stage").status_code == 403
+    studio.live.user = SHOUTY_ALICE
+    assert catalog_delete("stage", headers={**SERVICE, "X-Studio-On-Behalf-Of": "ALICE"}).status_code == 403
+    assert catalog_delete(headers=ADMIN).status_code == 200
+    assert_serving(studio, two[1])
+
+
+def test_catalog_delete_restores_exact_revision(studio, two, catalog_delete):
+    assert catalog_delete("stage").status_code == 200
+    assert numbers(studio) == [(2, False), (1, False)]
+    assert rollback(studio, ADMIN, 1).status_code == 404
+    assert catalog_delete("restore", operationId="b" * 32).status_code == 409
+    assert catalog_delete("restore").status_code == 200
+    assert catalog_delete("restore").status_code == 200
+    assert catalog_delete("commit").status_code == 409
+    assert_serving(studio, two[1])
+
+
+def test_catalog_delete_hides_all_versions_without_touching_other_models(studio, two, catalog_delete):
+    other = send(studio, browser("alice"), 3, "Another Chassis", "case")
+    assert catalog_delete("stage").status_code == 200
+    assert catalog_delete("commit").status_code == 200
+    assert catalog_delete("commit").status_code == 200
+    assert catalog_delete("restore").status_code == 409
+    assert all(i["id"] != COOLER_ID for i in studio.get(API + "/catalog").json()["parts"])
+    assert all(i["id"] != COOLER_ID for i in studio.get(API + "/available-models").json()["models"])
+    assert detail(studio, "another-chassis")["glbUrl"] == other["publishedGlbUrl"]
+    assert numbers(studio) == [(2, False), (1, False)]
+
+def test_catalog_delete_case_and_preserve_draft(studio, settings):
+    title = "Brand New Chassis"
+    published = send(studio, browser("alice"), 1, title, "case")
+    draft = send(studio, browser("alice"), 2, title, "case", draft="true")
+    body = dict(operationId="c" * 32, wikiTitle=title, expectedRevision=1, pageId=published["wikiPageId"])
+    path = API + "/models/brand-new-chassis/catalog-deletion"
+    for phase in ["check", "stage", "commit"]:
+        response = studio.post(path, headers=SERVICE, json={**body, "phase": phase})
+        assert response.status_code == 200, response.text
+    assert all(c["id"] != "brand-new-chassis" for c in studio.get(API + "/catalog").json()["cases"])
+    assert SubmissionStore(settings).get_submission(draft["id"]).status == "draft"
+    assert not studio.get(API + "/asset-by-page", params={"title": title}).json()["found"]

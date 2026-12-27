@@ -4,6 +4,7 @@ export const CATEGORIES: SandboxAssetCategory[] = [
   'gpu',
   'cooler',
   'aio',
+  'aio_rad',
   'psu',
   'mobo',
   'ram',

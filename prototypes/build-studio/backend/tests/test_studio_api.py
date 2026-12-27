@@ -1141,7 +1141,7 @@ def test_asset_by_page_requires_cache_revalidation(tmp_path):
         response = client.get("/api/studio/asset-by-page", params={"title": title})
         assert response.status_code == 200
         assert response.json()["found"] is found
-        assert response.headers["Cache-Control"] == "no-cache"
+        assert response.headers["Cache-Control"] == ("no-cache" if found else "no-store")
 
 
 def test_seed_case_defaults_reference_offered_finishes_and_spine_modes():

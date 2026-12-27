@@ -22,8 +22,14 @@ from ..domain.models import (
     ApiTokenListResponse,
     ApiTokenRevokeResponse,
     AssetCategory,
+    AssetSlot,
+    CatalogDeletionRequest,
     GlbValidateResponse,
+    ModelDeleteResponse,
+    ModelDeleteSlot,
     ModelDetailResponse,
+    ModelFinishesResponse,
+    ModelFinishesUpdateRequest,
     ModelRevisionListResponse,
     ModelRollbackRequest,
     ModelRollbackResponse,
@@ -343,9 +349,63 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         return services.get_model_detail(part_id)
 
     @router.get("/models/{part_id}/revisions", response_model=ModelRevisionListResponse)
-    def model_revisions(part_id: str, request: Request) -> ModelRevisionListResponse:
+    def model_revisions(part_id: str, request: Request, slot: AssetSlot = "primary") -> ModelRevisionListResponse:
+        """One slot's history; an AIO's radiator (``slot=radiator``) is numbered separately."""
         authorize_model_read(request)
-        return services.list_model_revisions(part_id)
+        return services.list_model_revisions(part_id, slot)
+
+    @router.post("/models/{part_id}/catalog-deletion")
+    def catalog_deletion(
+        part_id: str,
+        request: Request,
+        body: CatalogDeletionRequest,
+        x_studio_admin_token: str = Header(""),
+        x_studio_service_token: str = Header(""),
+        x_studio_on_behalf_of: str = Header(""),
+    ) -> dict:
+        # Private half of MCP's combined deletion. Never accepts PATs, upload sessions or cookies.
+        actor = auth.resolve_actor(request, x_studio_admin_token, x_studio_service_token,
+                                   x_studio_on_behalf_of, browser=False, allow_pat=False)
+        # A quota consumed by the initial check/stage must not prevent compensation.
+        if body.phase in ("check", "stage"):
+            auth.enforce_render_limit(request, actor)
+        auth.identify_service_account(actor)
+        return services.catalog_deletion(part_id, body, actor)
+
+    @router.delete("/models/{part_id}", response_model=ModelDeleteResponse)
+    def delete_model(
+        part_id: str,
+        request: Request,
+        slot: ModelDeleteSlot = "all",
+        note: str = Query("", max_length=500),
+        x_studio_admin_token: str = Header(""),
+        x_studio_service_token: str = Header(""),
+        x_studio_on_behalf_of: str = Header(""),
+    ) -> ModelDeleteResponse:
+        """Unlist a published model; its files, revisions, and wiki page are kept."""
+        actor = auth.resolve_actor(request, x_studio_admin_token, x_studio_service_token,
+                                   x_studio_on_behalf_of, browser=True)
+        auth.require_scope(actor, "models:submit")
+        auth.enforce_render_limit(request, actor)
+        auth.identify_service_account(actor)
+        return services.delete_model(part_id, actor, slot=slot, note=note)
+
+    @router.put("/models/{part_id}/finishes", response_model=ModelFinishesResponse)
+    def update_model_finishes(
+        part_id: str,
+        request: Request,
+        body: ModelFinishesUpdateRequest,
+        x_studio_admin_token: str = Header(""),
+        x_studio_service_token: str = Header(""),
+        x_studio_on_behalf_of: str = Header(""),
+    ) -> ModelFinishesResponse:
+        """Set or clear custom/two-tone color finishes for a case model."""
+        actor = auth.resolve_actor(request, x_studio_admin_token, x_studio_service_token,
+                                   x_studio_on_behalf_of, browser=True)
+        auth.require_scope(actor, "models:submit")
+        auth.enforce_render_limit(request, actor)
+        auth.identify_service_account(actor)
+        return services.update_model_finishes(part_id, body, actor)
 
     @router.post("/models/{part_id}/rollback", response_model=ModelRollbackResponse)
     def rollback_model(
@@ -361,7 +421,8 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         auth.require_scope(actor, "models:submit")
         auth.enforce_render_limit(request, actor)
         auth.identify_service_account(actor)
-        return services.rollback_model_revision(part_id, body.targetRevision, actor, note=body.note)
+        return services.rollback_model_revision(
+            part_id, body.targetRevision, actor, note=body.note, asset_slot=body.assetSlot)
 
     @router.post("/submissions", status_code=201)
     def submit(

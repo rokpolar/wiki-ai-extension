@@ -35,7 +35,7 @@ export interface RemoteCaseSpec {
   finishes?: CaseFinishSpec[];
   fixedParts?: CaseFixedPartSpec[];
   defaultLed?: LedProfileSpec | null;
-  appearanceSource?: 'seed' | 'wiki-rules' | 'wiki-llm';
+  appearanceSource?: 'seed' | 'wiki-rules' | 'wiki-llm' | 'model';
   defaultSelection: BuildSelection;
   spineModes?: RemoteCaseSpineLimits[];
   defaultSpineSlot?: SpineSlotMode;

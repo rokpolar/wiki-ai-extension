@@ -13,9 +13,16 @@ import time
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field, FiniteFloat, model_validator
+from pydantic import BaseModel, Field, FiniteFloat, field_validator, model_validator
 
-from ..domain.models import AssetCategory, ChassisLayout
+from ..domain.models import (
+    AssetCategory,
+    CaseFinishSpec,
+    CaseFixedPartSpec,
+    ChassisLayout,
+    normalize_case_finishes,
+    normalize_case_fixed_parts,
+)
 from .submissions import _atomic_write
 
 PREVIEW_QUEUE = "approval-previews"
@@ -184,10 +191,26 @@ class Design(BaseModel):
     category: AssetCategory
     mount_interface: str | None = Field(default=None, pattern=r"^[a-z0-9_.-]{3,60}$")
     chassis_layout: ChassisLayout | None = None
+    finishes: list[CaseFinishSpec] | None = None
+    fixed_parts: list[CaseFixedPartSpec] | None = None
     shapes: list[Shape] = Field(min_length=1, max_length=800)
+
+    @field_validator("finishes", mode="before")
+    @classmethod
+    def _parse_finishes(cls, value):
+        return None if value is None else normalize_case_finishes(value)
+
+    @field_validator("fixed_parts", mode="before")
+    @classmethod
+    def _parse_fixed_parts(cls, value):
+        return None if value is None else normalize_case_fixed_parts(value)
 
     @model_validator(mode="after")
     def check_shapes(self):
+        if self.finishes is not None and self.category != "case":
+            raise ValueError("finishes are only allowed for case designs")
+        if self.fixed_parts is not None and self.category != "case":
+            raise ValueError("fixed_parts are only allowed for case designs")
         if sum(s.repeat for s in self.shapes) > 800:
             raise ValueError("limited to 800 expanded shapes")
 

@@ -32,6 +32,7 @@ Mechanical Datum Contract v2에서 부품 원점은 곧 `mate_primary`입니다.
 | **그래픽카드 (`gpu`)** | PCIe x16 골드핑거 삽입 기준점 | 브래킷 `-Z`, 길이 `+Z`, 카드 높이 `-X`, 두께 `-Y`, 백플레이트 `+Y` | `mate_primary` | `pcie.x16.v1` |
 | **CPU 공랭 (`cooler`)** | 히트스프레더 접촉면 중심 (`Y = 0`) | 높이 `+Y`, 송풍 `-Z` | `mate_primary` | `cooler.cpu.v1` |
 | **일체형 수냉 (`aio`)** | 콜드플레이트 밑면 중심 (`Y = 0`) | 높이 `+Y` | `mate_primary`, `port_tube_1`, `port_tube_2` | `cooler.cpu.v1` |
+| **AIO 라디에이터 + 팬 (`aio_rad`)** | 라디에이터 장착 나사면 중심 (`Y = 0`) | 본체, 팬 `+Y`, 길이 `Z` | `mate_primary`, `port_rad_1`, `port_rad_2` (2 mm 이상 간격) | `rad.<120, 140, 240, 280, 360, 420>.v1` |
 | **메모리 (`ram`)** | 모듈 1개의 골드핑거 하단 중심 (`Y = 0`) | 높이 `+Y` | `mate_primary` | `dimm.ddr5.v1` |
 | **파워 (`psu`)** | AC 인렛 나사면 중심 (`Z = 0`) | 본체 `+Z`, 상단 `+Y`, 팬 그릴 `-Y` | `mate_primary` | `psu.sfx.v1` / `psu.atx.v1` / `psu.flex_atx.v1` / `psu.tfx.v1` |
 | **시스템 팬 (`fan_top`, `fan_rear`)** | 장착 나사면 중심 (`Y = 0`) | 본체 `+Y` `0..27mm`, 배기 `+Y` | `mate_primary` | `fan.<80, 92, 120, 140, 180>.v1` |
@@ -167,7 +168,7 @@ empty["rail_max_mm"] = 25           # 선택: rail_axis 지정 시 함께 필수
 - 텍스처에는 **반드시 알파 채널**이 있어야 합니다. 알파가 없으면 구멍 없는 판으로 보입니다.
 - 구멍 가장자리만 부드럽게 하고 나머지 알파는 0이나 1로 두세요. 멀리서는 알파 평균을 금속이 덮는 비율(1 − 개구율)로 사용하므로, 전체가 반투명한 텍스처는 비침 정도가 실물과 달라집니다.
 - `alphaMode`는 `MASK`를 권장합니다. `BLEND`여도 엔진이 불투명 재질로 바꿔 깊이와 그림자를 처리합니다.
-- MCP `generate_3d_model`과 `POST /render`는 형상에 `perf_pattern`(`hex`/`round`/`slot`)을 지정하면 이 규약에 맞는 텍스처와 실제 mm 간격의 UV를 만들어 줍니다. `perf_pitch_mm`은 구멍 중심 간격(1~50, 기본 4), `perf_open_ratio`는 개구율(0.05 초과 0.95 미만, `round`와 `slot`은 최대 0.9, 기본 0.45)입니다. 축에 맞는 평평한 판에 쓰고, 기울어진 판은 `rotation`으로 돌리세요. 휜 면이나 비스듬한 면에서는 구멍이 최대 1.4배(원기둥처럼 휜 면 기준) 늘어납니다.
+- MCP `generate_3d_model`과 `POST /render`는 형상에 `perf_pattern`(`hex`/`round`/`slot`)을 지정하면 이 규약에 맞는 텍스처와 실제 mm 간격의 UV를 만들어 줍니다. `perf_pitch_mm`은 구멍 중심 간격(1~50, 기본 4), `perf_open_ratio`는 개구율(0.05 초과 0.95 미만, `round`와 `slot`은 최대 0.9, 기본 0.32)입니다. 축에 맞는 평평한 판에 쓰고, 기울어진 판은 `rotation`으로 돌리세요. 휜 면이나 비스듬한 면에서는 구멍이 최대 1.4배(원기둥처럼 휜 면 기준) 늘어납니다.
 - 색상 변경은 두 방식 모두 같습니다. `SFF_Perf_Mesh`는 케이스 색상을 따르고 `SFF_Case_Fixed_Mesh*`는 고정됩니다.
 
 > **금지 사항**: `Roughness < 0.04` 완전 거울(유리 제외), `Base Color = #000000` 순수 검정(최소 `#14161a` 이상 권장 — AgX 하에서 디테일 유지), `Unlit` 재질 남용.
@@ -180,11 +181,13 @@ empty["rail_max_mm"] = 25           # 선택: rail_axis 지정 시 함께 필수
 
 | 카테고리 | 권장 삼각형 수 | 상한(초과 시 FAIL) | 압축 후 `.glb` 목표 | 내장 텍스처 |
 |---|---:|---:|---:|---|
-| **케이스** | 40,000 ~ 300,000 | 500,000 | ≤ 5 MiB | 최대 2048px (WebP/KTX2) |
-| **그래픽카드 / 메인보드** | 30,000 ~ 90,000 | 150,000 | ≤ 1.5 MB | 최대 2048px (로고/라벨만 사용) |
-| **CPU 쿨러 / 파워 / AIO 블록** | 15,000 ~ 50,000 | 90,000 | ≤ 1.0 MB | 최대 512px |
-| **RAM / 시스템 팬** | 5,000 ~ 25,000 | 50,000 | ≤ 600 KB | 최대 512px |
+| **케이스** | 40,000 ~ 300,000 | 500,000 | ≤ 10 MiB | 최대 4096px (WebP/KTX2) |
+| **그래픽카드 / 메인보드** | 30,000 ~ 160,000 | 300,000 | ≤ 8 MiB | 최대 4096px (실크스크린/라벨용) |
+| **CPU 쿨러 / 파워 / AIO 블록** | 15,000 ~ 100,000 | 200,000 | ≤ 6 MiB | 최대 4096px |
+| **AIO 라디에이터 + 팬** | 25,000 ~ 120,000 | 240,000 | ≤ 8 MiB | 최대 4096px |
+| **RAM / 시스템 팬** | 5,000 ~ 60,000 | 120,000 | ≤ 6 MiB | 최대 4096px |
 
+- 위키 치수와의 차이는 5mm까지 통과, 60mm까지 경고, 그보다 크면 FAIL이다. 탈착식 손잡이, 옵션 브래킷, 돌출 다이얼은 노드 `extras.excludeFromBodyBounds = true`(선택)로 비교에서 뺄 수 있다.
 - **필수 경량화 원칙**:
   - 케이스 타공판, PSU 벌집 그릴을 실제 3D 구멍으로 파지 말 것 (수십만 트라이 유발) → 평면 + 알파/노멀맵 사용
   - 조립 시 외부에서 전혀 보이지 않는 내부 커패시터/나사산/PCB 뒷면 부품은 과감히 생략
@@ -235,7 +238,7 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 - mate_primary = PCIe x16 골드핑거 삽입 기준점.
 - 브래킷 -Z, 길이 +Z, 카드 높이 -X, 두께 -Y, 백플레이트 +Y.
 - 필수 Empty: mate_primary. 선택 6-DoF 포트: port_12v2x6 또는 port_pcie8.
-- 삼각형 상한 150000. GLB 목표 1572864 bytes. 텍스처 2048px.
+- 삼각형 상한 300000. GLB 목표 8388608 bytes. 텍스처 4096px.
 ```
 
 ### 5.3 SFF 케이스 프롬프트 템플릿
@@ -252,7 +255,7 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 - 샌드위치 구조는 mate_primary extras에 chassisLayout="sandwich"를 적는다 (일반 구조는 "direct").
 - 선택 팬 소켓: 실물 장착 위치마다 socket_fan_<zone>_<n> (top|bottom|front|rear|side, 로컬 +Y는 케이스 안쪽, mountInterface "fan.<size>.v1"). 다중 크기 지원 시 sizes_mm만 추가하면 자동 인식. default_dir, max_thickness_mm, rad_support_mm, 레일(rail_axis / rail_min_mm / rail_max_mm)은 필요 시 선택.
 - 분해도, 패널 개폐: 모든 케이스 메시는 하나의 그룹에 속하며, 좌우 측판은 서로 다른 part의 독립 그룹으로 분리한다(일체형 외피만 shell +Y part 4, rear -Z part 5). 각 그룹 extras에 label, 고유 양의 정수 part, panelRole(left -X | right +X | front +Z | rear -Z | top +Y | bottom -Y | fixed [0,0,0] | internal), travelSpace="gltf", travel(mm, 외향 단일 축 >1..5000) 지정. 타공은 SFF_Perf_Mesh 2트라이 평면.
-- 삼각형 상한 180000. GLB 목표 1572864 bytes.
+- 삼각형 상한 500000. GLB 목표 10485760 bytes.
 ```
 
 ### 5.4 쿨러, 파워, 메모리, 팬, 메인보드 프롬프트 템플릿
@@ -263,28 +266,28 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 [CPU 공랭 cooler]
 - mountInterface: "cooler.cpu.v1"
 - mate_primary = 히트스프레더 접촉면 중심 (Y=0). 높이 +Y, 송풍 -Z.
-- 필수 Empty: mate_primary. 삼각형 상한 90000.
+- 필수 Empty: mate_primary. 삼각형 상한 200000.
 
 [파워 psu]
 - mountInterface: "psu.sfx.v1" | "psu.atx.v1" | "psu.flex_atx.v1" | "psu.tfx.v1" 중 실물 폼팩터 하나.
 - mate_primary = AC 인렛 나사면 중심 (Z=0). 본체 +Z, 상단 +Y, 팬 그릴 -Y.
-- 선택 6-DoF 포트: port_atx24, port_gpu_pwr. 삼각형 상한 90000.
+- 선택 6-DoF 포트: port_atx24, port_gpu_pwr. 삼각형 상한 200000.
 
 [메모리 ram]
 - mountInterface: "dimm.ddr5.v1"
 - GLB는 모듈 1개. mate_primary = 골드핑거 하단 중심 (Y=0), 높이 +Y.
-- 필수 Empty: mate_primary. 삼각형 상한 50000.
+- 필수 Empty: mate_primary. 삼각형 상한 120000.
 
 [시스템 팬 fan_top / fan_rear]
 - mountInterface: "fan.120.v1"
 - mate_primary = 장착 나사면 중심 (Y=0). 본체 +Y 0..27mm, 배기 +Y.
-- 필수 Empty: mate_primary. 삼각형 상한 50000.
+- 필수 Empty: mate_primary. 삼각형 상한 120000.
 
 [메인보드 mobo]
 - mountInterface: "mobo.atx_family.v1"
 - mate_primary = 후면 I/O 스탠드오프 기준점 (PCB 밑면 Y=0). 부품면 +Y, 전면 +X, 확장 +Z.
 - 필수 6-DoF 소켓: socket_cooler_cpu ("cooler.cpu.v1"), socket_dimm_1 ("dimm.ddr5.v1"), socket_gpu_pcie ("pcie.x16.v1").
-- 선택: socket_dimm_2, port_atx24. 삼각형 상한 150000.
+- 선택: socket_dimm_2, port_atx24. 삼각형 상한 300000.
 ```
 
 ### 5.5 일체형 수냉(AIO) 워터블록 프롬프트 템플릿
@@ -299,7 +302,7 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 - 필수 6-DoF 포트: port_tube_1, port_tube_2 (간격 2mm 이상).
 - 선택: port_rad_1, port_rad_2 (라디에이터 mountInterface "rad.240.v1").
 - RGB는 SFF_LED_ARGB 또는 SFF_LED_RGB_* 와 0이 아닌 emissive.
-- 삼각형 상한 90000. GLB 목표 1048576 bytes.
+- 삼각형 상한 200000. GLB 목표 6291456 bytes.
 ```
 
 ---

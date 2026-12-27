@@ -74,9 +74,10 @@ CLI와 애드온에서는 개인 토큰과 똑같이 `SFFWIKI_TOKEN`에 넣으�
 | `POST /convert` | GLB 변환. `file`, `category`, `mountInterface`(선택). 응답은 GLB 바이너리 | `models:convert` |
 | `GET /asset-by-page?title=` | 위키 문서에 연결된 모델 찾기 | 공개 |
 | `GET /resolve-parts?title=A&title=B` | 여러 문서 제목을 부품으로 변환 (3.1 참고) | 공개 |
-| `GET /models/{id}` | 치수, `mountInterface`, `requiredNodes`, 현재 버전, `glbUrl`, `renderJobId` | 공개 |
-| `GET /models/{id}/revisions` | 버전 기록 | 공개 |
-| `POST /models/{id}/rollback` | `{ "targetRevision", "note" }`로 이전 버전 복원 | `models:submit` + 승인된 모델 소유자, 또는 관리자 |
+| `GET /models/{id}` | 치수, `mountInterface`, `requiredNodes`, 현재 버전, `glbUrl`, `renderJobId`. AIO는 `radiatorGlbUrl`, `radiatorActiveRevision`, `radiatorRevisionCount`도 포함 | 공개 |
+| `GET /models/{id}/revisions?slot=` | 버전 기록. `slot`은 `primary`(기본) 또는 `radiator` | 공개 |
+| `POST /models/{id}/rollback` | `{ "targetRevision", "note", "assetSlot" }`로 이전 버전 복원. `assetSlot`은 `primary`(기본) 또는 `radiator` | `models:submit` + 승인된 모델 소유자, 또는 관리자 |
+| `DELETE /models/{id}?slot=&note=` | 게시된 모델을 공개 카탈로그에서 내리기 (7.2 참고). `slot`은 `all`(기본), `primary`, `radiator` | `models:submit` + 승인된 모델 소유자, 또는 관리자 |
 | `POST /submissions` | 제출. `draft=true`면 비공개 초안 | `models:submit`. 비로그인 브라우저는 `.glb`를 검수 대기로만 제출 가능 (2.3 참고) |
 | `GET /submissions/mine` | 내 제출 목록. `status`, `limit`, `offset` | `models:read` 또는 `models:submit` |
 | `POST /submissions/{id}/publish` | 초안 게시. `{ "note" }`(선택) | `models:submit` + 제출자 |
@@ -192,15 +193,16 @@ python3 sffwiki_studio_cli.py me
 |---|---|
 | `me` | 계정과 권한 확인 |
 | `info <part_id 또는 문서 제목> [--by-title]` | 모델 정보. ID로 못 찾으면 문서 제목으로 다시 찾음 |
-| `pull <part_id> [-o out.glb]` | 현재 게시된 GLB 다운로드 |
+| `pull <part_id> [--radiator] [--unpack] [-o out.glb]` | 현재 게시된 GLB 다운로드. `--unpack`은 Meshopt 압축을 풀어 저장 (`gltfpack` 필요). `--radiator`는 AIO의 라디에이터 (`<part_id>-radiator.glb`) |
 | `convert <file> --category <cat> [--mount-interface <iface>] [-o out.glb]` | GLB로 변환 |
 | `validate <file.glb> --category <cat> [--title <제목>]` | 검수 |
 | `push <file.glb> --category <cat> --title <제목> [--draft] [--preview <이미지>] [--part-id <id>] [--update 또는 --new] [--note <메모>] [--license <라이선스>]` | 제출 |
 | `publish <id> [--note <메모>]`, `discard <id>` | 초안 게시, 삭제 |
 | `mine [--status draft/pending/approved/rejected] [--limit N] [--offset N]` | 내 제출 목록. `--limit`은 최대 50(기본 20) |
-| `revisions <part_id>`, `rollback <part_id> --to <버전> [--note <메모>]` | 버전 기록, 복원 |
+| `revisions <part_id>`, `rollback <part_id> --to <버전> [--note <메모>]` | 버전 기록, 복원. AIO 라디에이터는 둘 다 `--slot radiator` |
+| `delete <part_id> [--slot all/primary/radiator] [--note <메모>]` | 게시된 모델을 공개 카탈로그에서 내리기. 확인 질문 없이 바로 실행 |
 
-- **카테고리**: `case`, `mobo`, `gpu`, `cooler`, `aio`, `ram`, `psu`, `fan_top`, `fan_rear`
+- **카테고리**: `case`, `mobo`, `gpu`, `cooler`, `aio`(AIO 워터블록), `aio_rad`(AIO 라디에이터와 팬), `ram`, `psu`, `fan_top`, `fan_rear`
 - **라이선스**: `CC-BY-4.0`(기본), `SFFWIKI-COMMUNITY`, `CC0-1.0`
 - **공통 옵션**: `--url`(`SFFWIKI_STUDIO_URL`), `--token`(`SFFWIKI_TOKEN`), `--json`, `--timeout`. 명령 앞뒤 어디에 써도 됩니다.
 - **`--json`**: 결과를 stdout에 JSON으로 출력합니다. 실패하면 `{ "error": { "status", "code", "message", "detail", "retryAfter" } }`입니다.
@@ -248,7 +250,36 @@ python3 sffwiki_studio_cli.py me
 - 대문과 후기 문서, 일반 문서가 아닌 이름공간에는 모델을 등록할 수 없습니다.
 - 초안은 카탈로그와 공개 목록에 나타나지 않으며 제출자와 관리자만 볼 수 있습니다.
 
-### 7.1 대상 모델이 불확실한 승인 (관리자)
+### 7.1 AIO 워터블록과 라디에이터
+
+AIO 쿨러는 문서 하나, 부품 하나에 모델이 둘입니다. 워터블록은 `aio`, 라디에이터와 팬은 `aio_rad`로 **같은 문서 제목**에 각각 제출합니다. 순서는 상관없습니다.
+
+- 카탈로그에서는 한 부품의 `glbUrl`(워터블록)과 `radiatorGlbUrl`(라디에이터)로 함께 제공됩니다. 라디에이터를 올려도 워터블록의 모델, 미리보기, 치수, `mountInterface`(`cooler.cpu.v1`)는 바뀌지 않습니다.
+- 라디에이터의 `mountInterface`는 `rad.120.v1`, `rad.140.v1`, `rad.240.v1`, `rad.280.v1`, `rad.360.v1`, `rad.420.v1` 중 하나입니다. 문서의 쿨러 치수는 워터블록 기준이므로 라디에이터 검수에서는 비교하지 않습니다.
+- 버전 번호, 소유자, 롤백은 서로 독립입니다. 한쪽을 게시하거나 되돌려도 다른 쪽 버전은 그대로입니다.
+- 나머지 한쪽을 새로 추가할 때는 이미 있는 쪽의 소유자만 즉시 게시됩니다. 공식 시드 모델이나 다른 회원의 AIO에 추가하면 관리자 검수를 거칩니다.
+- `GET /asset-by-page`는 워터블록 모델을 찾습니다. 라디에이터만 게시된 문서는 `found: false`이며, `GET /wiki/verify?title=&category=aio_rad`의 `hasExistingModel`로 확인합니다.
+
+### 7.2 모델 삭제
+
+`DELETE /models/{id}`는 위키 문서를 그대로 두고 3D 모델만 공개 카탈로그에서 내립니다. 게시된 파일과 버전 기록은 감사와 복원을 위해 남으며, 이미 배포된 GLB의 직접 URL도 계속 열립니다.
+
+- **회원**: 현재 버전을 직접 올린 커뮤니티 모델만 삭제할 수 있습니다. `slot=all`이면 있는 쪽을 모두 소유해야 하며, 아니면 `403 not_model_owner`입니다. 공식 모델 위에 올린 것이었다면 공식 모델이 다시 제공됩니다.
+- **관리자**: 공식 모델을 포함해 모든 모델을 삭제할 수 있고, 다른 모델이 대신 나타나지 않습니다.
+- **응답**: `{ "partId", "removedSlots", "unlistedFromCatalog", "previousRevisions", "note" }`. `unlistedFromCatalog`가 `false`면 공식 모델이 다시 제공되는 상태입니다.
+- **복원**: 관리자가 이전 버전으로 롤백하거나, 승인된 회원이 새 모델을 게시하면 다시 공개됩니다. 관리자가 삭제한 제품도 마찬가지입니다.
+- **오류**: 공개된 모델이 없으면 `404`, 문서와 함께 삭제하는 작업이 진행 중이거나 그사이 새 버전이 게시되면 `409`입니다.
+
+### 7.3 케이스 커스텀·투톤 색상 팔레트
+
+케이스 GLB의 `mate_primary.extras`에 `finishes`(1~16개)와 선택 `fixedParts`(0~8개)를 포함하거나, 이미 게시된 케이스에 `PUT /models/{id}/finishes`를 호출하면 백엔드 코드 수정이나 재배포 없이 즉시 공식 색상·투톤 팔레트가 카탈로그에 반영됩니다.
+
+- 각 색상 항목은 `label`과 `albedoHex`(`#rrggbb`)가 필수이며, `id`(생략 시 자동 슬러그), `swatchHex`, `secondaryHex`(투톤 내부·프레임 색), `railHex`, `metalness`(0~1), `roughness`(0~1), `isTwoTone`을 선택적으로 지정합니다.
+- GLB 내 `SFF_Case_Primary` 재질은 `albedoHex`로, `SFF_Case_Secondary` 재질은 `secondaryHex`로, `SFF_Case_Fixed_*` 재질은 색상 변경과 무관하게 유지됩니다.
+- 우선순위는 `PUT /models/{id}/finishes` 오버라이드 → GLB `mate_primary.extras.finishes` → 위키 인포박스/규칙 순입니다. `{ "clear": true }`를 보내면 API 오버라이드를 해제합니다.
+- **권한**: 커뮤니티 케이스 소유자 또는 관리자(`models:submit`). 케이스가 아니면 `422`, 소유자가 아니면 `403`입니다.
+
+### 7.4 대상 모델이 불확실한 승인 (관리자)
 
 문서 이동, 넘겨주기, 비슷한 제목 때문에 어느 모델에 게시할지 확실하지 않으면 `POST /submissions/{id}/approve`가 `409 model_target_conflict`를 돌려줍니다. 응답의 `reason`과 `candidates`를 확인하고, 게시할 모델 ID를 `{ "targetPartId": "..." }`로 지정해 다시 승인하세요. 후보에 없는 ID는 `422 invalid_model_target`입니다.
 

@@ -231,7 +231,7 @@ def test_rendered_case_is_eligible_and_states_its_layout(rendered):
     assert SffwikiAdapter._community_case(sub, {}, common).layout == "sandwich"
 
 
-@pytest.mark.parametrize("name, ratio", [("right_mesh", 0.6), ("top_mesh", 0.45), ("front_mesh", 0.3)])
+@pytest.mark.parametrize("name, ratio", [("right_mesh", 0.6), ("top_mesh", 0.32), ("front_mesh", 0.3)])
 def test_perforated_material_can_be_recolored(rendered, name, ratio):
     material = rendered.glb.primitive(name)[1]
     pbr = material["pbrMetallicRoughness"]

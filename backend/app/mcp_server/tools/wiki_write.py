@@ -4,13 +4,113 @@ move_wiki_page and delete_wiki_page.
 
 from __future__ import annotations
 
+from secrets import token_hex
+from urllib.parse import quote
+
 from app.core.async_io import run_sync
 from app.documents import reviews
 from app.integrations.mediawiki.deletions import delete_page
 from app.integrations.mediawiki.moves import move_page
 from app.mcp_server import context
+from app.mcp_server.tools import studio
 from app.mcp_server.tools.direct import REFUSED, refusal
 from app.wiki.pages import save_page
+
+
+def _delete_with_catalog(session, part_id, revision, **page):
+    """Unlist first. A lost wiki response must never trigger a blind retry or restore."""
+    if (
+        not part_id
+        or not part_id.strip()
+        or "/" in part_id
+        or part_id in {".", ".."}
+        or not revision
+        or revision < 1
+        or page.get("delete_file_ids")
+        or studio._invalid_title(page["page_title"])
+    ):
+        raise ValueError("제품 문서, 정확한 모델 ID와 활성 버전을 함께 지정하세요.")
+    dry_run = page.pop("dry_run")
+    preview = delete_page(**page, dry_run=True)
+    if preview["is_redirect"] or studio._invalid_title(preview["page_title"]):
+        raise ValueError("제품 원문만 카탈로그와 함께 삭제할 수 있습니다.")
+    headers, error = studio._approved_headers(session)
+    if error:
+        return {"ready": False, "deleted": False, **error}
+    operation = token_hex(16)
+    path = f"/models/{quote(part_id, safe='')}/catalog-deletion"
+    body = dict(
+        operationId=operation,
+        wikiTitle=preview["page_title"],
+        pageId=preview["page_id"],
+        expectedRevision=revision,
+    )
+
+    def transition(phase):
+        result = studio._post(path, headers, json={**body, "phase": phase})
+        if (
+            result.get("operationId") == operation
+            and result.get("partId") == part_id
+            and result.get("phase") == phase
+            and not result.get("error")
+        ):
+            return None
+        if phase == "check" or (
+            phase == "stage" and result.get("status") in {400, 401, 403, 404, 409, 422, 429}
+        ):
+            return {
+                "error_code": "catalog_deletion_refused",
+                "studio": result,
+                "catalog_removed": False,
+                "ready": False,
+                "verified": False,
+            }
+        return {
+            "error_code": "catalog_deletion_unconfirmed",
+            "catalog_operation": body,
+            "catalog_phase": phase,
+            "studio": result,
+            "verified": False,
+            "ready": False,
+        }
+
+    info = {"catalog_part_id": part_id, "model_revision": revision}
+    failed = transition("check" if dry_run else "stage")
+    if failed:
+        return {"deleted": False, **info, **failed}
+    if dry_run:
+        return {**preview, **info, "catalog_removed": False}
+    try:
+        result = delete_page(**page, dry_run=False)
+    except REFUSED as exc:
+        # delete_page returns delete_outcome_unknown for ambiguous POST results.
+        failed = transition("restore")
+        return {
+            **refusal(exc),
+            **info,
+            "deleted": False,
+            "catalog_removed": None if failed else False,
+            **(failed or {}),
+        }
+    if not (result.get("deleted") and result.get("verified")):
+        return {
+            **result,
+            **info,
+            "catalog_operation": body,
+            "catalog_phase": "staged",
+            "catalog_removed": True,
+        }
+    failed = transition("commit")
+    if failed:
+        return {
+            **result,
+            **info,
+            **failed,
+            "status": "catalog_commit_unconfirmed",
+            "wiki_verified": True,
+            "catalog_removed": True,
+        }
+    return {**result, **info, "catalog_removed": True}
 
 
 def register_tools(mcp):
@@ -150,6 +250,8 @@ def register_tools(mcp):
         reason: str,
         dry_run: bool = True,
         delete_file_ids: list[int] | None = None,
+        catalog_part_id: str | None = None,
+        expected_model_revision: int | None = None,
     ) -> dict:
         """Delete one main-namespace page the user explicitly asked to delete.
 
@@ -158,10 +260,29 @@ def register_tools(mcp):
         account that created it; its dry run lists its photos with deletable, and only the
         file_page_id values the user agreed to go in delete_file_ids. Only deleted=true and
         verified=true confirm deletion; delete_outcome_unknown means inspect the page before
-        any retry.
+        any retry. Only for an explicit request to delete BOTH a product page and its
+        published community model, pass catalog_part_id and expected_model_revision
+        from get_3d_model_info (id and activeRevision). Preview first. The model is
+        unlisted, preserving files and history. On catalog_operation, report its value
+        for admin reconciliation and do not retry the wiki deletion.
         """
         try:
             session = await run_sync(context._write_session)
+            if catalog_part_id is not None or expected_model_revision is not None:
+                return await run_sync(
+                    _delete_with_catalog,
+                    session,
+                    catalog_part_id,
+                    expected_model_revision,
+                    page_title=page_title,
+                    expected_page_id=expected_page_id,
+                    base_revision_id=base_revision_id,
+                    reason=reason,
+                    wiki_cookies=session.wiki_cookies,
+                    wiki_username=session.username,
+                    dry_run=dry_run,
+                    delete_file_ids=delete_file_ids,
+                )
             return await run_sync(
                 delete_page,
                 page_title,

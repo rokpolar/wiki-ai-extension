@@ -35,6 +35,8 @@ _V2_DRY_RUN_DEFAULT = {
     "generate_3d_model": False,
     "register_3d_model": False,
     "create_model_upload_session": False,
+    "delete_3d_model": True,
+    "set_case_finishes": False,
     "get_3d_render_job": False,
 }
 _UNKNOWN_CODES = {
@@ -42,10 +44,11 @@ _UNKNOWN_CODES = {
     "save_outcome_unknown",
     "move_outcome_unknown",
     "delete_outcome_unknown",
+    "studio_outcome_unknown",
 }
 # Fields read from a request or response that was cut off at the log's body limit.
 _FLAGS = (
-    "saved published moved deleted verified dry_run already_applied publish_blocked status "
+    "saved published moved deleted updated verified dry_run already_applied publish_blocked status "
     "error_code error revision_id failed_count job_id sessionId"
 ).split()
 _FLAG = re.compile(rf'"({"|".join(_FLAGS)})"\s*:\s*(true|false|null|-?\d+|"[^"]*")')
@@ -174,6 +177,10 @@ def _write_outcome(tool, data):
         return "partial" if kept else "success"
     if data.get("error"):
         return None
+    if tool == "delete_3d_model":
+        return "success" if data.get("deleted") is True else None
+    if tool == "set_case_finishes":
+        return "success" if data.get("updated") is True else None
     if tool == "create_model_upload_session":
         return "success" if data.get("sessionId") else None
     if status == "verified":

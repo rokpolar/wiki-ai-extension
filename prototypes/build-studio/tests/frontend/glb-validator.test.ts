@@ -38,7 +38,7 @@ it('reads the server rules, including budgets and the datum v2 vocabulary', () =
   expect(getCategoryCompatRule('psu').mountInterfaces).toEqual(['psu.sfx.v1', 'psu.atx.v1', 'psu.flex_atx.v1', 'psu.tfx.v1']);
 });
 
-it.each(['mobo', 'aio', 'case'] as const)('blocks missing %s Empty nodes', async category => {
+it.each(['mobo', 'aio', 'aio_rad', 'case'] as const)('blocks missing %s Empty nodes', async category => {
   const report = await check(category, { nodes: [] });
   expect(report.verdict).toBe('fail');
   expect(report.eligibleForSubmission).toBe(false);
@@ -131,6 +131,19 @@ it('requires at least one valid socket_gpu_* on cases and accepts multiple GPU m
 it.each([[0.001, 'warn'], [0.002, 'pass'], [0.3, 'warn']])('checks port spacing and extent at %s m', async (x, severity) => {
   const nodes = [mate('cooler.cpu.v1'), node('port_tube_1'), { name: 'port_tube_2', translation: [x, 0, 0] }];
   expect((await check('aio', { nodes })).verdict).toBe(severity);
+});
+
+it.each([[0.001, 'warn'], [0.002, 'pass']])('checks radiator port spacing at %s m', async (x, severity) => {
+  const nodes = [mate('rad.360.v1'), node('port_rad_1'), { name: 'port_rad_2', translation: [x, 0, 0] }];
+  expect((await check('aio_rad', { nodes })).checks.find(c => c.id === 'nodes')?.severity).toBe(severity);
+});
+
+it('accepts every radiator size and rejects a waterblock interface', async () => {
+  const datum = async (iface: string) => (await check('aio_rad', {
+    nodes: [mate(iface), node('port_rad_1'), { name: 'port_rad_2', translation: [0.04, 0, 0] }],
+  })).checks.find(c => c.id === 'datum')?.severity;
+  for (const size of [120, 140, 240, 280, 360, 420]) expect(await datum(`rad.${size}.v1`)).toBe('pass');
+  expect(await datum('cooler.cpu.v1')).toBe('fail');
 });
 
 it('checks datum origin windows (GPU edge, cooler height, PSU centring) and negative scales', async () => {

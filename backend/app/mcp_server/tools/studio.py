@@ -32,7 +32,9 @@ _PRIVATE_SUFFIXES = (".local", ".localhost", ".internal", ".lan", ".home.arpa")
 # upload the model, so it gets the same 120 s the reverse proxy allows for it.
 _TIMEOUT = (5, 60)
 _REGISTER_TIMEOUT = (5, 120)
-Category = Literal["case", "mobo", "gpu", "cooler", "aio", "ram", "psu", "fan_top", "fan_rear"]
+Category = Literal[
+    "case", "mobo", "gpu", "cooler", "aio", "aio_rad", "ram", "psu", "fan_top", "fan_rear"
+]
 
 
 def _api_url():
@@ -394,7 +396,15 @@ _REVIEW_QUEUED = "바로 게시되지 않고 검수 대기열에 들어갔습니
 
 
 def _render(
-    session, page_title, category, shapes, publish, mount_interface=None, chassis_layout=None
+    session,
+    page_title,
+    category,
+    shapes,
+    publish,
+    mount_interface=None,
+    chassis_layout=None,
+    finishes=None,
+    fixed_parts=None,
 ):
     if _invalid_title(page_title):
         return {"error": "invalid_page_title"}
@@ -417,6 +427,10 @@ def _render(
         payload["mount_interface"] = mount_interface
     if chassis_layout:
         payload["chassis_layout"] = chassis_layout
+    if finishes is not None:
+        payload["finishes"] = finishes
+    if fixed_parts is not None:
+        payload["fixed_parts"] = fixed_parts
     rendered = _post("/render", headers, json=payload)
     if rendered.get("status") == "queued":
         # Accepted but not finished: nothing to inspect or register yet.
@@ -588,6 +602,7 @@ _RULE_FIELDS = (
     "optionalNodes",
     "budgets",
 )
+_AIO_CATEGORIES = ("aio", "aio_rad")
 _REFERENCE_DIM_CATEGORIES = {"case", "mobo", "psu"}
 
 
@@ -614,6 +629,28 @@ def _modeling_rules_for(rules, category):
         ref_dims = modeling.get("referenceDimensionsMm")
         if category in _REFERENCE_DIM_CATEGORIES and isinstance(ref_dims, dict):
             out["referenceDimensionsMm"] = ref_dims
+        req_views = modeling.get("requiredReferenceViews")
+        if isinstance(req_views, dict):
+            rv = {}
+            if isinstance(req_views.get("sufficiencyPolicy"), str):
+                rv["sufficiencyPolicy"] = req_views["sufficiencyPolicy"]
+            cat_views = (req_views.get("categories") or {}).get(category)
+            if isinstance(cat_views, list):
+                rv["views"] = cat_views
+            if rv:
+                out["requiredReferenceViews"] = rv
+        craft = modeling.get("craftsmanshipRules")
+        if isinstance(craft, dict):
+            out["craftsmanshipRules"] = craft
+        fit_check = modeling.get("visualFitCheck")
+        if isinstance(fit_check, dict):
+            applies_to = fit_check.get("appliesTo")
+            if isinstance(applies_to, list) and category in applies_to:
+                out["visualFitCheck"] = {
+                    key: fit_check[key]
+                    for key in ("purpose", "procedure", "canonicalReferenceParts")
+                    if key in fit_check
+                }
         fallback = modeling.get("noManualFallbackRules")
         if isinstance(fallback, dict):
             fb = {}
@@ -650,12 +687,30 @@ def _recent_revisions(history):
     ]
 
 
+def _radiator_only_asset(title):
+    """An AIO with only its radiator published; /asset-by-page reports waterblocks."""
+    page = request("/wiki/verify", params={"title": title, "category": "aio_rad"})
+    found = page.get("hasExistingModel") is True and isinstance(page.get("matchedId"), str)
+    error = {key: page[key] for key in ("error", "status", "detail") if key in page}
+    return {**(error if "error" in error else {}), "found": found, "id": page.get("matchedId")}
+
+
+def _radiator_info(detail):
+    return {
+        **_public_urls(detail, "radiatorGlbUrl"),
+        "radiatorActiveRevision": detail.get("radiatorActiveRevision"),
+        "radiatorRevisionCount": detail.get("radiatorRevisionCount"),
+    }
+
+
 def _model_info(title, category=None):
     if _invalid_title(title):
         return {"error": "invalid_page_title"}
     asset = request("/asset-by-page", params={"title": title})
     if asset.get("error"):
         return asset
+    if not asset.get("found") and category in _AIO_CATEGORIES:
+        asset = _radiator_only_asset(title)
     if not asset.get("found") or not asset.get("id"):
         if not category:
             return {"found": False, "title": title}
@@ -671,10 +726,32 @@ def _model_info(title, category=None):
     detail = request(path)
     if detail.get("error"):
         return detail
-    # The model itself is known by now; history and rules only add context.
-    history = request(path + "/revisions")
-    rules = request("/spec-rules")
     resolved_category = detail.get("category") or category
+    is_aio = resolved_category == "aio"
+    radiator = category == "aio_rad" and resolved_category in ("aio", "cooler")
+    # The model itself is known by now; history and rules only add context.
+    if radiator:
+        history = request(path + "/revisions", params={"slot": "radiator"})
+    else:
+        history = request(path + "/revisions")
+    rules = request("/spec-rules")
+    if radiator:
+        rule = _spec_rules_for(rules, "aio_rad") or {}
+        # The catalog entry describes the waterblock; these belong to the requested radiator.
+        detail = {
+            **detail,
+            "mountInterface": detail.get("radiatorMountInterface") or rule.get("mountInterface"),
+            "requiredNodes": rule.get("requiredNodes"),
+        }
+        resolved_category = "aio_rad"
+    case_appearance = (
+        {
+            "finishes": detail.get("finishes") or [],
+            "fixedParts": detail.get("fixedParts") or [],
+        }
+        if resolved_category == "case"
+        else {}
+    )
     return {
         "found": True,
         "title": title,
@@ -691,9 +768,171 @@ def _model_info(title, category=None):
         "owner": detail.get("owner"),
         "activeRevision": detail.get("activeRevision"),
         "revisionCount": detail.get("revisionCount"),
+        **(_radiator_info(detail) if is_aio or radiator else {}),
+        **case_appearance,
         "recentRevisions": _recent_revisions(history),
         "specRules": _spec_rules_for(rules, resolved_category),
         "modelingRules": _modeling_rules_for(rules, resolved_category),
+    }
+
+
+def _same_title(first, second):
+    return _title_words(first) == _title_words(second)
+
+
+def _title_words(title):
+    return " ".join(str(title or "").replace("_", " ").split()).casefold()
+
+
+def _delete_model(session, title, slot, reason, part_id, dry_run):
+    """Unlist a published model. Its files, revisions and wiki page are kept."""
+    if _invalid_title(title):
+        return {"error": "invalid_page_title"}
+    headers, err = _approved_headers(session)
+    if err:
+        return err
+    missing = {
+        "error": "model_not_found",
+        "page_title": title,
+        "slot": slot,
+        "message": "이 문서에는 삭제할 공개 3D 모델이 없습니다.",
+    }
+    named = bool(part_id)
+    if not named:
+        asset = request("/asset-by-page", params={"title": title})
+        if not asset.get("error") and not asset.get("found"):
+            asset = _radiator_only_asset(title)
+        if asset.get("error"):
+            return {key: value for key, value in asset.items() if key not in ("found", "id")}
+        part_id = asset.get("id") if asset.get("found") else None
+        if not part_id:
+            return missing
+    if part_id in {".", ".."} or "/" in part_id:
+        return {"error": "invalid_part_id"}
+    path = f"/models/{quote(part_id, safe='')}"
+    detail = request(path)
+    if detail.get("error"):
+        return detail
+    if named and not _same_title(detail.get("wikiTitle"), title):
+        return {
+            "error": "page_title_mismatch",
+            "part_id": part_id,
+            "wiki_title": detail.get("wikiTitle"),
+            "message": "part_id의 모델이 이 문서의 모델이 아닙니다. 대상을 다시 확인하세요.",
+        }
+    models = {
+        "primary": ("glbUrl", "activeRevision"),
+        "radiator": ("radiatorGlbUrl", "radiatorActiveRevision"),
+    }
+    slots = [name for name in models if slot in ("all", name) and detail.get(models[name][0])]
+    if not slots:
+        return {**missing, "part_id": part_id}
+    target = {
+        "page_title": title,
+        "part_id": part_id,
+        "name": detail.get("name"),
+        "wiki_title": detail.get("wikiTitle"),
+        "slot": slot,
+        "wiki_page_deleted": False,
+    }
+    if dry_run:
+        return {
+            "dry_run": True,
+            "deleted": False,
+            **target,
+            "slots_to_remove": slots,
+            "active_revisions": {name: detail.get(models[name][1]) for name in slots},
+            "source": detail.get("source"),
+            "owner": detail.get("owner"),
+            "message": "미리보기입니다. 사용자가 이 모델의 삭제를 확인하면 dry_run=false로 다시 호출하세요. 소유자(또는 관리자)인지는 실행할 때 확인합니다.",
+        }
+    result = request(path, "DELETE", headers=headers, params={"slot": slot, "note": reason})
+    if result.get("error"):
+        return {"dry_run": False, "deleted": False, **target, **result}
+    if result.get("partId") != part_id or not isinstance(result.get("removedSlots"), list):
+        return {"dry_run": False, "deleted": None, **target, **_outcome_unknown()}
+    unlisted = result.get("unlistedFromCatalog") is True
+    return {
+        "dry_run": False,
+        "deleted": True,
+        **target,
+        "removed_slots": result["removedSlots"],
+        "previous_revisions": result.get("previousRevisions"),
+        "unlisted_from_catalog": unlisted,
+        "message": "공개 카탈로그에서 모델을 내렸습니다. 위키 문서, 모델 파일, 버전 기록은 유지됩니다."
+        if unlisted
+        else "커뮤니티 모델을 내렸고, 원래의 공식 모델이 다시 제공됩니다.",
+    }
+
+
+def _set_case_finishes(session, title, finishes, fixed_parts, clear, part_id):
+    """Set or clear custom/two-tone color finishes for a published case without re-uploading."""
+    if _invalid_title(title):
+        return {"error": "invalid_page_title"}
+    headers, err = _approved_headers(session)
+    if err:
+        return err
+    if not clear and not finishes:
+        return {
+            "error": "finishes_required",
+            "message": "finishes 목록을 1개 이상 전달하거나 clear=true를 지정하세요.",
+        }
+    named = bool(part_id)
+    if not named:
+        asset = request("/asset-by-page", params={"title": title})
+        if asset.get("error"):
+            return {key: value for key, value in asset.items() if key not in ("found", "id")}
+        part_id = asset.get("id") if asset.get("found") else None
+        if not part_id:
+            return {
+                "error": "model_not_found",
+                "page_title": title,
+                "message": "이 문서에는 색상을 설정할 공개 케이스 3D 모델이 없습니다.",
+            }
+    if part_id in {".", ".."} or "/" in part_id:
+        return {"error": "invalid_part_id"}
+    path = f"/models/{quote(part_id, safe='')}"
+    detail = request(path)
+    if detail.get("error"):
+        return detail
+    if named and not _same_title(detail.get("wikiTitle"), title):
+        return {
+            "error": "page_title_mismatch",
+            "part_id": part_id,
+            "wiki_title": detail.get("wikiTitle"),
+            "message": "part_id의 모델이 이 문서의 모델이 아닙니다. 대상을 다시 확인하세요.",
+        }
+    if detail.get("category") != "case":
+        return {
+            "error": "case_only",
+            "part_id": part_id,
+            "category": detail.get("category"),
+            "message": "색상 팔레트(finishes)는 케이스(case) 모델에만 설정할 수 있습니다.",
+        }
+    body = {
+        "finishes": [] if clear else (finishes or []),
+        "fixedParts": [] if clear else (fixed_parts or []),
+        "clear": bool(clear),
+    }
+    result = request(path + "/finishes", "PUT", headers=headers, json=body)
+    if result.get("error"):
+        return {"updated": False, "page_title": title, "part_id": part_id, **result}
+    if result.get("partId") != part_id or not isinstance(result.get("finishes"), list):
+        return {"updated": None, "page_title": title, "part_id": part_id, **_outcome_unknown()}
+    return {
+        "updated": True,
+        "page_title": title,
+        "part_id": part_id,
+        "cleared": bool(clear),
+        "source": result.get("source"),
+        "default_finish": result.get("defaultFinish"),
+        "finishes": result.get("finishes"),
+        "fixed_parts": result.get("fixedParts") or [],
+        "message": (
+            "커스텀 색상 오버라이드를 해제해 GLB/위키 기본 팔레트로 되돌렸습니다."
+            if clear
+            else f"케이스 색상 {len(result['finishes'])}종이 즉시 공개 카탈로그에 반영되었습니다."
+        ),
     }
 
 
@@ -727,6 +966,25 @@ def _upload_session(session, title, category):
             f"python3 sffwiki_studio_cli.py push model.glb {options} --draft"
         ),
     }
+
+
+class CaseFinishSpec(TypedDict, total=False):
+    label: Required[str]
+    albedoHex: Required[str]
+    id: str
+    swatchHex: str
+    secondaryHex: str
+    railHex: str
+    metalness: float
+    roughness: float
+    isTwoTone: bool
+
+
+class CaseFixedPartSpec(TypedDict, total=False):
+    role: Required[str]
+    hex: Required[str]
+    label: str
+    materialMatch: list[str]
 
 
 class LoftSectionSpec(TypedDict):
@@ -772,18 +1030,21 @@ def register_tools(mcp):
         publish: bool = False,
         mount_interface: str | None = None,
         chassis_layout: Literal["direct", "sandwich"] | None = None,
+        finishes: list[CaseFinishSpec] | None = None,
+        fixed_parts: list[CaseFixedPartSpec] | None = None,
     ):
         """Approved SFFWiki members (and admins). Render a Mechanical Datum v2 GLB + hero & 6-view WebP inspection sheet in Blender from mm shapes (glTF axes: +Y up, +Z front, -X window).
         Purpose: Build Studio is an interactive 3D SFF PC assembly simulator. Model ONLY the single standalone part (or EMPTY case chassis) with high visual craftsmanship and faithful detail across every visible surface and visible interior structure—it snaps onto other real parts at runtime.
-        Quality & detail: Take sufficient time and prioritize rich, faithful craftsmanship—do NOT rush or settle for crude blockouts or flat stand-ins. Research multi-angle official photos and manuals (never guess from a single thumbnail; if a source page is blocked or yields no images, check alternate official sources) and sculpt fine physical details across EVERY visible surface and angle: curved profiles, chamfers/bevels, panel seams/gaps, recesses, I/O ports/buttons, cutouts, feet, trim/fasteners, vents, heatsink fins, heatpipes, fan blades, and visible interior chassis/brackets, with zero misaligned seams or coplanar/Z-fighting overlaps.
-        STRICTLY FORBIDDEN (do NOT model): power/PCIe/24-pin/fan/internal cables, AIO hoses/radiator/fans (aio = CPU waterblock/pump ONLY), other hardware inside a case (no mobo/GPU/PSU/cooler/RAM/fans), hidden internal PCB/capacitors/wiring, or 3D-punched mesh hole arrays (use flat SFF_Perf_Mesh / SFF_Case_Fixed_Mesh with perf_pattern).
-        Categories & datum origins (0,0,0 = mate_primary, auto-embedded with mount_interface; call get_3d_model_info(page_title, category=...) first to read exact originCheck bounds, standardSocketPoses and noManualFallbackRules):
+        Quality & detail: Take sufficient time and prioritize genuine 3D craftsmanship—do NOT rush or settle for crude blockouts or flat texture stand-ins. First collect and visually inspect ALL required reference angles in modelingRules.requiredReferenceViews (official galleries, manuals, teardown reviews—never guess from one thumbnail or fabricate unseen critical faces; if a critical view is missing after searching, tell the user or pause instead of guessing). Model structural form and relief in real 3D geometry across EVERY visible angle: curved profiles, chamfers/bevels, panel seams/gaps, recessed I/O ports/buttons, large grilles/louvers/cutouts, feet, trim/fasteners, heatsink fins, heatpipes, sculpted fan blades, and visible interior chassis/brackets, with zero misaligned seams or Z-fighting. Work clay-first and never photo-bash product photos; clean 2048-4096px textures are fine for PCB silkscreen, rating plates, or woodgrain. Physically open every port/slot with nothing blocking it (craftsmanshipRules.portsAndSlots), and keep ARGB blades/diffusers in their LED-off color with SFF_LED_ARGB only on lit zones. Keep logos/labels crisp and right-side-up in +Y-up glTF space (e.g., PSU side/modular labels upright despite -Y fan grille).
+        STRICTLY FORBIDDEN (do NOT model): power/PCIe/24-pin/fan/internal cables, AIO hoses (routed at runtime), an AIO radiator/fans inside aio or a waterblock inside aio_rad (publish the two halves as separate models of the same page), other hardware inside a case (no mobo/GPU/PSU/cooler/RAM/fans), hidden internal PCB/capacitors/wiring, or dense 3D-punched micro-perforation hole arrays (use flat SFF_Perf_Mesh / SFF_Case_Fixed_Mesh with perf_pattern ONLY for fine perf sheets—model large grilles, louvers, vents, and recessed ports as real 3D geometry).
+        Categories & datum origins (0,0,0 = mate_primary, auto-embedded with mount_interface; call get_3d_model_info(page_title, category=...) first to read exact originCheck bounds, requiredReferenceViews, craftsmanshipRules, standardSocketPoses, visualFitCheck and noManualFallbackRules):
         - Case motion is mandatory from the first design, including externally uploaded GLBs. Model each removable panel as an independent visible mesh group, carrying its trim, fasteners and I/O with it. Never bake the sides into the frame. On EVERY additive case shape (or the enclosing GLB node) set extras {part:1,label:"Left panel",panelRole:"left",travelSpace:"gltf",travel:[-140,0,0]} (example in mm). Share a positive integer part and identical motion only within a rigid assembly. Use left -X and right +X (both required for ordinary cases; only a one-piece lift-off enclosure uses shell +Y part 4 with rear -Z part 5 instead), front +Z, rear -Z, top +Y, bottom -Y, fixed [0,0,0] for stationary structure, internal for brackets. Use only the outward axis per panel (>1 to 5000 mm). Preserve actual construction and use the same groups across finishes. Verify bilateral opening, closing, exploded travel and return before publishing.
         - case: center X=0/Z=0 symmetrically with feet bottom minY=0, detailed empty chassis (sculpted/beveled panels, visible interior spine/tray/brackets, PCIe slot bay, front/rear I/O & power button, feet, panel seams/trim/cutouts) + socket_mobo_itx (std left-window rot [0,-90,90], inverted [-90,-90,0]), 1+ socket_gpu_* (REQUIRED: one per physical GPU mount position/orientation with mountInterface "pcie.x16.v1" and optional label; GPU axes: -Z bracket, +Z length, -X height, -Y fans, +Y backplate; direct horizontal rot [0,0,0] at [bx-8.64, by-159, bz+88.5] from std mobo, sandwich fans +X rot [0,0,90], fans -X rot [0,0,-90]), socket_psu_sfx/atx (rear fan-down rot [0,0,0], front hanging fan-right [0,-90,90]), every physical fan mount as socket_fan_<zone>_<n> (top [180,0,0] | bottom [0,0,0] | rear [90,0,0] | front [-90,0,0] | side_left [0,0,-90] | side_right [0,0,90], +Y inward, mountInterface "fan.<size>.v1", optional sizes_mm/default_dir/max_thickness_mm) + socket_rad_top when radiator-capable. Set chassis_layout="sandwich" when the GPU sits behind the motherboard on a riser, "direct" when it plugs straight into the board.
         - gpu: PCIe goldfinger at (0,0,0) (-Z bracket at -87.5 mm, +Z length to L-87.5, -X height with goldfinger edge +2.7 mm, -Y fan/shroud thickness, +Y backplate 3-4 mm); include sculpted shroud with fan cutouts, fan hubs+blades, fin stack, heatpipes, I/O bracket, backplate vents, port_12v2x6/port_pcie8.
         - mobo: rear-I/O standoff corner at (0,0,0) (PCB underside Y=0, +X front, +Y components, +Z expansion); PCB, VRM/M.2 heatsinks, rear I/O, slots + standard sockets (socket_cooler_cpu [88,9.64,72] rot [0,90,0], socket_dimm_1/2 [137/145,6.14,74.5] rot [0,-90,0], socket_gpu_pcie [88.5,8.64,159] rot [-90,0,-90], port_atx24 [162.4,14.34,39]).
         - cooler: IHS contact center at (0,0,0) (minY=0, +Y height, -Z exhaust); coldplate, heatpipes, fin stack, fan.
-        - aio: coldplate center at (0,0,0) (minY=0, +Y height); waterblock/pump housing + barb fittings ONLY + port_tube_1, port_tube_2 (>= 2 mm apart, default 14 mm).
+        - aio: coldplate center at (0,0,0) (minY=0, +Y height); waterblock/pump housing + barb fittings ONLY + port_tube_1, port_tube_2 (>= 2 mm apart, default 14 mm). Publish the radiator as aio_rad on the same page_title.
+        - aio_rad: AIO radiator + its fans, WITHOUT waterblock or hoses; mounting screw face center at (0,0,0) (Y=0, body and fans +Y, length along Z) + port_rad_1, port_rad_2 at the hose fittings (>= 2 mm apart); set mount_interface ("rad.120.v1"|"rad.140.v1"|"rad.240.v1"|"rad.280.v1"|"rad.360.v1"|"rad.420.v1", default 240). It joins the AIO already on that page and never replaces its waterblock; both have their own revisions.
         - psu: AC inlet screw face center at (0,0,0) (Z=0, +Z depth, centerX/Y~=0, +Y top, -Y fan grille); set mount_interface ("psu.sfx.v1"|"psu.atx.v1"|"psu.flex_atx.v1"|"psu.tfx.v1"); chamfered body, recessed fan+grille, AC inlet/switch, modular port sockets (port_atx24, port_gpu_pwr).
         - ram: single DIMM bottom center at (0,0,0) (Y=0, +Y height, sizeZ <= 12 mm); PCB, gold contacts, sculpted heatspreader, optional RGB bar.
         - fan_top/fan_rear: mounting face center at (0,0,0) (Y=0, +Y thickness/exhaust); set mount_interface ("fan.120.v1"|"fan.140.v1"|"fan.92.v1"|"fan.80.v1"|"fan.180.v1"); beveled frame, 4 struts, hub, 7-9 angled blades.
@@ -794,16 +1055,24 @@ def register_tools(mcp):
         loft (curved or tapered bodies): sections [{y_mm,profile:[[x,z],...]},...], 2-32 cross-sections with strictly increasing y_mm relative to center (each within ±2000, span <= 2000, max 65536 loft vertices across expanded shapes), capped at both ends (size unused). Every profile needs the same vertex count (3-64), order and winding, because vertex i joins vertex i of the next section.
         operation ("add"|"subtract") + target (additive mesh name): use subtract ONLY for large openings (fan wells, case windows, large flow-through cutouts; max 32 subtract shapes / 64 boolean ops), never hole arrays.
         bevel mm, repeat+step or pivot+angular_step (for fins/blades/grilles; not allowed on markers), extras (case group or marker metadata; unique marker names; mate_primary reserved),
-        material (SFF_Case_Primary|SFF_Case_Secondary recolor dynamically from official wiki `색상` finishes; SFF_Case_Fixed_* stays finish-invariant; SFF_Alu_Anodized_*|SFF_Heatsink_Fin_*|SFF_Copper_Pipe|SFF_Steel_Powder_*|SFF_PCB_Matte|SFF_Plastic_Matte_*|SFF_Glass_Smoke|SFF_Perf_Mesh|SFF_LED_Fixed_*|SFF_LED_ARGB),
+        material (SFF_Case_Primary|SFF_Case_Secondary recolor dynamically from official wiki `색상` finishes or custom finishes declared via `finishes`/`fixed_parts` or `mate_primary.extras.finishes`; SFF_Case_Fixed_* stays finish-invariant; SFF_Alu_Anodized_*|SFF_Heatsink_Fin_*|SFF_Copper_Pipe|SFF_Steel_Powder_*|SFF_PCB_Matte|SFF_Plastic_Matte_*|SFF_Glass_Smoke|SFF_Perf_Mesh|SFF_LED_Fixed_*|SFF_LED_ARGB),
         color (6 hex, avoid pure black), optional metallic/roughness/opacity/emissive_strength.
-        perf_pattern (hex|round|slot) cuts real-scale see-through holes into a mesh panel by texture: perf_pitch_mm = hole center distance (1-50, default 4), perf_open_ratio = open area (strictly between 0.05 and 0.95, round/slot max 0.9, default 0.45). Use it with SFF_Perf_Mesh / SFF_Case_Fixed_Mesh on flat, axis-aligned panels (turn them with rotation); not on markers or subtract shapes.
+        perf_pattern (hex|round|slot) cuts real-scale see-through holes into a mesh panel by texture: perf_pitch_mm = hole center distance (1-50, default 4), perf_open_ratio = open area (strictly between 0.05 and 0.95, round/slot max 0.9, default 0.32). Use it with SFF_Perf_Mesh / SFF_Case_Fixed_Mesh on flat, axis-aligned panels (turn them with rotation); not on markers or subtract shapes.
         Workflow: NEVER set publish=true on an uninspected first render—call with publish=false first, carefully compare the returned 6-view inspection sheet (3/4 views + straight front/rear/side) + metrics/validation against real photos (never stop at a rough first pass just because validation passes), and batch all visual fixes into at most 2 refinement passes until proportions, curves, and details are faithful; only then call register_3d_model(job_id=...).
         The response's existing_model tells whether the product already has a model (new vs update). To improve an existing model, GET its renderJobId design if provided, then re-render.
         publish=true publishes immediately (approved members & admins, validation must pass; a missing wiki page is created as a minimal draft). MCP requires approved SFFWiki membership. Pending accounts submit for review through /build-studio/?mode=submit."""
         session = await run_sync(context._write_session)
         result = await run_sync(
             lambda: _render(
-                session, page_title, category, shapes, publish, mount_interface, chassis_layout
+                session,
+                page_title,
+                category,
+                shapes,
+                publish,
+                mount_interface,
+                chassis_layout,
+                finishes,
+                fixed_parts,
             )
         )
         sheet = result.pop("inspection_sheet", None)
@@ -829,6 +1098,7 @@ def register_tools(mcp):
         Case motion is mandatory from the first design, including externally uploaded GLBs. Model each removable panel as an independent visible mesh group, carrying its trim, fasteners and I/O with it. Never bake the sides into the frame. On EVERY additive case shape (or the enclosing GLB node) set extras {part:1,label:"Left panel",panelRole:"left",travelSpace:"gltf",travel:[-140,0,0]} (example in mm). Share a positive integer part and identical motion only within a rigid assembly. Use left -X and right +X (both required for ordinary cases; only a one-piece lift-off enclosure uses shell +Y part 4 with rear -Z part 5 instead), front +Z, rear -Z, top +Y, bottom -Y, fixed [0,0,0] for stationary structure, internal for brackets. Use only the outward axis per panel (>1 to 5000 mm). Preserve actual construction and use the same groups across finishes. Verify bilateral opening, closing, exploded travel and return before publishing.
         Approved SFFWiki members and admins: publish=true publishes immediately (Datum v2 validation must pass; if the wiki page is missing a minimal draft page is created with your account). publish=false sends it to the review queue.
         MCP requires approved SFFWiki membership. Pending accounts submit for review through /build-studio/?mode=submit.
+        An AIO has two models on one page: category "aio" (waterblock) and "aio_rad" (radiator + fans). Register each separately; neither replaces the other.
         submission_type: "new" for a product without a 3D model, "update" to improve/replace an existing model (omit to auto-detect). license: CC-BY-4.0 | CC0-1.0 | SFFWIKI-COMMUNITY."""
         session = await run_sync(context._write_session)
         return await run_sync(
@@ -848,15 +1118,56 @@ def register_tools(mcp):
     @mcp.tool(annotations=context.READ_ONLY)
     async def get_3d_model_info(title: str, category: Category | None = None) -> dict:
         """Look up the Build Studio 3D model of a product by its SFFWiki page title or alias, AND retrieve SFFWiki modeling rules.
-        ALWAYS call before generating or uploading (pass category when creating a new model) to check new vs update and get the category's specRules (originSummary, orientationSummary, originCheck bounds, requiredNodes, optionalNodes, mountInterfaces, budgets) and modelingRules (coordinateNotes, standardSocketPoses Euler XYZ deg, matingRelationships, referenceDimensionsMm, and noManualFallbackRules for placing components when no official manual/drawing exists).
-        Returns found, glbUrl, previewUrl, dimensionsMm, mountInterface, requiredNodes, source (seed|community), owner, activeRevision, revisionCount, recentRevisions, specRules and modelingRules; or {found: false, title} (plus category, specRules and modelingRules when category is given) when the product has no 3D model yet."""
+        ALWAYS call before generating or uploading (pass category when creating a new model) to check new vs update and get the category's specRules (originSummary, orientationSummary, originCheck bounds, requiredNodes, optionalNodes, mountInterfaces, budgets) and modelingRules (coordinateNotes, requiredReferenceViews, craftsmanshipRules, standardSocketPoses Euler XYZ deg, visualFitCheck for case/mobo, matingRelationships, referenceDimensionsMm, and noManualFallbackRules for placing components when no official manual/drawing exists).
+        Returns found, glbUrl, previewUrl, dimensionsMm, mountInterface, requiredNodes, source (seed|community), owner, activeRevision, revisionCount, recentRevisions, specRules and modelingRules; cases also return finishes and fixedParts; AIO coolers also return radiatorGlbUrl, radiatorActiveRevision and radiatorRevisionCount. Pass category="aio_rad" to get the rules, mountInterface and recentRevisions of the radiator instead of the waterblock (radiatorGlbUrl null = no radiator yet, publish it as new); or {found: false, title} (plus category, specRules and modelingRules when category is given) when the product has no 3D model yet."""
         await run_sync(context._session)
         return await run_sync(_model_info, title, category)
+
+    @mcp.tool(annotations=context.WRITE_REPLACE)
+    async def delete_3d_model(
+        page_title: str,
+        slot: Literal["all", "primary", "radiator"] = "all",
+        reason: str = "",
+        part_id: str | None = None,
+        dry_run: bool = True,
+    ) -> dict:
+        """Remove a product's published 3D model from the public Build Studio catalog WITHOUT deleting its wiki page. Only for an explicit user request to delete or unlist that model.
+        Default dry_run=true changes nothing and shows the model, its owner and slots_to_remove; confirm the target with the user, then call again with dry_run=false. Only deleted=true confirms removal; on studio_outcome_unknown check get_3d_model_info before any retry.
+        slot: "primary" (every model; for an AIO its waterblock), "radiator" (the AIO's aio_rad model) or "all". part_id: only when several variants share the page (id from get_3d_model_info). reason: short note, at most 500 characters.
+        Members can delete only their own community models; if one had replaced an official model, the official one is served again (unlisted_from_catalog=false). Admins can delete any model. Files and revision history are kept: publishing a new model, or an admin rollback, lists it again.
+        To delete the wiki page as well, use delete_wiki_page with catalog_part_id instead."""
+        session = await run_sync(context._write_session)
+        return await run_sync(_delete_model, session, page_title, slot, reason, part_id, dry_run)
+
+    @mcp.tool(annotations=context.WRITE_REPLACE)
+    async def set_case_finishes(
+        page_title: str,
+        finishes: list[CaseFinishSpec] | None = None,
+        fixed_parts: list[CaseFixedPartSpec] | None = None,
+        clear: bool = False,
+        part_id: str | None = None,
+    ) -> dict:
+        """Set or clear custom/two-tone color finishes for a published case in Build Studio WITHOUT re-uploading the GLB or changing backend code. Changes apply immediately to the live catalog.
+        Use when a case has official multi-color or two-tone editions (e.g. Snow White, Panda, Matcha, Strawberry Milk) that use the model's SFF_Case_Primary (albedoHex) and SFF_Case_Secondary (secondaryHex) materials. Alternatively, embed the same `finishes` / `fixedParts` arrays directly in `mate_primary.extras` inside the case GLB before uploading.
+        finishes: 1-16 items with required `label` and `albedoHex` (`#rrggbb`), plus optional `id` (auto-slugged), `swatchHex`, `secondaryHex`, `railHex`, `metalness` (0..1), `roughness` (0..1), `isTwoTone`.
+        fixed_parts: optional 0-8 finish-invariant materials (`role`, `hex`, optional `label`, `materialMatch`).
+        clear=true removes the API override and restores finishes from the GLB or wiki infobox.
+        Members can update only their own community case; admins can update any case."""
+        session = await run_sync(context._write_session)
+        return await run_sync(
+            _set_case_finishes, session, page_title, finishes, fixed_parts, clear, part_id
+        )
 
     @mcp.tool(annotations=context.WRITE_NEW)
     async def create_model_upload_session(title: str, category: Category) -> dict:
         """Open a 15-minute upload session so a local .glb/.blend file can be validated, converted and submitted directly to Build Studio over HTTP, without passing the file through chat.
+        For an AIO, open one session per half: category "aio" (waterblock) and "aio_rad" (radiator + fans), both with the same title.
+        For multi-color or two-tone cases, assign `SFF_Case_Primary` (exterior) and `SFF_Case_Secondary` (interior/frame) materials and declare the official palette in `mate_primary.extras.finishes` (1-16 entries: `{label, albedoHex, secondaryHex?, railHex?, swatchHex?, metalness?, roughness?, isTwoTone?}`) and optional `mate_primary.extras.fixedParts`, or update an already-published case via `set_case_finishes`—no server code edit is needed.
         Approved SFFWiki members and admins. The returned token acts as the user's account but only for this wiki page and category; it is a secret, so use it only for these uploads and never publish it.
+        Local Blender craftsmanship standard (call get_3d_model_info(title, category) first for full specRules & modelingRules):
+        - Reference sufficiency: Collect and visually inspect every angle in modelingRules.requiredReferenceViews (official galleries, manuals, teardown reviews) BEFORE modeling. Never fabricate unseen critical faces with "reconstructed" or "illustrative" guesses—tell the user what view is missing or pause instead of shipping guessed geometry.
+        - Real 3D geometry & upright labels: Model structural cutouts, grilles/louvers, recessed ports, heatsink fins, heatpipes, sculpted fan blades, chamfers/bevels, and fasteners as genuine 3D geometry (reserve flat SFF_Perf_Mesh alpha strictly for dense micro-perforation hole arrays, never as a shortcut for large vents or flat boxes). Work clay-first and never photo-bash product photos; clean 2048-4096px textures are fine for PCB silkscreen, rating plates, or woodgrain. Physically open every port/slot (craftsmanshipRules.portsAndSlots); keep ARGB blades in their LED-off color with SFF_LED_ARGB only on lit zones. Optional: node extras.excludeFromBodyBounds=true leaves removable handles, brackets, or knobs out of the stated-dimension check. Verify every text/label reads upright and unmirrored in Build Studio's +Y-up glTF view (e.g., PSU side/modular labels upright despite -Y fan grille). Re-import the exported GLB, render multi-angle QA views, and self-refine until faithful—never treat validation PASS as visual completion.
+        - Visual test-fit (case & mobo): Before final export, fetch live Build Studio reference part GLBs via get_3d_model_info (see modelingRules.visualFitCheck.canonicalReferenceParts), snap them onto your socket_* Empties in a temporary Blender scene, render open-panel assembled views to visually confirm flush I/O/PCIe alignment, airflow direction, and zero clipping/reversed parts, then export ONLY the standalone empty case or board (zero test parts).
         Send multipart/form-data with "Authorization: Bearer <token>": validateUrl (file=.glb, category), convertUrl (file=.blend/.fbx/.obj/.stl/.ply/.gltf, category; returns a GLB), submitUrl (file=.glb, category, wikiTitle exactly as returned here, draft=true for a private draft). Validate and fix as often as needed before the session expires; cliHint shows the same with the SFFWiki Studio CLI.
         Submitting without draft=true publishes immediately, except that replacing another member's model goes to review. The wiki page must exist before publishing (save_wiki_page)."""
 

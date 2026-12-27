@@ -45,5 +45,6 @@ export function getAiPromptTemplate(category: SandboxAssetCategory): string {
 - 선택 Empty ${budget.optionalNodes.join(', ') || '없음'}
 - 삼각형 총합 ${budget.recTris.toLocaleString()} 이하.
 ${category === 'case' ? '패널별 label, 고유 part, panelRole, travelSpace=gltf, travel(mm) 지정. 좌우는 -X/+X, 앞뒤는 +Z/-Z, 상하는 +Y/-Y.' : ''}
-${category === 'aio' ? '워터블록만 모델링하고 피팅 2곳에 2mm 이상 간격으로 포트를 배치.' : ''}`.trim();
+${category === 'aio' ? '워터블록만 모델링하고 피팅 2곳에 2mm 이상 간격으로 포트를 배치.' : ''}${
+    category === 'aio_rad' ? '라디에이터와 팬만 모델링하고 호스 피팅 2곳에 2mm 이상 간격으로 포트를 배치.' : ''}`.trim();
 }

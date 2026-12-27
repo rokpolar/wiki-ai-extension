@@ -41,6 +41,7 @@ const INTERFACE_ALIASES: Record<string, string> = {
   gpu: rules.mountInterfaces.gpu,
   cooler: rules.mountInterfaces.cooler,
   aio: rules.mountInterfaces.cooler,
+  aio_rad: rules.mountInterfaces.rad,
   ram: rules.mountInterfaces.ram,
   psu: rules.mountInterfaces.psuSfx,
   fan: rules.mountInterfaces.fan,
@@ -132,10 +133,17 @@ function categoryNarrative(category: ModelingPromptCategory, iface: string): str
     case 'aio':
       return [
         '원점 mate_primary = 콜드플레이트 밑면 중심 (Y = 0). 높이 성장 +Y.',
-        '워터블록만 모델링한다. 라디에이터, 팬, 튜브는 넣지 않는다.',
+        '워터블록만 모델링한다. 라디에이터, 팬, 튜브는 넣지 않는다 (라디에이터는 같은 문서에 aio_rad로 따로 올린다).',
         '필수 6-DoF 포트 port_tube_1, port_tube_2 (서로 2mm 이상 간격).',
         `선택 port_rad_1, port_rad_2. 라디에이터 mountInterface 는 "${rules.mountInterfaces.rad}".`,
         '펌프 RGB 는 SFF_LED_ARGB 또는 SFF_LED_RGB_* 와 0이 아닌 emissive.',
+      ].join('\n');
+    case 'aio_rad':
+      return [
+        '원점 mate_primary = 라디에이터 장착 나사면 중심 (Y = 0). 본체와 팬은 +Y, 길이 방향은 Z.',
+        '라디에이터와 팬만 모델링한다. 워터블록과 튜브는 넣지 않는다 (워터블록은 같은 문서에 aio로 따로 올린다).',
+        '필수 6-DoF 포트 port_rad_1, port_rad_2 를 호스 피팅 위치에 둔다 (서로 2mm 이상 간격).',
+        `라디에이터 크기에 맞는 mountInterface "${iface}". 허용 값: ${rules.categories.aio_rad.mountInterfaces.join(', ')}.`,
       ].join('\n');
     case 'ram':
       return [
@@ -184,7 +192,7 @@ function mcpPath(category: RuleId, wikiTitle: string, mode: ModelingMode): strin
   return [
     '경로 A — SFFWiki MCP가 연결된 경우 (권장)',
     ...(mode === 'update'
-      ? [`  - 수정 전에 get_3d_model_info(title=${quoted}, category="${category}")로 기존 glbUrl, dimensionsMm, mountInterface, requiredNodes, specRules, modelingRules를 조회하고, .glb를 내려받아 그 파일을 기준으로 수정한다.`]
+      ? [`  - 수정 전에 get_3d_model_info(title=${quoted}, category="${category}")로 기존 ${category === 'aio_rad' ? 'radiatorGlbUrl' : 'glbUrl'}, dimensionsMm, mountInterface, requiredNodes, specRules, modelingRules를 조회하고, .glb를 내려받아 그 파일을 기준으로 수정한다.`]
       : [`  - 제작 전에 get_3d_model_info(title=${quoted}, category="${category}")로 해당 카테고리의 specRules(originCheck·필수 노드·예산)와 modelingRules(표준 소켓 회전·설명서 부재 시 폴백 규칙)를 확인한다.`]),
     `  - create_model_upload_session(title=${quoted}, category="${category}")로 15분짜리 단기 토큰(sff_upl_...)과 validateUrl / submitUrl을 발급받는다. 만료되면 다시 발급한다.`,
     '  - validateUrl(POST /api/studio/validate)에 Authorization: Bearer 헤더와 multipart file, category, wikiTitle(응답에 적힌 그대로)을 보내 드라이런 검수하고, eligible: true까지 자동 수정 루프를 돈다.',
@@ -199,7 +207,7 @@ function cliPath(category: RuleId, title: string, mode: ModelingMode): string[] 
     '경로 B — MCP 없이 SFFWIKI_TOKEN 환경변수가 있는 경우',
     '  - CLI 경로는 저장소 루트 기준이다. 파일을 따로 받았다면 그 경로로 바꿔 실행한다.',
     ...(mode === 'update'
-      ? [`  - 수정 전에 \`${STUDIO_CLI} info --by-title ${title} --json\`으로 기존 모델의 id, glbUrl, 치수, 필수 노드를 조회하고, \`${STUDIO_CLI} pull <part_id> -o existing.glb\`로 내려받아 수정한다.`]
+      ? [`  - 수정 전에 \`${STUDIO_CLI} info --by-title ${title} --json\`으로 기존 모델의 id, glbUrl, 치수, 필수 노드를 조회하고, \`${STUDIO_CLI} pull <part_id>${category === 'aio_rad' ? ' --radiator' : ''} -o existing.glb\`로 내려받아 수정한다.`]
       : []),
     `  - 검수: \`${STUDIO_CLI} validate model.glb ${target} --json\``,
     '    종료 코드 0 = 통과, 2 = 검수 실패(JSON을 보고 자동 수정 후 재실행), 1 = 요청 실패, 64 = 인자 오류(1, 64는 모델을 고치지 말고 요청을 점검).',
@@ -296,7 +304,9 @@ export function buildModelingPrompt(input: ModelingPromptInput): string {
     '',
     '[금지 사항]',
     '- 전원, PCIe, 24핀, 팬 등 내부 케이블을 모델링하지 않는다 (Studio가 동적으로 배선한다).',
-    '- AIO는 워터블록/펌프만: 튜브, 라디에이터, 팬을 넣지 않는다.',
+    ruleId === 'aio_rad'
+      ? '- AIO 라디에이터는 라디에이터와 팬만: 튜브와 워터블록/펌프를 넣지 않는다.'
+      : '- AIO는 워터블록/펌프만: 튜브, 라디에이터, 팬을 넣지 않는다.',
     '- 케이스 안에 메인보드, GPU, PSU, 쿨러, RAM, 팬 등 다른 부품을 넣지 않는다.',
     '- 타공, 메시를 실제 구멍 배열로 뚫지 않는다 (SFF_Perf_Mesh 평면 사용).',
     '- 순수 검정(#000000) 재질, 조명, 카메라 오브젝트를 넣지 않는다.',

@@ -117,7 +117,7 @@ def test_model_follows_a_moved_page(studio, settings, rows, legacy, listed):
 
     assert_follows(studio, COOLER_ID, COOLER, NEW)
     shown = detail(studio)
-    assert shown["wikiTitle"] == NEW and shown["wikiUrl"].endswith("/Renamed_Cooler_2")
+    assert shown["wikiTitle"] == shown["name"] == NEW and shown["wikiUrl"].endswith("/Renamed_Cooler_2")
     assert shown["owner"] == "Alice" and shown["glbUrl"] == second["publishedGlbUrl"]
     # The record of the new title is the same product, not a second one.
     parts = studio.get(API + "/catalog").json()["parts"]
@@ -195,6 +195,17 @@ def test_seed_model_follows_a_moved_page(studio, rows):
     assert sub["status"] == "pending" and sub["partId"] == BOARD_ID
     approve(studio, sub)
     assert detail(studio, BOARD_ID)["glbUrl"] != before["glbUrl"] and numbers(studio, BOARD_ID) == [(1, True)]
+    assert detail(studio, BOARD_ID)["name"] == NEW_BOARD
+
+
+def test_variants_on_one_page_keep_their_names_after_a_move(studio):
+    title, moved, part_id = "TeamGroup T-CREATE EXPERT DDR5", "TeamGroup T-CREATE EXPERT DDR5 2024", "tcreate-expert-black"
+    before = detail(studio, part_id)
+    studio.wiki.move(title, moved)
+    refresh(studio)
+    approve(studio, send(studio, browser("alice"), 1, moved, "ram", partId=part_id))
+    after = detail(studio, part_id)
+    assert after["glbUrl"] != before["glbUrl"] and after["name"] == before["name"]
 
 
 def test_color_variants_keep_their_order_after_a_move(studio, rows):

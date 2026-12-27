@@ -278,3 +278,95 @@ def test_registered_scope_annotation_and_existing_local_history_preserved(api, m
     assert refused["ok"] is False and refused["error_code"] == "permission_denied"
     assert "wiki:write" in refused["message"]
     assert len(api.posts) == 1 and db.read_bytes() == before
+
+
+@pytest.fixture
+def catalog_delete(api, monkeypatch):
+    from app.mcp_server.tools import studio
+
+    _stub_tool_auth(monkeypatch)
+    monkeypatch.setenv("STUDIO_SERVICE_TOKEN", "fixture")
+    phases = []
+
+    def post(path, headers, *, json):
+        assert path == "/models/my-case/catalog-deletion"
+        assert headers["X-Studio-Service-Token"] == "fixture"
+        assert json["wikiTitle"] == "삭제 검토 문서" and json["pageId"] == 10
+        assert json["expectedRevision"] == 2
+        phases.append(json["phase"])
+        if getattr(api, "lost_phase", None) == json["phase"]:
+            return {"error": "studio_outcome_unknown"}
+        return {"partId": "my-case", "operationId": json["operationId"], "phase": json["phase"]}
+
+    monkeypatch.setattr(studio, "_post", post)
+    server = MCPServer("combined-delete")
+    _deps_mcp_server_tools.register_tools(server)
+    fn = tool_definition(server, "delete_wiki_page").fn
+
+    def invoke(**overrides):
+        kwargs = dict(
+            page_title="삭제 검토 문서",
+            expected_page_id=10,
+            base_revision_id=70,
+            reason="삭제",
+            catalog_part_id="my-case",
+            expected_model_revision=2,
+        )
+        return asyncio.run(fn(**{**kwargs, **overrides}))
+
+    return invoke, phases
+
+
+def test_combined_preview_then_delete(api, catalog_delete):
+    invoke, phases = catalog_delete
+    assert invoke()["ready"] and phases == ["check"] and not api.posts
+    result = invoke(dry_run=False)
+    assert result["catalog_removed"] and result["verified"] and result["deleted"]
+    assert phases == ["check", "stage", "commit"] and len(api.posts) == 1
+
+
+def test_combined_guards_never_fall_through_to_page_only(api, catalog_delete):
+    invoke, phases = catalog_delete
+    for field in ("catalog_part_id", "expected_model_revision"):
+        assert invoke(**{field: None}, dry_run=False)["error_code"] == "invalid_request"
+    api.source["redirect"] = True
+    assert invoke(dry_run=False)["error_code"] == "invalid_request"
+    api.user["rights"] = []
+    assert invoke(dry_run=False)["error_code"]
+    assert not phases and not api.posts
+
+
+@pytest.mark.parametrize("lost", ["stage", "commit"])
+def test_combined_catalog_result_unknown(api, catalog_delete, lost):
+    invoke, phases = catalog_delete
+    api.lost_phase = lost
+    result = invoke(dry_run=False)
+    assert result["catalog_phase"] == lost and result["catalog_operation"]["operationId"]
+    assert result["verified"] is False and len(api.posts) == int(lost == "commit")
+
+
+def test_combined_definite_refusal_restores(api, catalog_delete):
+    invoke, phases = catalog_delete
+    api.error = WikiApiError("missing", code="missingtitle")
+    assert invoke(dry_run=False)["catalog_removed"] is False
+    assert phases == ["stage", "restore"]
+
+
+def test_combined_timeout_does_not_restore(api, catalog_delete):
+    invoke, phases = catalog_delete
+    api.error = WikiUnavailableError("lost")
+    result = invoke(dry_run=False)
+    assert result["catalog_phase"] == "staged" and result["deleted"] is None
+    assert phases == ["stage"]
+
+
+def test_combined_wrong_model_never_deletes_wiki(api, catalog_delete, monkeypatch):
+    from app.mcp_server.tools import studio
+
+    invoke, _ = catalog_delete
+    monkeypatch.setattr(
+        studio, "_post", lambda *args, **kwargs: {"error": "studio_request_failed", "status": 409}
+    )
+    result = invoke(dry_run=False)
+    assert result["error_code"] == "catalog_deletion_refused"
+    assert "catalog_operation" not in result and not api.posts

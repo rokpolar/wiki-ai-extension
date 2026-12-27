@@ -85,7 +85,7 @@ export function useSandboxPreview({
     const ok = engine.mountSandboxPreviewPart(partCategory, report.sceneRoot, {
       rotDeg: nextRot,
       offsetMm: sandboxOffsetMm,
-    });
+    }, report.category === 'aio_rad');
     if (!ok) {
       showToast(t('toast.sandboxNoSocket', { caseName: activeCaseName }));
       return;

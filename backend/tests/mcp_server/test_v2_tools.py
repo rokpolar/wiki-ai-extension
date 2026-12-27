@@ -26,7 +26,7 @@ def test_exact_v2_tools_are_served():
     from tests.ops.test_retired_tool_references import RETIRED_TOOLS
 
     served = set(tool_registry(mcp))
-    assert len(V2_TOOLS) == 15 and served == set(V2_TOOLS)
+    assert len(V2_TOOLS) == 17 and served == set(V2_TOOLS)
     assert not RETIRED_TOOLS & served
     for legacy in (
         "prepare_document",
@@ -53,6 +53,8 @@ def test_exact_v2_tools_are_served():
         ("upload_wiki_image", False, False, True),
         ("get_3d_model_info", True, None, False),
         ("create_model_upload_session", False, False, False),
+        ("delete_3d_model", False, True, False),
+        ("set_case_finishes", False, True, False),
     ],
 )
 def test_annotations(name, read_only, destructive, open_world):
@@ -103,7 +105,8 @@ def test_parameters_and_file_params():
     assert props["create_model_upload_session"] == {"title", "category"}
     assert tool_definition(mcp, "upload_wiki_image").meta == {"openai/fileParams": ["photo"]}
     assert tool_definition(mcp, "submit_review").meta == {"openai/fileParams": ["photos"]}
-    for name in ("move_wiki_page", "delete_wiki_page"):
+    assert props["delete_3d_model"] == {"page_title", "slot", "reason", "part_id", "dry_run"}
+    for name in ("move_wiki_page", "delete_wiki_page", "delete_3d_model"):
         assert tool_definition(mcp, name).parameters["properties"]["dry_run"]["default"] is True
 
 
@@ -712,6 +715,14 @@ def test_new_shape_options_are_documented():
         assert term in description and term in INSTRUCTIONS
 
 
+def test_craftsmanship_and_visual_fit_guidance_are_documented():
+    upload_desc = tool_definition(mcp, "create_model_upload_session").description
+    for term in ("requiredReferenceViews", "visualFitCheck", "canonicalReferenceParts"):
+        assert term in upload_desc and term in INSTRUCTIONS
+    assert "requiredReferenceViews" in tool_definition(mcp, "get_3d_model_info").description
+    assert "craftsmanshipRules" in tool_definition(mcp, "get_3d_model_info").description
+
+
 MODEL_DETAIL = {
     "id": "rtx-5090-fe",
     "name": "RTX 5090 FE",
@@ -774,6 +785,23 @@ def _fake_model_api(monkeypatch, studio, **overrides):
                     }
                 },
                 "referenceDimensionsMm": {"moboFormFactors": {"Mini-ITX": [170, 170]}},
+                "requiredReferenceViews": {
+                    "sufficiencyPolicy": "Collect all required angles BEFORE modeling.",
+                    "categories": {
+                        "gpu": ["fan/shroud face", "backplate"],
+                        "case": ["front", "rear", "open-panel interior"],
+                    },
+                },
+                "craftsmanshipRules": {
+                    "geometryFirst": "Model structural relief as genuine 3D geometry.",
+                    "uvAndOrientation": "Keep labels upright in +Y-up glTF view.",
+                },
+                "visualFitCheck": {
+                    "appliesTo": ["case", "mobo"],
+                    "purpose": "Visually confirm 6-DoF sockets with real Build Studio part GLBs.",
+                    "procedure": ["1. Fetch live part GLBs", "2. Snap onto sockets"],
+                    "canonicalReferenceParts": {"mobo_itx": "ASUS ROG STRIX B850-I GAMING WIFI"},
+                },
                 "noManualFallbackRules": {
                     "evidenceHierarchy": ["1. Official manual", "2. Photos"],
                     "categories": {
@@ -823,6 +851,14 @@ def test_get_3d_model_info(monkeypatch):
     assert info["modelingRules"] == {
         "coordinateSystem": {"upAxis": "+Y", "frontAxis": "+Z", "windowSideAxis": "-X"},
         "coordinateNotes": {"rotationOrder": "glTF Euler XYZ degrees"},
+        "requiredReferenceViews": {
+            "sufficiencyPolicy": "Collect all required angles BEFORE modeling.",
+            "views": ["fan/shroud face", "backplate"],
+        },
+        "craftsmanshipRules": {
+            "geometryFirst": "Model structural relief as genuine 3D geometry.",
+            "uvAndOrientation": "Keep labels upright in +Y-up glTF view.",
+        },
         "noManualFallbackRules": {
             "evidenceHierarchy": ["1. Official manual", "2. Photos"],
             "categoryRules": {"origin": "PCIe goldfinger at (0,0,0)"},
@@ -831,6 +867,7 @@ def test_get_3d_model_info(monkeypatch):
             {"parentCategory": "case", "childCategory": "gpu", "parentNode": "socket_gpu_pcie"}
         ],
     }
+    assert "visualFitCheck" not in info["modelingRules"]
 
 
 def test_get_3d_model_info_returns_modeling_rules_for_new_product(monkeypatch):
@@ -848,6 +885,17 @@ def test_get_3d_model_info_returns_modeling_rules_for_new_product(monkeypatch):
     }
     assert info["modelingRules"]["referenceDimensionsMm"] == {
         "moboFormFactors": {"Mini-ITX": [170, 170]}
+    }
+    assert info["modelingRules"]["requiredReferenceViews"]["views"] == [
+        "front",
+        "rear",
+        "open-panel interior",
+    ]
+    assert info["modelingRules"]["craftsmanshipRules"]["geometryFirst"]
+    assert info["modelingRules"]["visualFitCheck"] == {
+        "purpose": "Visually confirm 6-DoF sockets with real Build Studio part GLBs.",
+        "procedure": ["1. Fetch live part GLBs", "2. Snap onto sockets"],
+        "canonicalReferenceParts": {"mobo_itx": "ASUS ROG STRIX B850-I GAMING WIFI"},
     }
     assert info["modelingRules"]["noManualFallbackRules"]["categoryRules"] == {
         "directLayout": "Derive socket_gpu_pcie from socket_mobo_itx"
@@ -868,6 +916,75 @@ def test_get_3d_model_info_returns_modeling_rules_for_new_product(monkeypatch):
         "specRules": None,
         "modelingRules": None,
     }
+
+
+AIO_DETAIL = {
+    **MODEL_DETAIL,
+    "category": "aio",
+    "mountInterface": "cooler.cpu.v1",
+    "requiredNodes": ["mate_primary", "port_tube_1", "port_tube_2"],
+    "radiatorGlbUrl": "/api/studio/assets/community/r.glb",
+    "radiatorActiveRevision": 2,
+    "radiatorRevisionCount": 3,
+}
+RADIATOR_RULES = {
+    "categories": {
+        "aio": {"label": "AIO 워터블록"},
+        "aio_rad": {
+            "label": "AIO 라디에이터",
+            "mountInterface": "rad.240.v1",
+            "requiredNodes": ["mate_primary", "port_rad_1", "port_rad_2"],
+        },
+    }
+}
+
+
+def test_get_3d_model_info_of_an_aio(monkeypatch):
+    from app.mcp_server.tools import studio
+
+    _stub_tool_auth(monkeypatch)
+    monkeypatch.delenv("STUDIO_API_URL", raising=False)
+    monkeypatch.delenv("STUDIO_PUBLIC_API_URL", raising=False)
+    api = {"/models/rtx-5090-fe": AIO_DETAIL, "/spec-rules": RADIATOR_RULES}
+    radiator = {
+        "radiatorGlbUrl": "https://sffwiki.org/build-studio/api/studio/assets/community/r.glb",
+        "radiatorActiveRevision": 2,
+        "radiatorRevisionCount": 3,
+    }
+    sent = _fake_model_api(monkeypatch, studio, **api)
+    info = call("get_3d_model_info", title="AIO")
+    assert info["category"] == "aio" and info["mountInterface"] == "cooler.cpu.v1"
+    assert info["specRules"]["label"] == "AIO 워터블록" and radiator.items() <= info.items()
+    assert sent[2] == ("/models/rtx-5090-fe/revisions", None)
+
+    sent = _fake_model_api(monkeypatch, studio, **api)
+    info = call("get_3d_model_info", title="AIO", category="aio_rad")
+    assert info["category"] == "aio_rad" and info["mountInterface"] == "rad.240.v1"
+    assert info["requiredNodes"] == ["mate_primary", "port_rad_1", "port_rad_2"]
+    assert info["specRules"]["label"] == "AIO 라디에이터" and radiator.items() <= info.items()
+    assert sent[2] == ("/models/rtx-5090-fe/revisions", {"slot": "radiator"})
+
+
+@pytest.mark.parametrize("category", ["aio", "aio_rad"])
+def test_get_3d_model_info_of_a_radiator_without_waterblock(monkeypatch, category):
+    from app.mcp_server.tools import studio
+
+    _stub_tool_auth(monkeypatch)
+    api = {
+        "/asset-by-page": {"found": False},
+        "/wiki/verify": {"hasExistingModel": True, "matchedId": "rtx-5090-fe"},
+        "/models/rtx-5090-fe": {**AIO_DETAIL, "glbUrl": None, "activeRevision": None},
+        "/spec-rules": RADIATOR_RULES,
+    }
+    sent = _fake_model_api(monkeypatch, studio, **api)
+    info = call("get_3d_model_info", title="AIO", category=category)
+    assert sent[1] == ("/wiki/verify", {"title": "AIO", "category": "aio_rad"})
+    assert info["found"] is True and info["glbUrl"] is None and info["radiatorGlbUrl"]
+    assert info["category"] == category
+
+    for page in ({"hasExistingModel": False, "matchedId": None}, {"error": "studio_unavailable"}):
+        _fake_model_api(monkeypatch, studio, **{**api, "/wiki/verify": page})
+        assert call("get_3d_model_info", title="AIO", category=category)["found"] is False
 
 
 def test_get_3d_model_info_without_a_model_or_studio(monkeypatch):
@@ -931,6 +1048,127 @@ def test_get_3d_model_info_needs_a_login(monkeypatch):
     _stub_tool_auth(monkeypatch, rejected="다시 연결하세요")
     with pytest.raises(PermissionError):
         call("get_3d_model_info", title="RTX 5090")
+
+
+def _fake_deletion(monkeypatch, studio, answer=None, **overrides):
+    """Reads are answered from fixed replies; DELETE requests are recorded and answered with ``answer``."""
+    _fake_model_api(monkeypatch, studio, **{"/models/rtx-5090-fe": AIO_DETAIL, **overrides})
+    read, deleted = studio.request, []
+
+    def fake_request(path, method="GET", **kwargs):
+        if method == "GET":
+            return read(path, **kwargs)
+        assert method == "DELETE"
+        deleted.append((path, kwargs))
+        return answer
+
+    monkeypatch.setattr(studio, "request", fake_request)
+    return deleted
+
+
+DELETED = {
+    "partId": "rtx-5090-fe",
+    "removedSlots": ["primary", "radiator"],
+    "unlistedFromCatalog": True,
+    "previousRevisions": {"primary": 7, "radiator": 2},
+    "note": "",
+}
+
+
+def test_delete_3d_model_previews_by_default(monkeypatch):
+    from app.mcp_server.tools import studio
+
+    _studio_session(monkeypatch, studio, groups=["user"])
+    monkeypatch.setenv("STUDIO_SERVICE_TOKEN", "svc")
+    deleted = _fake_deletion(monkeypatch, studio)
+    preview = call("delete_3d_model", page_title="RTX 5090")
+    assert preview["dry_run"] is True and preview["deleted"] is False
+    assert preview["part_id"] == "rtx-5090-fe" and preview["owner"] == "alice"
+    assert preview["slots_to_remove"] == ["primary", "radiator"]
+    assert preview["active_revisions"] == {"primary": 7, "radiator": 2}
+    only = call("delete_3d_model", page_title="rtx_5090", slot="radiator", part_id="rtx-5090-fe")
+    assert only["slots_to_remove"] == ["radiator"]
+    assert not deleted
+
+
+def test_delete_3d_model(monkeypatch):
+    from app.mcp_server.tools import studio
+
+    _studio_session(monkeypatch, studio, username="홍길동", groups=["user"])
+    monkeypatch.setenv("STUDIO_SERVICE_TOKEN", "svc")
+    deleted = _fake_deletion(monkeypatch, studio, DELETED)
+    result = call("delete_3d_model", page_title="RTX 5090", reason="중복", dry_run=False)
+    assert result["deleted"] is True and result["unlisted_from_catalog"] is True
+    assert result["removed_slots"] == ["primary", "radiator"]
+    assert result["previous_revisions"] == {"primary": 7, "radiator": 2}
+    assert result["wiki_page_deleted"] is False
+    ((path, sent),) = deleted
+    assert path == "/models/rtx-5090-fe" and sent["params"] == {"slot": "all", "note": "중복"}
+    assert sent["headers"] == {
+        "X-Studio-Service-Token": "svc",
+        "X-Studio-On-Behalf-Of": "%ED%99%8D%EA%B8%B8%EB%8F%99",
+    }
+
+    _fake_deletion(monkeypatch, studio, {**DELETED, "unlistedFromCatalog": False})
+    result = call("delete_3d_model", page_title="RTX 5090", dry_run=False)
+    assert result["deleted"] is True and result["unlisted_from_catalog"] is False
+    assert "공식 모델" in result["message"]
+
+
+def test_delete_3d_model_finds_a_radiator_without_waterblock(monkeypatch):
+    from app.mcp_server.tools import studio
+
+    _studio_session(monkeypatch, studio, groups=["user"])
+    monkeypatch.setenv("STUDIO_SERVICE_TOKEN", "svc")
+    replies = {
+        "/asset-by-page": {"found": False},
+        "/wiki/verify": {"hasExistingModel": True, "matchedId": "rtx-5090-fe"},
+        "/models/rtx-5090-fe": {**AIO_DETAIL, "glbUrl": None},
+    }
+    _fake_deletion(monkeypatch, studio, **replies)
+    assert call("delete_3d_model", page_title="AIO")["slots_to_remove"] == ["radiator"]
+    assert call("delete_3d_model", page_title="AIO", slot="primary")["error"] == "model_not_found"
+    _fake_deletion(monkeypatch, studio, **{**replies, "/wiki/verify": {"hasExistingModel": False}})
+    assert call("delete_3d_model", page_title="AIO")["error"] == "model_not_found"
+    down = {"error": "studio_unavailable"}
+    _fake_deletion(monkeypatch, studio, **{**replies, "/wiki/verify": down})
+    assert call("delete_3d_model", page_title="AIO") == down
+
+
+def test_delete_3d_model_refusals(monkeypatch):
+    from app.mcp_server.tools import studio
+
+    session = _studio_session(monkeypatch, studio, groups=["user"])
+    refused = {
+        "error": "studio_request_failed",
+        "status": 403,
+        "detail": {"code": "not_model_owner"},
+    }
+    deleted = _fake_deletion(monkeypatch, studio, refused)
+    arguments = {"page_title": "RTX 5090", "dry_run": False}
+    assert call("delete_3d_model", **arguments) == {"error": "studio_service_unconfigured"}
+    monkeypatch.setenv("STUDIO_SERVICE_TOKEN", "svc")
+    assert (
+        call("delete_3d_model", **{**arguments, "page_title": "File:X.png"})["error"]
+        == "invalid_page_title"
+    )
+    for part_id in ("..", "a/b"):
+        assert call("delete_3d_model", **arguments, part_id=part_id)["error"] == "invalid_part_id"
+    mismatch = call(
+        "delete_3d_model", page_title="Other Card", part_id="rtx-5090-fe", dry_run=False
+    )
+    assert mismatch["error"] == "page_title_mismatch" and mismatch["wiki_title"] == "RTX 5090"
+    session.groups = ["pending"]
+    assert call("delete_3d_model", **arguments)["error"] == "approval_pending"
+    assert not deleted
+
+    session.groups = ["user"]
+    result = call("delete_3d_model", **arguments)
+    assert result["deleted"] is False and result["detail"] == {"code": "not_model_owner"}
+    assert len(deleted) == 1
+    _fake_deletion(monkeypatch, studio, {"unexpected": True})
+    result = call("delete_3d_model", **arguments)
+    assert result["deleted"] is None and result["error"] == "studio_outcome_unknown"
 
 
 def _upload_session_response(**overrides):
@@ -1024,3 +1262,130 @@ def test_create_model_upload_session_needs_the_write_scope(monkeypatch):
     context.get_access_token().scopes[:] = ["wiki:read"]
     with pytest.raises(PermissionError):
         call("create_model_upload_session", title="RTX 5090", category="gpu")
+
+
+def test_get_3d_model_info_radiator_mount_and_case_finishes(monkeypatch):
+    from app.mcp_server.tools import studio
+
+    session = _studio_session(monkeypatch, studio, groups=["user"])
+    monkeypatch.setattr(studio.context, "_session", lambda *a, **kw: session)
+    aio_detail = {
+        "id": "titan-360",
+        "name": "Titan 360",
+        "category": "aio",
+        "wikiTitle": "Titan 360",
+        "wikiUrl": "https://sffwiki.org/index.php/Titan_360",
+        "glbUrl": "/models/titan.glb",
+        "radiatorGlbUrl": "/models/titan-rad.glb",
+        "mountInterface": "cooler.cpu.v1",
+        "radiatorMountInterface": "rad.360.v1",
+        "requiredNodes": ["mate_primary", "port_tube_1", "port_tube_2"],
+        "source": "community",
+        "owner": "Alice",
+        "activeRevision": 1,
+        "revisionCount": 1,
+        "radiatorActiveRevision": 1,
+        "radiatorRevisionCount": 1,
+    }
+    case_detail = {
+        "id": "hyte-y70",
+        "name": "HYTE Y70",
+        "category": "case",
+        "wikiTitle": "HYTE Y70",
+        "wikiUrl": "https://sffwiki.org/index.php/HYTE_Y70",
+        "glbUrl": "/models/y70.glb",
+        "mountInterface": "case.chassis.v1",
+        "requiredNodes": ["mate_primary", "socket_mobo_itx"],
+        "source": "community",
+        "owner": "Alice",
+        "activeRevision": 1,
+        "revisionCount": 1,
+        "finishes": [{"id": "snow-white", "label": "Snow White", "albedoHex": "#f4f5f7"}],
+        "fixedParts": [{"role": "feet", "hex": "#181a1f", "materialMatch": ["SFF_Case_Fixed_Feet"]}],
+    }
+    rules = {
+        "categories": {
+            "aio_rad": {"mountInterface": "rad.240.v1", "requiredNodes": ["mate_primary", "port_rad_1", "port_rad_2"]},
+            "case": {"mountInterface": "case.chassis.v1", "requiredNodes": ["mate_primary", "socket_mobo_itx"]},
+        }
+    }
+
+    def fake_request(path, method="GET", **kwargs):
+        if path == "/asset-by-page":
+            title = (kwargs.get("params") or {}).get("title")
+            return {"found": True, "id": "titan-360" if title == "Titan 360" else "hyte-y70"}
+        if path == "/models/titan-360":
+            return aio_detail
+        if path == "/models/hyte-y70":
+            return case_detail
+        if path.endswith("/revisions"):
+            return {"revisions": []}
+        if path == "/spec-rules":
+            return rules
+        raise AssertionError(path)
+
+    monkeypatch.setattr(studio, "request", fake_request)
+    rad_info = call("get_3d_model_info", title="Titan 360", category="aio_rad")
+    assert rad_info["mountInterface"] == "rad.360.v1"
+    assert "finishes" not in rad_info
+
+    case_info = call("get_3d_model_info", title="HYTE Y70", category="case")
+    assert case_info["finishes"][0]["id"] == "snow-white"
+    assert case_info["fixedParts"][0]["role"] == "feet"
+
+
+def test_set_case_finishes_success_clear_and_refusals(monkeypatch):
+    from app.mcp_server.tools import studio
+
+    session = _studio_session(monkeypatch, studio, groups=["user"])
+    monkeypatch.setenv("STUDIO_SERVICE_TOKEN", "svc")
+    sent = []
+    put_reply = {
+        "partId": "hyte-y70",
+        "finishes": [{"id": "snow-white", "label": "Snow White", "albedoHex": "#f4f5f7"}],
+        "fixedParts": [],
+        "defaultFinish": "snow-white",
+        "source": "model",
+    }
+
+    def fake_request(path, method="GET", **kwargs):
+        if method == "PUT":
+            sent.append((path, kwargs))
+            return put_reply
+        if path == "/asset-by-page":
+            title = (kwargs.get("params") or {}).get("title")
+            return {"found": True, "id": "rtx-5090" if title == "RTX 5090" else "hyte-y70"}
+        if path == "/models/hyte-y70":
+            return {"id": "hyte-y70", "category": "case", "wikiTitle": "HYTE Y70"}
+        if path == "/models/rtx-5090":
+            return {"id": "rtx-5090", "category": "gpu", "wikiTitle": "RTX 5090"}
+        raise AssertionError((method, path))
+
+    monkeypatch.setattr(studio, "request", fake_request)
+    finishes = [{"label": "Snow White", "albedoHex": "#f4f5f7"}]
+
+    res = call("set_case_finishes", page_title="HYTE Y70", finishes=finishes)
+    assert res["updated"] is True and res["part_id"] == "hyte-y70" and res["cleared"] is False
+    assert sent[0][0] == "/models/hyte-y70/finishes"
+    assert sent[0][1]["json"] == {"finishes": finishes, "fixedParts": [], "clear": False}
+
+    cleared = call("set_case_finishes", page_title="HYTE Y70", clear=True)
+    assert cleared["updated"] is True and cleared["cleared"] is True
+    assert sent[1][1]["json"] == {"finishes": [], "fixedParts": [], "clear": True}
+
+    assert call("set_case_finishes", page_title="HYTE Y70")["error"] == "finishes_required"
+    assert call("set_case_finishes", page_title="File:X.png", clear=True)["error"] == "invalid_page_title"
+    assert call("set_case_finishes", page_title="HYTE Y70", part_id="..", clear=True)["error"] == "invalid_part_id"
+    assert (
+        call("set_case_finishes", page_title="Other Case", part_id="hyte-y70", clear=True)["error"]
+        == "page_title_mismatch"
+    )
+    assert call("set_case_finishes", page_title="RTX 5090", clear=True)["error"] == "case_only"
+
+    session.groups = ["pending"]
+    assert call("set_case_finishes", page_title="HYTE Y70", clear=True)["error"] == "approval_pending"
+    session.groups = ["user"]
+
+    put_reply = {"unexpected": True}
+    unknown = call("set_case_finishes", page_title="HYTE Y70", clear=True)
+    assert unknown["updated"] is None and unknown["error"] == "studio_outcome_unknown"

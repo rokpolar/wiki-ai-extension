@@ -8,7 +8,7 @@ import type {
 import { CATEGORY_LABELS } from '../engine/domain/hardwareCatalog';
 import { CAMERA_PRESETS, STUDIO_PRESETS } from '../engine/domain/presets';
 import { CABLE_STYLES } from '../engine/assembly/powerCables';
-import { CUSTOM_COLOR_SWATCHES, CUSTOM_TEXTURE_PRESETS } from '../engine/rendering/caseMaterials';
+import { CUSTOM_COLOR_SWATCHES, CUSTOM_TEXTURE_PRESETS, TWO_TONE_SWATCHES } from '../engine/rendering/caseMaterials';
 import { SANDBOX_CATEGORY_BUDGETS, type SandboxAssetCategory } from '../engine/domain/glbValidator';
 import type { Locale } from './types';
 
@@ -85,11 +85,17 @@ const EN_PAINT_SWATCHES: Record<string, string> = {
   'sunset-orange': 'Sunset Orange',
   titanium: 'Titanium Grey',
   champagne: 'Champagne Gold',
+  'silver-black': 'Silver / Black',
+  'white-walnut': 'White / Walnut',
+  'titanium-obsidian': 'Titanium / Obsidian',
+  'champagne-graphite': 'Champagne / Graphite',
+  'black-copper': 'Black / Copper',
+  'navy-silver': 'Navy / Silver',
 };
 
 export function translatePaintSwatch(id: string, locale: Locale): string {
   if (locale === 'en' && EN_PAINT_SWATCHES[id]) return EN_PAINT_SWATCHES[id];
-  return CUSTOM_COLOR_SWATCHES.find((s) => s.id === id)?.label ?? id;
+  return [...CUSTOM_COLOR_SWATCHES, ...TWO_TONE_SWATCHES].find((s) => s.id === id)?.label ?? id;
 }
 
 const EN_SIDE_PANEL_LABELS: Record<string, string> = {

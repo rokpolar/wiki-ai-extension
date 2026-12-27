@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { loadModel } from './datum-scene';
 import {
   applyCaseFinish, createCustomFinishFromBase, CUSTOM_COLOR_SWATCHES, CUSTOM_TEXTURE_PRESETS,
-  resolveEffectiveCaseFinish, type CaseMaterialEntry,
+  hasTwoToneZones, prepareCaseMaterials, reclassifyCaseMaterials, resolveEffectiveCaseFinish, supportsTwoTonePaint, swapCustomFinishZones, TWO_TONE_SWATCHES,
+  type CaseMaterialEntry,
 } from '../../src/engine/rendering/caseMaterials';
-import { resolveCaseFinish } from '../../src/engine/domain/caseRegistry';
+import { getCaseDefinition, getCaseFinishes, resolveCaseFinish } from '../../src/engine/domain/caseRegistry';
 import { parseInitialStateFromUrl, sanitizeCustomCaseFinish, sanitizeRestoredStudioConfig, serializeCustomFinishParam } from '../../src/utils/studioConfig';
-import type { CustomCaseFinish } from '../../src/engine/domain/types';
+import type { CaseId, CustomCaseFinish } from '../../src/engine/domain/types';
 
 const base = resolveCaseFinish('lp-p8', resolveCaseFinish('lp-p8', 'obsidian').id);
 const custom: CustomCaseFinish = {
@@ -112,5 +114,149 @@ describe('?paint= URL param', () => {
     expect(parseInitialStateFromUrl('?paint=zzz', () => false).config.customFinish).toBeUndefined();
     expect(parseInitialStateFromUrl('?paint=112233,445566', () => false).config.customFinish).toBeUndefined();
     expect(parseInitialStateFromUrl('?case=lp-p8', () => false).config.customFinish).toBeUndefined();
+  });
+});
+
+const twoTone: CustomCaseFinish = {
+  ...custom, twoToneEnabled: true, secondaryTexturePreset: 'powder-coat', secondaryMetalness: 0.12, secondaryRoughness: 0.58,
+};
+const parsePaint = (value: string) =>
+  parseInitialStateFromUrl(`?paint=${encodeURIComponent(value)}`, () => false).config.customFinish;
+
+describe('two-tone detection', () => {
+  it('follows official two-tone finishes', () => {
+    expect(supportsTwoTonePaint(getCaseFinishes('formd-t1'))).toBe(true);
+    expect(supportsTwoTonePaint(getCaseFinishes('hyte-x50'))).toBe(false);
+  });
+
+  it('needs separate outer primary and secondary zones', () => {
+    const alu = entry('SFF_Case_Primary', 'alu');
+    const carbon = entry('SFF_Case_Secondary', 'carbon');
+    expect(hasTwoToneZones([alu, carbon])).toBe(true);
+    expect(supportsTwoTonePaint([], [alu, carbon])).toBe(true);
+    expect(hasTwoToneZones([entry('Frost • anodized', 'frost'), carbon])).toBe(true);
+    expect(hasTwoToneZones([alu])).toBe(false);
+    expect(hasTwoToneZones([alu, { ...carbon, bucket: 'chassis' }])).toBe(false);
+    expect(hasTwoToneZones([alu, { ...carbon, role: 'fixed' }])).toBe(false);
+  });
+});
+
+describe('paint zones of the real case models', () => {
+  const load = async (caseId: CaseId) => {
+    const def = getCaseDefinition(caseId);
+    const model = await loadModel(def.glbUrl);
+    const nodes = model.children.map((object) => ({ object, partGroup: Number(object.userData.part ?? 0) }));
+    const grain = { roughnessMap: new THREE.Texture(), bumpMap: new THREE.Texture() } as never;
+    const perforation = { alphaMap: null, normalMap: null, roughnessMap: null } as never;
+    const { entries } = prepareCaseMaterials(nodes, caseId, () => perforation, new Set());
+    reclassifyCaseMaterials(entries, def.fixedParts ?? [], grain);
+    return entries;
+  };
+  const look = ({ material }: CaseMaterialEntry) => {
+    const { color, metalness, roughness } = material as THREE.MeshStandardMaterial;
+    return { color: `#${color.getHexString()}`, metalness, roughness };
+  };
+
+  it.each<[CaseId, boolean]>([
+    ['formd-t1', true], ['ncase-m2-round', true], ['dan-a4-h2o', true],
+    ['fractal-design-ridge', true], ['fractal-design-mood', true], ['lp-p8', false],
+  ])('%s has two paintable zones: %s', async (caseId, expected) => {
+    expect(hasTwoToneZones(await load(caseId))).toBe(expected);
+  });
+
+  it.each<[CaseId, string]>([
+    ['fractal-design-ridge', 'SFF_Ridge_Textile'], ['fractal-design-mood', 'SFF_Mood_Textile'],
+  ])('%s fabric takes combos and swaps but stays fabric', async (caseId, name) => {
+    const entries = await load(caseId);
+    const fabric = entries.find((e) => e.source.name === name)!;
+    const shell = entries.find((e) => e.source.name === 'SFF_Case_Primary')!;
+    const authored = look(fabric);
+    const finish = resolveCaseFinish(caseId, getCaseDefinition(caseId).defaultFinish);
+    applyCaseFinish(entries, resolveEffectiveCaseFinish(finish, twoTone));
+    expect(look(shell)).toEqual({ color: '#112233', metalness: 0.6, roughness: 0.3 });
+    expect(look(fabric)).toEqual({ ...authored, color: '#445566' });
+    applyCaseFinish(entries, resolveEffectiveCaseFinish(finish, swapCustomFinishZones(twoTone)));
+    expect(look(shell)).toEqual({ color: '#445566', metalness: 0.12, roughness: 0.58 });
+    expect(look(fabric)).toEqual({ ...authored, color: '#112233' });
+    expect(authored.metalness).toBe(0);
+  });
+});
+
+describe('two-tone finish', () => {
+  const surface = (e: CaseMaterialEntry) => {
+    const { metalness, roughness } = e.material as THREE.MeshStandardMaterial;
+    return { metalness, roughness };
+  };
+
+  it('gives the secondary zone its own surface only when enabled', () => {
+    const alu = entry('SFF_Case_Primary', 'alu');
+    const carbon = entry('SFF_Case_Secondary', 'carbon');
+    applyCaseFinish([alu, carbon], resolveEffectiveCaseFinish(base, twoTone));
+    expect(surface(alu)).toEqual({ metalness: 0.6, roughness: 0.3 });
+    expect(surface(carbon)).toEqual({ metalness: 0.12, roughness: 0.58 });
+    applyCaseFinish([alu, carbon], resolveEffectiveCaseFinish(base, { ...twoTone, twoToneEnabled: false }));
+    expect(surface(carbon)).toEqual({ metalness: 0.6, roughness: 0.3 });
+  });
+
+  it('caps perforated secondary metalness and falls back to the primary surface', () => {
+    const mesh = entry('SFF_Perf_Mesh', 'carbon');
+    mesh.source.perf = true;
+    applyCaseFinish([mesh], resolveEffectiveCaseFinish(base, { ...twoTone, secondaryMetalness: 0.95 }));
+    expect(surface(mesh).metalness).toBe(0.7);
+    const finish = resolveEffectiveCaseFinish(base, { ...custom, twoToneEnabled: true });
+    expect(finish).toMatchObject({ secondaryMetalness: 0.6, secondaryRoughness: 0.3 });
+  });
+
+  it('swaps colors, and surfaces only when they differ per zone', () => {
+    expect(swapCustomFinishZones(custom)).toEqual({ ...custom, primaryHex: '#445566', secondaryHex: '#112233' });
+    const swapped = swapCustomFinishZones(twoTone);
+    expect(swapped).toMatchObject({
+      primaryHex: '#445566', metalness: 0.12, roughness: 0.58, texturePreset: 'powder-coat',
+      secondaryHex: '#112233', secondaryMetalness: 0.6, secondaryRoughness: 0.3, secondaryTexturePreset: 'anodized',
+    });
+    expect(swapCustomFinishZones(swapped)).toEqual(twoTone);
+  });
+
+  it('ships valid curated combos', () => {
+    const textures = CUSTOM_TEXTURE_PRESETS.map((p) => p.id);
+    expect(new Set(TWO_TONE_SWATCHES.map((s) => s.id)).size).toBe(TWO_TONE_SWATCHES.length);
+    for (const s of TWO_TONE_SWATCHES) {
+      for (const hex of [s.primaryHex, s.secondaryHex, s.railHex]) expect(hex).toMatch(/^#[0-9a-f]{6}$/);
+      expect(textures).toContain(s.texturePreset);
+      expect(textures).toContain(s.secondaryTexturePreset);
+    }
+  });
+});
+
+describe('two-tone ?paint= and ?build= persistence', () => {
+  it('round-trips with and without presets', () => {
+    const param = serializeCustomFinishParam(twoTone)!;
+    expect(param).toBe('112233,445566,778899,0.6,0.3,anodized,2t,0.12,0.58,powder-coat');
+    expect(parsePaint(param)).toEqual(twoTone);
+    const { texturePreset: _a, secondaryTexturePreset: _b, ...bare } = twoTone;
+    expect(serializeCustomFinishParam(bare)).toBe('112233,445566,778899,0.6,0.3,,2t,0.12,0.58');
+    expect(parsePaint(serializeCustomFinishParam(bare)!)).toEqual(bare);
+  });
+
+  it('keeps existing links identical and ignores unknown suffixes', () => {
+    expect(serializeCustomFinishParam({ ...twoTone, twoToneEnabled: false })).toBe(serializeCustomFinishParam(custom));
+    expect(parsePaint('112233,445566,778899,0.6,0.3,anodized')).toEqual(custom);
+    expect(parsePaint('112233,445566,778899,0.6,0.3,anodized,zz,1,1')).toEqual(custom);
+  });
+
+  it('survives malformed secondary values', () => {
+    const parsed = parsePaint('112233,445566,778899,0.6,0.3,anodized,2t,abc,,lava')!;
+    expect(parsed).toEqual({ ...custom, twoToneEnabled: true });
+  });
+
+  it('restores saved builds and clamps', () => {
+    const restored = sanitizeRestoredStudioConfig(JSON.parse(JSON.stringify({ customFinish: twoTone })), 'formd-t1');
+    expect(restored.customFinish).toEqual(twoTone);
+    expect(sanitizeCustomCaseFinish({ ...twoTone, secondaryMetalness: 4, secondaryRoughness: 0 }))
+      .toEqual({ ...twoTone, secondaryMetalness: 1, secondaryRoughness: 0.05 });
+    // A secondary surface without the option being on is stale: links drop it, and so do saved builds.
+    for (const twoToneEnabled of [false, 'yes', undefined]) {
+      expect(sanitizeCustomCaseFinish({ ...twoTone, twoToneEnabled })).toEqual(custom);
+    }
   });
 });

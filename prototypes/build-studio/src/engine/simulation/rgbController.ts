@@ -42,6 +42,53 @@ export interface ZonePresentation {
   scale: number;
 }
 
+/** GLBs author the same kind of LED anywhere from 0.06 to 3.2. */
+const LED_REFERENCE = 2;
+const LED_MIN = 0.9;
+const LED_MAX = 2.6;
+
+/**
+ * Pulls authored emissive strengths towards one reference so strips, RAM, GPU, pump and fan LEDs read as the
+ * same class of light. Ordering is preserved and the reference value (2) maps to itself.
+ */
+export function calibrateLedIntensity(authored: number): number {
+  if (!(authored > 0)) return LED_REFERENCE;
+  return THREE.MathUtils.clamp(LED_REFERENCE * Math.pow(authored / LED_REFERENCE, 0.45), LED_MIN, LED_MAX);
+}
+
+/** Unlit acrylic: white diffusers turn milky, dark lenses stay smoked. */
+const MILKY_ACRYLIC = new THREE.Color('#bcc2ca');
+const SMOKED_ACRYLIC = new THREE.Color('#33383f');
+const FROSTED_ROUGHNESS = 0.58;
+
+const patchedLeds = new WeakSet<THREE.Material>();
+
+/**
+ * Diffuser emission: a bright, slightly whiter core where the surface faces the viewer and a soft falloff
+ * towards its silhouette, instead of one flat fill colour.
+ */
+export function applyLedDiffuserShader(material: THREE.MeshStandardMaterial): void {
+  if (patchedLeds.has(material)) return;
+  patchedLeds.add(material);
+  const compile = material.onBeforeCompile;
+  const cacheKey = material.customProgramCacheKey.bind(material);
+  const baseKey = cacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    compile.call(material, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `
+      #include <emissivemap_fragment>
+      {
+        float ledFacing = clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0);
+        float ledCore = pow(ledFacing, 3.0);
+        float ledPeak = max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b));
+        totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(ledPeak), 0.16 * ledCore) * mix(0.5, 1.25, ledCore);
+      }
+    `);
+  };
+  material.customProgramCacheKey = () => baseKey + '|led-diffuser';
+  material.needsUpdate = true;
+}
+
 interface RgbBinding {
   material: THREE.MeshStandardMaterial;
   mesh: THREE.Mesh;
@@ -50,6 +97,24 @@ interface RgbBinding {
   authoredColor: string;
   authoredEmissive: string;
   isReal: boolean;
+  /** Null for LEDs with their own artwork (screens, light guides, textured logos). */
+  diffuser: { on: THREE.Color; off: THREE.Color; roughness: number } | null;
+}
+
+function describeDiffuser(material: THREE.MeshStandardMaterial, node: THREE.Mesh): RgbBinding['diffuser'] {
+  if (material.map && material.map === material.emissiveMap && /diffuser|light.?guide/i.test(`${node.name} ${material.name}`)) {
+    // A glow baked into the base colour: it tints every chosen colour and keeps shining with the power off.
+    material.map = material.emissiveMap = null;
+    material.needsUpdate = true;
+  }
+  if (material.map || material.emissiveMap) return null;
+  // Rescans happen while the acrylic is repainted, so the authored surface lives on the material.
+  const saved = (material.userData.ledSurface ??= {
+    color: material.color.getHex(), roughness: material.roughness,
+  }) as { color: number; roughness: number };
+  const on = new THREE.Color(saved.color);
+  const dark = 0.2126 * on.r + 0.7152 * on.g + 0.0722 * on.b < 0.06;
+  return { on, off: dark ? SMOKED_ACRYLIC : MILKY_ACRYLIC, roughness: saved.roughness };
 }
 
 export function hslToHex(h: number, s: number, l: number): string {
@@ -148,7 +213,7 @@ export class RgbController {
       const material = new THREE.MeshStandardMaterial({
         name: inside ? 'SFF_LED_ARGB' : 'SFF_LED_RGB_Exterior',
         color, emissive: color, emissiveIntensity: intensity,
-        roughness: .22, metalness: .04, toneMapped: false,
+        roughness: .22, metalness: .04,
       });
       material.userData = { isRgb: true, rgbIntensity: intensity, rgbColor: color };
       const strip = new THREE.Mesh(new THREE.BoxGeometry(.05,.002,.001).translate(0,0,.0005), material);
@@ -186,11 +251,14 @@ export class RgbController {
           const authoredColor = material.userData?.rgbColor
             ? String(material.userData.rgbColor)
             : `#${material.color.getHexString()}`;
+          const diffuser = describeDiffuser(material, node);
+          if (diffuser) applyLedDiffuserShader(material);
           next.push({
             material,
+            diffuser,
             mesh: node,
             zone: readZone(material.userData?.rgbZone) ?? zone,
-            baseIntensity: Number(material.userData?.rgbIntensity ?? material.emissiveIntensity ?? 2) || 2,
+            baseIntensity: calibrateLedIntensity(Number(material.userData?.rgbIntensity ?? material.emissiveIntensity)),
             authoredColor,
             authoredEmissive,
             isReal: Boolean(material.userData?.isRealGlbRgb),
@@ -210,26 +278,24 @@ export class RgbController {
     for (const binding of this.bindings) {
       const powered = state.powerOn && state.rgbEnabled && this.powerFactor > 0.001 && effect !== 'off';
       if (!powered) {
-        binding.material.emissive.set('#000000');
-        binding.material.emissiveIntensity = 0;
+        this.darken(binding);
         continue;
       }
       if (!binding.zone) {
         const scale = (state.rgb.effect === 'breathing' ? breathingScale(this.elapsed) : 1)
           * Math.max(0.2, Math.min(2, state.rgb.brightness || 1));
         binding.material.emissive.set(binding.authoredEmissive);
-        if (!binding.isReal) binding.material.color.set(binding.authoredColor);
+        this.paintSurface(binding, binding.authoredColor);
         binding.material.emissiveIntensity = binding.baseIntensity * this.powerFactor * scale;
         continue;
       }
       const presentation = resolveZonePresentation(state.rgb, binding.zone, this.elapsed);
       if (!presentation.color || presentation.scale <= 0) {
-        binding.material.emissive.set('#000000');
-        binding.material.emissiveIntensity = 0;
+        this.darken(binding);
         continue;
       }
       binding.material.emissive.set(presentation.color);
-      if (!binding.isReal) binding.material.color.set(presentation.color);
+      this.paintSurface(binding, presentation.color);
       binding.material.emissiveIntensity = binding.baseIntensity * this.powerFactor * presentation.scale;
     }
     const target = state.powerOn ? 1 : 0;
@@ -237,6 +303,25 @@ export class RgbController {
     const animated = state.powerOn && state.rgbEnabled && effect !== 'off' && effect !== 'static'
       && this.powerFactor > 0.001 && this.bindings.length > 0;
     return fading || animated;
+  }
+
+  /** Diffuser body: frosted while dark, authored (or LED-tinted for procedural strips) once lit. */
+  private paintSurface({ material, diffuser, isReal }: RgbBinding, litColor: string): void {
+    if (!diffuser) {
+      if (!isReal) material.color.set(litColor);
+      return;
+    }
+    if (isReal) material.color.copy(diffuser.off).lerp(diffuser.on, this.powerFactor);
+    else material.color.set(litColor).lerp(diffuser.off, 1 - this.powerFactor);
+    material.roughness = THREE.MathUtils.lerp(FROSTED_ROUGHNESS, diffuser.roughness, this.powerFactor);
+  }
+
+  private darken({ material, diffuser }: RgbBinding): void {
+    material.emissive.set('#000000');
+    material.emissiveIntensity = 0;
+    if (!diffuser) return;
+    material.color.copy(diffuser.off);
+    material.roughness = FROSTED_ROUGHNESS;
   }
 
   getActiveInteriorRgbColors(): InteriorRgbSample[] {

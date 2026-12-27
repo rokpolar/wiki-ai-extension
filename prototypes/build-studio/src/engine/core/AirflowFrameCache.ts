@@ -8,13 +8,17 @@ export class AirflowFrameCache {
   private readonly copy: FullScreenQuad;
   private valid = false;
 
-  constructor(renderer: THREE.WebGLRenderer) {
+  /**
+   * @param multisampled Off when `bake` supplies an already antialiased image: a multisampled target would only
+   * cost memory and one more resolve for every step of the bake.
+   */
+  constructor(renderer: THREE.WebGLRenderer, readonly multisampled = true) {
     const gl = renderer.getContext();
     const { width, height } = renderer.domElement;
     const depth = new THREE.DepthTexture(width, height, THREE.UnsignedIntType);
     this.target = new THREE.WebGLRenderTarget(width, height, {
       depthTexture: depth,
-      samples: gl.getParameter(gl.SAMPLES),
+      samples: multisampled ? gl.getParameter(gl.SAMPLES) : 0,
       minFilter: THREE.NearestFilter,
       magFilter: THREE.NearestFilter,
       colorSpace: THREE.SRGBColorSpace,
@@ -47,14 +51,20 @@ export class AirflowFrameCache {
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
     camera: THREE.Camera,
-    system: AirflowParticleSystem
+    system: AirflowParticleSystem,
+    /** Draws the static scene (display colour + depth) into the cache instead of a direct render. */
+    bake?: (target: THREE.WebGLRenderTarget) => void
   ): void {
     const particles = system.group;
     if (!this.valid) {
       particles.visible = false;
       try {
-        renderer.setRenderTarget(this.target);
-        renderer.render(scene, camera);
+        if (bake) {
+          bake(this.target);
+        } else {
+          renderer.setRenderTarget(this.target);
+          renderer.render(scene, camera);
+        }
         this.valid = true;
       } finally {
         renderer.setRenderTarget(null);

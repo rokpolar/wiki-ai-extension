@@ -43,6 +43,9 @@ export interface CaseFinishSpec {
   metalness: number;
   roughness: number;
   isTwoTone?: boolean;
+  /** Secondary-zone PBR; the zone shares `metalness` / `roughness` when omitted. */
+  secondaryMetalness?: number;
+  secondaryRoughness?: number;
 }
 
 export type CustomFinishTextureId = 'anodized' | 'powder-coat' | 'cerakote-matte' | 'brushed-metal' | 'satin-gloss';
@@ -56,6 +59,12 @@ export interface CustomCaseFinish {
   railHex: string;
   metalness: number; // 0 .. 1
   roughness: number; // 0.05 .. 0.95
+  /** Gives the secondary zone its own surface finish instead of sharing the primary one. */
+  twoToneEnabled?: boolean;
+  secondaryTexturePreset?: CustomFinishTextureId;
+  /** Only used while `twoToneEnabled`; falls back to `metalness` / `roughness`. */
+  secondaryMetalness?: number;
+  secondaryRoughness?: number;
 }
 
 export interface CaseFixedPartSpec {

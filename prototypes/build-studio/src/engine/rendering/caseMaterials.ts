@@ -1,4 +1,4 @@
-import { configureGlass, createTemperedGlass } from './interiorLighting';
+import { addGlassRimAttribute, configureGlass, createTemperedGlass } from './interiorLighting';
 import { getCaseProfile } from '../domain/caseProfiles';
 import type { CaseId, QualityTier } from '../domain/types';
 import * as THREE from 'three';
@@ -161,7 +161,10 @@ export function prepareCaseMaterials(
         ? entries.map((entry) => entry.material)
         : entries[0].material;
       obj.userData._isGlass = entries.some((entry) => entry.source.role === 'glass');
-      if (obj.userData._isGlass) obj.renderOrder = 2;
+      if (obj.userData._isGlass) {
+        obj.renderOrder = 2;
+        addGlassRimAttribute(obj);
+      }
       obj.castShadow = !obj.userData._isGlass;
       obj.receiveShadow = true;
     });
@@ -170,6 +173,29 @@ export function prepareCaseMaterials(
   // Clones share GLB textures. Keep the originals' textures until the entire case is retired.
   for (const original of originals) original.dispose();
   return { entries: [...byKey.values()], sourceTextures };
+}
+
+/** The three user-paintable colours of a case. */
+type PaintZone = 'primary' | 'secondary' | 'rail';
+
+/** Parts painted by zone colour only: wood, textile and mesh keep their authored surface. */
+const COLOR_ONLY_ZONES: Readonly<Record<string, PaintZone>> = {
+  SFF_North_Trim: 'rail',
+  SFF_North_Screen: 'primary',
+  SFF_North_Side: 'primary',
+  SFF_Ridge_Textile: 'secondary',
+  SFF_Mood_Textile: 'secondary',
+};
+
+const ROLE_ZONES: Partial<Record<MaterialRole, PaintZone>> = {
+  // `frost` (FormD T1 shells) takes the primary colour just like `alu`.
+  alu: 'primary', frost: 'primary', carbon: 'secondary', rail: 'rail',
+};
+
+/** Single source of truth for which colour a material takes; null for fixed, glass and unpainted parts. */
+function paintZoneOf({ role, source }: Pick<CaseMaterialEntry, 'role' | 'source'>): PaintZone | null {
+  if (role === 'fixed') return null;
+  return COLOR_ONLY_ZONES[source.name] ?? ROLE_ZONES[role] ?? null;
 }
 
 export function reclassifyCaseMaterials(
@@ -249,22 +275,17 @@ export function applyCaseFinish(
       material.roughness = source.standard.roughness;
       continue;
     }
-    if (source.name === 'SFF_North_Trim') {
-      material.color.set(finish.railHex);
-    } else if (source.name === 'SFF_North_Screen' || source.name === 'SFF_North_Side') {
-      material.color.set(finish.albedoHex);
-    } else if (source.name === 'SFF_Ridge_Textile' || source.name === 'SFF_Mood_Textile') {
-      material.color.set(finish.secondaryHex);
-    } else if (role === 'alu' || role === 'frost') {
-      material.color.set(finish.albedoHex);
+    const zone = paintZoneOf(entry);
+    if (!zone) continue;
+    material.color.set({ primary: finish.albedoHex, secondary: finish.secondaryHex, rail: finish.railHex }[zone]);
+    if (source.name in COLOR_ONLY_ZONES) continue;
+    if (zone === 'primary') {
       material.metalness = finish.metalness;
       material.roughness = finish.roughness;
-    } else if (role === 'carbon') {
-      material.color.set(finish.secondaryHex);
-      material.metalness = source.perf ? Math.min(finish.metalness, 0.7) : finish.metalness;
-      material.roughness = finish.roughness;
-    } else if (role === 'rail') {
-      material.color.set(finish.railHex);
+    } else if (zone === 'secondary') {
+      const metalness = finish.secondaryMetalness ?? finish.metalness;
+      material.metalness = source.perf ? Math.min(metalness, 0.7) : metalness;
+      material.roughness = finish.secondaryRoughness ?? finish.roughness;
     }
   }
 }
@@ -293,7 +314,59 @@ export const CUSTOM_COLOR_SWATCHES: ReadonlyArray<{
   { id: 'champagne', label: '샴페인 골드', primaryHex: '#c9ad7c', secondaryHex: '#8c7650', railHex: '#e6d3ab', texturePreset: 'satin-gloss' },
 ];
 
+export const TWO_TONE_SWATCHES: ReadonlyArray<{
+  id: string; label: string; primaryHex: string; secondaryHex: string; railHex: string;
+  texturePreset: CustomFinishTextureId; secondaryTexturePreset: CustomFinishTextureId;
+}> = [
+  { id: 'silver-black', label: '실버 / 블랙', primaryHex: '#c4c8cc', secondaryHex: '#15171a', railHex: '#d6d9dc', texturePreset: 'anodized', secondaryTexturePreset: 'powder-coat' },
+  { id: 'white-walnut', label: '화이트 / 월넛', primaryHex: '#eceeec', secondaryHex: '#5b3a26', railHex: '#b9a892', texturePreset: 'powder-coat', secondaryTexturePreset: 'cerakote-matte' },
+  { id: 'titanium-obsidian', label: '티타늄 / 옵시디언', primaryHex: '#8a8781', secondaryHex: '#101114', railHex: '#5a5a5c', texturePreset: 'brushed-metal', secondaryTexturePreset: 'satin-gloss' },
+  { id: 'champagne-graphite', label: '샴페인 / 그래파이트', primaryHex: '#c9ad7c', secondaryHex: '#33363b', railHex: '#e2cfa8', texturePreset: 'anodized', secondaryTexturePreset: 'cerakote-matte' },
+  { id: 'black-copper', label: '블랙 / 코퍼', primaryHex: '#17181b', secondaryHex: '#a8623c', railHex: '#2a2c30', texturePreset: 'cerakote-matte', secondaryTexturePreset: 'brushed-metal' },
+  { id: 'navy-silver', label: '네이비 / 실버', primaryHex: '#1c2f4d', secondaryHex: '#bfc4ca', railHex: '#8d96a3', texturePreset: 'anodized', secondaryTexturePreset: 'anodized' },
+];
+
+/** Case-side inputs of the interior darkening: inner chassis materials and how open the closed shell is. */
+export function describeCavity(entries: readonly CaseMaterialEntry[]) {
+  return {
+    materials: entries.filter((entry) => entry.bucket === 'chassis' && entry.role !== 'glass').map((entry) => entry.material),
+    perforated: entries.some((entry) => entry.bucket === 'outer' && entry.source.perf),
+    glazed: entries.some((entry) => entry.source.role === 'glass'),
+  };
+}
+
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+type PaintableEntry = Pick<CaseMaterialEntry, 'role' | 'bucket' | 'source'>;
+
+/** True when the shell has separately painted primary and secondary zones (fixed parts never count). */
+export function hasTwoToneZones(entries: readonly PaintableEntry[]): boolean {
+  const zones = new Set(entries.filter((entry) => entry.bucket === 'outer').map(paintZoneOf));
+  return zones.has('primary') && zones.has('secondary');
+}
+
+/** Two-tone painting is offered for official two-tone colorways and for shells with two paintable zones. */
+export function supportsTwoTonePaint(
+  finishes: readonly Pick<CaseFinishSpec, 'isTwoTone'>[],
+  entries: readonly PaintableEntry[] = [],
+): boolean {
+  return finishes.some((finish) => finish.isTwoTone) || hasTwoToneZones(entries);
+}
+
+/** Exchanges the two zones' colors, and their surface finishes too when the secondary has its own. */
+export function swapCustomFinishZones(custom: CustomCaseFinish): CustomCaseFinish {
+  const next = { ...custom, primaryHex: custom.secondaryHex, secondaryHex: custom.primaryHex };
+  if (!custom.twoToneEnabled) return next;
+  return {
+    ...next,
+    metalness: custom.secondaryMetalness ?? custom.metalness,
+    roughness: custom.secondaryRoughness ?? custom.roughness,
+    texturePreset: custom.secondaryTexturePreset,
+    secondaryMetalness: custom.metalness,
+    secondaryRoughness: custom.roughness,
+    secondaryTexturePreset: custom.texturePreset,
+  };
+}
 
 export function createCustomFinishFromBase(base: CaseFinishSpec, enabled = false): CustomCaseFinish {
   return {
@@ -318,6 +391,10 @@ export function resolveEffectiveCaseFinish(base: CaseFinishSpec, custom?: Custom
     railHex: custom.railHex,
     metalness: clamp(custom.metalness, 0, 1),
     roughness: clamp(custom.roughness, 0.05, 0.95),
+    ...(custom.twoToneEnabled ? {
+      secondaryMetalness: clamp(custom.secondaryMetalness ?? custom.metalness, 0, 1),
+      secondaryRoughness: clamp(custom.secondaryRoughness ?? custom.roughness, 0.05, 0.95),
+    } : {}),
   };
 }
 

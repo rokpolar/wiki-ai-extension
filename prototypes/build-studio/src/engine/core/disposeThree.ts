@@ -24,13 +24,17 @@ export const TEXTURE_MAP_KEYS = [
   'envMap',
 ] as const;
 
+/** Render-target textures (PMREM environments) belong to their target, never to a material using them. */
+const isOwnedTexture = (value: unknown, shared?: ReadonlySet<THREE.Texture>): value is THREE.Texture =>
+  value instanceof THREE.Texture && !value.isRenderTargetTexture && !shared?.has(value);
+
 export function disposeMaterialTextures(
   material: THREE.Material,
   sharedTextures?: ReadonlySet<THREE.Texture>
 ): void {
   for (const key of TEXTURE_MAP_KEYS) {
     const tex = (material as unknown as Record<string, unknown>)[key];
-    if (tex instanceof THREE.Texture && !sharedTextures?.has(tex)) {
+    if (isOwnedTexture(tex, sharedTextures)) {
       tex.dispose();
     }
   }
@@ -53,7 +57,7 @@ export function disposeObject3D(
         materials.add(m);
         for (const key of TEXTURE_MAP_KEYS) {
           const tex = (m as unknown as Record<string, unknown>)[key];
-          if (tex instanceof THREE.Texture && !sharedTextures?.has(tex)) {
+          if (isOwnedTexture(tex, sharedTextures)) {
             textures.add(tex);
           }
         }

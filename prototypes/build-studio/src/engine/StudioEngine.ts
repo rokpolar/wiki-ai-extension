@@ -1,6 +1,9 @@
 import type { CompareSlot } from './domain/multiCaseCompare';
 import { ComparisonCoordinator, type ComparePeerUnit, type ComparisonHost } from './core/comparisonCoordinator';
 import { EnvironmentController } from './rendering/environmentController';
+import { CavityLighting, cavityEnvironmentFactor } from './rendering/interiorLighting';
+import { blurSourceMaterial } from './simulation/fanBlurDisc';
+import { PostProcessPipeline, supportsHdrPostProcess } from './rendering/postProcessPipeline';
 import { computeDeskCaseOffset, isDeskStudioPreset } from './rendering/studioRooms';
 import { AirflowAndMotionController } from './simulation/airflowAndMotionController';
 import type { ThermalSimulationConfig, ThermalSimulationSnapshot } from '../experimental/thermal/thermalTypes';
@@ -13,12 +16,14 @@ import { disposeObject3D } from './core/disposeThree';
 import {
   applyCaseFinish,
   applyCaseOpacity,
+  describeCavity,
+  hasTwoToneZones,
   resolveEffectiveCaseFinish,
   prepareCaseMaterials,
   reclassifyCaseMaterials,
   type CaseMaterials,
 } from './rendering/caseMaterials';
-import { QUALITY_SETTINGS, type GpuOsProfile } from './core/gpuProfile';
+import { normalizeQualityTier, QUALITY_SETTINGS, resolvePostProcessMode, type GpuOsProfile } from './core/gpuProfile';
 import * as THREE from 'three';
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -270,6 +275,12 @@ export class StudioEngine {
   private readonly disposables: Disposable[] = [];
   private pointerController?: PointerInteractionController;
   private renderLoop?: RenderLoopController;
+  private postProcess: PostProcessPipeline | null = null;
+  /** Unsupported or failed on this context. Retried after a quality change or a context restore. */
+  private postProcessDisabled = false;
+  private cavityLighting?: CavityLighting;
+  private cavityShell = { perforated: false, glazed: false };
+  private cavityDirty = true;
   private comparison?: ComparisonCoordinator;
   private envController?: EnvironmentController;
   private motionController?: AirflowAndMotionController;
@@ -285,6 +296,7 @@ export class StudioEngine {
     this.container = container;
     this.callbacks = callbacks;
     this.config = { ...DEFAULT_STUDIO_CONFIG, ...initialConfig };
+    this.config.qualityTier = normalizeQualityTier(this.config.qualityTier ?? DEFAULT_STUDIO_CONFIG.qualityTier);
     this.caseDef = getCaseDefinition(this.config.caseId);
     this.targetSpineDeltaX = getSpineDeltaX(this.config.caseId, this.config.spineSlotMode);
     this.currentSpineDeltaX = this.targetSpineDeltaX;
@@ -590,6 +602,35 @@ export class StudioEngine {
     return units.map((u) => engineOfUnit.get(u)).filter((x): x is StudioEngine => !!x);
   }
 
+  /** Lazily (re)built for the current tier; null keeps the direct single-pass render. */
+  private getPostProcess(): PostProcessPipeline | null {
+    const mode = resolvePostProcessMode(this.config.qualityTier, this.gpuProfile);
+    if (this.postProcess && this.postProcess.mode !== mode) this.releasePostProcess();
+    if (mode === 'off' || this.postProcessDisabled) return null;
+    if (this.postProcess) return this.postProcess;
+    try {
+      if (supportsHdrPostProcess(this.renderer)) {
+        this.postProcess = new PostProcessPipeline(this.renderer, this.scene, this.camera, mode);
+      } else {
+        this.postProcessDisabled = true;
+      }
+    } catch (err) {
+      this.failPostProcess(err);
+    }
+    return this.postProcess;
+  }
+
+  private failPostProcess(err: unknown): void {
+    console.warn('Post-processing failed; rendering directly instead:', err);
+    this.postProcessDisabled = true;
+    this.releasePostProcess();
+  }
+
+  private releasePostProcess(): void {
+    this.postProcess?.dispose();
+    this.postProcess = null;
+  }
+
   private createRenderLoop(): RenderLoopController {
     return new RenderLoopController({
       renderer: this.renderer,
@@ -620,12 +661,23 @@ export class StudioEngine {
         }
         return animating;
       },
+      isRotorOnlyMotion: () => this.compareEngines().every((unit) => !unit.layoutMotion),
+      updateRotorMatrices: () => {
+        for (const unit of this.compareEngines()) unit.motionController?.updateMovingMatrices();
+      },
       updateActiveRoom: () => this.envController?.updateForCamera(this.camera.position),
       fitShadowCamera: () => this.fitShadowCamera(),
       updateSocketBillboards: () => {
         if (this.socketOverlay?.root.visible) this.socketOverlay.updateBillboards(this.camera.quaternion);
         this.interactiveController?.updateBillboards(this.camera.quaternion);
       },
+      getPostProcess: () => this.getPostProcess(),
+      onPostProcessFailure: (err) => this.failPostProcess(err),
+      getOverlayRoots: () => [
+        ...this.compareEngines().map((unit) => unit.motionController?.getAirflowRoot()),
+        this.socketOverlay?.root,
+        this.interactiveController?.overlay.root,
+      ].filter((root): root is THREE.Group => !!root),
       onFpsSample: (fps) => {
         this.metrics.fps = fps;
         this.callbacks.onMetricsUpdate?.({ ...this.metrics });
@@ -985,6 +1037,7 @@ export class StudioEngine {
       ])
         .then(([group]) => {
           if (this.disposed || this.selectionVersion !== version) return;
+          this.motionController?.releaseFanBlur();
           if (group) this.mountPooledGlb(mount, group);
           else this.mountProcedural(mount);
           this.applyRgbToggle(this.config.rgbEnabled);
@@ -1107,6 +1160,7 @@ export class StudioEngine {
   }
 
   private rebuildPowerCables(): void {
+    this.cavityDirty = true;
     disposeChildren(this.cableRoot, this.sharedEngineTextures);
     const moving = this.currentExplode > 0.00001 || this.spineAnimating;
     this.cableRoot.userData.routesPending = this.showPowerCables && moving;
@@ -1227,6 +1281,7 @@ export class StudioEngine {
     const effective = this.motionController?.getAirflowConfig().showParticles ? Math.min(baseDpr, 1.25) : baseDpr;
     if (Math.abs(this.renderer.getPixelRatio() - effective) > 0.01) {
       this.renderLoop?.releaseAirflowCache();
+      this.releasePostProcess();
       this.renderer.setPixelRatio(effective);
     }
   }
@@ -1264,10 +1319,12 @@ export class StudioEngine {
   }
 
   private refreshMotionAndLights(): void {
+    this.cavityDirty = true;
     this.motionController?.refreshMotionAndLights();
   }
 
   private clearMountedHardware(): void {
+    this.motionController?.releaseFanBlur();
     clearMountedHardware(this.mountedHardware, this.mountMeta, this.sharedEngineTextures);
   }
 
@@ -1382,6 +1439,7 @@ export class StudioEngine {
     if (safePatch.preset !== undefined && !(safePatch.preset in STUDIO_PRESETS)) {
       delete safePatch.preset;
     }
+    if (safePatch.qualityTier !== undefined) safePatch.qualityTier = normalizeQualityTier(safePatch.qualityTier);
     this.config = { ...this.config, ...safePatch };
 
     if (this.comparison?.hasPeers()) {
@@ -1638,10 +1696,12 @@ export class StudioEngine {
     const interactiveRoot = this.interactiveController?.overlay.root;
     const interactiveWasVisible = interactiveRoot?.visible ?? false;
     if (interactiveRoot) interactiveRoot.visible = false;
+    for (const unit of this.compareEngines()) unit.motionController?.setCaptureMode(true);
     try {
       return captureThumbnail({ ...this.snapshotContext(), overlayRoot: this.socketOverlay?.root ?? null }, width, height);
     } finally {
       if (interactiveRoot) interactiveRoot.visible = interactiveWasVisible;
+      for (const unit of this.compareEngines()) unit.motionController?.setCaptureMode(false);
     }
   }
 
@@ -1703,6 +1763,8 @@ export class StudioEngine {
       if (interactiveRoot) interactiveRoot.visible = false;
       this.refreshSocketOverlay();
       this.renderLoop?.releaseAirflowCache();
+      this.releasePostProcess();
+      for (const unit of this.compareEngines()) unit.motionController?.setCaptureMode(true);
       this.controls.enabled = false;
       this.renderLoop?.cancelFrame();
 
@@ -1711,6 +1773,7 @@ export class StudioEngine {
       this.isCapturing = false;
       if (interactiveRoot) interactiveRoot.visible = interactiveWasVisible;
       if (!this.disposed) {
+        for (const unit of this.compareEngines()) unit.motionController?.setCaptureMode(false);
         this.refreshSocketOverlay();
         this.syncControlsEnabled();
         if (previousLerp) {
@@ -1737,6 +1800,7 @@ export class StudioEngine {
   }
 
   private applyQualityTier(tier: QualityTier): void {
+    this.postProcessDisabled = false;
     const { shadowMapSize } = QUALITY_SETTINGS[tier];
     this.keyLight.shadow.mapSize.setScalar(shadowMapSize);
     // Real-time shadows: always on for high/standard, always off on the mobile tier.
@@ -1769,6 +1833,11 @@ export class StudioEngine {
     this.camera.fov = focalLengthToVerticalFovDeg(nextMm);
     this.camera.updateProjectionMatrix();
     this.controls.update();
+  }
+
+  /** Whether the shell loaded in compare slot `index` (0 = primary) has separate primary / secondary paint zones. */
+  public hasTwoToneZones(index = 0): boolean {
+    return hasTwoToneZones(this.compareEngines()[index]?.caseMaterials?.entries ?? []);
   }
 
   public refreshCaseAppearance(): void {
@@ -1894,19 +1963,23 @@ export class StudioEngine {
 
   private onContextLost = (e: Event): void => {
     this.renderLoop?.releaseAirflowCache();
+    this.releasePostProcess();
     this.pathtracerModule?.disposeCachedPathTracer(this.renderer);
     e.preventDefault();
     this.renderLoop?.cancelFrame();
     this.callbacks.onContextLost?.(true);
   };
 
-  private onContextRestored = (): void => {
+  private onContextRestored = (): void => this.restoreContext();
+
+  private restoreContext(): void {
+    this.postProcessDisabled = false;
     this.envController?.clearEnvMapCache();
     this.markShadowDirty();
     this.envController?.applyPreset(this.config.preset);
     this.callbacks.onContextLost?.(false);
     this.invalidate();
-  };
+  }
 
   private handleResize(): void {
     if (this.isCapturing) return;
@@ -1920,6 +1993,9 @@ export class StudioEngine {
     this.invalidate();
   }
 
+  /** The last `animateBuild` moved parts other than fan rotors (panels, explode, pull-outs, thermal). */
+  private layoutMotion = false;
+
   private animateBuild(dtSec: number) {
     let animating = false;
     // Must run before the layout pass so a `layoutDirty` it raises is applied this same frame.
@@ -1928,9 +2004,46 @@ export class StudioEngine {
       animating = true;
     }
 
+    this.layoutMotion = animating;
     if (this.motionController?.animate(dtSec)) animating = true;
+    this.layoutMotion ||= this.motionController?.hasLayoutMotion ?? false;
+    this.updateCavityLighting();
 
     return animating;
+  }
+
+  /** Dims studio reflections on enclosed hardware, inner chassis and cables; opening the case restores them. */
+  private updateCavityLighting(): void {
+    if (!this.scene) return;
+    this.cavityLighting ??= new CavityLighting();
+    if (this.cavityDirty) {
+      this.cavityDirty = false;
+      const { materials, ...shell } = describeCavity(this.caseMaterials?.entries ?? []);
+      this.cavityShell = shell;
+      const enclosed = new Set<THREE.Material>(materials);
+      const roots = [...this.mountedHardware.values()].map((entry) => entry.group);
+      for (const root of [...roots, this.cableRoot, this.aioTubeRoot]) {
+        root.traverse((node) => {
+          if (!(node instanceof THREE.Mesh) || node.userData.isFanBlur) return;
+          for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+            enclosed.add(blurSourceMaterial(material));
+          }
+        });
+      }
+      this.cavityLighting.setMaterials(enclosed);
+    }
+    let panelDetach = 0;
+    for (const { current } of this.interactiveController?.getPanelDetachStates().values() ?? []) {
+      panelDetach = Math.max(panelDetach, current);
+    }
+    const factor = cavityEnvironmentFactor({
+      ...this.cavityShell,
+      sideOpen: this.currentSideOpen,
+      panelDetach,
+      explode: this.currentExplode,
+      unenclosed: this.isCurrentlyXray || this.isolatedUuid !== null || this.caseNodes.length === 0,
+    });
+    this.cavityLighting.update(factor, this.scene.environment, this.scene.environmentIntensity);
   }
 
   private disposeContactTextures() {
@@ -1948,6 +2061,7 @@ export class StudioEngine {
   }
 
   private disposeBuild() {
+    this.cavityLighting?.dispose();
     this.clearSandboxPreview();
     this.clearMountedHardware();
     for (const pooledGroup of this.glbHardwarePool.values()) {
@@ -1987,6 +2101,7 @@ export class StudioEngine {
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.onContextRestored);
     this.pathtracerModule?.disposeCachedPathTracer(this.renderer);
     this.pathtracerModule = null;
+    this.releasePostProcess();
     this.controls.dispose();
     this.disposeBuild();
     this.pmremGenerator.dispose();

@@ -398,6 +398,7 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
           visibleCategories={activeCaseDef.supportedCategories} modeledParts={modeledParts}
           catalogParts={catalogParts} isAioSelected={isAioSelected}
           activeSockets={activeSockets}
+          hasTwoToneZones={!loading && (engineRef.current?.hasTwoToneZones?.(comparing ? active : 0) ?? false)}
           restoreNotices={restoreNotices} mountWarnings={mountWarnings}
           showParticles={showParticles} onParticlesChange={setShowParticles}
           onDismissNotice={dismissRestoreNotice}

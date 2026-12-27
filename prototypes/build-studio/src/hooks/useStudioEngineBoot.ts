@@ -176,11 +176,10 @@ export function useStudioEngineBoot({
       // 2. If `?build=<id>` is present, restore the shared build from the backend
       if (init.buildId) {
         try {
-          const [catalog, rec] = await Promise.all([catPromise, loadBuild(init.buildId, true)]);
+          const [, rec] = await Promise.all([catPromise, loadBuild(init.buildId, true)]);
           if (cancelled) return;
           await applySavedBuildRecord(engine, rec, {
             isCancelled: () => cancelled,
-            catalog: catalog?.parts,
           });
           return;
         } catch (err) {

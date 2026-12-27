@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import seed from '../../backend/data/sffwiki_seed.json';
 import App from '../../src/App';
 import type { CaseCompareBar } from '../../src/components/CaseCompareBar';
@@ -219,6 +219,40 @@ it('restores a saved build as it was saved', async () => {
   await act(async () => sidebar().onCatalogOpen!());
   await answer(liveCatalog({ cooler: 'axp90-x53-black' }));
   expect(sidebar().selection).toEqual(selection);
+});
+
+describe('a shared build that leaves slots out', () => {
+  const share = (selection: Defaults) => {
+    saved.partial = { id: 'partial', payload: {
+      schemaVersion: 1, title: 'Partial', caseId: 'fractal-design-terra', selection, partFinishes: {}, studioConfig: {},
+    } };
+    return open('?build=partial');
+  };
+
+  it('gets the defaults the server serves for them, not the bundled ones', async () => {
+    await share({ gpu: null });
+    await answer(matxOnlyTerra());
+    expect(sidebar().selection).toMatchObject({ ...cleared, gpu: null, psu: 'loki-1000-sfxl' });
+    expect(seen.engine.selection).toEqual(sidebar().selection);
+  });
+
+  it('moves only those once a catalog arrives that was not there yet', async () => {
+    await share({ gpu: null, cooler: 'nh-l9a-am5' });
+    await answer(null);
+    expect(sidebar().selection).toMatchObject({ mobo: 'rog-b850i', gpu: null, cooler: 'nh-l9a-am5' });
+    await act(async () => sidebar().onCatalogOpen!());
+    await answer(matxOnlyTerra());
+    expect(sidebar().selection).toMatchObject({
+      mobo: null, ram: null, gpu: null, cooler: 'nh-l9a-am5', psu: 'loki-1000-sfxl',
+    });
+    expect(seen.engine.selection).toEqual(sidebar().selection);
+  });
+
+  it('keeps what it states, whatever the server serves', async () => {
+    await share({ mobo: 'rog-b850i', gpu: null });
+    await answer(matxOnlyTerra());
+    expect(sidebar().selection).toMatchObject({ mobo: 'rog-b850i', ram: null, cooler: null, gpu: null });
+  });
 });
 
 const psus = () => compare().slots.map(({ selection }) => selection.psu);

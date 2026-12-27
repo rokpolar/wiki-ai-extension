@@ -9,7 +9,9 @@ import {
   setRuntimeCaseSpineModes,
 } from '../engine/domain/caseRegistry';
 import { HARDWARE_CATALOG } from '../engine/domain/hardwareCatalog';
-import { reconcileUntouchedDefaultSelection } from '../engine/domain/defaultBuildSelection';
+import {
+  ALL_PART_CATEGORIES, reconcileUntouchedDefaultSelection, resolveCaseDefaultSelection,
+} from '../engine/domain/defaultBuildSelection';
 import { formatMissingParts, sanitizeRestoredSelection, sanitizeRestoredStudioConfig } from '../utils/studioConfig';
 import { useI18n } from '../i18n';
 import type { StudioEngine } from '../engine/StudioEngine';
@@ -88,7 +90,7 @@ export interface BuildPersistence {
   applySavedBuildRecord: (
     engine: StudioEngine,
     rec: SavedBuildRecord,
-    opts?: { isCancelled?: () => boolean; catalog?: HardwareCatalogItem[] }
+    opts?: { isCancelled?: () => boolean }
   ) => Promise<void>;
   handleOpenSaveModal: () => void;
   handleSubmitSaveBuild: (draft: SaveBuildDraft) => Promise<void>;
@@ -150,16 +152,20 @@ export function useBuildPersistence({
       partFinishes: p.partFinishes ?? {},
       qualityTier: activeTier.current,
     };
+    const live = latestCatalogRef.current;
+    const parts = live?.parts ?? catalogParts;
     const { selection: restoredSelection, missing: missingParts } = sanitizeRestoredSelection(
       p.selection,
-      nextCaseDef.defaultSelection,
-      opts?.catalog ?? catalogParts,
+      resolveCaseDefaultSelection(nextCaseDef, parts, live?.cases.find((c) => c.id === p.caseId)?.defaultSelection),
+      parts,
     );
     setLoading(true);
     setError(null);
     closeSocketPopover();
-    // Restored saved builds own every slot; never overwrite them with live default reconciliation.
-    untouchedDefaultSlotsRef.current = new Set();
+    // A saved build owns every slot it states, also an empty one. Slots it leaves out are defaults, which the live
+    // catalog may still correct if it has not arrived yet.
+    untouchedDefaultSlotsRef.current = new Set(
+      live ? [] : ALL_PART_CATEGORIES.filter((slot) => p.selection?.[slot] === undefined));
     caseIdRef.current = p.caseId;
     selectionRef.current = restoredSelection;
     try {
@@ -175,7 +181,8 @@ export function useBuildPersistence({
       updateBuildLocation(rec.id);
       setConfig(restoredConfig);
       setShowParticles(p.airflow?.showParticles === true);
-      setSelection(restoredSelection);
+      // The catalog may have reconciled the slots left out while the case was loading.
+      setSelection(selectionRef.current);
       setSavedBuildId(rec.id);
       setShareUrl(nextUrl);
 

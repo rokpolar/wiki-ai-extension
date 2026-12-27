@@ -24,7 +24,7 @@ Strict 4-layer architecture enforced by [`backend/.importlinter`](backend/.impor
 - **`adapters/`** — SQLite/Redis build & submission stores, Cloudflare R2, SFFWiki parser/adapter/auth/verifier, Blender/gltfpack converters & model jobs
 - **`services/`** — Framework-free application orchestration (`submission_services.py`)
 - **`api/`** — FastAPI transport (`main.py`, `submission_api.py`, `submission_auth.py`, `http_guards.py`, `export_openapi.py`)
-- Top-level Blender CLI scripts (`render_model.py`, `render_glb_preview.py`, `convert_model.py`) and `config.py` remain at `backend/app/` for renderer Docker/CLI entrypoints.
+- Top-level Blender CLI scripts (`render_model.py`, `render_glb_preview.py`, `convert_model.py`), their Cycles device helper (`cycles_device.py`) and `config.py` remain at `backend/app/` for renderer Docker/CLI entrypoints.
 
 ### Asset & Ops Scripts (`scripts/`)
 Organized by role — see [`scripts/README.md`](scripts/README.md):
@@ -57,6 +57,22 @@ node ../scripts/ops/check-api-contracts.mjs
 # Model sync / publish pipeline
 npm run sync:models
 npm run verify:models:live
+```
+
+### Offline renderer device
+
+`studio_renderer` picks its Cycles device from `STUDIO_RENDER_DEVICE`:
+
+| Value | Device |
+| :--- | :--- |
+| `auto` (default) | First available of OptiX, CUDA, HIP, Metal, oneAPI; otherwise the CPU |
+| `cpu` | CPU, without looking for a GPU |
+| `optix`, `cuda`, `hip`, `metal`, `oneapi` | That backend; the CPU when it has no device |
+
+The first lines of each job's `render.log` that start with `[studio-render]` name the device used. The first GPU render may spend a minute or more compiling kernels (jobs time out after 180 s), so render once after starting a GPU renderer. The default image (Debian's Blender) renders on the CPU. For an x86_64 host with an NVIDIA GPU, install the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), place `deploy/docker-compose.gpu.yml` and `deploy/Dockerfile.renderer.gpu` next to the deployed `docker-compose.yml`, and add the override:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile render up -d --build studio_renderer
 ```
 
 From the repository root you can also run `make studio-check` (`studio-lint`, `studio-build`, `studio-test`, `studio-contracts`) or `make studio-openapi`.

@@ -577,6 +577,11 @@ function buildScenePowerCables(
   const style = CABLE_STYLES[styleId];
   const materials = sharedMaterials ?? createCableMaterials(styleId);
   const previous: CableRoute[] = [...(context.previous ?? [])];
+  const solid = context.chassis;
+  const chassis = solid ? { solid } : undefined;
+  /** Final word on the finished meshes: hardware, other leads and the real sheet metal. */
+  const fits = (object: THREE.Object3D, route: CableRoute, surroundings: readonly CableObstacle[], others: readonly CableRoute[]) =>
+    renderedRouteFits(object, route, context.caseBox, surroundings, others) && (!solid || solid.clears(object));
   const gravity = new THREE.Vector3(0, -1, 0)
     .transformDirection(context.caseRoot.matrixWorld.clone().invert());
   const gpu = context.mountedHardware.get('gpu');
@@ -596,7 +601,8 @@ function buildScenePowerCables(
       const height = rows * pitch;
       const radius = rows === 1 ? .0015 : Math.hypot(width + .0006, height + .0006, .002) / 2;
       for (const pair of pairs) {
-        let route = routeCableAvoidingObstacles(pair, context.caseBox, obstacles, radius, previous, .012, true);
+        let route = routeCableAvoidingObstacles(pair, context.caseBox, obstacles, radius, previous, .012, true,
+          undefined, undefined, false, 0, solid ? { solid, passage: rows === 1 ? .003 : 0 } : undefined);
         if (!route) continue;
         const widthAxis = rows === 1
           ? pair[0].normal.clone().cross(route.curve.getPointAt(.08).sub(pair[0].position)).normalize()
@@ -613,7 +619,9 @@ function buildScenePowerCables(
           const swept = obstacles.map(({key, box}) => ({key, box: box.clone().expandByVector(extent)}));
           const reserved = previous.map(r => ({ ...r, radius: r.radius + width / 2 }));
           route = routeCableAvoidingObstacles(pair, context.caseBox.clone().expandByVector(extent.negate()),
-            swept, radius, reserved);
+            swept, radius, reserved, undefined, false, undefined, undefined, false, 0, solid ? {
+              solid, offsets: [-.5, -.25, .25, .5].map(t => widthAxis.clone().multiplyScalar(t * width)),
+            } : undefined);
           if (!route) continue;
         }
         const group = new THREE.Group();
@@ -661,7 +669,7 @@ function buildScenePowerCables(
         if (terminals.length !== (split ? 3 : 2)) { disposeAttempt(group); continue; }
         const validatedRoute = route;
         const ribbon = buildCombedRibbonCable({
-          fitsComb: comb => renderedRouteFits(comb, validatedRoute, context.caseBox, obstacles, previous),
+          fitsComb: comb => fits(comb, validatedRoute, obstacles, previous),
           terminals, curve: route.curve, initialWidthAxis: widthAxis,
           cols, rows, strandRadius: (pitch / 2 - .000025) * (style.strandScale ?? 1), strandPitch: pitch,
           seed: [...name].reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619), 2166136261),
@@ -670,7 +678,7 @@ function buildScenePowerCables(
           combMat: materials.plastic, accentCols: styleId === 'black-vermilion' ? new Set([cols / 2 - 1, cols / 2]) : undefined,
         });
         group.add(ribbon);
-        if (ribbon.children.length !== pins + 2 || !renderedRouteFits(group, route, context.caseBox, obstacles, previous)) {
+        if (ribbon.children.length !== pins + 2 || !fits(group, route, obstacles, previous)) {
           disposeAttempt(group);
           continue;
         }
@@ -702,14 +710,15 @@ function buildScenePowerCables(
     const strands = ribbon.userData.strands as THREE.Mesh<THREE.TubeGeometry>[];
     const natural = ribbon.userData.natural as (scale: number) => CableDynamics;
     const original = strands.map(strand => strand.geometry);
-    const checker = createCableClearanceChecker(route.ports, context.caseBox, surroundings, route.radius, others, .00025, true);
+    const checker = createCableClearanceChecker(route.ports, context.caseBox, surroundings, route.radius, others, .00025, true,
+      undefined, chassis);
     ribbon.userData.sagM = 0;
     for (const scale of [1, .5, 0]) {
       const dynamics = natural(scale);
       const sagged = scale ? routeThrough(dynamics.center, route) : route;
       const clear = !scale || sagged.samples.every((p, i) => checker?.clear(sagged.samples[Math.max(0, i - 1)], p));
       strands.forEach((strand, i) => { strand.geometry = dynamics.geometries[i]; });
-      if (clear && renderedRouteFits(group, sagged, context.caseBox, surroundings, others)) {
+      if (clear && fits(group, sagged, surroundings, others)) {
         original.forEach(geometry => geometry.dispose());
         ribbon.userData.sagM = dynamics.maxSag;
         group.userData.route = previous[slot] = sagged;

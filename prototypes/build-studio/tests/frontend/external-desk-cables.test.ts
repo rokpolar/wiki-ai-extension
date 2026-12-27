@@ -73,6 +73,18 @@ describe('desk cables', () => {
     expect(buildExternalDeskCables({ ...input, gpu: undefined })!.userData.routes).toHaveLength(1);
   }, 30_000);
 
+  it('draws no AC cord without a power supply, with or without an inlet in the chassis', async () => {
+    // Meshify 2 has no inlet of its own; the FormD T1 brings a modelled pass-through.
+    for (const caseId of ['fractal-design-meshify-2', 'formd-t1'] as CaseId[]) {
+      const { input } = await onDesk(caseId, 'dark-gaming');
+      expect(findAcInlet(input), caseId).toMatchObject({ bezel: caseId !== 'formd-t1' });
+      const withoutPsu = { ...input, psu: undefined };
+      expect(findAcInlet(withoutPsu), caseId).toBeNull();
+      expect(buildExternalDeskCables(withoutPsu)!.userData.routes.map((r: ExternalRoute) => r.name)).toEqual(['external_display_cable']);
+      expect(buildExternalDeskCables({ ...withoutPsu, gpu: undefined }), caseId).toBeNull();
+    }
+  }, 30_000);
+
   it('keeps everything together at ten draw calls or fewer', async () => {
     for (const caseId of ['dan-a4-h2o', 'formd-t1'] as CaseId[]) {
       const { scene, input } = await onDesk(caseId, 'dark-gaming');

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { ChassisSolid } from './chassisSolid';
 export interface CableObstacle {
   key: string;
   box: THREE.Box3;
@@ -11,6 +12,8 @@ export interface PowerCableSceneContext {
   mountedHardware: ReadonlyMap<string, THREE.Object3D>;
   obstacles?: readonly CableObstacle[];
   previous?: readonly CableRoute[];
+  /** Exact chassis surfaces; power leads and their connectors stay clear of them. */
+  chassis?: ChassisSolid | null;
 }
 
 export interface CablePort {
@@ -170,11 +173,46 @@ function gridPath(
   const point = (id: number) => new THREE.Vector3(xs[id % xs.length],
     ys[Math.floor(id / strides[1]) % ys.length], zs[Math.floor(id / strides[2])]);
 
+  const isOpen = (id: number) => {
+    if (!occupancy[id]) {
+      const q = point(id);
+      occupancy[id] = clear(q, q) ? 2 : 1;
+    }
+    return occupancy[id] === 2;
+  };
+  // A long search usually means one end is shut in (a PSU chamber, say). Flooding back from the goal finds that out
+  // after filling the small side, instead of exhausting the whole case first.
+  const flood = [target];
+  const flooded = new Uint8Array(count);
+  flooded[target] = 1;
+  let met = false;
+  /** False once the goal's surroundings are exhausted without reaching the start. */
+  const stillReachable = () => {
+    for (let n = 0; n < 4 && !met; n++) {
+      const id = flood.pop();
+      if (id === undefined) return false;
+      for (let axis = 0; axis < 3; axis++) {
+        const coordinate = Math.floor(id / strides[axis]) % coordinates[axis].length;
+        for (const dir of [-1, 1]) {
+          if (coordinate + dir < 0 || coordinate + dir >= coordinates[axis].length) continue;
+          const next = id + dir * strides[axis];
+          if (flooded[next]) continue;
+          if (next === source || costs[next] < Infinity) met = true;
+          flooded[next] = 1;
+          if (isOpen(next)) flood.push(next);
+        }
+      }
+    }
+    return true;
+  };
+
   costs[source] = 0;
   queue.push({ id: source, cost: 0, priority: 0 });
+  let expanded = 0;
   for (let current = queue.pop(); current; current = queue.pop()) {
     const { id, cost } = current;
     if (cost !== costs[id]) continue;
+    if (++expanded > 1500 && !met && !stillReachable()) return undefined;
     if (id === target) {
       const path = [];
       for (let i = target; i !== -1; i = parents[i]) path.push(point(i));
@@ -187,13 +225,8 @@ function gridPath(
       const coordinate = Math.floor(id / stride) % ticks.length;
       for (const dir of [-1, 1]) {
         const next = id + dir * stride;
-        if (coordinate + dir < 0 || coordinate + dir >= ticks.length || occupancy[next] === 1) continue;
+        if (coordinate + dir < 0 || coordinate + dir >= ticks.length || !isOpen(next)) continue;
         const q = point(next);
-        if (!occupancy[next] && !clear(q, q)) {
-          occupancy[next] = 1;
-          continue;
-        }
-        occupancy[next] = 2;
         const turn = parents[id] >= 0 && id - parents[id] !== dir * stride ? 0.004 : 0;
         const wall = Math.min(q.x - bounds.min.x, bounds.max.x - q.x, q.y - bounds.min.y,
           bounds.max.y - q.y, q.z - bounds.min.z, bounds.max.z - q.z);
@@ -225,6 +258,17 @@ export interface CableClearanceChecker {
   clear: (a: THREE.Vector3, b: THREE.Vector3) => boolean;
 }
 
+export interface ChassisClearance {
+  solid: ChassisSolid;
+  /** Centre lines checked besides the route itself, for ribbons wider than the swept radius. */
+  offsets?: readonly THREE.Vector3[];
+  /** Smallest passage worth trying, when it is larger than the swept radius. */
+  passage?: number;
+}
+
+/** Free distance a bundle needs right at its connectors, before the strands have gathered. */
+const FAN_OUT_CLEARANCE = .0018;
+
 export function createCableClearanceChecker(
   ports: readonly [CablePort, CablePort],
   caseBox: THREE.Box3,
@@ -234,6 +278,7 @@ export function createCableClearanceChecker(
   margin = 0.0025,
   verifyPlugMesh = false,
   radiusAt?: CableRoute['radiusAt'],
+  chassis?: ChassisClearance,
 ): CableClearanceChecker | undefined {
   if (!(radius > 0) || !Number.isFinite(radius)
     || !Number.isFinite(caseBox.getSize(new THREE.Vector3()).lengthSq())
@@ -284,7 +329,15 @@ export function createCableClearanceChecker(
   }
   const probe = new THREE.Vector3();
   const nearest = new THREE.Vector3();
+  // Strands leave a connector fanned out between brackets and gather with distance; the finished meshes decide there.
+  const chassisNeed = (p: THREE.Vector3) => Math.min(Math.max(radiusAt?.(p) ?? radius, chassis?.passage ?? 0) + Math.min(margin, .0006),
+    FAN_OUT_CLEARANCE + .6 * Math.min(p.distanceTo(ports[0].position), p.distanceTo(ports[1].position)));
+  const [from, to, back] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const clearOfChassis = (a: THREE.Vector3, b: THREE.Vector3) => !chassis || (chassis.solid.segmentClear(a, b, chassisNeed)
+    && (chassis.offsets ?? []).every(offset => chassis.solid.segmentClear(from.copy(a).add(offset), to.copy(b).add(offset),
+      p => chassisNeed(back.copy(p).sub(offset)))));
   const clear = (a: THREE.Vector3, b: THREE.Vector3) => {
+    if (!clearOfChassis(a, b)) return false;
     const steps = Math.ceil(a.distanceTo(b) / SAMPLE_STEP);
     for (let i = 0; i <= steps; i++) {
       probe.lerpVectors(a, b, steps ? i / steps : 0);
@@ -564,6 +617,7 @@ export function routeCableAvoidingObstacles(
   smoothSpline: boolean | SmoothSplineOptions = false,
   /** > 0 keeps the run along the chassis edges instead of cutting across the interior. */
   hugWalls = 0,
+  chassis?: ChassisClearance,
 ): CableRoute | undefined {
   if (!Number.isFinite(bendRadius) || bendRadius <= 0) return undefined;
   const adaptiveFillet = Boolean(maxBendRadius && maxBendRadius > bendRadius);
@@ -584,7 +638,7 @@ export function routeCableAvoidingObstacles(
   // Tight installations can trade service clearance for fit. The swept bundle
   // envelope and sampling allowance are mandatory in both passes.
   for (const margin of radiusAt ? [.00035] : [0.0025, 0.00025]) {
-    const checker = createCableClearanceChecker(ports, caseBox, obstacles, radius, previous, margin, verifyPlugMesh, radiusAt);
+    const checker = createCableClearanceChecker(ports, caseBox, obstacles, radius, previous, margin, verifyPlugMesh, radiusAt, chassis);
     if (!checker) return undefined;
     const { bounds, clear } = checker;
     const lead = (port: CablePort) => {

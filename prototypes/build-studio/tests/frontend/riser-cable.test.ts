@@ -28,8 +28,10 @@ describe('PCIe riser ribbon', () => {
       const riser = build(scene)!;
       expect(riser, `spine ${spine}`).not.toBeNull();
       expect(riser.layout.kind).toBe('sandwich');
-      expect(riser.replaced).toHaveLength(1);
-      expect(isPlaceholderRiser(riser.replaced[0])).toBe(true);
+      // The modelled-in ribbon is hidden as a whole.
+      const placeholder = scene.caseParts.filter(isPlaceholderRiser);
+      expect(placeholder).toHaveLength(1);
+      expect([...riser.swaps]).toEqual(meshesOf(placeholder[0]).map(mesh => [mesh, null]));
       expectClear(scene, riser);
       lengths.push(riser.route.curve.getLength());
       spans.push(riser.layout.board.position.distanceTo(riser.layout.gpu.position));

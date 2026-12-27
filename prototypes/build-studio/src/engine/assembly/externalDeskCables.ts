@@ -76,8 +76,12 @@ interface Outlet {
   bezel: boolean;
 }
 
-/** Rear-facing AC inlet: the chassis pass-through, or the supply's own face when it closes the rear panel. */
+/**
+ * Rear-facing AC inlet: the chassis pass-through, or the supply's own face when it closes the rear panel. Without a
+ * power supply there is nothing to plug in, not even into an inlet the chassis brings along.
+ */
 export function findAcInlet(input: ExternalCableInput): Outlet | null {
+  if (!input.psu) return null;
   const toDesk = deskMatrix(input);
   const shell = shellBounds(input, toDesk);
   if (shell.isEmpty()) return null;
@@ -97,22 +101,20 @@ export function findAcInlet(input: ExternalCableInput): Outlet | null {
     const center = inlet.getCenter(new THREE.Vector3());
     return { position: center.setZ(inlet.min.z), bezel: false };
   }
-  if (input.psu) {
-    input.psu.updateWorldMatrix(true, false);
-    const frame = toDesk.clone().multiply(input.psu.matrixWorld);
-    const face = new THREE.Vector3().setFromMatrixPosition(frame);
-    // Supply datum: origin on the inlet face, body along +Z.
-    if (new THREE.Vector3(0, 0, 1).transformDirection(frame).z > .99 && face.z < shell.min.z + .03) {
-      let socket: THREE.Box3 | undefined;
-      input.psu.traverse(node => {
-        if (!socket && /inlet|iec|c14/i.test(node.name)) {
-          const box = caseLocalGeometryBounds(node, toDesk);
-          if (!box.isEmpty() && box.getSize(new THREE.Vector3()).x < .08) socket = box;
-        }
-      });
-      if (socket) socket.getCenter(face);
-      return { position: face.setZ(Math.min(shell.min.z, socket?.min.z ?? face.z)), bezel: !socket };
-    }
+  input.psu.updateWorldMatrix(true, false);
+  const frame = toDesk.clone().multiply(input.psu.matrixWorld);
+  const face = new THREE.Vector3().setFromMatrixPosition(frame);
+  // Supply datum: origin on the inlet face, body along +Z.
+  if (new THREE.Vector3(0, 0, 1).transformDirection(frame).z > .99 && face.z < shell.min.z + .03) {
+    let socket: THREE.Box3 | undefined;
+    input.psu.traverse(node => {
+      if (!socket && /inlet|iec|c14/i.test(node.name)) {
+        const box = caseLocalGeometryBounds(node, toDesk);
+        if (!box.isEmpty() && box.getSize(new THREE.Vector3()).x < .08) socket = box;
+      }
+    });
+    if (socket) socket.getCenter(face);
+    return { position: face.setZ(Math.min(shell.min.z, socket?.min.z ?? face.z)), bezel: !socket };
   }
   // The supply sits inside with an extension lead: put its socket low on the rear panel.
   const center = shell.getCenter(new THREE.Vector3());

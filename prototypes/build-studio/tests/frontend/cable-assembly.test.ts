@@ -12,7 +12,7 @@ import { assemble, cableScene, meshesOf } from './cable-scene';
 const INTERNAL_DRAWS = 7;
 
 describe('EPS 8-pin', () => {
-  it.each(['lp-p8', 'formd-t1', 'fractal-design-terra'] as CaseId[])('runs from the board header to the PSU in %s, only at full', async caseId => {
+  it.each(['lp-p8', 'formd-t1', 'fractal-design-ridge'] as CaseId[])('runs from the board header to the PSU in %s, only at full', async caseId => {
     const { context, selection } = await cableScene(caseId);
     const build = (density: 'essential' | 'full') => buildPowerCables(selection, 'carbon-black', undefined, undefined, 0, context, density);
     expect(build('essential').children.map(c => c.name)).not.toContain('cable_eps_8pin');
@@ -63,11 +63,11 @@ describe('merged assembly', () => {
     expect(essential).toEqual(['cable_pcie_riser', 'cable_atx_24pin', 'cable_gpu_12v2x6']);
     const full = assemble(scene, 'full').userData;
     expect(full.leads).toEqual(expect.arrayContaining([...essential, 'cable_eps_8pin', 'aux_fan_top_1', 'aux_fan_top_2', 'aux_front_panel']));
-    expect(full.replaced).toHaveLength(1);
+    expect(full.swaps.size).toBeGreaterThan(0);
     // While parts stream in only the main power leads follow.
     const preview = assemble(scene, 'full', 'carbon-black', true).userData;
     expect(preview.leads).toEqual(['cable_atx_24pin', 'cable_gpu_12v2x6']);
-    expect(preview.replaced).toEqual([]);
+    expect(preview.swaps.size).toBe(0);
   }, 40_000);
 
   it('routes the same leads in every style', async () => {

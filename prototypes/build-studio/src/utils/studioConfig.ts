@@ -103,6 +103,14 @@ export function parseInitialStateFromUrl(
   try {
     mountOptions = sanitizeMountOptions(JSON.parse(params.get('mountOptions') ?? '{}'));
   } catch { /* Ignore malformed links. */ }
+  // Same rules as a restored build: `cableDensity` wins over the older `showPowerCables` switch.
+  const lower = (name: string) => params.get(name)?.trim().toLowerCase();
+  const legacyCables: Record<string, boolean | undefined> = { true: true, 1: true, false: false, 0: false };
+  const cableConfig = sanitizeRestoredStudioConfig({
+    cableDensity: lower('cableDensity'),
+    showPowerCables: legacyCables[lower('showPowerCables') ?? ''],
+    cableStyle: lower('cableStyle'),
+  }, caseId);
   const config: StudioConfig = {
     ...DEFAULT_STUDIO_CONFIG,
     mountOptions,
@@ -114,6 +122,7 @@ export function parseInitialStateFromUrl(
     viewMode: 'assemble',
     rgbConfig: cloneRgbConfig(DEFAULT_RGB_CONFIG),
     ...(presetParam && Object.hasOwn(STUDIO_PRESETS, presetParam) ? { preset: presetParam } : {}),
+    ...cableConfig,
   };
   const paintFinish = parseCustomFinishParam(params.get('paint'));
   if (paintFinish) config.customFinish = paintFinish;

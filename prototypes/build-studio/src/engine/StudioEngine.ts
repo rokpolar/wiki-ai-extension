@@ -42,6 +42,7 @@ import {
   disposeChildren,
 } from './assembly/cableAssembly';
 import { buildExternalDeskCables } from './assembly/externalDeskCables';
+import type { ChassisSwaps } from './assembly/riserCableBuilder';
 import { resolveCableDensity, syncCablePatch } from './domain/cableDensity';
 import { addGroup, createContactShadow, createRoomRoot, createStudioScene } from './core/sceneSetup';
 import { objectIsPowerButton } from './simulation/systemPowerAndRgb';
@@ -166,6 +167,9 @@ export interface StudioEngineCallbacks {
 export { boardLocalExplodeDelta } from './assembly/socketManager';
 export { contactShadowScales } from './assembly/caseLoader';
 
+/** Pause after the last fan-rail change before cables are routed again. */
+const CABLE_SETTLE_MS = 160;
+
 /** Maps comparison units back to the engine that owns them (peers & primary). */
 const engineOfUnit = new WeakMap<ComparePeerUnit, StudioEngine>();
 
@@ -216,8 +220,11 @@ export class StudioEngine {
   /** AC cord and display cable behind the PC; lives in the room so it hides and moves with the desk. */
   private externalCableRoot?: THREE.Group;
   private externalCableKey = '';
-  /** Riser modelled into the chassis, hidden while the routed one is shown. */
-  private replacedRisers: readonly THREE.Object3D[] = [];
+  /** Riser meshes modelled into the chassis, hidden or trimmed while the routed one is shown. */
+  private riserSwaps: ChassisSwaps = new Map();
+  /** Authored geometry of the meshes currently trimmed. */
+  private readonly untrimmed = new Map<THREE.Mesh, THREE.BufferGeometry>();
+  private cableRebuildTimer: ReturnType<typeof setTimeout> | null = null;
   /** Parts still streaming in. Riser and leads wait for the last one; only the main power leads follow along. */
   private hardwarePending = 0;
   private aioTubesDirty = false;
@@ -949,6 +956,7 @@ export class StudioEngine {
     this.markShadowDirty();
     const airflow = this.motionController?.getAirflowConfig();
     if (airflow && (airflow.showArrows || airflow.showParticles)) this.rebuildAirflow();
+    this.scheduleCableRebuild();
     this.invalidate();
   }
 
@@ -1131,8 +1139,9 @@ export class StudioEngine {
 
   private rebuildPowerCables(): void {
     disposeChildren(this.cableRoot, this.sharedEngineTextures);
-    this.showReplacedRisers(true);
-    this.replacedRisers = [];
+    this.cancelCableRebuild();
+    this.dropRiserSwaps();
+    if (this.externalCableRoot) disposeChildren(this.externalCableRoot, this.sharedEngineTextures);
     this.externalCableKey = '';
     const moving = this.currentExplode > 0.00001 || this.spineAnimating;
     const preview = this.hardwarePending > 0;
@@ -1151,7 +1160,7 @@ export class StudioEngine {
           mountedHardware: this.mountedHardware,
           caseParts: this.caseNodes.map(node => node.object),
         });
-        this.replacedRisers = cables.userData.replaced;
+        this.riserSwaps = cables.userData.swaps;
         this.cableRoot.add(cables);
       }
     } else {
@@ -1161,19 +1170,64 @@ export class StudioEngine {
     this.syncCableVisibility();
   }
 
-  /** Toggles the meshes inside the placeholder parts; the parts themselves keep their own visibility state. */
-  private showReplacedRisers(visible: boolean): void {
-    for (const part of this.replacedRisers ?? []) {
-      for (const child of part.children) child.visible = visible;
+  /**
+   * Swaps the modelled-in riser pieces for the routed riser, or back. Only meshes are touched: the chassis parts they
+   * belong to keep their own visibility state.
+   */
+  private applyRiserSwaps(routed: boolean): void {
+    for (const [mesh, rest] of this.riserSwaps ?? []) {
+      if (!rest) {
+        mesh.visible = !routed;
+      } else if (routed && !this.untrimmed.has(mesh)) {
+        this.untrimmed.set(mesh, mesh.geometry);
+        mesh.geometry = rest;
+      } else if (!routed && this.untrimmed.has(mesh)) {
+        mesh.geometry = this.untrimmed.get(mesh)!;
+        this.untrimmed.delete(mesh);
+      }
     }
+  }
+
+  private dropRiserSwaps(): void {
+    this.applyRiserSwaps(false);
+    this.riserSwaps?.forEach(rest => rest?.dispose());
+    this.riserSwaps = new Map();
+  }
+
+  /** Re-routes once a run of changes (a dragged slider) settles: routing is too slow to follow every step. */
+  private scheduleCableRebuild(): void {
+    this.cancelCableRebuild();
+    this.cableRebuildTimer = setTimeout(() => this.flushCableRebuild(), CABLE_SETTLE_MS);
+  }
+
+  /** Runs a scheduled re-route right away, so nothing is captured with leads at their old positions. */
+  private flushCableRebuild(): void {
+    if (!this.cableRebuildTimer) return;
+    // Never swap geometry under a running capture.
+    if (this.isCapturing) return this.scheduleCableRebuild();
+    this.cancelCableRebuild();
+    if (this.disposed) return;
+    this.rebuildPowerCables();
+    this.recomputeHardwareMetrics();
+    this.invalidate();
+  }
+
+  private cancelCableRebuild(): void {
+    if (this.cableRebuildTimer) clearTimeout(this.cableRebuildTimer);
+    this.cableRebuildTimer = null;
   }
 
   /** Shows the desk cables only for an assembled, single PC on a desk preset, rebuilding them when anything moved. */
   private syncExternalCables(): void {
     const root = this.externalCableRoot;
     if (!root) return;
-    root.visible = this.cableRoot.visible && this.cableDensity === 'full' && this.caseNodes.length > 0 && !this.hardwarePending
-      && isDeskStudioPreset(this.config.preset) && !(this.comparison?.hasPeers() ?? false);
+    const wanted = this.cableDensity === 'full' && this.caseNodes.length > 0 && isDeskStudioPreset(this.config.preset);
+    // Exploding, comparing or isolating only hides them; a setting that rules them out frees them.
+    if (!wanted) {
+      disposeChildren(root, this.sharedEngineTextures);
+      this.externalCableKey = '';
+    }
+    root.visible = wanted && this.cableRoot.visible && !this.hardwarePending && !(this.comparison?.hasPeers() ?? false);
     if (!root.visible) return;
     const key = [this.config.preset, ...this.roomRoot.position.toArray().map(n => n.toFixed(5))].join();
     if (key === this.externalCableKey) return;
@@ -1230,7 +1284,7 @@ export class StudioEngine {
     }
     this.cableRoot.visible = this.showPowerCables && canShow && this.currentExplode <= 0.00001;
     this.aioTubeRoot.visible = canShow && this.aioTubeRoot.children.length > 0;
-    this.showReplacedRisers(!this.cableRoot.visible);
+    this.applyRiserSwaps(this.cableRoot.visible);
     this.syncExternalCables();
   }
 
@@ -1687,7 +1741,7 @@ export class StudioEngine {
     this.socketRoot.visible = false;
     this.cableRoot.visible = false;
     this.aioTubeRoot.visible = false;
-    this.showReplacedRisers(true);
+    this.applyRiserSwaps(false);
     this.syncExternalCables();
     let selected: TrackedNode | null = null;
     for (const node of this.caseNodes) {
@@ -1712,6 +1766,7 @@ export class StudioEngine {
     if (this.disposed || this.isCapturing || this.renderer.getContext().isContextLost()) {
       return null;
     }
+    this.flushCableRebuild();
     const interactiveRoot = this.interactiveController?.overlay.root;
     const interactiveWasVisible = interactiveRoot?.visible ?? false;
     if (interactiveRoot) interactiveRoot.visible = false;
@@ -1768,6 +1823,7 @@ export class StudioEngine {
     }
 
     if (this.isCapturing) throw new Error('스냅샷 촬영이 이미 진행 중입니다.');
+    this.flushCableRebuild();
     const previousLerp = this.renderLoop?.cancelCameraLerp() ?? null;
     const captureStarted = performance.now();
     const { clientWidth, clientHeight } = this.container;
@@ -2017,6 +2073,8 @@ export class StudioEngine {
   }
 
   private clearCaseNodes(): void {
+    this.cancelCableRebuild();
+    this.dropRiserSwaps();
     this.motionController?.clearCasePowerAndAccents();
     disposeCaseNodes(this.caseBatches, this.caseNodes, this.caseMaterials, this.sharedEngineTextures);
     this.caseBatches = [];

@@ -12,7 +12,7 @@ import type { StudioConfig } from '../../src/engine/domain/types';
 import { StudioProvider, createStudioState } from '../../src/state/studioStore';
 import { en } from '../../src/i18n/en';
 import { ko } from '../../src/i18n/ko';
-import { sanitizeRestoredStudioConfig } from '../../src/utils/studioConfig';
+import { parseInitialStateFromUrl, sanitizeRestoredStudioConfig } from '../../src/utils/studioConfig';
 import { createHeadlessStudioEngine } from './studioEngineFixture';
 
 describe('cable density', () => {
@@ -63,6 +63,26 @@ describe('cable density', () => {
   });
 });
 
+describe('cable settings in a link', () => {
+  const open = (search: string) => {
+    const { cableDensity, showPowerCables, cableStyle } = parseInitialStateFromUrl(search, () => false).config;
+    return [cableDensity, showPowerCables, cableStyle];
+  };
+  it.each([
+    ['?showPowerCables=false', ['off', false, 'carbon-black']],
+    ['?showPowerCables=0', ['off', false, 'carbon-black']],
+    ['?showPowerCables=true', ['essential', true, 'carbon-black']],
+    ['?showPowerCables=1', ['essential', true, 'carbon-black']],
+    ['?cableDensity=off', ['off', false, 'carbon-black']],
+    ['?cableDensity=full&cableStyle=silver-plated', ['full', true, 'silver-plated']],
+    ['?cableDensity=full&showPowerCables=false', ['full', true, 'carbon-black']],
+    ['?cableDensity=off&showPowerCables=1', ['off', false, 'carbon-black']],
+    ['?cableDensity=dense&cableStyle=constructor&showPowerCables=maybe', ['essential', true, 'carbon-black']],
+    ['?cableDensity=dense&showPowerCables=0', ['off', false, 'carbon-black']],
+    ['', ['essential', true, 'carbon-black']],
+  ])('%s', (search, expected) => expect(open(search)).toEqual(expected));
+});
+
 describe('density in the engine', () => {
   const engineWith = (config: Partial<StudioConfig> = {}, fields: Record<string, unknown> = {}) => {
     const rebuildPowerCables = vi.fn();
@@ -90,7 +110,7 @@ describe('density in the engine', () => {
     const { engine } = engineWith({ cableDensity: 'full', preset: 'dark-gaming' }, {
       externalCableRoot,
       caseNodes: [{ object: new THREE.Group(), basePosition: new THREE.Vector3(), userHidden: false }],
-      replacedRisers: [placeholder],
+      riserSwaps: new Map([[placeholder.children[0], null]]), untrimmed: new Map(),
       comparison: { hasPeers: () => peers, getPeers: () => [] },
       interactiveController: { hasDisplacedParts: () => displaced },
       isolatedUuid: null, spineAnimating: false, aioTubesDirty: false,

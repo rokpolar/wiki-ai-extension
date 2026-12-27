@@ -65,9 +65,15 @@ export interface RiserCable {
   layout: RiserLayout;
   /** Space taken by the riser, for the cables routed after it. */
   obstacles: CableObstacle[];
-  /** Placeholder risers modelled into the case that this cable replaces. */
-  replaced: THREE.Object3D[];
+  /** Riser pieces modelled into the case that this cable stands in for. */
+  swaps: ChassisSwaps;
 }
+
+/**
+ * Chassis meshes to change while the routed riser is shown: `null` hides the mesh, a geometry stands in for it (the
+ * mesh without its riser pieces). Nothing is modified here; whoever shows the riser applies and reverts them.
+ */
+export type ChassisSwaps = Map<THREE.Mesh, THREE.BufferGeometry | null>;
 
 const principal = (v: THREE.Vector3) => Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)) > .9995;
 
@@ -75,6 +81,82 @@ const principal = (v: THREE.Vector3) => Math.max(Math.abs(v.x), Math.abs(v.y), M
 export function isPlaceholderRiser(part: THREE.Object3D): boolean {
   const name = `${part.name} ${String(part.userData.label ?? '')}`;
   return /riser|라이저/i.test(name) && /cable|ribbon|케이블/i.test(name);
+}
+
+/** Chassis parts whose meshes may be swapped for the routed riser. */
+export function mayCarryRiser(part: THREE.Object3D): boolean {
+  return /riser|라이저/i.test(`${part.name} ${String(part.userData.label ?? '')}`);
+}
+
+const pieceCache = new WeakMap<THREE.BufferGeometry, Int32Array>();
+
+/** Connected piece of every triangle: exporters join a riser's contacts with, say, the standoffs of the same colour. */
+function piecesOf(geometry: THREE.BufferGeometry): Int32Array {
+  const cached = pieceCache.get(geometry);
+  if (cached) return cached;
+  const { index, attributes: { position } } = geometry;
+  const ids = new Map<string, number>();
+  const parent: number[] = [];
+  const find = (i: number) => {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i]];
+    return i;
+  };
+  const vertex = new THREE.Vector3();
+  const size = (geometry.boundingBox ?? new THREE.Box3().setFromBufferAttribute(position as THREE.BufferAttribute))
+    .getSize(vertex).length();
+  const grain = Math.max(size, 1e-9) / 20_000;
+  const welded = Array.from({ length: position.count }, (_, i) => {
+    const key = `${Math.round(position.getX(i) / grain)},${Math.round(position.getY(i) / grain)},${Math.round(position.getZ(i) / grain)}`;
+    let id = ids.get(key);
+    if (id === undefined) {
+      ids.set(key, id = parent.length);
+      parent.push(id);
+    }
+    return id;
+  });
+  const count = Math.floor((index?.count ?? position.count) / 3);
+  const corner = (i: number) => welded[index?.getX(i) ?? i];
+  for (let t = 0; t < count; t++) {
+    const root = find(corner(t * 3));
+    parent[find(corner(t * 3 + 1))] = root;
+    parent[find(corner(t * 3 + 2))] = root;
+  }
+  const pieces = Int32Array.from({ length: count }, (_, t) => find(corner(t * 3)));
+  pieceCache.set(geometry, pieces);
+  return pieces;
+}
+
+const trimCache = new WeakMap<THREE.BufferGeometry, { key: string; geometry: THREE.BufferGeometry }>();
+
+/** `undefined` when no piece matches, `null` when all do, otherwise the geometry without the matching pieces. */
+function withoutPieces(mesh: THREE.Mesh, toPlane: THREE.Matrix4, matches: (box: THREE.Box3) => boolean): THREE.BufferGeometry | null | undefined {
+  const geometry = mesh.geometry as THREE.BufferGeometry;
+  const { index, attributes: { position } } = geometry;
+  const pieces = piecesOf(geometry);
+  const boxes = new Map<number, THREE.Box3>();
+  const vertex = new THREE.Vector3();
+  pieces.forEach((piece, t) => {
+    let box = boxes.get(piece);
+    if (!box) boxes.set(piece, box = new THREE.Box3());
+    for (let k = 0; k < 3; k++) {
+      box.expandByPoint(vertex.fromBufferAttribute(position as THREE.BufferAttribute, index?.getX(t * 3 + k) ?? t * 3 + k).applyMatrix4(toPlane));
+    }
+  });
+  const removed = new Set([...boxes].filter(([, box]) => matches(box)).map(([piece]) => piece));
+  if (!removed.size) return undefined;
+  if (removed.size === boxes.size) return null;
+  const key = [...removed].join();
+  const cached = trimCache.get(geometry);
+  if (cached?.key === key) return cached.geometry;
+  const kept: number[] = [];
+  pieces.forEach((piece, t) => {
+    if (!removed.has(piece)) for (let k = 0; k < 3; k++) kept.push(index?.getX(t * 3 + k) ?? t * 3 + k);
+  });
+  const trimmed = new THREE.BufferGeometry();
+  for (const [name, attribute] of Object.entries(geometry.attributes)) trimmed.setAttribute(name, attribute.clone());
+  trimmed.setIndex(kept);
+  trimCache.set(geometry, { key, geometry: trimmed });
+  return trimmed;
 }
 
 /** The case bridges the slot with a rigid riser card, so there is no cable to draw. */
@@ -563,7 +645,7 @@ export function buildRiserCable(input: RiserSceneInput, materials: CableMaterial
   if (!layout) return null;
   const { context, gpuPlate, caseParts = [] } = input;
   const { board, gpu, widthAxis } = layout;
-  const replaced = caseParts.filter(isPlaceholderRiser);
+  const swaps: ChassisSwaps = new Map();
 
   // Plane coordinates: x along the slot's opening direction, y across it, z along the ribbon width.
   const across = widthAxis.clone().cross(board.normal);
@@ -583,13 +665,13 @@ export function buildRiserCable(input: RiserSceneInput, materials: CableMaterial
   const caseToPlane = toPlane.clone().multiply(context.caseRoot.matrixWorld.clone().invert());
   const box = new THREE.Box3();
   const size = new THREE.Vector3();
-  const add = (root: THREE.Object3D, skip?: (planeBox: THREE.Box3) => boolean, ignore?: THREE.Object3D) => {
+  const add = (root: THREE.Object3D, ignore?: THREE.Object3D) => {
     const visit = (node: THREE.Object3D) => {
       if (node === ignore) return;
       if (node instanceof THREE.Mesh) {
         if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
         box.copy(node.geometry.boundingBox).applyMatrix4(caseToPlane.clone().multiply(node.matrixWorld));
-        if (box.max.z >= lo && box.min.z <= hi && !skip?.(box)) {
+        if (box.max.z >= lo && box.min.z <= hi) {
           for (const shape of sectionOf(node, caseToPlane, lo, hi)) section.fill(shape);
         }
       }
@@ -603,10 +685,25 @@ export function buildRiserCable(input: RiserSceneInput, materials: CableMaterial
     return size.z > .08 && size.z < .13 && size.x < .026 && size.y < .026
       && Math.hypot((b.min.x + b.max.x) / 2 - edge.x, (b.min.y + b.max.y) / 2 - edge.y) < .01;
   };
-  for (const part of caseParts) if (!replaced.includes(part)) add(part, isSeat);
+  for (const part of caseParts) {
+    const whole = isPlaceholderRiser(part);
+    if (!whole && !mayCarryRiser(part)) {
+      add(part);
+      continue;
+    }
+    part.traverse(node => {
+      if (!(node instanceof THREE.Mesh)) return;
+      const rest = whole ? null : withoutPieces(node, caseToPlane.clone().multiply(node.matrixWorld), isSeat);
+      if (rest !== undefined) swaps.set(node, rest);
+      if (rest === null) return;
+      const stand = new THREE.Mesh(rest ?? node.geometry);
+      stand.matrixWorld.copy(node.matrixWorld);
+      add(stand);
+    });
+  }
   const card = context.mountedHardware.get('gpu');
   for (const root of new Set(context.mountedHardware.values())) add(root);
-  if (gpuPlate) add(gpuPlate, undefined, card);
+  if (gpuPlate) add(gpuPlate, card);
   for (const route of context.previous ?? []) {
     const p = new THREE.Vector3();
     route.samples.forEach((sample, i) => {
@@ -728,7 +825,7 @@ export function buildRiserCable(input: RiserSceneInput, materials: CableMaterial
     }
     obstacles.push({ key: group.name, box: strip });
   }
-  return { group, route, layout, obstacles, replaced };
+  return { group, route, layout, obstacles, swaps };
 }
 
 /** Occupied cells within a few millimetres of the riser, merged into rectangles. `open` holds the mated contact edge. */

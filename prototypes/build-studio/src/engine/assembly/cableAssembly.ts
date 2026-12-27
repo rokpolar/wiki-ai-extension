@@ -4,9 +4,11 @@ import { disposeObject3D } from '../core/disposeThree';
 import { countTriangles } from '../core/geometryUtils';
 import { CATEGORY_SOCKET_PREFIX, categoryOfSocket } from './matingSystem';
 import { buildAuxCables } from './auxCables';
+import { ChassisSolid } from './chassisSolid';
 import { mergeParts } from './cableConnectors';
-import { createCableMaterials, disposeUnusedCableMaterials } from './cableStyles';
-import { buildRiserCable } from './riserCableBuilder';
+import { createCableMaterials, disposeUnusedCableMaterials, type CableMaterials } from './cableStyles';
+import { buildRiserCable, type ChassisSwaps } from './riserCableBuilder';
+import type { CableRoute } from './cableRouter3D';
 import { buildPowerCables, caseLocalGeometryBounds, collectCableObstacles, type PowerCableSceneContext } from './powerCables';
 import type { MountedHardwareEntry, TrackedNode } from '../core/engineInternals';
 import type { BuildSelection, CableDensity, HardwareCatalogItem, SocketId, StudioConfig } from '../domain/types';
@@ -63,16 +65,38 @@ export interface CableAssemblyInput {
   preview?: boolean;
 }
 
+interface CableLeads {
+  /** One child group per lead, not merged yet. */
+  built: THREE.Group;
+  materials: CableMaterials;
+  swaps: ChassisSwaps;
+  omitted: string[];
+}
+
 /**
  * Routes every in-case cable for the density level and merges the result to one mesh per material.
- * `userData.leads` lists what was built, `userData.replaced` the modelled-in placeholder parts it stands in for.
+ * `userData.leads` lists what was built, `userData.terminals` where each lead ends (case space),  `userData.swaps` the modelled-in riser meshes to hide or trim
+ * while it is shown.
  */
-export function buildInternalCables({
-  selection, cableStyle, density, context, mountedHardware, caseParts = [], preview = false,
-}: CableAssemblyInput): THREE.Group {
+export function buildInternalCables(input: CableAssemblyInput): THREE.Group {
   const root = new THREE.Group();
   root.name = 'cable_assembly';
-  if (density === 'off') return root;
+  if (input.density === 'off') return root;
+  const { built, materials, swaps, omitted } = routeInternalCables(input);
+  root.userData.leads = built.children.map(child => child.name);
+  root.userData.omitted = omitted;
+  root.userData.terminals = Object.fromEntries(built.children.map(child =>
+    [child.name, (child.userData.route as CableRoute).ports.map(port => port.position.clone())]));
+  root.userData.swaps = swaps;
+  mergeByMaterial(built, root);
+  disposeUnusedCableMaterials(materials, root);
+  return root;
+}
+
+/** The routing half of `buildInternalCables`: every lead as its own group. */
+export function routeInternalCables({
+  selection, cableStyle, density, context, mountedHardware, caseParts = [], preview = false,
+}: CableAssemblyInput): CableLeads {
   const materials = createCableMaterials(cableStyle);
   const built = new THREE.Group();
   const omitted: string[] = [];
@@ -81,9 +105,11 @@ export function buildInternalCables({
   const card = context.mountedHardware.get('gpu');
   const gpuPlate = [...mountedHardware.values()].find(entry => entry.group === card)?.plate;
   const riser = preview ? null : buildRiserCable({ context, gpuPlate, caseParts }, materials);
-  const scene = riser
-    ? { ...context, obstacles: [...(context.obstacles ?? collectCableObstacles(context)), ...riser.obstacles] }
-    : context;
+  const scene: PowerCableSceneContext = {
+    ...context,
+    obstacles: [...(context.obstacles ?? collectCableObstacles(context)), ...(riser?.obstacles ?? [])],
+    chassis: ChassisSolid.from(context.caseRoot, context.caseBox, caseParts, riser?.swaps),
+  };
   if (riser) built.add(riser.group);
   const power = buildPowerCables(selection, cableStyle, undefined, undefined, 0, scene, preview ? 'essential' : density, materials);
   for (const lead of [...power.children]) built.add(lead);
@@ -99,12 +125,7 @@ export function buildInternalCables({
     for (const lead of [...aux.group.children]) built.add(lead);
     omitted.push(...aux.omitted);
   }
-  root.userData.leads = built.children.map(child => child.name);
-  root.userData.omitted = omitted;
-  root.userData.replaced = riser?.replaced ?? [];
-  mergeByMaterial(built, root);
-  disposeUnusedCableMaterials(materials, root);
-  return root;
+  return { built, materials, swaps: riser?.swaps ?? new Map(), omitted };
 }
 
 /** Bakes every mesh under `source` into one shadow-casting mesh per material on `target`, freeing the originals. */

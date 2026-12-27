@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { afterEach, describe, expect, it } from 'vitest';
+import seed from '../../backend/data/sffwiki_seed.json';
 import { buildAioCoolantTubes, outwardRadiatorNormal } from '../../src/engine/assembly/aioBuilder';
 import type { CableRoute, PowerCableSceneContext } from '../../src/engine/assembly/cableRouter3D';
 import { extractSocketFrames } from '../../src/engine/assembly/matingSystem';
@@ -191,6 +192,45 @@ describe('AIO hoses in a populated Fractal North', () => {
     expect(build.plan.mounts.map(({ kind }) => kind)).toEqual(expect.arrayContaining(['ram', 'gpu', 'psu', 'aio_radiator']));
     expectClean(build.context);
   }, 30_000);
+});
+
+describe('AIO hose work budget', () => {
+  it.each([
+    'fractal-design-north', 'fractal-design-meshify-2', 'fractal-design-define-7', 'fractal-design-north-xl',
+    'hyte-x50', 'dan-a4-h2o', 'formd-t1',
+  ])('is enough for every block orientation in %s', async (id) => {
+    const { defaultSelection } = seed.cases.find((entry) => entry.id === id)!;
+    for (const turn of [0, 90, 180, 270] as const) {
+      const selection = { ...defaultSelection, cooler: 'cm-atmos-240', fan_top: null };
+      expectClean((await mountProduction(id, selection, { aioHoseOrientationDeg: turn })).context);
+    }
+  }, 30_000);
+
+  it('is enough for the build that needs the most', async () => {
+    const id = 'mcprue-apollo-s-v5';
+    const { defaultSelection } = seed.cases.find((entry) => entry.id === id)!;
+    expectClean((await mountProduction(id, { ...defaultSelection, cooler: 'krakencore240', fan_top: null })).context);
+  }, 30_000);
+
+  it.each(['cm-atmos-240', 'krakencore240'])('ends the search for a way through a closed wall with %s', async (cooler) => {
+    const { context } = await mountProduction('hyte-x50', { ...populated, cooler });
+    const [pump, radiator] = ['port_tube_1', 'port_rad_1'].map((name) => {
+      const marker = [...context.mountedHardware.values()].flatMap((part) => part.getObjectByName(name) ?? [])[0];
+      return marker.getWorldPosition(new THREE.Vector3());
+    });
+    const axis = (['x', 'y', 'z'] as const).reduce((a, b) => (
+      Math.abs(radiator[b] - pump[b]) > Math.abs(radiator[a] - pump[a]) ? b : a));
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2));
+    wall.scale[axis] = 0.0015;
+    wall.position.lerpVectors(pump, radiator, 0.5);
+    wall.updateMatrixWorld(true);
+    const blocked = { ...context, obstacles: undefined, mountedHardware: new Map([...context.mountedHardware, ['wall', wall]]) };
+
+    const start = performance.now();
+    expect(routesOf(blocked)).toEqual([]);
+    // About 0.3 s, and 9 to 13 s without the budget. The limit leaves room for a busy machine.
+    expect(performance.now() - start).toBeLessThan(2000);
+  }, 60_000);
 });
 
 describe('radiator outlets', () => {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { expect, test } from 'vitest';
-import { collectCableObstacles, routeCableAvoidingObstacles, type CablePort } from '../../src/engine/assembly/cableRouter3D';
+import { RouteEffort, collectCableObstacles, routeCableAvoidingObstacles, type CablePort } from '../../src/engine/assembly/cableRouter3D';
 
 const v = (x: number,y: number,z: number) => new THREE.Vector3(x,y,z);
 const bounds = new THREE.Box3(v(-.16,-.085,-.07),v(.16,.085,.07));
@@ -57,4 +57,27 @@ test('case-local mesh collection keeps an L-shaped assembly open under a rotated
 
 test('an exterior port cannot escape the interior envelope', () => {
   expect(routeCableAvoidingObstacles(ports,bounds.clone().expandByScalar(-.03),[],.006)).toBeUndefined();
+});
+
+test('a port sealed in a small pocket is given up without searching the whole case', () => {
+  const [source, sink] = ports;
+  const plates = (['x','y','z'] as const).flatMap(axis => [-.022,.022].map(offset => {
+    const box = new THREE.Box3().setFromCenterAndSize(sink.position, v(.05,.05,.05));
+    box.min[axis] = sink.position[axis] + offset - .001;
+    box.max[axis] = sink.position[axis] + offset + .001;
+    return { key:'plate', box };
+  }));
+  const sealed = new RouteEffort(1e6);
+  expect(routeCableAvoidingObstacles([source,sink],bounds,plates,.006,[],.012,false,undefined,undefined,false,sealed)).toBeUndefined();
+  expect(sealed.spent).toBe(false);
+});
+
+test('a route is given up once its effort is spent, and is the same as without a limit before that', () => {
+  const divider = [{ key:'divider', box:new THREE.Box3(v(-.02,-.085,-.07),v(.02,.035,.07)) }];
+  const route = (effort?: RouteEffort) =>
+    routeCableAvoidingObstacles(ports,bounds,divider,.006,[],.021,false,undefined,undefined,false,effort);
+  const small = new RouteEffort(1e4);
+  expect(route(small)).toBeUndefined();
+  expect(small.spent).toBe(true);
+  expect(route(new RouteEffort(1e9))!.samples).toEqual(route()!.samples);
 });

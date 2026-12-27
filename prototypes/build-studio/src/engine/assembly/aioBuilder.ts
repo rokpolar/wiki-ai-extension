@@ -1,4 +1,5 @@
 import {
+  RouteEffort,
   SAMPLE_STEP,
   createCableClearanceChecker,
   measureClearRay,
@@ -332,6 +333,14 @@ const hoseRadius = .0056;
 const barbRadius = .0042;
 const maxBarbReach = .020;
 const minOrganicBendRadius = Math.max(hoseRadius * 2.5, 0.015);
+/**
+ * Work allowed to route a first hose (see `RouteEffort`), about 0.2 s, and again for the second one beside it. A build
+ * without a way for the hoses would otherwise search the whole case for every port, order and fitting. The hardest
+ * real build (Apollo S V5 with a KrakenCore 240) needs 19e6 for the first hose and 46e6 for both.
+ */
+const maxHoseWork = 25e6;
+/** The same for the first pass around the boxes, whose failure must leave time for the faces. */
+const maxCoarseHoseWork = 8e6;
 const localBodyCache = new WeakMap<THREE.Object3D, THREE.Box3>();
 
 function getCachedLocalBody(object: THREE.Object3D): THREE.Box3 {
@@ -521,6 +530,7 @@ function routeTwinOrganicHoses(
   previous: readonly CableRoute[],
   targetTubeLengthM: number,
   gravityDir: THREE.Vector3,
+  effort: RouteEffort,
 ): TwinOrganicResult {
   const openDir = computeSharedOpenDir(pair0, pair1, bounds, gravityDir);
   const sepDir = pair1[0].position.clone().sub(pair0[0].position)
@@ -538,7 +548,8 @@ function routeTwinOrganicHoses(
   let firstMatched = false;
 
   for (const margin of [0.0025, 0.0006]) {
-    const checker0 = createCableClearanceChecker(pair0, bounds, obstacles, hoseRadius, previous, margin);
+    if (effort.spent) break;
+    const checker0 = createCableClearanceChecker(pair0, bounds, obstacles, hoseRadius, previous, margin, false, undefined, effort);
     if (!checker0) continue;
     const free0A = measureClearRay(pair0[0].position, pair0[0].normal, checker0, 0.12);
     const free0B = measureClearRay(pair0[1].position, pair0[1].normal, checker0, 0.12);
@@ -554,7 +565,7 @@ function routeTwinOrganicHoses(
       );
       if (!first) continue;
       firstMatched = true;
-      const checker1 = createCableClearanceChecker(pair1, bounds, obstacles, hoseRadius, [...previous, first], margin);
+      const checker1 = createCableClearanceChecker(pair1, bounds, obstacles, hoseRadius, [...previous, first], margin, false, undefined, effort);
       if (!checker1) continue;
       const free1A = measureClearRay(pair1[0].position, pair1[0].normal, checker1, 0.12);
       const free1B = measureClearRay(pair1[1].position, pair1[1].normal, checker1, 0.12);
@@ -650,10 +661,11 @@ function routeHose(
   coarse: readonly CableObstacle[],
   previous: readonly CableRoute[],
   splineOptions: SmoothSplineOptions,
+  effort: RouteEffort,
 ) {
   const tight = pair.map(port => clearance(port.position, port.host, obstacles) < hoseRadius + .0005);
   if (!tight.some(Boolean)) {
-    const direct = routeCableAvoidingObstacles(pair, bounds, obstacles, hoseRadius, previous, .021, false, undefined, .056, splineOptions);
+    const direct = routeCableAvoidingObstacles(pair, bounds, obstacles, hoseRadius, previous, .021, false, undefined, .056, splineOptions, effort);
     if (direct) return direct;
     // A clear outlet may still need a swivel to get past the pump cover.
     tight[0] = true;
@@ -666,7 +678,7 @@ function routeHose(
       return THREE.MathUtils.lerp(barbRadius, hoseRadius, THREE.MathUtils.smoothstep(distance, length - .01, length));
     };
     for (const ports of [rotated, pair]) {
-      const route = routeCableAvoidingObstacles(ports, bounds, obstacles, hoseRadius, previous, .021, false, radiusAt, .056, splineOptions);
+      const route = routeCableAvoidingObstacles(ports, bounds, obstacles, hoseRadius, previous, .021, false, radiusAt, .056, splineOptions, effort);
       if (route) return route;
       if (pair.every((port, i) => port.normal.equals(rotated[i].normal))) break;
     }
@@ -924,16 +936,18 @@ export function buildAioCoolantTubes(
     return true;
   };
 
-  const routeAround = (obstacles: readonly CableObstacle[]): boolean => {
+  const routeAround = (obstacles: readonly CableObstacle[], hoseWork: number): boolean => {
+    const effort = new RouteEffort(hoseWork);
+    let extended = false;
     // Stage 1: Prefer synchronized organic twin-hose curves (natural drape + smooth sweep)
     for (const [p, q] of choices) {
-      const attempt1 = routeTwinOrganicHoses([a, p], [b, q], context.caseBox, obstacles, context.previous ?? [], resolvedTargetM, gravityDir);
+      const attempt1 = routeTwinOrganicHoses([a, p], [b, q], context.caseBox, obstacles, context.previous ?? [], resolvedTargetM, gravityDir, effort);
       if (attempt1.pair && tryAssembleRoutes(attempt1.pair, obstacles)) {
         return true;
       }
       // Only retry reversed order if the first hose succeeded (second hose blocked by first)
       if (attempt1.firstMatched) {
-        const attempt2 = routeTwinOrganicHoses([b, q], [a, p], context.caseBox, obstacles, context.previous ?? [], resolvedTargetM, gravityDir);
+        const attempt2 = routeTwinOrganicHoses([b, q], [a, p], context.caseBox, obstacles, context.previous ?? [], resolvedTargetM, gravityDir, effort);
         if (attempt2.pair && tryAssembleRoutes(attempt2.pair, obstacles)) {
           return true;
         }
@@ -948,9 +962,12 @@ export function buildAioCoolantTubes(
     for (const [p,q] of choices) {
       const pairs: [CablePort, CablePort][] = [[a,p], [b,q]];
       for (const order of [pairs, pairs.slice().reverse()]) {
-        const first = routeHose(order[0], context.caseBox, obstacles, coarse, context.previous ?? [], splineOptions);
+        const first = routeHose(order[0], context.caseBox, obstacles, coarse, context.previous ?? [], splineOptions, effort);
         if (!first) continue;
-        const second = routeHose(order[1], context.caseBox, obstacles, coarse, [...(context.previous ?? []), first], splineOptions);
+        // Only a build that lets a hose through gets the work to fit the second one beside it, and only once.
+        if (!extended) effort.extend(hoseWork);
+        extended = true;
+        const second = routeHose(order[1], context.caseBox, obstacles, coarse, [...(context.previous ?? []), first], splineOptions, effort);
         if (second && tryAssembleRoutes([first, second], obstacles)) {
           return true;
         }
@@ -959,6 +976,8 @@ export function buildAioCoolantTubes(
     return false;
   };
   // The boxes fill in L-shaped VRM sinks and rounded covers. Bound what is next to an outlet by its faces if they leave no way out.
-  if (!routeAround(coarse)) routeAround(collectCableObstacles(context, [a, b, c, d].map(port => port.position)));
+  if (!routeAround(coarse, maxCoarseHoseWork)) {
+    routeAround(collectCableObstacles(context, [a, b, c, d].map(port => port.position)), maxHoseWork);
+  }
   return root;
 }

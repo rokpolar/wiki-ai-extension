@@ -160,6 +160,44 @@ export interface CableRoute {
   ports: readonly [CablePort, CablePort];
 }
 
+interface IndexedObstacle { key: string; box: THREE.Box3; surface: THREE.Box3 }
+type ObstacleIndex = Map<number, IndexedObstacle[]>;
+
+/** Costs of one clearance sample and of each box next to it, in candidate boxes tested. */
+const SAMPLE_WORK = 10;
+const CONTACT_WORK = 5;
+/** Grid points around a target that rule out a sealed pocket. The pockets at real outlets have up to 120. */
+const MAX_POCKET = 1000;
+
+/**
+ * Work left for routing around one set of obstacles. It counts the samples and boxes tested, never the time, so the
+ * same scene gives the same routes on every machine. Once it is spent nothing is clear any more and searches end.
+ */
+export class RouteEffort {
+  private readonly indexes = new Map<string, ObstacleIndex>();
+
+  constructor(private remaining: number) {}
+
+  get spent(): boolean {
+    return this.remaining <= 0;
+  }
+
+  use(work: number): void {
+    this.remaining -= work;
+  }
+
+  extend(work: number): void {
+    this.remaining += work;
+  }
+
+  /** The obstacles never change during one effort, so checkers of the same size share their index. */
+  index(id: string, build: () => ObstacleIndex): ObstacleIndex {
+    let index = this.indexes.get(id);
+    if (!index) this.indexes.set(id, index = build());
+    return index;
+  }
+}
+
 interface SearchNode { id: number; cost: number; priority: number }
 
 class RouteQueue {
@@ -200,6 +238,7 @@ function gridPath(
   bounds: THREE.Box3,
   clear: (a: THREE.Vector3, b: THREE.Vector3) => boolean,
   step: number,
+  effort?: RouteEffort,
 ): THREE.Vector3[] | undefined {
   // Bound the search cost for oversized community scenes.
   const size = bounds.getSize(new THREE.Vector3());
@@ -226,11 +265,47 @@ function gridPath(
   const point = (id: number) => new THREE.Vector3(xs[id % xs.length],
     ys[Math.floor(id / strides[1]) % ys.length], zs[Math.floor(id / strides[2])]);
 
+  const isOpen = (id: number) => {
+    if (!occupancy[id]) {
+      const p = point(id);
+      occupancy[id] = clear(p, p) ? 2 : 1;
+    }
+    return occupancy[id] === 2;
+  };
+  const neighbours = (id: number) => coordinates.flatMap((ticks, axis) => {
+    const coordinate = Math.floor(id / strides[axis]) % ticks.length;
+    return [-1, 1].filter(dir => coordinate + dir >= 0 && coordinate + dir < ticks.length).map(dir => id + dir * strides[axis]);
+  });
+  // Fills the space around the target in step with the search. A target in a sealed pocket is thus noticed at once,
+  // not after the search has been through the whole case. It ends where the search has been, or in a large space.
+  const reached = new Uint8Array(count);
+  const frontier = [target];
+  reached[target] = 1;
+  let filled = 0;
+  const isSealed = () => {
+    if (filled >= MAX_POCKET) return false;
+    const id = frontier.pop();
+    if (id === undefined) return true;
+    filled++;
+    const p = point(id);
+    for (const next of neighbours(id)) {
+      if (reached[next] || !isOpen(next) || !clear(p, point(next))) continue;
+      if (costs[next] < Infinity) {
+        filled = MAX_POCKET;
+        return false;
+      }
+      reached[next] = 1;
+      frontier.push(next);
+    }
+    return false;
+  };
+
   costs[source] = 0;
   queue.push({ id: source, cost: 0, priority: 0 });
-  for (let current = queue.pop(); current; current = queue.pop()) {
+  for (let current = queue.pop(); current && !effort?.spent; current = queue.pop()) {
     const { id, cost } = current;
     if (cost !== costs[id]) continue;
+    if (id !== target && isSealed()) return undefined;
     if (id === target) {
       const path = [];
       for (let i = target; i !== -1; i = parents[i]) path.push(point(i));
@@ -243,13 +318,8 @@ function gridPath(
       const coordinate = Math.floor(id / stride) % ticks.length;
       for (const dir of [-1, 1]) {
         const next = id + dir * stride;
-        if (coordinate + dir < 0 || coordinate + dir >= ticks.length || occupancy[next] === 1) continue;
+        if (coordinate + dir < 0 || coordinate + dir >= ticks.length || !isOpen(next)) continue;
         const q = point(next);
-        if (!occupancy[next] && !clear(q, q)) {
-          occupancy[next] = 1;
-          continue;
-        }
-        occupancy[next] = 2;
         const turn = parents[id] >= 0 && id - parents[id] !== dir * stride ? 0.004 : 0;
         const wall = Math.min(q.x - bounds.min.x, bounds.max.x - q.x, q.y - bounds.min.y,
           bounds.max.y - q.y, q.z - bounds.min.z, bounds.max.z - q.z);
@@ -288,6 +358,7 @@ export function createCableClearanceChecker(
   margin = 0.0025,
   verifyPlugMesh = false,
   radiusAt?: CableRoute['radiusAt'],
+  effort?: RouteEffort,
 ): CableClearanceChecker | undefined {
   if (!(radius > 0) || !Number.isFinite(radius)
     || !Number.isFinite(caseBox.getSize(new THREE.Vector3()).lengthSq())
@@ -295,26 +366,30 @@ export function createCableClearanceChecker(
   const bounds = caseBox.clone().expandByScalar(-radius - 0.0002);
   if (bounds.isEmpty() || ports.some(port => !bounds.containsPoint(port.position))) return undefined;
 
-  const inflated = obstacles.map(({ key, box }) => ({
-    box: box.clone().expandByScalar(radius + margin),
-    surface: box.clone().expandByScalar(SAMPLE_STEP / 2),
-    sockets: ports.filter(port => port.host === key),
-  }));
   const cellSize = Math.max(0.012, bounds.getSize(new THREE.Vector3()).length() / 90);
   const cell = (value: number) => Math.floor(value / cellSize);
   const cellKey = (x: number, y: number, z: number) => (x * 73856093) ^ (y * 19349663) ^ (z * 83492791);
-  const buckets = new Map<number, typeof inflated>();
-  for (const obstacle of inflated) {
-    const { min, max } = obstacle.box.clone().intersect(bounds);
-    for (let x = cell(min.x); x <= cell(max.x); x++)
-      for (let y = cell(min.y); y <= cell(max.y); y++)
-        for (let z = cell(min.z); z <= cell(max.z); z++) {
-          const key = cellKey(x, y, z);
-          const bucket = buckets.get(key);
-          if (bucket) bucket.push(obstacle);
-          else buckets.set(key, [obstacle]);
-        }
-  }
+  const buildIndex = () => {
+    const index: ObstacleIndex = new Map();
+    for (const { key: host, box } of obstacles) {
+      const obstacle = {
+        key: host,
+        box: box.clone().expandByScalar(radius + margin),
+        surface: box.clone().expandByScalar(SAMPLE_STEP / 2),
+      };
+      const { min, max } = obstacle.box.clone().intersect(bounds);
+      for (let x = cell(min.x); x <= cell(max.x); x++)
+        for (let y = cell(min.y); y <= cell(max.y); y++)
+          for (let z = cell(min.z); z <= cell(max.z); z++) {
+            const key = cellKey(x, y, z);
+            const bucket = index.get(key);
+            if (bucket) bucket.push(obstacle);
+            else index.set(key, [obstacle]);
+          }
+    }
+    return index;
+  };
+  const buckets = effort ? effort.index(`${radius},${margin}`, buildIndex) : buildIndex();
   const reservations = new Map<number, Array<{ point: THREE.Vector3; padding: number }>>();
   for (const route of previous) {
     // Both polylines are sampled every 0.4 mm. The 0.8 mm buffer
@@ -336,20 +411,36 @@ export function createCableClearanceChecker(
       }
     }
   }
+  const sockets = ports.map(port => ({ ...port, radius: portSocketRadius(port) }));
   const probe = new THREE.Vector3();
   const nearest = new THREE.Vector3();
+  const segment = new THREE.Box3();
   const clear = (a: THREE.Vector3, b: THREE.Vector3) => {
+    if (effort?.spent) return false;
     const steps = Math.ceil(a.distanceTo(b) / SAMPLE_STEP);
+    segment.makeEmpty().expandByPoint(a).expandByPoint(b).expandByScalar(1e-9);
+    let filtered: number | undefined;
+    let near: IndexedObstacle[] = [];
+    let bucket: ReturnType<typeof reservations.get>;
     for (let i = 0; i <= steps; i++) {
       probe.lerpVectors(a, b, steps ? i / steps : 0);
       if (!bounds.containsPoint(probe)) return false;
-      const localRadius = radiusAt?.(probe) ?? radius;
       const hash = cellKey(cell(probe.x), cell(probe.y), cell(probe.z));
-      for (const { box, surface, sockets } of buckets.get(hash) ?? []) {
+      if (hash !== filtered) {
+        const candidates = buckets.get(hash) ?? [];
+        near = candidates.filter(({ box }) => box.intersectsBox(segment));
+        bucket = reservations.get(hash);
+        filtered = hash;
+        effort?.use(candidates.length);
+      }
+      effort?.use(SAMPLE_WORK + CONTACT_WORK * near.length + (bucket?.length ?? 0));
+      for (const { key, box, surface } of near) {
         if (!box.containsPoint(probe)) continue;
+        const localRadius = radiusAt?.(probe) ?? radius;
         if (surface.distanceToPoint(probe) > localRadius + margin) continue;
         const fitsSocket = sockets.some(socket => {
-          const sr = portSocketRadius(socket);
+          if (socket.host !== key) return false;
+          const sr = socket.radius;
           if (probe.distanceToSquared(socket.position) > (sr - SAMPLE_STEP / 2) ** 2) return false;
           // A wide plug can occupy most of the socket opening. Its actual
           // cross-section is checked again after parallel transport.
@@ -360,8 +451,9 @@ export function createCableClearanceChecker(
         });
         if (!fitsSocket) return false;
       }
-      const bucket = reservations.get(hash);
-      if (bucket?.some(({ point, padding }) => point.distanceToSquared(probe) <= (padding + localRadius) ** 2)) return false;
+      if (!bucket) continue;
+      const localRadius = radiusAt?.(probe) ?? radius;
+      if (bucket.some(({ point, padding }) => point.distanceToSquared(probe) <= (padding + localRadius) ** 2)) return false;
     }
     return true;
   };
@@ -606,6 +698,7 @@ export function routeCableAvoidingObstacles(
   radiusAt?: CableRoute['radiusAt'],
   maxBendRadius?: number,
   smoothSpline: boolean | SmoothSplineOptions = false,
+  effort?: RouteEffort,
 ): CableRoute | undefined {
   if (!Number.isFinite(bendRadius) || bendRadius <= 0) return undefined;
   const adaptiveFillet = Boolean(maxBendRadius && maxBendRadius > bendRadius);
@@ -626,7 +719,8 @@ export function routeCableAvoidingObstacles(
   // Tight installations can trade service clearance for fit. The swept bundle
   // envelope and sampling allowance are mandatory in both passes.
   for (const margin of radiusAt ? [.00035] : [0.0025, 0.00025]) {
-    const checker = createCableClearanceChecker(ports, caseBox, obstacles, radius, previous, margin, verifyPlugMesh, radiusAt);
+    if (effort?.spent) return undefined;
+    const checker = createCableClearanceChecker(ports, caseBox, obstacles, radius, previous, margin, verifyPlugMesh, radiusAt, effort);
     if (!checker) return undefined;
     const { bounds, clear } = checker;
     const lead = (port: CablePort) => {
@@ -640,8 +734,8 @@ export function routeCableAvoidingObstacles(
     };
     const [start, end] = ports.map(lead);
     if (!start || !end) continue;
-    const grid = clear(start, end) ? [start, end] : gridPath(start, end, bounds, clear, 0.006)
-      ?? gridPath(start, end, bounds, clear, 0.004);
+    const grid = clear(start, end) ? [start, end] : gridPath(start, end, bounds, clear, 0.006, effort)
+      ?? gridPath(start, end, bounds, clear, 0.004, effort);
     if (!grid) continue;
 
     let anchors = [ports[0].position];

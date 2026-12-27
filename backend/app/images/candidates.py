@@ -15,7 +15,7 @@ from app.core.config import settings
 from app.images.rights import assess_rights
 from app.integrations.http import FetchError, build_public_session
 from app.integrations.source_fetch import fetch_image as fetch
-from app.integrations.source_fetch import has_challenge_marker, is_challenge_response
+from app.integrations.source_fetch import is_challenge_response, mentions_challenge
 from app.sources.errors import BLOCK_STATUSES
 from app.sources.fallbacks import blocked_source_fallback
 from app.wikitext.image_check import inspect_image
@@ -144,13 +144,13 @@ def fetch_external_image(image_url: str, *, referer: str = "") -> tuple[bytes | 
         redirects=result.redirects,
         size_bytes=len(result.content),
     )
-    if not 200 <= result.status < 300:
+    challenge = is_challenge_response(result)
+    if challenge or not 200 <= result.status < 300:
         content, report = failed(
-            "http_not_found" if result.status == 404 else "download_failed",
+            "http_not_found" if result.status == 404 and not challenge else "download_failed",
             "source_blocked",
-            f"HTTP {result.status}",
+            f"HTTP {result.status}" + (" (봇 차단/CAPTCHA 화면)" if challenge else ""),
         )
-        challenge = is_challenge_response(result)
         if challenge or result.status in BLOCK_STATUSES:
             report["fallback"] = blocked_source_fallback([image_url], challenge=challenge)
         return content, report
@@ -169,8 +169,8 @@ def fetch_external_image(image_url: str, *, referer: str = "") -> tuple[bytes | 
     validation["declared_mime"] = declared
     if not check.ok:
         content, report = failed(check.result, check.error_code, check.message)
-        if has_challenge_marker(result.content[:20000].decode("utf-8", "replace")):
-            # A challenge page served as a 200 in place of the image.
+        if result.content.lstrip().startswith(b"<") and mentions_challenge(result.text):
+            # HTML in place of an image: any mention of a CAPTCHA explains it.
             report["fallback"] = blocked_source_fallback([image_url], challenge=True)
         return content, report
     if declared and _DECLARED_MIME_ALIASES.get(declared, declared) not in {

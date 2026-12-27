@@ -2,12 +2,14 @@
 
 Hotlink-protected sites answer 403 when a request carries no Referer. These helpers send
 ordinary Accept headers and, after a plain 403, repeat the request once with the Referer of the
-site that hosts the resource. That is the only retry: a bot-protection challenge is an answer,
+site that refused it. That is the only retry: a bot-protection challenge or CAPTCHA is an answer,
 so it is returned as is and never retried or solved. The User-Agent keeps naming this service.
 """
 
 from __future__ import annotations
 
+import re
+from collections.abc import Mapping
 from urllib.parse import urlsplit
 
 from app.integrations.http import FetchError, FetchResult, fetch
@@ -23,33 +25,69 @@ IMAGE_HEADERS = {
     "Accept-Language": ACCEPT_LANGUAGE,
 }
 
-# Bot-protection interstitials, whatever status they are served with.
-CHALLENGE_MARKERS = (
-    "_Incapsula_Resource",
-    "/cdn-cgi/challenge-platform",
-    "cf-chl-",
-    "<title>Just a moment...</title>",
-    "Attention Required! | Cloudflare",
-    "px-captcha",
-    "_pxCaptcha",
-    "/_sec/cp_challenge",
+# Headers that say the response is a challenge, whatever its status or body.
+_CHALLENGE_HEADERS = {
+    "cf-mitigated": frozenset({"challenge"}),
+    "x-amzn-waf-action": frozenset({"challenge", "captcha"}),
+}
+# On a refused request any mention is enough: not retrying a plain 403 costs little, repeating a
+# request past a CAPTCHA is not allowed.
+_MENTION = re.compile(
+    r"captcha|turnstile|geetest|_Incapsula_|/cdn-cgi/challenge|cf-chl-|cf_chl_|_sec/cp_challenge"
+    r"|datadome|ddos-guard|<title>\s*Just a moment|Attention Required! \| Cloudflare"
+    r"|checking your browser|(?:verify|confirm)(?:ing)? (?:that )?you(?:'re| are) (?:a )?(?:human|not a)"
+    r"|are you (?:a )?(?:human|robot)|altcha"
+    r"|로봇이 아닙니다|보안\s?문자|자동\s?(?:등록|입력)\s?방지",
+    re.I,
 )
-_CHALLENGE_HEAD = 20000
+# A 2xx answer is a challenge only when it has next to no text of its own: ordinary pages load
+# the same scripts for their forms.
+_INTERSTITIAL = re.compile(
+    r"_Incapsula_Resource|/cdn-cgi/challenge-platform|cf-chl-|cf_chl_|px-?captcha|_sec/cp_challenge"
+    r"|Attention Required! \| Cloudflare"
+    r"|<title[^>]*>[^<]*(?:captcha|just a moment|robot check|(?:human|bot) verification"
+    r"|verify you are|are you (?:a )?(?:human|robot)|로봇|보안\s?문자|자동\s?(?:등록|입력)\s?방지)",
+    re.I,
+)
+_WIDGET = re.compile(
+    r"g-recaptcha|h-captcha|cf-turnstile|<altcha-widget|geetest|recaptcha/(?:api|enterprise)\.js"
+    r"|hcaptcha\.com/1/api\.js|challenges\.cloudflare\.com",
+    re.I,
+)
+# Product metadata means a script-rendered product page that merely loads a widget.
+_PAGE_METADATA = re.compile(r"og:image|application/ld\+json", re.I)
+_MARKUP = re.compile(r"<script.*?</script>|<style.*?</style>|<[^>]+>", re.S | re.I)
+_MAX_INTERSTITIAL_TEXT = 400
+_BINARY_TYPES = ("image/", "video/", "audio/", "application/pdf", "application/octet-stream")
 
 
-def has_challenge_marker(html: str) -> bool:
-    head = (html or "")[:_CHALLENGE_HEAD]
-    return any(marker in head for marker in CHALLENGE_MARKERS)
+def mentions_challenge(html: str) -> bool:
+    return bool(_MENTION.search(html or ""))
+
+
+def is_challenge(status: int, headers: Mapping[str, str] | None, html: str) -> bool:
+    """Whether bot protection or a CAPTCHA answered instead of the requested resource.
+
+    The one definition used before every retry and before any response is read as content.
+    """
+    sent = {str(key).lower(): str(value).strip().lower() for key, value in (headers or {}).items()}
+    if any(sent.get(name) in values for name, values in _CHALLENGE_HEADERS.items()):
+        return True
+    if not 200 <= status < 300:
+        return mentions_challenge(html)
+    html = html or ""
+    if not _INTERSTITIAL.search(html) and (not _WIDGET.search(html) or _PAGE_METADATA.search(html)):
+        return False
+    return len(" ".join(_MARKUP.sub(" ", html).split())) <= _MAX_INTERSTITIAL_TEXT
 
 
 def is_challenge_response(result: FetchResult) -> bool:
-    """Whether a refused request was answered by bot protection rather than by a plain 403."""
-    if 200 <= result.status < 300:
-        return False
-    headers = {str(key).lower(): str(value) for key, value in result.headers.items()}
-    if headers.get("cf-mitigated", "").strip().lower() == "challenge":
-        return True
-    return has_challenge_marker(result.content[:_CHALLENGE_HEAD].decode("utf-8", "replace"))
+    """is_challenge() for a fetched response; the bytes of a real file are not searched."""
+    content_type = result.headers.get("content-type", "").strip().lower()
+    is_file = content_type.startswith(_BINARY_TYPES) and not result.content.lstrip().startswith(
+        b"<"
+    )
+    return is_challenge(result.status, result.headers, "" if is_file else result.text)
 
 
 def site_origin(url: str) -> str:
@@ -70,13 +108,12 @@ def _fetch_with_referer(
 ) -> FetchResult:
     sent = {**base, **(headers or {})}
     result = fetch(url, headers=sent, **options)
-    origin = site_origin(url)
-    if (
-        result.status != 403
-        or not origin
-        or sent.get("Referer") == origin
-        or is_challenge_response(result)
-    ):
+    if result.status != 403 or is_challenge_response(result):
+        return result
+    # The site that refused, which after a redirect is not the one first asked. fetch() checked
+    # that address, and checks every hop again on the second try.
+    origin = site_origin(result.url or url)
+    if not origin or sent.get("Referer") == origin:
         return result
     try:
         return fetch(url, headers={**sent, "Referer": origin}, **options)

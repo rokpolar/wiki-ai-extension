@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 from app.core.config import settings
 from app.integrations.http import FetchError, FetchResult
 from app.integrations.source_fetch import fetch_page as fetch
+from app.integrations.source_fetch import is_challenge_response
 from app.storage.db import connect, transaction
 from app.storage.schema import initialize_group
 
@@ -135,7 +136,8 @@ def cached_fetch(url):
                 value = {"error": exc.code, "message": str(exc), "status": exc.status}
                 _save(url, token, value, 0 if exc.status in {401, 407} else 60)
                 raise
-            if attempt == 0 and result.status in {500, 502, 503, 504}:
+            challenge = is_challenge_response(result)
+            if attempt == 0 and result.status in {500, 502, 503, 504} and not challenge:
                 continue
             headers = {k.lower(): str(v) for k, v in result.headers.items()}
             vary = {field.strip().lower() for field in headers.get("vary", "").split(",")}
@@ -150,7 +152,10 @@ def cached_fetch(url):
                     for v in ("private", "no-store", "no-cache")
                 )
             )
-            ttl = 600 if 200 <= result.status < 300 else 300 if result.status in {403, 429} else 60
+            if challenge or result.status in {403, 429}:
+                ttl = 300
+            else:
+                ttl = 600 if 200 <= result.status < 300 else 60
             value = (
                 {}
                 if private

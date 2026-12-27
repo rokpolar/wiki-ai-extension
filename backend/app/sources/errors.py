@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import re
+from collections.abc import Mapping
 
 import requests
 
 from app.integrations.http import FetchError, FetchResult
-from app.integrations.source_fetch import has_challenge_marker, is_challenge_response
+from app.integrations.source_fetch import is_challenge, is_challenge_response
 from app.sources.fallbacks import blocked_source_fallback
 
 # Nonstandard remote automation-blocking codes; 468 was observed on Danawa/manufacturer sites.
@@ -86,20 +86,12 @@ def invalid_url_failure(url: str, exc: ValueError) -> dict:
     }
 
 
-def challenge_failure(url: str, status: int, html: str) -> dict | None:
+def challenge_failure(
+    url: str, status: int, html: str, headers: Mapping[str, str] | None = None
+) -> dict | None:
     """A 200 response that is a bot-protection challenge rather than the page. Reading it as
     the page would report an empty source as read."""
-    if not has_challenge_marker(html):
-        return None
-    # A real page that merely loads such a script still has its own text.
-    visible = re.sub(
-        r"\s+",
-        " ",
-        re.sub(
-            r"<script.*?</script>|<style.*?</style>|<[^>]+>", " ", html or "", flags=re.S | re.I
-        ),
-    )
-    if len(visible.strip()) > 400:
+    if not is_challenge(status, headers, html):
         return None
     return _blocked(
         _failure(url, status, "remote_block", False, _CHALLENGE_MESSAGE), challenge=True

@@ -20,6 +20,7 @@ from app.images.extract import (
 )
 from app.integrations.http import FetchError, build_public_session
 from app.integrations.source_fetch import fetch_page as fetch
+from app.integrations.source_fetch import is_challenge_response
 
 _SHARED_SCOPE = re.compile(
     r"\b(?:all|both|every|these)\b.{0,30}\b(?:photos?|images?|pictures?)\b"
@@ -363,7 +364,7 @@ def assess_rights(record: dict) -> dict:
             source = fetch(record["source_page_url"], session=session, max_bytes=2 * 1024 * 1024)
     except FetchError:
         return pending
-    if source.status != 200:
+    if source.status != 200 or is_challenge_response(source):
         return pending
     soup = BeautifulSoup(source.text, "html.parser")
     for element in soup(["script", "style"]):

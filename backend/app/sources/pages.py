@@ -42,7 +42,7 @@ def _fetch_page_text(url: str, max_chars: int = 30000) -> dict:
             **metadata,
             "retry_after": result.headers.get("Retry-After") or result.headers.get("retry-after"),
         }
-    blocked = challenge_failure(result.url or target, result.status, result.text)
+    blocked = challenge_failure(result.url or target, result.status, result.text, result.headers)
     if blocked:
         return {**blocked, **metadata}
     if "application/pdf" in result.headers.get("content-type", ""):

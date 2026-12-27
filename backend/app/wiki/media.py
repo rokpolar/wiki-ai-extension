@@ -16,7 +16,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from app.documents.compact import canonical_image_key
-from app.images.acquisition import default_html_fetcher
+from app.images.acquisition import CHALLENGE_REASON, default_html_fetcher
 from app.images.candidates import fetch_external_image, provenance_for_upload, source_domain
 from app.images.extract import extract_image_candidates
 from app.images.files import ImageRejected, download_chatgpt_image
@@ -44,8 +44,7 @@ _COMMONS_HOSTS = ("wikimedia.org", "wikipedia.org")
 _PRESS_HOST = re.compile(r"^(?:press|media|newsroom|news|pr)\.", re.I)
 _PRESS_PATH = re.compile(r"/(?:press|newsroom|media-?kit|presskit|pressroom)(?:/|$)", re.I)
 _TOKEN = re.compile(r"[a-z0-9]+")
-_CHALLENGE_REASON = "remote_block"
-_BLOCK_REASONS = frozenset({_CHALLENGE_REASON, *(f"http_{status}" for status in BLOCK_STATUSES)})
+_BLOCK_REASONS = frozenset({CHALLENGE_REASON, *(f"http_{status}" for status in BLOCK_STATUSES)})
 _SCRIPT_EXT = re.compile(r"\.(?:php|aspx?|jsp|cgi|do)$", re.I)
 _THIRD_PARTY_NOTE = (
     "리뷰/쇼핑몰 등 제3자 사이트 이미지입니다. 공식/Commons 이미지가 없을 때 쓰고, "
@@ -119,8 +118,6 @@ def _original_filename(image_url: str) -> str | None:
 def _extract(url: str, product_name: str) -> list[dict]:
     fetched = default_html_fetcher(url)
     status = fetched.get("status")
-    if fetched.get("challenge"):
-        raise ConnectionError(_CHALLENGE_REASON)
     if status not in (None, 200):
         raise ConnectionError(f"http_{status}")
     page_url = fetched.get("url") or url
@@ -161,7 +158,7 @@ def _find_fallback(failures: list[dict], blocked_images: list[dict]) -> dict | N
     urls += [url for hint in blocked_images for url in hint["blocked_urls"]]
     if not urls:
         return None
-    challenge = any(f["reason"] == _CHALLENGE_REASON for f in pages) or any(
+    challenge = any(f["reason"] == CHALLENGE_REASON for f in pages) or any(
         hint["reason"] == "bot_challenge" for hint in blocked_images
     )
     return blocked_source_fallback(urls, challenge=challenge)

@@ -355,7 +355,7 @@ def _fetch_product_source(url: str, *, include_raw: bool = False) -> dict:
             **fetch_metadata(target, result),
             "retry_after": result.headers.get("Retry-After") or result.headers.get("retry-after"),
         }
-    blocked = challenge_failure(result.url or target, result.status, result.text)
+    blocked = challenge_failure(result.url or target, result.status, result.text, result.headers)
     if blocked:
         return {**blocked, **fetch_metadata(target, result)}
     if "application/pdf" in result.headers.get("content-type", ""):

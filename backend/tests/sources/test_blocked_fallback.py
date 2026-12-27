@@ -2,14 +2,16 @@
 
 import pytest
 
-from app.images import candidates
-from app.integrations import source_fetch
+from app.core.config import settings
+from app.images import acquisition, candidates, rights
+from app.integrations import http, source_fetch
 from app.integrations.http import FetchResult
-from app.sources import community, pages, product
+from app.sources import cache, community, pages, product
 from app.sources.errors import challenge_failure, http_failure
 from app.sources.fallbacks import MAX_BLOCKED_URLS, blocked_source_fallback
 from app.wiki import media
 from tests.image_samples import png
+from tests.integrations.test_http import FakeResponse
 
 URL = "https://seasonic.com/focus-gx/"
 CHALLENGE = b"<html><title>Just a moment...</title></html>"
@@ -68,8 +70,6 @@ def test_source_tools_return_the_fallback(monkeypatch, module, read):
 
 
 def test_post_images_return_the_structured_failure(monkeypatch):
-    from app.sources import cache
-
     monkeypatch.setattr(cache, "cached_fetch", lambda url: FetchResult(url, 403))
     images, failure = community.fetch_post_images("https://quasarzone.com/bbs/1")
     assert images == [] and failure["fallback"]["blocked_hosts"] == ["quasarzone.com"]
@@ -92,6 +92,14 @@ def test_missing_image_has_no_fallback(monkeypatch):
 
 def test_challenge_in_place_of_an_image(monkeypatch):
     monkeypatch.setattr(candidates, "fetch", lambda url, **kw: FetchResult(url, 200, {}, CHALLENGE))
+    _, check = candidates.fetch_external_image("https://cdn.example/a.png")
+    assert check["error_code"] == "source_blocked"
+    assert check["fallback"]["reason"] == "bot_challenge"
+
+
+def test_html_that_mentions_a_captcha_in_place_of_an_image(monkeypatch):
+    page = b"<html>Solve the CAPTCHA</html>"
+    monkeypatch.setattr(candidates, "fetch", lambda url, **kw: FetchResult(url, 200, {}, page))
     _, check = candidates.fetch_external_image("https://cdn.example/a.png")
     assert check["error_code"] == "invalid_image"
     assert check["fallback"]["reason"] == "bot_challenge"
@@ -140,15 +148,10 @@ def image_check(url, *, referer=""):
 
 def test_find_page_images_explains_blocked_pages(monkeypatch):
     answers = {
-        URL: {"url": URL, "status": 403, "text": "", "challenge": False},
-        "https://cf.example/p": {
-            "url": "https://cf.example/p",
-            "status": 403,
-            "text": "",
-            "challenge": True,
-        },
+        URL: FetchResult(URL, 403),
+        "https://cf.example/p": FetchResult("https://cf.example/p", 403, {}, CHALLENGE),
     }
-    monkeypatch.setattr(media, "default_html_fetcher", answers.__getitem__)
+    monkeypatch.setattr(acquisition, "fetch", lambda url, **kw: answers[url])
     result = media.find_page_images(list(answers))
     assert sorted(f["reason"] for f in result["failures"]) == ["http_403", "remote_block"]
     assert set(result["fallback"]["blocked_urls"]) == set(answers)
@@ -202,3 +205,112 @@ def test_blocked_source_page_upload_returns_the_fallback(monkeypatch):
     )
     assert result["error_code"] == "source_blocked" and "HTTP 403" in result["message"]
     assert result["fallback"] == failure["fallback"]
+
+
+# The whole path, counting requests on the wire.
+
+RECAPTCHA = b'<html><body><div class="g-recaptcha" data-sitekey="k"></div></body></html>'
+TITLE = b"<html><title>CAPTCHA</title></html>"
+MITIGATED = {"cf-mitigated": "challenge"}
+ARTICLE = b"<main>" + b"Focus GX is a fully modular power supply. " * 40 + b"</main>"
+CHALLENGES = [
+    pytest.param(403, RECAPTCHA, {}, id="403-recaptcha"),
+    pytest.param(403, TITLE, {}, id="403-captcha-title"),
+    pytest.param(403, b"", MITIGATED, id="403-header"),
+    pytest.param(500, RECAPTCHA, {}, id="500-recaptcha"),
+    pytest.param(503, b"", MITIGATED, id="503-header"),
+    pytest.param(503, TITLE, {}, id="503-captcha-title"),
+    pytest.param(200, ARTICLE, MITIGATED, id="200-header"),
+]
+
+
+@pytest.fixture
+def wire(monkeypatch, tmp_path):
+    """The real fetch stack over a fake session; returns the list of requests it sent."""
+    monkeypatch.setattr(settings, "PLUGIN_DB_PATH", str(tmp_path / "cache.sqlite"))
+    monkeypatch.setattr(cache, "_pace", lambda host: None)
+    monkeypatch.setattr(http, "resolve_host", lambda host: ["93.184.216.34"])
+
+    def install(status, body=b"", headers=None):
+        sent = []
+
+        class Session(http.requests.Session):
+            def get(self, url, **kwargs):
+                sent.append((url, kwargs["headers"].get("Referer")))
+                return FakeResponse(status, body, headers, url)
+
+        for module in (http, acquisition, candidates, rights):
+            monkeypatch.setattr(module, "build_public_session", lambda headers=None: Session())
+        return sent
+
+    return install
+
+
+@pytest.mark.parametrize("status,body,headers", CHALLENGES)
+@pytest.mark.parametrize("read", [pages.fetch_page_text, product.fetch_product_source])
+def test_challenged_page_is_requested_once_and_reported(wire, read, status, body, headers):
+    sent = wire(status, body, headers)
+    out = read(URL)
+    assert sent == [(URL, None)]
+    assert (out["success"], out["error_type"], out["retryable"]) == (False, "remote_block", False)
+    assert out["fallback"]["reason"] == "bot_challenge"
+
+
+@pytest.mark.parametrize("status,body,headers", CHALLENGES)
+def test_challenged_page_is_requested_once_by_find_page_images(wire, status, body, headers):
+    sent = wire(status, body, headers)
+    result = media.find_page_images([URL])
+    assert sent == [(URL, None)]
+    assert result["failures"] == [{"url": URL, "reason": "remote_block"}]
+    assert result["fallback"]["reason"] == "bot_challenge" and result["candidates"] == []
+
+
+@pytest.mark.parametrize("status,body,headers", CHALLENGES)
+def test_challenged_post_page_is_requested_once_by_an_upload(wire, status, body, headers):
+    sent = wire(status, body, headers)
+    result = media.upload_wiki_image(
+        session=Session, page_title="X", source_page_url=URL, extract_from_source_page=True
+    )
+    assert sent == [(URL, None)]
+    assert result["error_code"] == "source_blocked"
+    assert result["fallback"]["reason"] == "bot_challenge"
+
+
+@pytest.mark.parametrize(
+    "status,body,headers",
+    [*CHALLENGES, pytest.param(200, png(1000, 800), MITIGATED, id="200-header-with-image")],
+)
+def test_challenged_image_is_requested_once_by_an_upload(wire, status, body, headers):
+    sent = wire(status, body, headers)
+    image = "https://cdn.example/a.png"
+    result = media.upload_wiki_image(
+        session=Session, page_title="X", image_url=image, source_page_url=URL
+    )
+    assert sent == [(image, URL)]
+    assert result["status"] == "failed" and result["error_code"] == "source_blocked"
+    assert result["fallback"]["reason"] == "bot_challenge"
+
+
+@pytest.mark.parametrize("status,body,headers", CHALLENGES)
+def test_challenge_is_not_read_as_a_page_or_as_rights_evidence(wire, status, body, headers):
+    sent = wire(status, body, headers)
+    with pytest.raises(ConnectionError, match="remote_block"):
+        acquisition.default_html_fetcher(URL)
+    record = {"source_page_url": URL, "reuse_basis_type": "manufacturer_media_kit"}
+    assert rights.assess_rights(record)["rights_status"] == "needs_review"
+    assert sent == [(URL, None)] * 2
+
+
+def test_challenge_is_cached_instead_of_asked_again(wire):
+    sent = wire(503, b"", MITIGATED)
+    assert pages.fetch_page_text(URL)["fallback"] == pages.fetch_page_text(URL)["fallback"]
+    assert len(sent) == 1
+
+
+def test_plain_failures_keep_their_single_retry(wire):
+    sent = wire(503)
+    assert pages.fetch_page_text(URL)["error_type"] == "unknown"
+    assert sent == [(URL, None)] * 2
+    sent = wire(403)
+    assert pages.fetch_page_text(URL + "b")["fallback"]["reason"] == "access_denied"
+    assert sent == [(URL + "b", None), (URL + "b", "https://seasonic.com/")]

@@ -434,7 +434,7 @@ def fetch_post_images(
         return [], fetch_failure(url, exc)
     if not 200 <= result.status < 300:
         return [], http_failure(result.url or url, result.status, result)
-    blocked = challenge_failure(result.url or url, result.status, result.text)
+    blocked = challenge_failure(result.url or url, result.status, result.text, result.headers)
     if blocked:
         return [], blocked
     return extract_post_images(result.text, result.url or url, max_images=max_images), None

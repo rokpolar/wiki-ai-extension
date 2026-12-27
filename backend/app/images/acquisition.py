@@ -29,6 +29,8 @@ from app.products import identity_aliases
 from app.products.normalize import canonical_product_id
 from app.storage.db import connect
 
+CHALLENGE_REASON = "remote_block"
+
 
 def _refresh_limited(stage):
     """Recompute from recorded URLs, so a later full pass clears an earlier budget stop."""
@@ -539,17 +541,15 @@ def prepare_probe(job_id, snapshot, product, *, file_lookup=None, budget=None):
 
 
 def default_html_fetcher(url):
+    """Read a page, or raise ConnectionError. A bot challenge is never returned as a page."""
     try:
         with build_public_session() as session:
             result = fetch(url, session=session, max_bytes=2 * 1024 * 1024)
     except FetchError as exc:
         raise ConnectionError(exc.code) from exc
-    return {
-        "url": result.url,
-        "status": result.status,
-        "text": result.text,
-        "challenge": is_challenge_response(result),
-    }
+    if is_challenge_response(result):
+        raise ConnectionError(CHALLENGE_REASON)
+    return {"url": result.url, "status": result.status, "text": result.text}
 
 
 def _commit_progress(conn, job_id, stages):

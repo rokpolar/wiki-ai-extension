@@ -1,5 +1,7 @@
 """Referer handling for hotlink-protected sources, and never retrying a bot challenge."""
 
+from dataclasses import replace
+
 import pytest
 
 from app.integrations import http, source_fetch
@@ -22,7 +24,7 @@ class Site:
         answer = self.rule(headers) if self.rule else self.answers.pop(0)
         if isinstance(answer, Exception):
             raise answer
-        return answer
+        return replace(answer, url=answer.url or url)
 
     @property
     def referers(self):
@@ -39,8 +41,8 @@ def site(monkeypatch):
     return install
 
 
-def answer(status, content=b"", headers=None):
-    return FetchResult(IMAGE, status, headers or {}, content)
+def answer(status, content=b"", headers=None, url=""):
+    return FetchResult(url, status, headers or {}, content)
 
 
 @pytest.mark.parametrize(
@@ -88,13 +90,93 @@ def test_only_403_is_retried(site, status):
 
 @pytest.mark.parametrize(
     "content,headers",
-    [(CLOUDFLARE, {}), (b"", {"cf-mitigated": "challenge"}), (b"<div id=px-captcha>", {})],
+    [
+        (CLOUDFLARE, {}),
+        (b"", {"cf-mitigated": "challenge"}),
+        (b"", {"CF-Mitigated": " Challenge "}),
+        (b"", {"x-amzn-waf-action": "captcha"}),
+        (b"<div id=px-captcha>", {}),
+        (b'<div class="g-recaptcha" data-sitekey="k"></div>', {}),
+        (b'<div class="h-captcha"></div>', {}),
+        (b'<script src="https://www.google.com/recaptcha/api.js"></script>', {}),
+        (b'<script src="https://js.hcaptcha.com/1/api.js"></script>', {}),
+        (b'<div class="cf-turnstile"></div>', {}),
+        (b"<altcha-widget></altcha-widget>", {}),
+        (b"<title>CAPTCHA</title>", {}),
+        (b"<h1>Please verify you are a human</h1>", {}),
+        ("<title>자동등록방지</title>".encode(), {}),
+        (
+            "<p>로봇이 아닙니다</p>".encode("euc-kr"),
+            {"content-type": "text/html; charset=euc-kr"},
+        ),
+        (b"x" * 60_000 + b"<div class=g-recaptcha>", {}),
+    ],
 )
 def test_a_bot_challenge_is_never_retried(site, content, headers):
     fake = site(answer(403, content, headers))
     result = source_fetch.fetch_page(PAGE)
     assert result.status == 403 and source_fetch.is_challenge_response(result)
     assert len(fake.sent) == 1
+
+
+def test_a_challenge_after_the_retry_is_returned(site):
+    fake = site(answer(403), answer(403, CLOUDFLARE))
+    assert source_fetch.is_challenge_response(source_fetch.fetch_page(PAGE))
+    assert len(fake.sent) == 2
+
+
+ARTICLE = b"<p>" + b"The fan bracket fits 120 mm fans and slim radiators. " * 20 + b"</p>"
+
+
+@pytest.mark.parametrize(
+    "content,headers,expected",
+    [
+        # An explicit header decides at any status, however much text comes with it.
+        (ARTICLE, {"cf-mitigated": "challenge"}, True),
+        (b"\x89PNG", {"cf-mitigated": "challenge", "content-type": "image/png"}, True),
+        (CLOUDFLARE, {}, True),
+        (b"<title>Security CAPTCHA</title><p>Type the letters.</p>", {}, True),
+        (b'<form><div class="g-recaptcha"></div></form>', {}, True),
+        (b"<altcha-widget></altcha-widget>", {}, True),
+        # Ordinary pages load the same scripts for their forms or write about them.
+        (ARTICLE + b'<div class="g-recaptcha"></div>', {}, False),
+        (b"<title>How a CAPTCHA works</title>" + ARTICLE, {}, False),
+        (
+            b'<meta property="og:image" content="/a.png"><script src="/recaptcha/api.js"></script>',
+            {},
+            False,
+        ),
+        (b"\x89PNG g-recaptcha", {"content-type": "image/png"}, False),
+        (b"", {"cf-mitigated": "none"}, False),
+        (b"<p>short page</p>", {}, False),
+    ],
+)
+def test_challenges_served_as_200(content, headers, expected):
+    assert source_fetch.is_challenge_response(answer(200, content, headers)) is expected
+
+
+def test_retry_uses_the_origin_that_refused_after_a_redirect(monkeypatch):
+    """start.example only redirects; cdn.example is the site whose hotlink check must pass."""
+    monkeypatch.setattr(http, "resolve_host", lambda host: ["93.184.216.34"])
+    start, final = "https://start.example/img", "https://cdn.example/img.jpg"
+    requests = []
+
+    class Session:
+        def get(self, url, *, headers, **kwargs):
+            requests.append((url, headers.get("Referer")))
+            if url == start:
+                return FakeResponse(302, headers={"Location": final}, url=url)
+            ok = headers.get("Referer") == "https://cdn.example/"
+            return FakeResponse(200 if ok else 403, b"img" if ok else b"", url=url)
+
+    result = source_fetch.fetch_image(start, session=Session(), headers={"Referer": PAGE})
+    assert (result.status, result.content, result.url) == (200, b"img", final)
+    assert requests == [
+        (start, PAGE),
+        (final, PAGE),
+        (start, "https://cdn.example/"),
+        (final, "https://cdn.example/"),
+    ]
 
 
 def test_a_failed_retry_keeps_the_403(site):

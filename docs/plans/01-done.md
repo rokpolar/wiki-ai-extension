@@ -1,6 +1,6 @@
 # 1. 이미 진행한 내용
 
-> 최종 정리: 2026-12-19  
+> 최종 정리: 2026-12-27  
 > 구현·검증 및 운영 반영이 완료된 현재 프로젝트 기준선입니다.
 
 ---
@@ -110,14 +110,41 @@
   - 하이브리드 드래그 · 에어플로우 · 성능: 레일 팬은 드래그로 안전 범위 내 슬라이드하거나 빈 호환 팬 슬롯(충돌/그룹 검사 통과, 대상 회전/기준 위치 미리보기)으로 스냅 이동; `StudioEngine` offset-only 고속 레이아웃 갱신 + 핀/스냅샷 동기화; `AirflowAndMotionController`·`analyzeAirflow`에 실제 장착 팬/개별 방향 반영
 - **검증 결과 (GPT-6.3-Astra 2차 교차 리뷰 수정 완료)**: `make studio-lint` (`ruff` · `lint-imports` 3/3 · `mypy` 56파일 0오류) · Build Studio `npm run typecheck` · `npm run build` 0오류 · 프론트 Vitest **55파일 695 passed** · 백엔드 pytest **213 passed** · `make studio-contracts` (17 routes · 14 schemas) 통과
 
+### 6) Build Studio 실물감 업그레이드 · 기본 조립 · AIO 방향 통일 · 투톤 도색 · 풀 물리 배선 (2026-12-27, 로컬 통합 및 교차 검증 완료)
+- **모든 케이스 최초 로드 기본 조립 보장 & AIO 호스 방향 통일 (`W1`, `feat/next-w1-foundations` → `main`)**:
+  - `case_derivation.py`, `sffwiki_adapter.py`, `defaultBuildSelection.ts`, `matingSystem.ts`, `radiatorSlots.ts`, `variableMounting.ts`, `useStudioEngineBoot.ts`, `useBuildPersistence.ts`, `useStudioComparison.ts`: `socket_mobo_*`(ITX/mATX/ATX) 전 패밀리 제출 검증·동적 앵커·기본 부품 자동 조립, 비공개/비호환 슬롯 교체 및 서버 확정 `null` 보존(부분 `?build=`·비교 슬롯 포함), `socket_fan_*` 라디에이터 장착·점유 처리, 수직 전용 GPU 자동 어댑터, 콜드 `?compare=` 커뮤니티 케이스 지연 해석.
+  - `aioOrientation.ts`, `aioBuilder.ts`, `cableRouter3D.ts`: `port_tube_*` 자동 감지로 모든 워터블록·보드 레이아웃에서 `0° 하단 / 90° 우측 / 180° 상단 / 270° 좌측` 방향 통일, 라디에이터 엔드탱크 `+Z` 정렬 및 아이덴티티/측면 포트 법선 보정, Fractal North 등 대형 ATX 풀 조립 4방향 무충돌 라우팅, 결정적 작업량 예산(`RouteEffort`) 도입으로 불가 경로 지연(9~29초 → 0.2~0.6초) 해소.
+  - 브라우저 웹 업로드 검증기(`sceneInspection.ts`, `geometryChecks.ts`, `datumChecks.ts`): `excludeFromBodyBounds` 하위 트리 제외·비반올림 원시 치수 비교·2000mm 초과 모델 포함으로 서버(`glb_validator.py`)와 완전 패리티 확보.
+- **투톤 커스텀 도색 + 실시간 광학·LED 발광·캐비티·팬 모션 블러 (`W2`, `feat/next-w2-visual-realism` → `main`)**:
+  - **투톤 커스텀 도색 (`caseMaterials.ts`, `CustomPaintControls.tsx`, `studioConfig.ts`)**: 통합 페인트 존 분류(`FormD T1`, `NCASE M2`, `DAN A4-H2O`, `Fractal Ridge`/`Mood` 패브릭 포함), 6종 투톤 조합 프리셋, 메인/서브 스왑, 보조 영역 독립 질감 및 `?paint=`/`?build=` 하위 호환 왕복.
+  - **Phase 1A (`postProcessPipeline.ts`, `gpuProfile.ts`, `renderLoopController.ts`)**: `EffectComposer` + `GTAOPass` + 선택적 `UnrealBloomPass` + `OutputPass` 티어 차등(`high`/`standard`/`mobile`·소프트웨어/인텔 내장 GPU 가드), HDR 하프플로트 프레임버퍼 능력 체크, 예외 시 씬/렌더러 상태 복구 및 직접 렌더 폴백.
+  - **Phase 1B (`rgbController.ts`, `interiorLighting.ts`)**: 케이스·부품 LED 발광 강도 통일 캘리브레이션, 마운트 전용 머티리얼 복제로 풀 GLB(`Trident Z5` 등) 오염 차단, 디퓨저 질감·근접 바운스 라이트, 측판 개폐·탈거·분해도 연동 `CavityLighting`(원본 `envMap` 보존/복원), 강화유리 경사각 틴트·베벨 하이라이트.
+  - **Phase 1C (`fanBlurDisc.ts`, `fanAnimator.ts`, `airflowAndMotionController.ts`)**: 절차적 방사형 모션 블러 디스크 크로스페이드(허브 유지, 풀 복제·캡처·정지 시 완전 해제/복원), 로터 전용 경량 렌더 패스, 팬 종류별 비선형 스핀업/코스트다운 관성 곡선.
+- **풀 실물 물리 케이블링 & 외부 데스크 케이블 (`W3`, `feat/next-w3-cabling` → `main`)**:
+  - **Phase 2A (`cableDensity.ts`, `powerCables.ts`, `riserCableBuilder.ts`, `models.py`, `studioConfig.ts`)**: `cableDensity: 'off' | 'essential' | 'full'` 도입(레거시 `showPowerCables` URL·저장 빌드·API 완전 하위 호환), CPU EPS 8핀 라우팅, PCIe x16 폴디드 플랫 리본 라이저 케이블(스파인 2.0~3.25 연동 및 `FormD T1`/`DAN A4-H2O` 내장 라이저 선택적 교체·복원).
+  - **Phase 2B (`cableConnectors.ts`, `cableStyles.ts`, `powerCables.ts`, `chassisSolid.ts`)**: Molex Mini-Fit/Micro-Fit 하우징·슬롯 케이블 콤, 중력 처짐(Catenary Sag) + 가닥 미세 편차, 신규 SFF 와이어 스타일 3종(`unsleeved-silicon`, `silver-plated`, `pure-white`), 실제 섀시 삼각형(`three-mesh-bvh`) 무충돌 검증(대표 9개 실제 GLB 구성 삼각형 교차 0건).
+  - **Phase 2C (`auxCables.ts`, `externalDeskCables.ts`, `cableAssembly.ts`, `StudioEngine.ts`)**: 팬 PWM/AIO 펌프 데이지체인 및 전면 I/O 내부 하네스(팬 레일 오프셋 변경 시 디바운스 재라우팅 + 캡처 전 플러시), `dark-gaming`/`daylight-desk` 전용 후면 PSU AC(IEC C13)·GPU DP 외부 데스크 케이블(PSU 미장착 시 생략, 비활성/초기화 시 GPU 리소스 해제), 인덱스 지오메트리 머징으로 드로우콜 ≤ 10 유지.
+- **403 핫링크 대응 · Cycles GPU 자동 감지 · EK CR240/MCP 점검 (`W4`, `feat/next-w4-backend-ops` → `main`)**:
+  - `source_fetch.py`, `sources/cache.py`, `sources/fallbacks.py`, `images/`: 일반 403 핫링크 대상 최종 검증 URL 오리진 `Referer` 1회 재시도(SSRF 리다이렉트 재검증 유지), CAPTCHA/안티봇 챌린지(403/503/200 챌린지 헤더·단독 챌린지 페이지 포함) 재시도 0회 즉시 중단 및 구조화 `fallback` 힌트 반환(정상 제품 페이지 내 폼 reCAPTCHA 오탐 방지).
+  - `cycles_device.py`, `render_model.py`, `render_glb_preview.py`, `Dockerfile.renderer.gpu`, `docker-compose.gpu.yml`: Blender Cycles GPU 자동 감지(`OPTIX → CUDA → HIP → METAL → ONEAPI → CPU`, `STUDIO_RENDER_DEVICE`) 및 활성화 실패 시 안전한 CPU 폴백, 선택적 NVIDIA Docker GPU 패스스루 구성 추가.
+  - `#16 EK-Nucleus AIO CR240 Lux D-RGB White` 공개 카탈로그 정상 연결 확인 + 양방향 업로드 순서 회귀 테스트(`test_aio_radiators.py`), MCP 17개 도구 계약 검증 통과.
+- **통합 검증 결과 (4개 워크스트림 GPT-6.3 Astra Medium 독립 교차 검증 전원 `PASS` + 통합 스위트 전체 통과)**:
+  - Build Studio 프론트엔드: `tsc --noEmit` 0오류 · `vite build` + 15개 케이스 모션 검사 PASS · Vitest **84파일 1,193 passed** · API 계약 **30 routes / 31 schemas** PASS
+  - Build Studio 백엔드: `ruff` · `lint-imports` 3/3 · `mypy` 64파일 0오류 · pytest **1,100 passed**
+  - 루트 백엔드: `ruff` · `lint-imports` 1/1 · `mypy` 95파일 0오류 · `check-product-projection` & `regenerate-mcp-contracts --check` PASS · pytest **2,852 passed** (총 **5,145 tests passed, 0 failed**)
+
 ---
 
 ## B. 커뮤니티 업로드 & GPT 플러그인 3D 모델링 파이프라인
 
 - **커뮤니티 웹 업로드 · 검수 큐 운영 반영**: 브라우저 로컬 GLB 검수(`glbValidator.ts`, v2 데이텀 기준) + SFFWiki 문서 연동 검증(`wiki_verifier.py`) + 제출/승인/거절 API(`/api/studio/submissions`)
-- **GPT 플러그인 최소 2도구 파이프라인 운영 반영**:
-  - 운영 `ai_extension_plugin` MCP V2 총 13개 도구(위키 11개 + Studio 2개: `generate_3d_model`, `register_3d_model`) 라이브 확인 완료
-  - 격리된 오프라인 Docker Blender 렌더러(`studio_renderer`, `--profile render`, `network_mode: none`)로 `model.glb` + `preview.webp` 생성 + `gltfpack` 경량화 + R2 업로드/공개 E2E 라이브 검증 완료
+- **GPT 플러그인 · Build Studio 3D 모델링 파이프라인 고도화 (운영 반영 · `main` `6f7e626`, 2026-12-27)**:
+  - 운영 `ai_extension_plugin` MCP V2 총 **17개 도구**(위키 11개 + Studio 6개: `generate_3d_model`, `register_3d_model`, `get_3d_model_info`, `create_model_upload_session`, `delete_3d_model`, `set_case_finishes`) 라이브 반영 완료.
+  - **AIO 라디에이터+팬 분리 게시(`aio_rad`)**: `primary`/`radiator` 독립 리비전·롤백, 3D 라디에이터 소켓 프리뷰, `ModelDetailResponse.radiatorMountInterface`로 360mm 라디에이터(`rad.360.v1`) 정상 조회 확인.
+  - **게시된 3D 모델 단독 삭제(카탈로그 내리기)**: 위키 문서를 유지한 채 `DELETE /api/studio/models/{part_id}` · MCP `delete_3d_model` · CLI `delete`로 공개 카탈로그에서 내림/복원 지원.
+  - **케이스 커스텀·투톤 색상 팔레트 데이터화**: GLB `mate_primary.extras.finishes`/`fixedParts`, `PUT /api/studio/models/{part_id}/finishes`, MCP `set_case_finishes`, CLI `finishes`로 백엔드 코드 수정 없이 즉시 반영(`HYTE Y70` 8색 등 라이브 확인).
+  - **84종 실전 검수(`#01~#45`) 기반 규칙·검증기 현실화 및 품질 보강**: Clay-First 3D + 깔끔한 실크스크린 가이드, 카테고리별 포트/슬롯 관통·ARGB LED 분리 지침, `maxTexPx: 4096`·예산 상향, `db-dims` 60mm 완화 및 `excludeFromBodyBounds` 지원, 비차단(`warn` 전용) 힌트 3종(`opposing-faces`, `socket-bounds`, `led-material`), `render_model.py` 기본 메시 타공률 `0.32`, `asset-by-page` 미스 `Cache-Control: no-store`, 위키 이동 시 카탈로그 표시명(`name`) 갱신, `VITE_BASE=/build-studio/` 빌드 기본값 및 `Dockerfile` 가드, CLI `pull --unpack`(`gltfpack -noq -kn -km -ke`) 운영 반영 완료.
+  - 격리된 오프라인 Docker Blender 렌더러(`studio_renderer`, `--profile render`, `network_mode: none`)로 `model.glb` + `preview.webp` 생성 + `gltfpack` 경량화 + R2 업로드/공개 E2E 라이브 검증 완료.
 
 ---
 

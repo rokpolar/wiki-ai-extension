@@ -1,30 +1,27 @@
 # 2. 다음에 진행할 내용
 
-> 최종 정리: 2026-12-18  
-> 현재 상태에서 바로 착수할 구체적 실행 항목만 관리합니다. 완료된 항목은 [01-done.md](01-done.md)로 옮깁니다.
+> 최종 정리: 2026-12-27  
+> 현재 상태에서 바로 착수할 구체적 실행 항목과 실행 확정 설계를 관리합니다. 완료된 항목은 [01-done.md](01-done.md)로 옮기고, 중기·아이디어 단계는 [03-ideas.md](03-ideas.md)에만 작성합니다.
+>
+> *(참고: Build Studio 실물감 업그레이드 전 항목 — 기본 조립 보장·AIO 호스 방향 통일·투톤 도색·Phase 1A/1B/1C·Phase 2A/2B/2C — 및 브라우저 검증기 `excludeFromBodyBounds` 패리티·403 핫링크 대응·EK CR240 회귀 검증·Cycles GPU 자동 감지는 로컬 구현·독립 교차 검증·통합 테스트 5,145건 통과가 완료되어 [01-done.md](01-done.md)로 이동했습니다.)*
 
 ---
 
-## 1. 운영 마무리 · 배포 브랜치 정리
-- [ ] **`feat/v2-wiki-plugin` 원격 푸시, 운영 반영 및 `main` PR 병합**
-  - Build Studio 전체 아키텍처·OOP 리팩토링, OpenAPI 계약 검증, 법적 고지 모달 및 `gpt-6.2-sol` 교차 리뷰 수정 사항까지 `feat/v2-wiki-plugin` 로컬에 커밋 완료 — `git push origin feat/v2-wiki-plugin` 후 `main` PR 생성
-  - 운영 서버에서 Build Studio(`npm ci && npm run build` 후 `studio_api` / `studio_renderer` 재빌드 교체) 및 `wiki-ai-extension` 메인 서비스(`ai_extension_api` / `ai_extension_plugin`, 최신 편집 정책 `2026-12-17.1`) 배포 및 필요 시 기존 로컬 SQLite 드래프트/RAG 스냅샷 정리
-- [ ] **ChatGPT 웹 플러그인 UI 메타데이터 새로고침 및 대화 1회 확인**
-  - 서버 `ai_extension_plugin`의 최신 13개 MCP 도구(`generate_3d_model`, `register_3d_model`) 노출 및 `studio_renderer` + `gltfpack` + R2 라이브 E2E 검증은 완료됨
-  - ChatGPT 웹 설정 화면에서 커넥터/플러그인 메타데이터 새로고침 버튼 클릭 후 실제 채팅에서 1회 호출 확인
+## 1. 운영 배포 · 라이브 반영 확인 (로컬 구현 완료 항목)
+- [ ] **Git 원격 푸시 및 운영 서버 배포 (`ai_extension_plugin` + `build-studio`)**
+  - 로컬 `main`에 통합 완료된 변경사항(`8764218` + 계획 문서 갱신)을 원격 푸시 후 운영 루트 API·MCP 플러그인·Build Studio 프론트/백엔드 배포.
+- [ ] **MCP 클라이언트 메타데이터 새로고침 및 17개 도구 대화 1회 호출 확인**
+  - 배포 후 `find_page_images`/`fetch_source_url` 등 갱신된 도구 설명을 포함한 17개 MCP 도구를 클라이언트에서 새로고침 및 라이브 1회 검증.
+- [ ] **오프라인 `studio_renderer` 재빌드 및 GPU 호스트 실측 검증 (GPU 서버 도입 시)**
+  - `cycles_device.py` 반영을 위해 `studio_renderer` 이미지 재빌드.
+  - NVIDIA GPU 호스트 적용 시 `prototypes/build-studio/deploy/Dockerfile.renderer.gpu` + `docker-compose.gpu.yml`로 실제 GPU 빌드·컨테이너 기동 및 최초 셰이더 컴파일 워밍업 렌더 1회 검증.
+- [ ] **법적 고지 모달(`LegalNoticeModal.tsx`) 운영 권리자 문의 창구 최종 확인**
 
-## 2. 지속적 에셋 확충 · 실측 보정 (운영 중 반복)
+---
+
+## 2. 지속적 에셋 확충 · 클라이언트 차세대 렌더링
 - [ ] **신규 케이스·부품 실물 GLB 확충 ("위키 등록 → 필터 반영 → 3D 승격" 루프)**
-  - 신규 모델 추가 시 `node scripts/ops/normalize-datum.mjs --audit` 통과 → `node scripts/ops/render-previews.mjs` 프리뷰 생성 → `node scripts/ops/sync-models.mjs --execute --release v13`(순차 버전)으로 배포
-  - 위키 DB 시트형 표준 문서 동시 등록 후 `filter-extension` 캐시 갱신
-- [ ] **NCASE M2 브래킷 실물 치수 보정 (실측 데이터 확보 시)**
-  - 현재 공식 스펙 기반 독립 SFX/ATX 브래킷 및 다단 레일 소켓 반영 완료; 실물 캘리퍼스 실측 확보 시 `scripts/builders/build-m2-round.mjs` 미세 치수 갱신
-- [ ] **사용자 커스텀 배경(방·책상) 위 케이스 배치 기능 검토** ([03-ideas.md](03-ideas.md) 참고)
-- [ ] **Build Studio GPU 가속 지원 강화 (클라이언트 · 오프라인 렌더러)**
-  - 클라이언트: Three.js `WebGPURenderer` 전환/병행 검토 및 WebGL2 하드웨어 GPU 가속 경로(실시간 RT 프리뷰·고품질 섀도우/강화유리 투과) 최적화
-  - 오프라인 렌더러(`studio_renderer`): 현재 CPU Cycles(`render_model.py`, `render_glb_preview.py`) 기반에서 GPU 호스트 환경 지원 시 CUDA/OptiX/HIP/Metal 디바이스 자동 감지 및 Docker GPU 패스스루 옵션 추가
-
-## 3. 법적 고지 · 권리자 대응 창구 정비
-> 면책·비공식 고지 및 권리자 수정/삭제 요청 모달 UI(`LegalNoticeModal.tsx`)는 구현 완료 → [01-done.md](01-done.md)
-- [ ] **실제 운영 문의 이메일/창구 주소 최종 확인**
-  - 현재 코드 값 `LEGAL_CONTACT_EMAIL = 'contact@sffwiki.org'`의 실제 수신 가능 여부 확인 및 권리자 요청 대응 절차 정리
+  - 신규 모델 추가 시 `node scripts/ops/normalize-datum.mjs --audit` → `render-previews.mjs` → `sync-models.mjs --execute` 순차 배포, 위키 DB 시트형 표준 문서 동시 등록 및 `filter-extension` 캐시 갱신.
+  - *(참고: 일부 대형 타워 케이스 `Meshify 2`/`North XL`/`Define 7`의 PSU 슈라우드 모델에 실제 케이블 통과 컷아웃을 보강하면 `powerCables`가 ATX/GPU 배선을 추가 렌더링할 수 있음.)*
+- [ ] **Build Studio 클라이언트 `WebGPURenderer` 전환/병행 검토**
+  - 현재 WebGL2 하드웨어 가속 및 `EffectComposer`(GTAO + HDR Bloom + 로터 전용 렌더 패스) 최적화 완료 기준선 위에서 Three.js `WebGPURenderer` 성숙도 및 전환/병행 타당성 중기 검토.

@@ -247,6 +247,10 @@ export function pinnableSockets(host: SocketPinHost): PinnableSocket[] {
   const hasBoard = [...(host.mountedSocketIds?.keys() ?? [])].some((id) => id.startsWith('socket_mobo_'));
   const aioActive = isAioCooler(getCatalogItem(host.coolerId));
   const hasRadSocket = [...(host.sockets?.keys() ?? [])].some((id) => id.startsWith(RAD_SOCKET_PREFIX));
+  const mounted = host.mountedSocketIds;
+  const radOnTop = aioActive && hasRadSocket
+    && ![...(mounted?.keys() ?? [])].some((id) => id.startsWith(RAD_SOCKET_PREFIX) && !id.startsWith('socket_rad_top'));
+  const covered = new Set([...(host.sockets ?? [])].flatMap(([id, { frame }]) => (mounted?.has(id) ? frame.coversFanSlots ?? [] : [])));
   const out: PinnableSocket[] = [];
   for (const [id, sock] of host.sockets ?? []) {
     if (id === 'socket_cpu') continue;
@@ -254,7 +258,7 @@ export function pinnableSockets(host: SocketPinHost): PinnableSocket[] {
     if (!category || (sock.parentSocket && !hasBoard)) continue;
     // Standalone top fan sockets are superseded by the radiator while an AIO is mounted.
     // Front / bottom / side fan sockets stay pinnable alongside the radiator.
-    if (id.startsWith('socket_fan_top_') && aioActive && hasRadSocket) continue;
+    if (covered.has(id) || (radOnTop && id.startsWith('socket_fan_top_'))) continue;
     out.push({ id, sock, category });
   }
   return out;

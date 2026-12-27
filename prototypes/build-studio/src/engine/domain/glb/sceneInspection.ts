@@ -179,13 +179,15 @@ export function inspectScene(gltf: GLTF, sceneRoot: THREE.Group): SceneInspectio
     throw new Error('GLB 내부에 렌더링 가능한 메시가 없습니다.');
   }
 
-  const sizeMm = (box: THREE.Box3): [number, number, number] => {
+  const rawSizeMm = (box: THREE.Box3): [number, number, number] => {
     const { x, y, z } = box.getSize(new THREE.Vector3());
-    return [Number((x * 1000).toFixed(1)), Number((y * 1000).toFixed(1)), Number((z * 1000).toFixed(1))];
+    return [x * 1000, y * 1000, z * 1000];
   };
-  const dimsMm = sizeMm(bbox);
-  // With everything marked there is no body left to compare, so the full size counts.
-  const bodyDimsMm = bodyBox.isEmpty() ? dimsMm : sizeMm(bodyBox);
+  const round1 = (v: number) => Number(v.toFixed(1));
+  const rawDimsMm = rawSizeMm(bbox);
+  const dimsMm: [number, number, number] = [round1(rawDimsMm[0]), round1(rawDimsMm[1]), round1(rawDimsMm[2])];
+  // Raw unrounded body dimensions match the backend's exact threshold comparison; with everything excluded, full size counts.
+  const bodyDimsMm: [number, number, number] = bodyBox.isEmpty() ? rawDimsMm : rawSizeMm(bodyBox);
   const minMm: [number, number, number] = [
     Number((bbox.min.x * 1000).toFixed(1)),
     Number((bbox.min.y * 1000).toFixed(1)),

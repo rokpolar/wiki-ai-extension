@@ -162,12 +162,14 @@ export function findSnapTargetsForSocket(params: {
   if (isFanSocket(currentSocketId)) {
     if (!item) return [];
     const itemInterface = item.mountInterface ?? deriveMountInterface(item.category, item.formFactor ?? item.specs.formFactor);
-    const radOnTop = aioActive && sockets.has('socket_rad_top');
+    const radOnTop = aioActive && sockets.has('socket_rad_top')
+      && ![...(occupiedSocketIds ?? [])].some((id) => id.startsWith('socket_rad_') && !id.startsWith('socket_rad_top'));
     const currentDir = resolveFanSlotDirection(currentSocketId, mountOptions);
     const fanSizeMm = getFanSizeMm(item);
+    const covered = new Set([...sockets].flatMap(([id, { frame }]) => (occupiedSocketIds?.has(id) ? frame.coversFanSlots ?? [] : [])));
     let frames: Map<SocketId, SocketFrame> | null = null;
     for (const [id, sock] of sockets) {
-      if (id === currentSocketId || !isFanSocket(id) || occupiedSocketIds?.has(id)) continue;
+      if (id === currentSocketId || !isFanSocket(id) || occupiedSocketIds?.has(id) || covered.has(id)) continue;
       if (radOnTop && id.startsWith('socket_fan_top_')) continue;
       if (sock.frame.exclusiveGroup && claimedExclusiveGroups?.has(sock.frame.exclusiveGroup)) continue;
       if (!socketAcceptsInterface(sock.frame, itemInterface)) continue;

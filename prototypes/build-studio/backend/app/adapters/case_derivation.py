@@ -295,6 +295,12 @@ def _pick_psu(
     )
 
 
+def _gpu_socket_interfaces(names: Iterable[str], metadata: Metadata) -> set[str]:
+    declared = {_canonical(i) for n in names if n.startswith("socket_gpu_") for i in _interfaces(metadata.get(n, {}))}
+    # A vertical bracket takes ordinary cards through its riser.
+    return {_canonical(i) for i in GPU_SOCKET_INTERFACES} if "gpu.vertical.v1" in declared else declared
+
+
 def _pick_gpu(
     case: CaseSpec,
     by_category: Mapping[str, list[HardwarePartSpec]],
@@ -309,9 +315,7 @@ def _pick_gpu(
     gpu_sockets = [n for n in sockets if n.startswith("socket_gpu_")]
     if mobo is None and sockets and not gpu_sockets:
         return None
-    declared = {_canonical(i) for n in gpu_sockets for i in _interfaces(metadata.get(n, {}))}
-    # A vertical bracket takes ordinary cards through its riser.
-    accepted = {_canonical(i) for i in GPU_SOCKET_INTERFACES} if "gpu.vertical.v1" in declared else declared
+    accepted = _gpu_socket_interfaces(gpu_sockets, metadata)
     max_length = case.maxGpuLengthMm
     if psu and psu.specs.formFactor == "ATX" and "maxGpuLengthWithAtxMm" in case.specs:
         max_length = case.specs["maxGpuLengthWithAtxMm"]
@@ -346,6 +350,16 @@ def _pick_gpu(
     if not candidates:
         return None
     return min(candidates, key=lambda p: (_pref_rank(p.id, _PREF_GPU), p.specs.lengthMm or 999.0, p.id))
+
+
+def _radiator_stack(part: HardwarePartSpec) -> float:
+    return float(part.specs.radiatorThicknessMm or 27.0) + float(part.specs.fanThicknessMm or 25.0)
+
+
+def _fan_size(part: HardwarePartSpec) -> tuple[int, float]:
+    """Frame size and thickness in mm."""
+    specs = part.specs
+    return round(specs.fanSizeMm or specs.widthMm or _DEFAULT_FAN_MM), float(specs.fanThicknessMm or specs.heightMm or 25.0)
 
 
 def _pick_cooler(
@@ -395,10 +409,8 @@ def _pick_cooler(
         sizes = socket_sizes or case.radSupportMm
         if sizes and rad not in sizes:
             continue
-        if case.maxRadiatorStackMm is not None:
-            stack = float(p.specs.radiatorThicknessMm or 27.0) + float(p.specs.fanThicknessMm or 25.0)
-            if stack > case.maxRadiatorStackMm:
-                continue
+        if case.maxRadiatorStackMm is not None and _radiator_stack(p) > case.maxRadiatorStackMm:
+            continue
         fitting_aio.append(p)
     if not fitting_aio:
         return None
@@ -441,11 +453,10 @@ def _pick_fan_top(
         return None
     candidates = []
     for p in by_category.get("fan_top", ()):
-        sz = round(p.specs.fanSizeMm or p.specs.widthMm or _DEFAULT_FAN_MM)
+        sz, thk = _fan_size(p)
         if sz not in max_thk_by_size:
             continue
         limit = max_thk_by_size[sz]
-        thk = float(p.specs.fanThicknessMm or p.specs.heightMm or 25.0)
         if limit is not None and thk > limit:
             continue
         candidates.append(p)
@@ -465,6 +476,43 @@ def default_selection(
     return fill_default_selection(empty, parts, sockets, metadata)
 
 
+def _takes_curated(slot: str, part: HardwarePartSpec, sockets: Collection[str], metadata: Metadata) -> bool:
+    """False when the sockets of the case's own GLB rule a curated part out.
+
+    A socket that declares no interface proves nothing, because the names in old models can be misleading.
+    """
+    interface = _canonical(part.mountInterface)
+    declared = {name: accepted for name, meta in metadata.items()
+                if (accepted := {_canonical(i) for i in _interfaces(meta)})}
+
+    def declares(family: str) -> bool:
+        return any(name.startswith(family) for name in declared)
+
+    if slot == "mobo" and interface and declares("socket_mobo_"):
+        return interface in (_mobo_socket_interfaces(sockets, metadata) or ())
+    if slot == "psu" and interface and declares("socket_psu_"):
+        factors = psu_form_factors({*sockets, *metadata}, metadata)
+        return not factors or interface in {PSU_INTERFACE_BY_FORM_FACTOR[factor] for factor in factors}
+    if slot == "gpu" and interface and declares("socket_gpu_"):
+        return interface in _gpu_socket_interfaces(metadata, metadata)
+    if slot == "cooler" and part.specs.coolerStyle == "aio" and sockets:
+        sizes = radiator_sizes(metadata)
+        if not sizes:
+            return any(name.startswith("socket_rad_") for name in sockets)
+        return (part.specs.radiatorSizeMm is None or round(part.specs.radiatorSizeMm) in sizes) and (
+            _radiator_stack(part) <= (max_radiator_stack(metadata) or float("inf")))
+    if slot in ("fan_top", "fan_rear") and sockets:
+        size, depth = _fan_size(part)
+        for name in sockets:
+            if name.startswith(f"socket_{slot}_"):
+                meta = metadata.get(name, {})
+                sizes_mm = set(meta.get("sizes_mm", ())) | _sizes(meta, "fan")
+                if (not sizes_mm or size in sizes_mm) and depth <= (meta.get("max_thickness_mm") or float("inf")):
+                    return True
+        return False
+    return True
+
+
 def fill_default_selection(
     case: CaseSpec,
     parts: Iterable[HardwarePartSpec],
@@ -473,32 +521,42 @@ def fill_default_selection(
 ) -> dict[str, Optional[str]]:
     """The case's default build with every core slot that is empty, or whose part has no model, filled in.
 
-    Curated parts that can still be shown stay, and the added ones are chosen to fit them.
+    Curated parts that can still be shown stay unless the sockets of a revised GLB rule them out, and the added
+    ones are chosen to fit them.
     """
     by_category: dict[str, list[HardwarePartSpec]] = {}
     for part in parts:
         if part.glbUrl:
             by_category.setdefault(part.category, []).append(part)
     kept: dict[str, HardwarePartSpec] = {}
+    rejected: set[str] = set()
     for slot, part_id in case.defaultSelection.items():
         # Either fan category fits either fan slot.
         categories = ("fan_top", "fan_rear") if slot in ("fan_top", "fan_rear") else (slot,)
         curated = next((p for c in categories for p in by_category.get(c, ()) if p.id == part_id), None)
-        if curated is not None:
+        if curated is None:
+            continue
+        if _takes_curated(slot, curated, sockets, metadata):
             kept[slot] = curated
+        else:
+            rejected.add(slot)
     if limits := default_spine_limits(case):
         case = case.model_copy(update={
             "maxCoolerHeightMm": limits.maxCoolerHeightMm, "maxGpuSlots": limits.maxGpuSlots,
             "maxGpuThicknessMm": limits.maxGpuThicknessMm,
         })
     mobo = kept.get("mobo") or _pick_mobo(case, by_category, sockets, metadata)
+    if mobo is None and "mobo" in rejected:
+        # Memory and a cooler cannot be mounted without a board.
+        kept.pop("ram", None)
+        kept.pop("cooler", None)
     ram = kept.get("ram") or _pick_ram(case, by_category, mobo)
     psu = kept.get("psu") or _pick_psu(case, by_category, mobo, kept.get("gpu"), sockets, metadata)
     gpu = kept.get("gpu") or _pick_gpu(case, by_category, mobo, psu, kept.get("cooler"), sockets, metadata)
     cooler = kept.get("cooler") or _pick_cooler(case, by_category, mobo, gpu, sockets, metadata)
     fan_top = kept.get("fan_top")
     # An empty fan slot of a curated build is a choice, not a gap.
-    if fan_top is None and not kept.keys() & set(CORE_SLOTS):
+    if fan_top is None and ("fan_top" in rejected or not (kept.keys() | rejected) & set(CORE_SLOTS)):
         fan_top = _pick_fan_top(case, by_category, cooler, gpu, sockets, metadata)
     chosen = {"mobo": mobo, "ram": ram, "gpu": gpu, "cooler": cooler, "psu": psu, "fan_top": fan_top,
               "fan_rear": kept.get("fan_rear")}

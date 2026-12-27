@@ -142,6 +142,36 @@ function pickTopFan(summary: CaseSpecSummary, items: readonly HardwareCatalogIte
     (p) => rank(PREFERRED.fan, p.id));
 }
 
+export const ALL_PART_CATEGORIES: readonly PartCategory[] = [
+  'mobo', 'ram', 'gpu', 'psu', 'cooler', 'fan_top', 'fan_rear',
+];
+
+/**
+ * Reconciles a selection against live catalog defaults for `caseDef`, updating ONLY slots that
+ * are still untouched initial defaults. User-edited slots (including explicit `null`) and
+ * saved-build selections are preserved verbatim.
+ */
+export function reconcileUntouchedDefaultSelection(
+  current: BuildSelection,
+  untouchedSlots: ReadonlySet<PartCategory>,
+  caseDef: DefaultSelectionCase,
+  catalogParts: readonly HardwareCatalogItem[],
+  remoteDefaultSelection?: Partial<BuildSelection> | null,
+): BuildSelection {
+  if (untouchedSlots.size === 0 || catalogParts.length === 0) return current;
+  const serverDefaults = resolveCaseDefaultSelection(caseDef, catalogParts, remoteDefaultSelection);
+  let changed = false;
+  const next: BuildSelection = { ...current };
+  for (const slot of ALL_PART_CATEGORIES) {
+    if (!untouchedSlots.has(slot)) continue;
+    if (next[slot] !== serverDefaults[slot]) {
+      next[slot] = serverDefaults[slot];
+      changed = true;
+    }
+  }
+  return changed ? next : current;
+}
+
 /**
  * The build a case opens with. Curated parts stay as long as they can be shown (the server's choice first, then
  * the bundled one, so a `null` never erases a part), and every other core slot gets a modelled part that fits.

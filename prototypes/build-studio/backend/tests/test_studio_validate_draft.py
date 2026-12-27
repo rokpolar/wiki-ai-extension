@@ -209,7 +209,7 @@ def test_model_detail_seed(studio):
     body = studio.get(f"{API}/models/{case['id']}").json()
     assert body["kind"] == body["category"] == "case" and body["name"] == case["name"]
     assert body["dimensionsMm"] == case["dimensionsMm"] and body["mountInterface"] == "case.chassis.v1"
-    assert body["requiredNodes"] == ["mate_primary", "socket_mobo_itx"] and body["datumSpecVersion"] == "2.0"
+    assert body["requiredNodes"] == ["mate_primary", "socket_mobo_*"] and body["datumSpecVersion"] == "2.0"
     assert body["source"] == "seed" and body["owner"] is body["latestSubmissionId"] is None
 
     body = studio.get(f"{API}/models/rtx-5090-fe").json()

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import assetCompatRules from '../../../backend/data/asset_compat_rules.json';
 import { canonicalMountInterface } from '../domain/glb/rules';
 import { fitRadiatorFan } from './radiatorFan';
+import { deriveRadiatorFrames, radiatorInterface } from './radiatorSlots';
 import type { PartCategory } from '../domain/types';
 
 /**
@@ -98,6 +99,8 @@ export interface SocketFrame {
   rearFanDepthMm?: number;
   rail?: { axis: THREE.Vector3; min: number; max: number };
   exclusiveGroup?: string;
+  /** Fan sockets a radiator on this socket takes up (radiator sockets derived from fan slots only). */
+  coversFanSlots?: readonly string[];
   /** Case part label prefix whose explode travel this socket follows */
   followPartPrefix?: string;
   /** 1 = rides with the sliding spine */
@@ -116,7 +119,7 @@ const asVec3 = (value: unknown): [number, number, number] =>
 
 /**
  * Reads every `socket_*` Empty below `root` as a 6-DoF frame relative to `root`'s own space
- * (the node's glTF `extras` arrive as `userData`).
+ * (the node's glTF `extras` arrive as `userData`). Fan slots that take a radiator also yield a `socket_rad_*` frame.
  */
 export function extractSocketFrames(root: THREE.Object3D): Map<string, SocketFrame> {
   root.updateWorldMatrix(true, true);
@@ -132,7 +135,8 @@ export function extractSocketFrames(root: THREE.Object3D): Map<string, SocketFra
     matrix.multiplyMatrices(inverse, node.matrixWorld).decompose(position, quaternion, scale);
     const compatible = Array.isArray(extras.compatibleInterfaces)
       ? extras.compatibleInterfaces.filter((v: unknown): v is string => typeof v === 'string')
-      : [];
+      // Shape-based designs cannot carry lists of strings.
+      : typeof extras.compatibleInterfaces === 'string' ? extras.compatibleInterfaces.split(/[,\s]+/).filter(Boolean) : [];
     const fanSizesMm = Array.isArray(extras.sizes_mm)
       ? extras.sizes_mm
         .filter((v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0)
@@ -142,6 +146,10 @@ export function extractSocketFrames(root: THREE.Object3D): Map<string, SocketFra
       const merged = new Set(compatible);
       for (const mm of fanSizesMm) merged.add(fanInterfaceForSize(mm));
       compatible.splice(0, compatible.length, ...merged);
+    }
+    if (/^socket_(fan|rad)_/.test(node.name) && typeof extras.rad_support_mm === 'number') {
+      const id = radiatorInterface(extras.rad_support_mm);
+      if (extras.mountInterface !== id && !compatible.includes(id)) compatible.push(id);
     }
     const label = typeof extras.label === 'string' && extras.label.trim() ? extras.label.trim() : undefined;
     const fanDefaultDir = extras.default_dir === 'intake' || extras.default_dir === 'exhaust'
@@ -167,6 +175,7 @@ export function extractSocketFrames(root: THREE.Object3D): Map<string, SocketFra
       quaternion: quaternion.normalize(),
     });
   });
+  for (const frame of deriveRadiatorFrames(frames)) frames.set(frame.name, frame);
   return frames;
 }
 

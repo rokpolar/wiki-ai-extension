@@ -172,7 +172,7 @@
       },
       "requiredNodes": [
         "mate_primary",
-        "socket_mobo_itx"
+        "socket_mobo_*"
       ],
       "optionalNodes": [
         "socket_psu_sfx",
@@ -754,6 +754,12 @@
       "gpu.vertical.v1",
       "cooler.am5.v1",
       "ram.ddr5.v1"
+    ],
+    "moboSocketInterfaces": [
+      "mobo.atx_family.v1",
+      "mobo.itx.v1",
+      "mobo.matx.v1",
+      "mobo.atx.v1"
     ],
     "gpuSocketInterfaces": [
       "pcie.x16.v1",

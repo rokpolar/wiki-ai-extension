@@ -1027,13 +1027,13 @@ export class StudioEngine {
     }
   }
 
-  /** Replaces the part catalog (backend/DB items) and re-mounts the current selection. null restores the fallback. */
-  public setCatalog(items: HardwareCatalogItem[] | null): void {
+  /** Replaces the part catalog (backend/DB items) and re-mounts the current (or reconciled) selection. null restores the fallback. */
+  public setCatalog(items: HardwareCatalogItem[] | null, nextSelection?: BuildSelection): void {
     setRuntimeCatalog(items);
     this.glbFailedIds.clear();
     // Catalog specs may change under the same part IDs; force airflow analysis to republish.
     this.motionController?.invalidateAnalysis();
-    this.setBuildSelection(this.selection);
+    this.setBuildSelection(nextSelection ?? this.selection);
   }
 
   public getKtx2Loader(): KTX2Loader {

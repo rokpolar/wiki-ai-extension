@@ -3,17 +3,21 @@ import type { ThermalSimulationSnapshot } from '../experimental/thermal/thermalT
 import { useEffect, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from 'react';
 import { cases as seedCases } from '../../backend/data/sffwiki_seed.json';
 import { getCaseDefinition, getCaseFinishes } from '../engine/domain/caseRegistry';
+import { ALL_PART_CATEGORIES, reconcileUntouchedDefaultSelection } from '../engine/domain/defaultBuildSelection';
+import { parseRawCompare, resolveCompareIds } from '../engine/domain/multiCaseCompare';
 import { HARDWARE_CATALOG } from '../engine/domain/hardwareCatalog';
 import { StudioEngine } from '../engine/StudioEngine';
 import type { GlbValidationReport } from '../engine/domain/glbValidator';
 import { formatCategoryConflicts, resolveStudioQuery } from '../utils/filterDeepLink';
 import type { parseInitialStateFromUrl } from '../utils/studioConfig';
-import { loadBuild, resolvePartsByTitles } from '../api/studioApi';
+import { loadBuild, resolvePartsByTitles, type fetchCatalog } from '../api/studioApi';
 import type { InteractiveSnapshot } from '../engine/domain/interactionTypes';
 import type {
   BuildSelection,
+  CaseId,
   CasePartInfo,
   MountOptions,
+  PartCategory,
   QualityTier,
   SocketMarkerInfo,
   StudioConfig,
@@ -27,6 +31,10 @@ export interface StudioEngineBootOptions {
   activeTier: MutableRefObject<QualityTier>;
   initialUrlRef: MutableRefObject<ReturnType<typeof parseInitialStateFromUrl>>;
   initialSearch: MutableRefObject<string>;
+  caseIdRef: MutableRefObject<CaseId>;
+  selectionRef: MutableRefObject<BuildSelection>;
+  untouchedDefaultSlotsRef: MutableRefObject<Set<PartCategory>>;
+  latestCatalogRef: MutableRefObject<Awaited<ReturnType<typeof fetchCatalog>> | null>;
   sandboxReportRef: MutableRefObject<GlbValidationReport | null>;
   unmountedRef: MutableRefObject<boolean>;
   setLoading: Dispatch<SetStateAction<boolean>>;
@@ -59,7 +67,8 @@ export interface StudioEngineBootOptions {
  * Handlers are captured from the first render on purpose (they only touch stable setters/refs).
  */
 export function useStudioEngineBoot({
-  viewportRef, engineRef, activeTier, initialUrlRef, initialSearch, sandboxReportRef, unmountedRef,
+  viewportRef, engineRef, activeTier, initialUrlRef, initialSearch, caseIdRef, selectionRef,
+  untouchedDefaultSlotsRef, latestCatalogRef, sandboxReportRef, unmountedRef,
   setLoading, setMountWarnings, setSocketTick, setSocketInfo, setHoveredSocket, setSelectedPart,
   setSandboxPreviewActive, setContextLost, setError, setConfig, setSelection, setFilterTemplate,
   setSavedBuildId, setShareUrl, refreshCatalog, applySavedBuildRecord, showToast, addRestoreNotices,
@@ -189,6 +198,7 @@ export function useStudioEngineBoot({
             }
             const msg = err instanceof Error ? err.message : String(err);
             showToast(t('toast.buildBootFailed', { id: init.buildId, message: msg }));
+            untouchedDefaultSlotsRef.current = new Set(ALL_PART_CATEGORIES);
           }
         }
       }
@@ -205,15 +215,19 @@ export function useStudioEngineBoot({
         urlParams.has('parts') || urlParams.has('cooler');
       const catalog = needsLiveCatalogForBoot ? await catPromise : null;
       if (cancelled) return;
-      const parts = catalog?.parts ?? HARDWARE_CATALOG;
-      const caseMeta = (catalog?.cases ?? seedCases).map((item) => ({
+      const liveCatalog = catalog ?? latestCatalogRef.current;
+      const parts = liveCatalog?.parts ?? HARDWARE_CATALOG;
+      const caseMeta = (liveCatalog?.cases ?? seedCases).map((item) => ({
         id: item.id,
         name: item.name,
         wikiTitle: item.wikiTitle,
         wikiAliases: item.wikiAliases,
         defaultSelection: item.defaultSelection,
       }));
-      const resolved = await resolveStudioQuery(initialSearch.current, parts, caseMeta, async (titles) => {
+      // A comparison opens with its first case that exists, which for community cases only shows now.
+      const compared = resolveCompareIds(parseRawCompare(initialSearch.current))[0];
+      if (compared) urlParams.set('case', compared);
+      const resolved = await resolveStudioQuery('?' + urlParams, parts, caseMeta, async (titles) => {
         try {
           return await resolvePartsByTitles(titles);
         } catch {
@@ -221,7 +235,19 @@ export function useStudioEngineBoot({
         }
       });
       if (cancelled) return;
-      const initialSelection = resolved.selection;
+      // Parts the link names, and slots the user changed while it was being resolved, are no defaults.
+      const edited = ALL_PART_CATEGORIES.filter((slot) => !untouchedDefaultSlotsRef.current.has(slot));
+      for (const slot of resolved.explicitCategories) untouchedDefaultSlotsRef.current.delete(slot);
+      // The live catalog may have arrived in the meantime: never fall back to the bundled defaults then.
+      const settled = latestCatalogRef.current ?? liveCatalog;
+      const initialSelection: BuildSelection = { ...(settled ? reconcileUntouchedDefaultSelection(
+        resolved.selection,
+        untouchedDefaultSlotsRef.current,
+        getCaseDefinition(resolved.caseId),
+        settled.parts,
+        settled.cases.find((c) => c.id === resolved.caseId)?.defaultSelection,
+      ) : resolved.selection) };
+      for (const slot of edited) initialSelection[slot] = selectionRef.current[slot];
       addRestoreNotices(
         formatCategoryConflicts(resolved.categoryConflicts, locale),
         resolved.unresolvedTitles.length
@@ -232,6 +258,8 @@ export function useStudioEngineBoot({
           : null,
       );
       if (resolved.filterTemplate) setFilterTemplate(resolved.filterTemplate);
+      caseIdRef.current = resolved.caseId;
+      selectionRef.current = initialSelection;
       setSelection(initialSelection);
       if (resolved.caseId !== init.config.caseId) {
         const requestedFinish = urlParams.get('finish');
@@ -254,6 +282,8 @@ export function useStudioEngineBoot({
         engine.setCameraAngle('hero', false);
       }
       await catPromise;
+      // From here on a catalog refresh leaves the build on screen alone.
+      if (!cancelled && latestCatalogRef.current) untouchedDefaultSlotsRef.current = new Set();
     };
 
     void bootstrap();

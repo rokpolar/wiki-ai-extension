@@ -1,6 +1,10 @@
 import { LazyThermalSimulationPanel, useThermalExperiment } from './experimental/thermal/useThermalExperiment';
 import { CaseCompareBar } from './components/CaseCompareBar';
-import { addSlot, parseCompare, removeSlot, replaceSlotCase } from './engine/domain/multiCaseCompare';
+import {
+  addSlot, hasUnknownCompareId, parseRawCompare, removeSlot, replaceSlotCase, resolveCompareIds,
+} from './engine/domain/multiCaseCompare';
+import { ALL_PART_CATEGORIES } from './engine/domain/defaultBuildSelection';
+import type { fetchCatalog } from './api/studioApi';
 import { SocketPopover } from './components/SocketPopover';
 import { cases as seedCases } from '../backend/data/sffwiki_seed.json';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -53,18 +57,22 @@ import type {
 } from './engine/domain/types';
 
 interface StudioBoot {
-  initialIds: ReturnType<typeof parseCompare>;
+  rawCompareIds: string[];
+  initialIds: ReturnType<typeof resolveCompareIds>;
   initialSearch: string;
   initialUrl: ReturnType<typeof parseInitialStateFromUrl>;
 }
 
 export default function App() {
   const [boot] = useState<StudioBoot>(() => {
-    const initialIds = parseCompare(window.location.search);
+    const rawCompareIds = parseRawCompare(window.location.search);
+    const initialIds = resolveCompareIds(rawCompareIds);
+    const hasPendingCompare = hasUnknownCompareId(rawCompareIds);
+    const primaryCompareId = hasPendingCompare ? rawCompareIds[0] : initialIds[0];
     const params = new URLSearchParams(window.location.search);
-    if (initialIds.length) params.set('case', initialIds[0]);
-    const initialSearch = initialIds.length ? '?' + params.toString() : window.location.search;
-    return { initialIds, initialSearch, initialUrl: parseInitialStateFromUrl(initialSearch) };
+    if (rawCompareIds.length >= 2 && primaryCompareId) params.set('case', primaryCompareId);
+    const initialSearch = rawCompareIds.length >= 2 && primaryCompareId ? '?' + params.toString() : window.location.search;
+    return { rawCompareIds, initialIds, initialSearch, initialUrl: parseInitialStateFromUrl(initialSearch) };
   });
   const [initialState] = useState(() => createStudioState({
     config: boot.initialUrl.config,
@@ -88,13 +96,23 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
   const [legalOpen, setLegalOpen] = useState(false);
   const closeLegal = useCallback(() => setLegalOpen(false), []);
   const engineRef = useRef<StudioEngine | null>(null);
-  const { initialIds } = boot;
+  const { rawCompareIds, initialIds } = boot;
   const initialSearch = useRef(boot.initialSearch);
   const initialUrlRef = useRef(boot.initialUrl);
   const loadSeqRef = useRef(0);
+  // Applying the first catalog remounts the build (clearing any preview), so drafts & deferred `?compare=` wait for it.
+  const [catalogSettled, setCatalogSettled] = useState(false);
 
   const { config, selection, primaryWarnings, showParticles, galleryOpen, sandboxOpen, mobileDrawer,
     leftSidebarCollapsed, selectedPart, loading } = useStudioState();
+  const caseIdRef = useRef(config.caseId);
+  caseIdRef.current = config.caseId;
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
+  const untouchedDefaultSlotsRef = useRef<Set<PartCategory>>(
+    new Set(boot.initialUrl.buildId ? [] : ALL_PART_CATEGORIES),
+  );
+  const latestCatalogRef = useRef<Awaited<ReturnType<typeof fetchCatalog>> | null>(null);
   const actions = useStudioActions();
   const { set } = actions;
   const { config: setConfig, filterTemplate: setFilterTemplate, primaryWarnings: setMountWarnings,
@@ -119,6 +137,7 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
 
   const persistence = useBuildPersistence({
     engineRef, loadSeqRef, activeTier, initialBuildId: initialUrlRef.current.buildId,
+    caseIdRef, selectionRef, untouchedDefaultSlotsRef, latestCatalogRef,
     config, setConfig, selection, setSelection, setLoading, setError, setShowParticles,
     activeCaseName: activeCaseDef.name, activeSpineSlot, airflow,
     showToast, addRestoreNotices, closeSocketPopover,
@@ -126,11 +145,13 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
   const { catalogParts, remoteCases, apiConnected, savingBuild, savedBuildId, setSavedBuildId,
     shareUrl, setShareUrl, applySavedBuildRecord, refreshCatalog } = persistence;
 
-  const { compareOpen: comparing, slots, active, warnings, mountWarnings, editSlot, toggleComparison } =
-    useStudioComparison({
-      initialIds, engineRef, config, selection, primaryWarnings, catalogParts, loading,
-      setConfig, setSelection, setSelectedPart, setSavedBuildId, setShareUrl, setError,
-    });
+  const {
+    compareOpen: comparing, slots, active, warnings, mountWarnings, editSlot, toggleComparison,
+  } = useStudioComparison({
+    initialIds, rawCompareIds, catalogSettled, remoteCases, caseIdRef, selectionRef, untouchedDefaultSlotsRef,
+    engineRef, config, selection, primaryWarnings, catalogParts, loading,
+    setConfig, setSelection, setSelectedPart, setSavedBuildId, setShareUrl, setError,
+  });
 
   const patchConfig = (patch: Partial<StudioConfig>) => {
     if (patch.mountOptions) {
@@ -158,8 +179,6 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
   });
   const { sandboxReport, sandboxReportRef, unmountedRef, sandboxPreviewActive, setSandboxPreviewActive } = sandbox;
 
-  // Applying the first catalog remounts the build (clearing any preview), so drafts wait for it.
-  const [catalogSettled, setCatalogSettled] = useState(false);
   const draft = useDraftPreview({
     engineReady: !loading && catalogSettled, publishedCases: remoteCases,
     onPreviewModel: sandbox.previewModelFile, onExitPreview: sandbox.closeModelFile,
@@ -228,7 +247,8 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
   };
 
   useStudioEngineBoot({
-    viewportRef, engineRef, activeTier, initialUrlRef, initialSearch, sandboxReportRef, unmountedRef,
+    viewportRef, engineRef, activeTier, initialUrlRef, initialSearch,
+    caseIdRef, selectionRef, untouchedDefaultSlotsRef, latestCatalogRef, sandboxReportRef, unmountedRef,
     setLoading, setMountWarnings, setSocketTick, setSocketInfo, setHoveredSocket, setSelectedPart,
     setSandboxPreviewActive, setContextLost, setError, setConfig, setSelection, setFilterTemplate,
     setSavedBuildId, setShareUrl, applySavedBuildRecord, showToast, addRestoreNotices,
@@ -280,16 +300,19 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
   };
 
   const handleCaseSwitch = useCaseSwitch({
-    engineRef, loadSeqRef, config, setConfig, selection, setSelection, comparing, slots, active, editSlot,
+    engineRef, loadSeqRef, caseIdRef, selectionRef, untouchedDefaultSlotsRef,
+    config, setConfig, selection, setSelection, comparing, slots, active, editSlot,
     remoteCases, catalogParts, setLoading, setError, setSandboxPreviewActive, setSavedBuildId, setShareUrl,
     closeSocketPopover,
   });
 
   const updatePart = (category: PartCategory, id: string) => {
+    untouchedDefaultSlotsRef.current.delete(category);
     const next: BuildSelection = {
       ...selection,
       [category]: id === '' ? null : id,
     };
+    selectionRef.current = next;
     setSelection(next);
     setSandboxPreviewActive(false);
     setSavedBuildId(null);
@@ -348,7 +371,7 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
           warnings={warnings}
           focus={(i) => editSlot(slots, i)}
           addCase={(caseId) => editSlot(addSlot(slots, undefined, caseId), slots.length)}
-          duplicate={() => editSlot(addSlot(slots, active), slots.length)}
+          duplicate={() => editSlot(addSlot(slots, active), slots.length, active)}
           changeCase={(i, caseId) => editSlot(replaceSlotCase(slots, i, caseId), i)}
           remove={(i) => {
             const next = removeSlot(slots, i, 1);

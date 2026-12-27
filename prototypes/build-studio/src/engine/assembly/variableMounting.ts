@@ -47,8 +47,10 @@ function mountGpuAt(host: SocketFrame, iface: string): { socketId: string; adapt
   return undefined;
 }
 
+/** `chassis` are the sockets of the case itself, without those a board brings along. */
 export function chooseMount(frames: ReadonlyMap<string, SocketFrame>, item: HardwareCatalogItem,
-  iface: string, options: MountOptions): { socketId: string; adapter?: Adapter } | undefined {
+  iface: string, options: MountOptions, chassis: ReadonlyMap<string, SocketFrame> = frames,
+): { socketId: string; adapter?: Adapter } | undefined {
   const psu = item.category === 'psu' && iface === 'psu.sfx.v1';
   const side = frames.get('socket_psu_sfx_side');
   if (psu && options.psuPosition === 'side' && side && socketAcceptsInterface(side, iface))
@@ -72,6 +74,14 @@ export function chooseMount(frames: ReadonlyMap<string, SocketFrame>, item: Hard
     if (options.gpuMountMode === 'vertical') {
       const host = frames.get('socket_gpu_vertical') ?? gpuSocketFrames(frames)[1];
       if (host) return mountGpuAt(host, iface);
+    }
+    // A chassis whose own GPU sockets are all vertical has no room at the board's slot.
+    const own = gpuSocketFrames(chassis);
+    if (!own.some((host) => socketAcceptsInterface(host, iface))) {
+      for (const host of own) {
+        const mounted = mountGpuAt(host, iface);
+        if (mounted) return mounted;
+      }
     }
   }
 }

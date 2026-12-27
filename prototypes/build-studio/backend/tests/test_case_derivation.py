@@ -562,3 +562,92 @@ def test_seed_case_defaults_are_backfilled_and_revised_ones_too(settings):  # no
             filled = seed_case(case_id)["defaultSelection"]
             assert filled["psu"] not in (None, "sf1000")
             assert filled["gpu"] == "rtx-5090-fe"
+
+
+def seeded(case_id):
+    return next(case for case in SffwikiAdapter._seed_catalog(None).cases if case.id == case_id)
+
+
+def fill_seed(case_id, sockets, metadata=None, **defaults):
+    """The defaults of a seed case after a revision whose GLB has these sockets."""
+    case = seeded(case_id)
+    case = case.model_copy(update={"defaultSelection": {**case.defaultSelection, **defaults}})
+    return case.defaultSelection, case_derivation.fill_default_selection(
+        case, _seed_parts(), sockets, sockets if metadata is None else metadata)
+
+
+def interface_of(part_id):
+    return next(part.mountInterface for part in _seed_parts() if part.id == part_id)
+
+
+def test_revised_sockets_replace_only_the_curated_parts_they_rule_out():
+    matx_atx = {"socket_mobo_matx": socket("mobo.matx.v1"),
+                "socket_psu_atx": socket("psu.atx.v1"),
+                "socket_gpu_pcie": socket("pcie.x16.v1")}
+    before, after = fill_seed("fractal-design-terra", matx_atx)
+    assert (before["mobo"], before["psu"]) == ("rog-b850i", "sf1000")
+    assert interface_of(after["mobo"]) == "mobo.matx.v1" and interface_of(after["psu"]) == "psu.atx.v1"
+    for slot in ("ram", "gpu", "cooler"):
+        assert after[slot] == before[slot], slot
+
+    # An interface among the compatible ones is as good as the main one, and names alone prove nothing.
+    both = {"socket_mobo_matx": socket("mobo.matx.v1", compatibleInterfaces=["mobo.itx.v1"]),
+            "socket_psu_atx": socket("psu.atx.v1", compatibleInterfaces=["psu.sfx.v1"])}
+    before, after = fill_seed("fractal-design-terra", both)
+    assert after == before
+    before, after = fill_seed("fractal-design-terra", ["socket_mobo_matx", "socket_psu_atx"], {})
+    assert after == before
+
+
+def test_revision_without_a_mountable_board_leaves_nothing_floating():
+    before, after = fill_seed("fractal-design-terra", {"socket_mobo_eatx": socket("mobo.eatx.v1")})
+    assert before["mobo"] and before["ram"] and before["cooler"]
+    assert (after["mobo"], after["ram"], after["cooler"]) == (None, None, None)
+    assert after["psu"] == before["psu"]
+
+
+@pytest.mark.parametrize("sockets,kept", [
+    ({"socket_rad_top": socket("rad.240.v1")}, True),
+    ({"socket_fan_top_1": socket("fan.120.v1", rad_support_mm=240)}, True),
+    ({"socket_fan_top_1": socket("fan.120.v1", rad_support_mm=240, rad_max_stack_mm=40)}, False),
+    ({"socket_rad_top": socket("rad.360.v1")}, False),
+    ({"socket_psu_sfx": socket("psu.sfx.v1")}, False),
+])
+def test_revision_keeps_a_curated_aio_only_with_room_for_its_radiator(sockets, kept):
+    before, after = fill_seed("fractal-design-north", sockets, cooler="cm-atmos-240", fan_top=None)
+    assert before["cooler"] == "cm-atmos-240"
+    assert (after["cooler"] == "cm-atmos-240") is kept
+
+
+@pytest.mark.parametrize("sockets,expected", [
+    ({"socket_fan_top_1": socket("fan.120.v1")}, "nf-a12x25-brown"),
+    # One slot is too flat for it, the other is not.
+    ({"socket_fan_top_1": socket("fan.120.v1"),
+      "socket_fan_top_2": socket("fan.120.v1", max_thickness_mm=15)}, "nf-a12x25-brown"),
+    ({"socket_fan_top_1": socket("fan.140.v1")}, "nf-a14x25"),
+    ({"socket_fan_top_1": socket("fan.120.v1", max_thickness_mm=15)}, "nf-a12x15-slim"),
+    ({"socket_fan_rear_1": socket("fan.120.v1")}, None),
+])
+def test_revision_replaces_a_curated_top_fan_that_no_slot_takes(sockets, expected):
+    before, after = fill_seed("fractal-design-north", sockets)
+    assert before["fan_top"] == "nf-a12x25-brown"
+    assert after["fan_top"] == expected
+
+
+def test_approved_revision_of_a_seed_case_reaches_the_catalog_with_mountable_defaults(settings):  # noqa: F811
+    doc = scene("case")
+    board = next(node for node in doc["nodes"] if node.get("name") == "socket_mobo_itx")
+    board.update(name="socket_mobo_matx", extras=socket("mobo.matx.v1"))
+    doc["scenes"][0]["nodes"].append(len(doc["nodes"]))
+    doc["nodes"].append({"name": "socket_psu_atx", "translation": [0, 0.05, 0], "extras": socket("psu.atx.v1")})
+    with media_client(settings, set(), wiki_auth=FakeWikiAuth()) as client:
+        def defaults():
+            cases = client.get(API + "/catalog").json()["cases"]
+            return next(c for c in cases if c["id"] == "fractal-design-terra")["defaultSelection"]
+        before = defaults()
+        pending = upload(client, seeded("fractal-design-terra").wikiTitle, "case", data=pack(doc)).json()
+        assert client.post(f"{QUEUE}/{pending['id']}/approve", headers=ADMIN).status_code == 200
+        after = defaults()
+    assert interface_of(before["mobo"]) == "mobo.atx_family.v1" and interface_of(after["mobo"]) == "mobo.matx.v1"
+    assert interface_of(before["psu"]) == "psu.sfx.v1" and interface_of(after["psu"]) == "psu.atx.v1"
+    assert all(after[slot] == before[slot] for slot in ("ram", "gpu", "cooler"))

@@ -1,7 +1,7 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { DEFAULT_STUDIO_CONFIG } from '../engine/domain/presets';
 import { getCaseDefinition, getCaseDefaultSpineMode } from '../engine/domain/caseRegistry';
-import { resolveCaseDefaultSelection } from '../engine/domain/defaultBuildSelection';
+import { ALL_PART_CATEGORIES, resolveCaseDefaultSelection } from '../engine/domain/defaultBuildSelection';
 import { makeSlot, type CompareSlot } from '../engine/domain/multiCaseCompare';
 import type { StudioEngine } from '../engine/StudioEngine';
 import type { RemoteCaseSpec } from '../api/studioApi';
@@ -11,12 +11,16 @@ import type {
   CaseFinishId,
   CaseId,
   HardwareCatalogItem,
+  PartCategory,
   StudioConfig,
 } from '../engine/domain/types';
 
 export interface CaseSwitchOptions {
   engineRef: MutableRefObject<StudioEngine | null>;
   loadSeqRef: MutableRefObject<number>;
+  caseIdRef: MutableRefObject<CaseId>;
+  selectionRef: MutableRefObject<BuildSelection>;
+  untouchedDefaultSlotsRef: MutableRefObject<Set<PartCategory>>;
   config: StudioConfig;
   setConfig: Dispatch<SetStateAction<StudioConfig>>;
   selection: BuildSelection;
@@ -37,7 +41,8 @@ export interface CaseSwitchOptions {
 
 /** Returns the case-switch handler (comparison-slot aware, with stale-load guard via `loadSeqRef`). */
 export function useCaseSwitch({
-  engineRef, loadSeqRef, config, setConfig, selection, setSelection, comparing, slots, active, editSlot,
+  engineRef, loadSeqRef, caseIdRef, selectionRef, untouchedDefaultSlotsRef,
+  config, setConfig, selection, setSelection, comparing, slots, active, editSlot,
   remoteCases, catalogParts, setLoading, setError, setSandboxPreviewActive, setSavedBuildId, setShareUrl,
   closeSocketPopover,
 }: CaseSwitchOptions): (nextCaseId: CaseId) => Promise<void> {
@@ -67,6 +72,7 @@ export function useCaseSwitch({
     const seq = ++loadSeqRef.current;
     const prevConfig = config;
     const prevSelection = selection;
+    const prevUntouched = untouchedDefaultSlotsRef.current;
 
     setLoading(true);
     setError(null);
@@ -74,6 +80,9 @@ export function useCaseSwitch({
     setSavedBuildId(null);
     setShareUrl(null);
     setSelection(nextSelection);
+    caseIdRef.current = nextCaseId;
+    selectionRef.current = nextSelection;
+    untouchedDefaultSlotsRef.current = new Set(remoteCases ? [] : ALL_PART_CATEGORIES);
     const nextConfig: StudioConfig = {
       ...config,
       caseId: nextCaseId,
@@ -99,6 +108,7 @@ export function useCaseSwitch({
       if (seq !== loadSeqRef.current) return;
       setConfig(prevConfig);
       setSelection(prevSelection);
+      untouchedDefaultSlotsRef.current = prevUntouched;
       engine.updateConfig({ ...prevConfig, caseId: undefined });
       engine.setBuildSelection(prevSelection);
       const msg = err instanceof Error ? err.message : String(err);

@@ -38,6 +38,8 @@ export interface ResolvedStudioLink {
   /** `?part=` / `?parts=` ids that are not in the catalog (silently ignored otherwise). */
   unresolvedPartIds: string[];
   categoryConflicts: CategoryConflict[];
+  /** Categories explicitly requested by URL (`?wiki=`, `?part(s)=`, `?cooler=`). */
+  explicitCategories: PartCategory[];
 }
 
 /** Records a requested part; a different part already requested for the same category is a conflict. */
@@ -250,5 +252,6 @@ export async function resolveStudioQuery(
     unresolvedTitles: unresolved,
     unresolvedPartIds,
     categoryConflicts,
+    explicitCategories: Object.keys(requested) as PartCategory[],
   };
 }

@@ -37,17 +37,77 @@ export function caseLocalGeometryBounds(root: THREE.Object3D, worldToCase: THREE
   return box;
 }
 
-export function collectCableObstacles(context: PowerCableSceneContext): CableObstacle[] {
+/** How near (m) a part has to be to a hose outlet for its bounding box to matter there. */
+const outletReach = .01;
+
+/**
+ * Boxes around the single faces of a mesh. Sloped faces are cut into 0.5 mm slices and only faces in the same slice
+ * are merged, so that neither a rounded edge nor the open side of an L-shaped part is filled in.
+ */
+function faceBoxes(mesh: THREE.Mesh, matrix: THREE.Matrix4, start: number, count: number): Iterable<THREE.Box3> {
+  const { index } = mesh.geometry;
+  const layer = .0005;
+  const layers = new Map<string, THREE.Box3>();
+  const corners = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const face = new THREE.Box3();
+  const size = new THREE.Vector3();
+  const point = new THREE.Vector3();
+  for (let i = start; i < start + count; i += 3) {
+    corners.forEach((corner, j) => mesh.getVertexPosition(index?.getX(i + j) ?? i + j, corner).applyMatrix4(matrix));
+    face.setFromPoints(corners).getSize(size);
+    const thin = axes.reduce((a, b) => (size[b] < size[a] ? b : a));
+    const first = Math.floor(face.min[thin] / layer);
+    const last = Math.max(first, Math.ceil(face.max[thin] / layer - 1e-6) - 1);
+    for (let slice = first; slice <= last; slice++) {
+      const from = slice === first ? face.min[thin] : slice * layer;
+      const to = slice === last ? face.max[thin] : (slice + 1) * layer;
+      const box = new THREE.Box3();
+      corners.forEach((a, j) => {
+        const b = corners[(j + 1) % 3];
+        const [low, high] = a[thin] <= b[thin] ? [a, b] : [b, a];
+        if (low[thin] > to || high[thin] < from) return;
+        const rise = high[thin] - low[thin];
+        if (!rise) {
+          box.expandByPoint(low).expandByPoint(high);
+          return;
+        }
+        for (const level of [from, to]) {
+          box.expandByPoint(point.lerpVectors(low, high, THREE.MathUtils.clamp((level - low[thin]) / rise, 0, 1)));
+        }
+      });
+      const id = `${thin}${slice},${box.getCenter(point).multiplyScalar(100).floor().toArray()}`;
+      const same = layers.get(id);
+      if (same) same.union(box);
+      else layers.set(id, box);
+    }
+  }
+  return layers.values();
+}
+
+/**
+ * Bounding boxes of the mounted parts. They overstate hollow, L-shaped and rounded parts; parts within `outletReach`
+ * of an `outlets` point (case space) are bounded face by face instead, which is exact but slower to route around.
+ */
+export function collectCableObstacles(
+  context: PowerCableSceneContext,
+  outlets: readonly THREE.Vector3[] = [],
+): CableObstacle[] {
   context.caseRoot.updateWorldMatrix(true, true);
   const inverse = context.caseRoot.matrixWorld.clone().invert();
   const result: CableObstacle[] = [];
+  const atOutlet = (box: THREE.Box3) => outlets.some(outlet => box.distanceToPoint(outlet) < outletReach);
   for (const [key, root] of context.mountedHardware) {
     root.traverse(node => {
       if (!(node instanceof THREE.Mesh)) return;
       const geometry = node.geometry;
+      const push = (box: THREE.Box3, matrix: THREE.Matrix4, start: number, count: number) => {
+        if (box.isEmpty()) return;
+        if (!atOutlet(box)) result.push({ key, box });
+        else for (const part of faceBoxes(node, matrix, start, count)) result.push({ key, box: part });
+      };
       // The VRM sink and pump wrap around outlets. An aggregate bounding
       // box fills the connector cutout, so bound the individual faces there.
-      if (/VRM_heatsink|^Pump$/i.test(node.name)) {
+      if (!outlets.length && /VRM_heatsink|^Pump$/i.test(node.name)) {
         const matrix = new THREE.Matrix4().multiplyMatrices(inverse, node.matrixWorld);
         const vertex = new THREE.Vector3();
         const cells = new Map<string, THREE.Box3>();
@@ -68,18 +128,21 @@ export function collectCableObstacles(context: PowerCableSceneContext): CableObs
         | Array<[number, number, number, number, number, number]>
         | undefined;
       if (sourceBoxes && sourceBoxes.length > 0) {
-        for (const b of sourceBoxes) {
+        const ranges = node.userData.sourceRanges as Array<[number, number]> | undefined;
+        sourceBoxes.forEach((b, i) => {
           const box = new THREE.Box3(
             new THREE.Vector3(b[0], b[1], b[2]),
             new THREE.Vector3(b[3], b[4], b[5])
           ).applyMatrix4(toCase);
-          if (!box.isEmpty()) result.push({ key, box });
-        }
+          const range = ranges?.[i];
+          if (range) push(box, toCase, range[0], range[1]);
+          else if (!box.isEmpty()) result.push({ key, box });
+        });
         return;
       }
       if (!geometry.boundingBox) geometry.computeBoundingBox();
       const box = geometry.boundingBox.clone().applyMatrix4(toCase);
-      if (!box.isEmpty()) result.push({ key, box });
+      push(box, toCase, 0, geometry.index?.count ?? geometry.attributes.position.count);
     });
   }
   return result;

@@ -470,7 +470,7 @@ def submit_review(
             )
         extracted, err = fetch_post_images(source, max_images=MAX_REVIEW_PHOTOS)
         if err:
-            source_photo_warning = err
+            source_photo_warning = str(err["message"])
         else:
             seen_urls = set(external_urls)
             for item in extracted:

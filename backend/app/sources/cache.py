@@ -13,7 +13,8 @@ import uuid
 from urllib.parse import urlsplit
 
 from app.core.config import settings
-from app.integrations.http import FetchError, FetchResult, fetch
+from app.integrations.http import FetchError, FetchResult
+from app.integrations.source_fetch import fetch_page as fetch
 from app.storage.db import connect, transaction
 from app.storage.schema import initialize_group
 

@@ -419,19 +419,22 @@ def extract_post_images(
 
 def fetch_post_images(
     url: str, *, max_images: int = MAX_POST_IMAGES
-) -> tuple[list[dict], str | None]:
-    """Fetch a public post URL (via the shared source cache) and extract ordered body images."""
+) -> tuple[list[dict], dict | None]:
+    """Fetch a public post URL (via the shared source cache) and extract ordered body images.
+
+    The second value is the structured failure when the page could not be read.
+    """
     from app.integrations.http import FetchError
     from app.sources.cache import cached_fetch
-    from app.sources.errors import challenge_failure
+    from app.sources.errors import challenge_failure, fetch_failure, http_failure
 
     try:
         result = cached_fetch(url)
     except FetchError as exc:
-        return [], str(exc)
+        return [], fetch_failure(url, exc)
     if not 200 <= result.status < 300:
-        return [], f"HTTP {result.status}"
+        return [], http_failure(result.url or url, result.status, result)
     blocked = challenge_failure(result.url or url, result.status, result.text)
     if blocked:
-        return [], str(blocked.get("message") or "원본 페이지가 차단되었습니다.")
+        return [], blocked
     return extract_post_images(result.text, result.url or url, max_images=max_images), None

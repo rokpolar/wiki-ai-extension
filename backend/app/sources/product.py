@@ -351,7 +351,7 @@ def _fetch_product_source(url: str, *, include_raw: bool = False) -> dict:
         return {**fetch_failure(target, exc), **fetch_metadata(target, None)}
     if result.status < 200 or result.status >= 300:
         return {
-            **http_failure(result.url or target, result.status),
+            **http_failure(result.url or target, result.status, result),
             **fetch_metadata(target, result),
             "retry_after": result.headers.get("Retry-After") or result.headers.get("retry-after"),
         }

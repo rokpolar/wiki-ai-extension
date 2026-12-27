@@ -13,7 +13,11 @@ from urllib.parse import urlparse
 import app.images.candidates_store as candidate_store
 from app.core.config import settings
 from app.images.rights import assess_rights
-from app.integrations.http import FetchError, build_public_session, fetch
+from app.integrations.http import FetchError, build_public_session
+from app.integrations.source_fetch import fetch_image as fetch
+from app.integrations.source_fetch import has_challenge_marker, is_challenge_response
+from app.sources.errors import BLOCK_STATUSES
+from app.sources.fallbacks import blocked_source_fallback
 from app.wikitext.image_check import inspect_image
 
 REVIEW_PENDING = "pending_review"
@@ -141,11 +145,15 @@ def fetch_external_image(image_url: str, *, referer: str = "") -> tuple[bytes | 
         size_bytes=len(result.content),
     )
     if not 200 <= result.status < 300:
-        return failed(
+        content, report = failed(
             "http_not_found" if result.status == 404 else "download_failed",
             "source_blocked",
             f"HTTP {result.status}",
         )
+        challenge = is_challenge_response(result)
+        if challenge or result.status in BLOCK_STATUSES:
+            report["fallback"] = blocked_source_fallback([image_url], challenge=challenge)
+        return content, report
     name = result.url.split("?", 1)[0].rsplit("/", 1)[-1]
     check = inspect_image(
         result.content,
@@ -160,7 +168,11 @@ def fetch_external_image(image_url: str, *, referer: str = "") -> tuple[bytes | 
     declared = result.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     validation["declared_mime"] = declared
     if not check.ok:
-        return failed(check.result, check.error_code, check.message)
+        content, report = failed(check.result, check.error_code, check.message)
+        if has_challenge_marker(result.content[:20000].decode("utf-8", "replace")):
+            # A challenge page served as a 200 in place of the image.
+            report["fallback"] = blocked_source_fallback([image_url], challenge=True)
+        return content, report
     if declared and _DECLARED_MIME_ALIASES.get(declared, declared) not in {
         check.mime,
         "application/octet-stream",
@@ -179,6 +191,13 @@ def fetch_external_image(image_url: str, *, referer: str = "") -> tuple[bytes | 
         "sha256": hashlib.sha256(result.content).hexdigest(),
         "file_validation": validation,
     }
+
+
+def _fetch_from_source_page(image_url: str, source_page: str) -> tuple[bytes | None, dict]:
+    """Ask for the image as its source page would, unless the image itself is the only source."""
+    if source_page and source_page != image_url:
+        return fetch_external_image(image_url, referer=source_page)
+    return fetch_external_image(image_url)
 
 
 def _check_candidate_urls(*urls):
@@ -230,7 +249,7 @@ def register_external_candidate(
         job = require_image_job(acquisition_job_id, owner, account_id, wiki_id, clean_product_id)
         # Keep the job's immutable ID binding across canonical identity migration.
         clean_product_id = job["product_id"]
-    _, check = fetch_external_image(clean_image_url)
+    _, check = _fetch_from_source_page(clean_image_url, clean_source_page)
     default_basis = (
         "사용자 제공/승인 이미지 (출처 표기)"
         if clean_basis_type in USER_SUPPLIED_BASIS_TYPES
@@ -323,12 +342,15 @@ def register_external_candidate(
         **row,
         "file_validation": check.get("file_validation") or {},
         "message": check.get("message"),
+        **({"fallback": check["fallback"]} if check.get("fallback") else {}),
     }
 
 
 def candidate_payload(candidate: dict) -> tuple[dict | None, dict]:
     """Download again immediately before upload; refuse if bytes differ from the candidate."""
-    content, check = fetch_external_image(candidate["image_url"])
+    content, check = _fetch_from_source_page(
+        candidate["image_url"], str(candidate.get("source_page_url") or "")
+    )
     if content is None:
         return None, check
     if not candidate.get("sha256") or check["sha256"] != candidate["sha256"]:

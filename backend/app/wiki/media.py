@@ -28,7 +28,8 @@ from app.sources.community import (
     fetch_post_images,
     is_dcinside_url,
 )
-from app.sources.errors import challenge_failure
+from app.sources.errors import BLOCK_STATUSES, challenge_failure
+from app.sources.fallbacks import blocked_source_fallback
 
 UPLOAD_TASK_ID = "chatgpt-plugin"
 MAX_URLS = 5
@@ -43,6 +44,8 @@ _COMMONS_HOSTS = ("wikimedia.org", "wikipedia.org")
 _PRESS_HOST = re.compile(r"^(?:press|media|newsroom|news|pr)\.", re.I)
 _PRESS_PATH = re.compile(r"/(?:press|newsroom|media-?kit|presskit|pressroom)(?:/|$)", re.I)
 _TOKEN = re.compile(r"[a-z0-9]+")
+_CHALLENGE_REASON = "remote_block"
+_BLOCK_REASONS = frozenset({_CHALLENGE_REASON, *(f"http_{status}" for status in BLOCK_STATUSES)})
 _SCRIPT_EXT = re.compile(r"\.(?:php|aspx?|jsp|cgi|do)$", re.I)
 _THIRD_PARTY_NOTE = (
     "리뷰/쇼핑몰 등 제3자 사이트 이미지입니다. 공식/Commons 이미지가 없을 때 쓰고, "
@@ -116,6 +119,8 @@ def _original_filename(image_url: str) -> str | None:
 def _extract(url: str, product_name: str) -> list[dict]:
     fetched = default_html_fetcher(url)
     status = fetched.get("status")
+    if fetched.get("challenge"):
+        raise ConnectionError(_CHALLENGE_REASON)
     if status not in (None, 200):
         raise ConnectionError(f"http_{status}")
     page_url = fetched.get("url") or url
@@ -147,6 +152,19 @@ def _extract(url: str, product_name: str) -> list[dict]:
 def _failure(url: str, exc: BaseException | str) -> dict:
     reason = exc if isinstance(exc, str) else (str(exc) or type(exc).__name__)
     return {"url": url, "reason": reason[:200]}
+
+
+def _find_fallback(failures: list[dict], blocked_images: list[dict]) -> dict | None:
+    """One hint for every page and image that refused to be read, or None when none did."""
+    pages = [f for f in failures if f["reason"] in _BLOCK_REASONS]
+    urls = [f["url"] for f in pages]
+    urls += [url for hint in blocked_images for url in hint["blocked_urls"]]
+    if not urls:
+        return None
+    challenge = any(f["reason"] == _CHALLENGE_REASON for f in pages) or any(
+        hint["reason"] == "bot_challenge" for hint in blocked_images
+    )
+    return blocked_source_fallback(urls, challenge=challenge)
 
 
 def _collect(futures: dict[Future, Any], timeout: float) -> tuple[list, list]:
@@ -203,6 +221,7 @@ def find_page_images(urls: list[str], *, product_name: str = "", limit: int = 5)
         done, late_checks = _collect(checks, deadline - time.monotonic())
         partial |= bool(late_checks)
         candidates = []
+        blocked_images: list[dict] = []
         for index, future in done:
             candidate = to_check[index]
             try:
@@ -210,6 +229,8 @@ def find_page_images(urls: list[str], *, product_name: str = "", limit: int = 5)
             except Exception:
                 continue
             if content is None:
+                if check.get("fallback"):
+                    blocked_images.append(check["fallback"])
                 continue
             width, height = check.get("width") or 0, check.get("height") or 0
             bonus = min(30, (width * height) // 100_000)
@@ -235,9 +256,14 @@ def find_page_images(urls: list[str], *, product_name: str = "", limit: int = 5)
         "failures": failures,
         "partial": partial,
     }
+    fallback = _find_fallback(failures, blocked_images)
+    if fallback:
+        result["fallback"] = fallback
     if not candidates:
         result["next_action"] = (
-            "다른 제조사/리뷰 페이지 URL로 다시 찾거나, 사용자에게 사진 첨부를 요청하세요."
+            fallback["message"]
+            if fallback
+            else "다른 제조사/리뷰 페이지 URL로 다시 찾거나, 사용자에게 사진 첨부를 요청하세요."
         )
     return result
 
@@ -263,6 +289,10 @@ def _public_url(url: str) -> bool:
         and bool(parts.hostname)
         and not (parts.username or parts.password)
     )
+
+
+def _fallback_field(failure: dict) -> dict:
+    return {"fallback": failure["fallback"]} if failure.get("fallback") else {}
 
 
 _RESULT_FIELDS = (
@@ -292,6 +322,7 @@ def _prepare_external(url: str, *, source: str, note: str) -> PreparedImage | di
             check.get("error_code") or "invalid_image",
             check.get("message") or "이미지를 받지 못했습니다.",
             image_url=url,
+            **_fallback_field(check),
         )
     provenance = provenance_for_upload(
         {
@@ -360,6 +391,7 @@ def _upload_batch(
     filenames: list[str] = []
     seen_files: set[str] = set()
     failed_count = 0
+    blocked: list[dict] = []
     outcomes = upload_batch(
         clean_urls,
         lambda item_url: _prepare_external(item_url, source=source, note=note),
@@ -373,6 +405,8 @@ def _upload_batch(
             report = _failed("upload_error", str(outcome) or "업로드 실패", image_url=item_url)
         elif "image_url" in outcome:
             report = outcome  # the download failed; nothing was uploaded
+            if hint := report.pop("fallback", None):
+                blocked.append(hint)  # reported once for the whole batch
         else:
             report = _public_result(outcome)
         files.append(report)
@@ -384,6 +418,7 @@ def _upload_batch(
         else:
             failed_count += 1
 
+    fallback = _find_fallback([], blocked)
     if not filenames:
         return _failed(
             "upload_failed",
@@ -392,6 +427,7 @@ def _upload_batch(
             uploaded_count=0,
             failed_count=failed_count,
             files=files,
+            **({"fallback": fallback} if fallback else {}),
         )
 
     out: dict[str, Any] = {
@@ -404,6 +440,8 @@ def _upload_batch(
         "files": files,
         "source_page_url": source,
     }
+    if fallback:
+        out["fallback"] = fallback
     if filenames[1:]:
         out["next_action"] = (
             "save_wiki_page(page_title, wikitext=..., photo_filename=filename, "
@@ -463,7 +501,10 @@ def upload_wiki_image(
         extracted, err = fetch_post_images(source, max_images=MAX_BATCH_UPLOAD)
         if err:
             return _failed(
-                "source_blocked", f"원본 페이지를 읽지 못했습니다: {err}", source_page_url=source
+                "source_blocked",
+                f"원본 페이지를 읽지 못했습니다: {err['message']}",
+                source_page_url=source,
+                **_fallback_field(err),
             )
         return _upload_batch(
             session=session,

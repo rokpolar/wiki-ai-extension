@@ -21,10 +21,14 @@ from urllib3.util import connection as urllib3_connection
 
 from app.core.config import settings
 
-USER_AGENT = (
-    "Mozilla/5.0 (compatible; WikiAIExtensionBot/1.0"
-    + (f"; +{settings.plugin_public_url}/ai-extension" if settings.plugin_public_url else "")
-    + ")"
+_BOT = "compatible; WikiAIExtensionBot/1.0" + (
+    f"; +{settings.plugin_public_url}/ai-extension" if settings.plugin_public_url else ""
+)
+USER_AGENT = f"Mozilla/5.0 ({_BOT})"
+# External sites often refuse agents without the usual browser tokens. This adds them the way
+# search crawlers do and still names the service, so a site can recognize and refuse it.
+PUBLIC_USER_AGENT = (
+    f"Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; {_BOT}) Chrome/143.0.0.0 Safari/537.36"
 )
 MAX_REDIRECTS = 5
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
@@ -190,7 +194,7 @@ def _harden_session(session: requests.Session) -> requests.Session:
 
 def build_public_session(headers: dict[str, str] | None = None) -> requests.Session:
     """Build an external-URL session with connection-time IP validation/pinning and no proxies."""
-    return _harden_session(build_session(headers))
+    return _harden_session(build_session({"User-Agent": PUBLIC_USER_AGENT, **(headers or {})}))
 
 
 def _read_limited(response: requests.Response, max_bytes: int) -> bytes:

@@ -38,7 +38,7 @@ def _fetch_page_text(url: str, max_chars: int = 30000) -> dict:
     metadata = fetch_metadata(target, result)
     if not 200 <= result.status < 300:
         return {
-            **http_failure(result.url or target, result.status),
+            **http_failure(result.url or target, result.status, result),
             **metadata,
             "retry_after": result.headers.get("Retry-After") or result.headers.get("retry-after"),
         }

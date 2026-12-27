@@ -119,6 +119,8 @@ MCP의 `STUDIO_API_URL`, `STUDIO_ADMIN_TOKEN`, `STUDIO_SERVICE_TOKEN`을 Studio 
 
 `find_page_images`는 페이지를 병렬로 읽고 전체 약 20초 안에 끝난 결과만 돌려줍니다(`partial=true`, `failures: [{url, reason}]`). 리사이즈 사본(`-300x200`, `?w=`)은 하나로 묶고, 모든 후보의 이미지 바이트를 업로드와 같은 기준으로 검사합니다. 제조사·프레스·Wikimedia Commons 출처(`source_type=official_or_commons`)가 앞에 오고, 리뷰·쇼핑몰 이미지(`review_or_third_party`)에는 안내 `note`가 붙습니다.
 
+사이트가 접근을 거부하면(403 등) 서버는 해당 사이트 주소를 `Referer`로 넣어 한 번만 다시 요청합니다. Cloudflare 같은 봇 차단·CAPTCHA 화면은 재시도하거나 우회하지 않습니다. 그래도 막히면 `fetch_source_url`(`error_type=remote_block`), `find_page_images`, `upload_wiki_image` 결과에 `fallback: {reason, blocked_hosts, blocked_urls, retry_same_url: false, message, options}`가 붙습니다. `reason`은 `access_denied` 또는 `bot_challenge`이고, `options`는 공식 매뉴얼 PDF(`official_manual_pdf`) → 다른 공개 출처(`alternate_source`) → 사용자 직접 첨부(`user_attachment`, `upload_wiki_image(photo=...)`) 순서입니다.
+
 `upload_wiki_image`는 `image_url`과 `photo` 중 하나만 받습니다. ChatGPT 첨부 주소(`oaiusercontent.com`, `files.openai.com`)를 `image_url`로 주면 `use_photo_parameter`입니다. 외부 URL은 SSRF 방어와 바이트 검증(손상·자리표시자·투명 이미지는 거부, 저해상도는 허용)을 거칩니다. 파일명에는 내용 해시가 들어가 다른 이미지와 겹치지 않고, 같은 이름이 있으면 다른 이름으로 다시 올리며, 같은 내용의 파일은 다시 올리지 않고 재사용합니다. `File:` 문서에 원본 출처·이미지 URL·SHA-256을 기록하고 `imageinfo`로 다시 확인합니다. `status=verified`가 성공입니다.
 
 ## 롤백과 Stage 2

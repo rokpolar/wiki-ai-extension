@@ -18,7 +18,8 @@ from app.images.extract import (
     _srcset_urls,
     accept_url,
 )
-from app.integrations.http import FetchError, build_public_session, fetch
+from app.integrations.http import FetchError, build_public_session
+from app.integrations.source_fetch import fetch_page as fetch
 
 _SHARED_SCOPE = re.compile(
     r"\b(?:all|both|every|these)\b.{0,30}\b(?:photos?|images?|pictures?)\b"

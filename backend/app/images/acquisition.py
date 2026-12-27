@@ -22,7 +22,9 @@ from app.core.hashing import digest as _digest
 from app.core.jsonutil import loads as _loads
 from app.core.principal import DraftPrincipal
 from app.core.timeutil import now as _now
-from app.integrations.http import FetchError, build_public_session, fetch
+from app.integrations.http import FetchError, build_public_session
+from app.integrations.source_fetch import fetch_page as fetch
+from app.integrations.source_fetch import is_challenge_response
 from app.products import identity_aliases
 from app.products.normalize import canonical_product_id
 from app.storage.db import connect
@@ -542,7 +544,12 @@ def default_html_fetcher(url):
             result = fetch(url, session=session, max_bytes=2 * 1024 * 1024)
     except FetchError as exc:
         raise ConnectionError(exc.code) from exc
-    return {"url": result.url, "status": result.status, "text": result.text}
+    return {
+        "url": result.url,
+        "status": result.status,
+        "text": result.text,
+        "challenge": is_challenge_response(result),
+    }
 
 
 def _commit_progress(conn, job_id, stages):

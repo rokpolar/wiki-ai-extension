@@ -424,6 +424,18 @@ def test_general_main_namespace_article_accepts_reviews(wiki):
     assert result["review_list"] == {"status": "added", "revision_id": 901}
 
 
+def test_blocked_source_post_is_reported_as_text(wiki, monkeypatch):
+    from app.sources.errors import http_failure
+
+    src = "https://quasarzone.com/bbs/qb_saleinfo/views/1"
+    monkeypatch.setattr(
+        reviews, "fetch_post_images", lambda url, max_images=20: ([], http_failure(url, 403))
+    )
+    with pytest.raises(reviews.ReviewInputError) as caught:
+        submit(source_url=src, extract_source_photos=True)
+    assert "HTTP 403" in str(caught.value) and "{" not in str(caught.value)
+
+
 def test_submit_review_auto_extracts_and_uploads_source_post_photos(wiki, monkeypatch):
     from tests.image_samples import jpeg
 

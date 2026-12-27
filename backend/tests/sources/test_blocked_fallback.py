@@ -98,7 +98,7 @@ def test_challenge_in_place_of_an_image(monkeypatch):
 
 
 def test_html_that_mentions_a_captcha_in_place_of_an_image(monkeypatch):
-    page = b"<html>Solve the CAPTCHA</html>"
+    page = b"<html>CAPTCHA</html>"
     monkeypatch.setattr(candidates, "fetch", lambda url, **kw: FetchResult(url, 200, {}, page))
     _, check = candidates.fetch_external_image("https://cdn.example/a.png")
     assert check["error_code"] == "invalid_image"
@@ -212,11 +212,17 @@ def test_blocked_source_page_upload_returns_the_fallback(monkeypatch):
 RECAPTCHA = b'<html><body><div class="g-recaptcha" data-sitekey="k"></div></body></html>'
 TITLE = b"<html><title>CAPTCHA</title></html>"
 MITIGATED = {"cf-mitigated": "challenge"}
+ROBOT_CHECK = b"<title>Robot Check</title><h1>Human Verification</h1>"
+STANDALONE = b"<h1>Verify you are human</h1><p>Please solve the CAPTCHA to continue.</p>"
 ARTICLE = b"<main>" + b"Focus GX is a fully modular power supply. " * 40 + b"</main>"
 CHALLENGES = [
     pytest.param(403, RECAPTCHA, {}, id="403-recaptcha"),
     pytest.param(403, TITLE, {}, id="403-captcha-title"),
     pytest.param(403, b"", MITIGATED, id="403-header"),
+    pytest.param(403, ROBOT_CHECK, {}, id="403-robot-check"),
+    pytest.param(503, ROBOT_CHECK, {}, id="503-robot-check"),
+    pytest.param(200, ROBOT_CHECK, {}, id="200-robot-check"),
+    pytest.param(200, STANDALONE, {}, id="200-standalone"),
     pytest.param(500, RECAPTCHA, {}, id="500-recaptcha"),
     pytest.param(503, b"", MITIGATED, id="503-header"),
     pytest.param(503, TITLE, {}, id="503-captcha-title"),
@@ -314,3 +320,17 @@ def test_plain_failures_keep_their_single_retry(wire):
     sent = wire(403)
     assert pages.fetch_page_text(URL + "b")["fallback"]["reason"] == "access_denied"
     assert sent == [(URL + "b", None), (URL + "b", "https://seasonic.com/")]
+
+
+def test_a_short_product_page_with_a_captcha_contact_form_is_read(wire, monkeypatch):
+    image = "https://seasonic.com/img/cr240.jpg"
+    page = f"""<h1>EK-Nucleus CR240</h1><p>Radiator 277 x 120 x 27 mm</p><img src="{image}">
+        <form><input name="email"><div class="g-recaptcha"></div></form>"""
+    sent = wire(200, page.encode())
+    monkeypatch.setattr(media, "fetch_external_image", image_check)
+    result = media.find_page_images([URL])
+    assert [c["image_url"] for c in result["candidates"]] == [image]
+    assert result["failures"] == [] and "fallback" not in result
+    out = pages.fetch_page_text(URL)
+    assert out["success"] and "277 x 120 x 27 mm" in out["text"] and "fallback" not in out
+    assert sent == [(URL, None)] * 2

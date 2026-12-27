@@ -155,6 +155,68 @@ def test_challenges_served_as_200(content, headers, expected):
     assert source_fetch.is_challenge_response(answer(200, content, headers)) is expected
 
 
+ROBOT_CHECK = "<title>Robot Check</title><h1>Human Verification</h1>"
+STANDALONE = "<h1>Verify you are human</h1><p>Please solve the CAPTCHA to continue.</p>"
+CAPTCHA_FORM = '<form><input name="email"><div class="g-recaptcha"></div>{}</form>'
+GATES = [
+    ROBOT_CHECK,
+    STANDALONE,
+    "<h1>Verify you are <b>human</b></h1>",
+    "<p>Let's confirm you&#39;re not a robot</p>",
+    "<p>Confirm that you’re not a bot</p>",
+    "<p>Verifying you are human. This may take a few seconds.</p>",
+    "<h2>Are you a robot?</h2>",
+    "<p>Please complete the security check to access example.com</p>",
+    "<p>Checking your browser before accessing example.com</p>",
+    "<p>CAPTCHA verification</p>",
+    "<title>Just a moment...</title>",
+    "<title>자동입력 방지</title>",
+    "<p>계속하려면 보안문자를 입력하세요.</p>",
+    "<p>사람인지 확인하고 있습니다.</p>",
+    '<img src="/logo.png"><div class="g-recaptcha"></div>',
+    '<img src="/logo.png"><h1>Verify you are human</h1>',
+    CAPTCHA_FORM.format(""),
+    "<form><p>Verify you are human</p></form>",
+    '<title>shop.example</title><form><div class="h-captcha"></div></form>',
+    '<p>One more step to reach the shop you asked for</p><div class="cf-turnstile"></div>',
+]
+SPECS = "<h1>EK-Nucleus CR240</h1><p>Radiator 277 x 120 x 27 mm</p>"
+CONTENT = [
+    SPECS + '<img src="/cr240.jpg">' + CAPTCHA_FORM.format(""),
+    SPECS + '<img src="/cr240.jpg">' + CAPTCHA_FORM.format("<p>Confirm you are not a robot</p>"),
+    SPECS + CAPTCHA_FORM.format("").replace("g-recaptcha", "h-captcha"),
+    SPECS + '<script src="https://www.google.com/recaptcha/api.js"></script>',
+    SPECS + '<script src="/cdn-cgi/challenge-platform/h/b/scripts/jsd/main.js"></script>',
+    '<img src="/cr240.jpg">' + CAPTCHA_FORM.format(""),
+    '<img src="/cr240.jpg"><div class="g-recaptcha"></div>',
+    "<title>로봇청소기</title><p>The arm moves in just a moment.</p>",
+    "<h1>Checkout</h1><p>Robot checkers and human-sized desks</p>",
+    "<!-- verify you are human -->" + SPECS,
+]
+
+
+@pytest.mark.parametrize("status", [200, 202, 403, 405, 429, 503])
+@pytest.mark.parametrize("html", GATES)
+def test_a_gate_is_recognized_at_every_status(status, html):
+    assert source_fetch.is_challenge(status, {}, html)
+
+
+@pytest.mark.parametrize("html", CONTENT)
+def test_a_short_page_with_its_own_content_is_not_a_gate(html):
+    assert not source_fetch.is_challenge(200, {}, html)
+
+
+def test_a_plain_refusal_is_not_a_challenge():
+    html = "<title>403 Forbidden</title><h1>Forbidden</h1><p>You don't have permission.</p>"
+    assert not source_fetch.is_challenge(403, {}, html)
+
+
+def test_a_robot_check_403_is_not_retried(site):
+    fake = site(answer(403, ROBOT_CHECK.encode()))
+    source_fetch.fetch_page(PAGE)
+    assert len(fake.sent) == 1
+
+
 def test_retry_uses_the_origin_that_refused_after_a_redirect(monkeypatch):
     """start.example only redirects; cdn.example is the site whose hotlink check must pass."""
     monkeypatch.setattr(http, "resolve_host", lambda host: ["93.184.216.34"])

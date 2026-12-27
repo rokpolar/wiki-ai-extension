@@ -10,7 +10,10 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from html import unescape
 from urllib.parse import urlsplit
+
+from bs4 import BeautifulSoup
 
 from app.integrations.http import FetchError, FetchResult, fetch
 
@@ -30,39 +33,89 @@ _CHALLENGE_HEADERS = {
     "cf-mitigated": frozenset({"challenge"}),
     "x-amzn-waf-action": frozenset({"challenge", "captcha"}),
 }
-# On a refused request any mention is enough: not retrying a plain 403 costs little, repeating a
-# request past a CAPTCHA is not allowed.
-_MENTION = re.compile(
-    r"captcha|turnstile|geetest|_Incapsula_|/cdn-cgi/challenge|cf-chl-|cf_chl_|_sec/cp_challenge"
-    r"|datadome|ddos-guard|<title>\s*Just a moment|Attention Required! \| Cloudflare"
-    r"|checking your browser|(?:verify|confirm)(?:ing)? (?:that )?you(?:'re| are) (?:a )?(?:human|not a)"
-    r"|are you (?:a )?(?:human|robot)|altcha"
-    r"|로봇이 아닙니다|보안\s?문자|자동\s?(?:등록|입력)\s?방지",
+# One vocabulary for every status, so a page recognized as a challenge at 200 is also one at 403.
+# Markup only a protection service writes. Cloudflare adds its "jsd" script to ordinary pages too.
+_VENDOR = re.compile(
+    r"_Incapsula_Resource|/cdn-cgi/challenge-platform(?![^\"'\s]*/jsd/)|cf-chl-|cf_chl_"
+    r"|px-?captcha|_sec/cp_challenge|captcha-delivery\.com",
     re.I,
 )
-# A 2xx answer is a challenge only when it has next to no text of its own: ordinary pages load
-# the same scripts for their forms.
-_INTERSTITIAL = re.compile(
-    r"_Incapsula_Resource|/cdn-cgi/challenge-platform|cf-chl-|cf_chl_|px-?captcha|_sec/cp_challenge"
-    r"|Attention Required! \| Cloudflare"
-    r"|<title[^>]*>[^<]*(?:captcha|just a moment|robot check|(?:human|bot) verification"
-    r"|verify you are|are you (?:a )?(?:human|robot)|로봇|보안\s?문자|자동\s?(?:등록|입력)\s?방지)",
+# Wording that asks the visitor to prove something before going on.
+_GATE = re.compile(
+    r"\b(?:verify|confirm|prov|check|mak|ensur)(?:e|ing)?(?: sure)?(?: that| if| whether)? "
+    r"you(?:['’]re| are) (?:an? )?(?:real )?(?:human|person|not (?:an? )?(?:ro)?bot)\b"
+    r"|\b(?:i['’]m|i am|you(?:['’]re| are)) not a (?:ro)?bot\b|\bare you (?:an? )?(?:human|(?:ro)?bot)\b"
+    r"|\b(?:human|(?:ro)?bot|captcha) (?:verification|check|challenge|required)\b"
+    r"|\b(?:solv|complet|enter|pass)(?:e|ing)? (?:the|this|a) (?:captcha|security check)\b"
+    r"|\bchecking your browser\b|\bprove your humanity\b"
+    r"|로봇이 아닙니다|로봇이 아님을|사람인지 확인|보안\s?문자|자동\s?(?:등록|입력)\s?방지",
     re.I,
 )
+# Too common in ordinary text to count anywhere but in a title.
+_GATE_TITLE = re.compile(r"captcha|just a moment|attention required", re.I)
 _WIDGET = re.compile(
     r"g-recaptcha|h-captcha|cf-turnstile|<altcha-widget|geetest|recaptcha/(?:api|enterprise)\.js"
     r"|hcaptcha\.com/1/api\.js|challenges\.cloudflare\.com",
     re.I,
 )
-# Product metadata means a script-rendered product page that merely loads a widget.
-_PAGE_METADATA = re.compile(r"og:image|application/ld\+json", re.I)
-_MARKUP = re.compile(r"<script.*?</script>|<style.*?</style>|<[^>]+>", re.S | re.I)
+_WIDGET_ELEMENT = ".g-recaptcha, .h-captcha, .cf-turnstile, altcha-widget"
+# On a refused request a bare mention is enough: not retrying a plain 403 costs little, repeating
+# a request past a CAPTCHA is not allowed.
+_MENTION = re.compile(r"captcha|turnstile|altcha|datadome|ddos-guard|_Incapsula_", re.I)
+_MARKUP = re.compile(r"<!--.*?-->|<script.*?</script>|<style.*?</style>|<[^>]+>", re.S | re.I)
+_DECORATION = re.compile(r"logo|icon|captcha|spinner|loading", re.I)
+# A challenge says little; a longer 200 page has its own content whatever scripts it loads.
 _MAX_INTERSTITIAL_TEXT = 400
+_MIN_CONTENT_TEXT = 20
 _BINARY_TYPES = ("image/", "video/", "audio/", "application/pdf", "application/octet-stream")
 
 
+def _visible_text(markup: str) -> str:
+    return " ".join(unescape(_MARKUP.sub(" ", markup)).split())
+
+
 def mentions_challenge(html: str) -> bool:
-    return bool(_MENTION.search(html or ""))
+    """Any sign of a challenge. Meant for responses that already failed to be the resource."""
+    html = html or ""
+    if any(pattern.search(html) for pattern in (_VENDOR, _WIDGET, _MENTION)):
+        return True
+    text = _visible_text(html)
+    return bool(_GATE.search(text) or _GATE_TITLE.search(text))
+
+
+def _is_interstitial(html: str) -> bool:
+    """Whether a 2xx page is a challenge gate rather than a page that merely has a CAPTCHA form."""
+    if not mentions_challenge(html) or len(_visible_text(html)) > _MAX_INTERSTITIAL_TEXT:
+        return False
+    if _VENDOR.search(html):
+        return True
+    soup = BeautifulSoup(html, "html.parser")
+    title = soup.title.get_text(" ") if soup.title else ""
+    if _GATE_TITLE.search(title):
+        return True
+    has_widget = bool(_WIDGET.search(html))
+    standalone_widget = any(
+        node.find_parent("form") is None for node in soup.select(_WIDGET_ELEMENT)
+    )
+    has_media = bool(
+        soup.select_one('meta[property="og:image"], script[type="application/ld+json"]')
+    ) or any(
+        not _DECORATION.search(str(image)) and image.find_parent("form") is None
+        for image in soup.find_all("img")
+    )
+    whole = _visible_text(html)
+    for form in soup.find_all("form"):
+        form.decompose()
+    outside = _visible_text(str(soup))
+    if _GATE.search(outside):
+        return True
+    if has_media:
+        return False
+    if standalone_widget:
+        return True
+    # What is left asks for proof, or shows a widget, only inside a form.
+    own_text = outside.removeprefix(" ".join(title.split())).strip()
+    return len(own_text) < _MIN_CONTENT_TEXT and (has_widget or bool(_GATE.search(whole)))
 
 
 def is_challenge(status: int, headers: Mapping[str, str] | None, html: str) -> bool:
@@ -73,12 +126,9 @@ def is_challenge(status: int, headers: Mapping[str, str] | None, html: str) -> b
     sent = {str(key).lower(): str(value).strip().lower() for key, value in (headers or {}).items()}
     if any(sent.get(name) in values for name, values in _CHALLENGE_HEADERS.items()):
         return True
-    if not 200 <= status < 300:
-        return mentions_challenge(html)
-    html = html or ""
-    if not _INTERSTITIAL.search(html) and (not _WIDGET.search(html) or _PAGE_METADATA.search(html)):
-        return False
-    return len(" ".join(_MARKUP.sub(" ", html).split())) <= _MAX_INTERSTITIAL_TEXT
+    if 200 <= status < 300:
+        return _is_interstitial(html or "")
+    return mentions_challenge(html)
 
 
 def is_challenge_response(result: FetchResult) -> bool:

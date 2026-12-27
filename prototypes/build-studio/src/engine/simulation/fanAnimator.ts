@@ -35,6 +35,12 @@ export const FAN_INERTIA: Record<FanHostKind, { up: number; down: number }> = {
   psu: { up: 1.7, down: 2.6 },
 };
 
+/**
+ * A coasting rotor slower than this has stopped. Speeds snap to exactly 0 here, so "still turning", "needs a frame"
+ * and "needs motion blur" are all the same test: `speed > 0`.
+ */
+export const FAN_STOP_SPEED = 0.001;
+
 /** tanh spin-up is rescaled so it reaches exactly 1 after the nominal duration. */
 const SPIN_UP_LIMIT = 0.995;
 const SPIN_UP_SPAN = Math.atanh(SPIN_UP_LIMIT);
@@ -97,7 +103,8 @@ export function stepRpmFactor(current: number, powerOn: boolean, dt: number, kin
   }
   if (current <= 0) return 0;
   const phase = Math.atan(Math.min(1, current) * Math.tan(COAST_ANGLE)) - (COAST_ANGLE * elapsed) / down;
-  return phase <= 1e-6 ? 0 : Math.tan(phase) / Math.tan(COAST_ANGLE);
+  const next = phase > 0 ? Math.tan(phase) / Math.tan(COAST_ANGLE) : 0;
+  return next < FAN_STOP_SPEED ? 0 : next;
 }
 
 /** Angular step in radians. Proportional to `dt` at a constant rpm factor. */
@@ -268,7 +275,8 @@ export class FanAnimator {
 
   /**
    * Advances spin-up / coast-down and blade angle.
-   * Returns whether the render loop should stay awake.
+   * Returns whether the render loop should stay awake. The step in which a fan stops still counts: that frame
+   * shows the authored blades again.
    */
   update(
     dt: number,
@@ -276,10 +284,12 @@ export class FanAnimator {
     mount: Pick<MountOptions, 'fanTopDirection' | 'fanRearDirection'>,
   ): boolean {
     let fastest = this.fans.length > 0 ? 0 : stepRpmFactor(this.rpmFactor, powerOn, dt);
+    let turned = false;
     for (const fan of this.fans) {
       const before = fan.speed;
       fan.speed = stepRpmFactor(before, powerOn, dt, fan.kind);
       fastest = Math.max(fastest, fan.speed);
+      turned ||= before > 0 || fan.speed > 0;
       if (!fan.node.parent || (before === 0 && fan.speed === 0)) continue;
       fan.direction = fanDirectionSign(fan.kind, mount);
       // Mean speed over the step keeps the angle smooth through acceleration.
@@ -288,11 +298,11 @@ export class FanAnimator {
       fan.node.quaternion.normalize();
     }
     this.rpmFactor = fastest;
-    return this.needsFrame(powerOn);
+    return turned || this.needsFrame(powerOn);
   }
 
   needsFrame(powerOn: boolean): boolean {
-    if (this.rpmFactor > 0.001) return true;
+    if (this.rpmFactor > 0) return true;
     return powerOn && this.fans.length > 0;
   }
 }

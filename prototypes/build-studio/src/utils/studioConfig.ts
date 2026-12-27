@@ -1,6 +1,6 @@
 import { CASE_IDS } from '../engine/domain/types';
 import { SPINE_MODES, getCaseDefinition, getCaseFinishes } from '../engine/domain/caseRegistry';
-import { detectOsAndMobile } from '../engine/core/gpuProfile';
+import { detectOsAndMobile, normalizeQualityTier } from '../engine/core/gpuProfile';
 import { HARDWARE_CATALOG } from '../engine/domain/hardwareCatalog';
 import { createTranslator, translateCategory, type Locale } from '../i18n';
 import { CAMERA_PRESETS, cloneRgbConfig, DEFAULT_RGB_CONFIG, DEFAULT_STUDIO_CONFIG, STUDIO_PRESETS } from '../engine/domain/presets';
@@ -82,10 +82,11 @@ export function parseInitialStateFromUrl(
   const thermalParam = params.get('thermal')?.trim().toLowerCase();
   const enableThermalSim = thermalParam === '1' || thermalParam === 'true';
   const tierParam = params.get('tier');
+  // `low` is the common name for the cheapest tier; other unknown values keep the hardware recommendation.
   const hasExplicitTier =
-    tierParam === 'high' || tierParam === 'standard' || tierParam === 'mobile';
+    tierParam === 'high' || tierParam === 'standard' || tierParam === 'mobile' || tierParam === 'low';
   const qualityTier: QualityTier = hasExplicitTier
-    ? tierParam
+    ? normalizeQualityTier(tierParam)
     : isMobileViewport()
       ? 'mobile'
       : DEFAULT_STUDIO_CONFIG.qualityTier;
@@ -230,9 +231,7 @@ export function sanitizeRestoredStudioConfig(
   if (raw.focalLengthMm === 35 || raw.focalLengthMm === 50 || raw.focalLengthMm === 85 || raw.focalLengthMm === 135) {
     out.focalLengthMm = raw.focalLengthMm;
   }
-  if (raw.qualityTier === 'high' || raw.qualityTier === 'standard' || raw.qualityTier === 'mobile') {
-    out.qualityTier = raw.qualityTier;
-  }
+  if (typeof raw.qualityTier === 'string') out.qualityTier = normalizeQualityTier(raw.qualityTier);
   if (raw.viewMode === 'assemble' || raw.viewMode === 'studio' || raw.viewMode === 'airflow' || raw.viewMode === 'explode') {
     out.viewMode = raw.viewMode === 'explode' ? 'explode' : 'assemble';
   }
@@ -276,9 +275,11 @@ export function sanitizeCustomCaseFinish(raw: unknown): CustomCaseFinish | undef
   }
   const optional = (x: unknown, lo: number, hi: number) =>
     (typeof x === 'number' && Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : undefined);
+  // Builds saved by earlier versions can hold a stale secondary surface with the option switched off.
+  if (v.twoToneEnabled !== true) return out;
+  out.twoToneEnabled = true;
   const secondaryMetalness = optional(v.secondaryMetalness, 0, 1);
   const secondaryRoughness = optional(v.secondaryRoughness, 0.05, 0.95);
-  if (typeof v.twoToneEnabled === 'boolean') out.twoToneEnabled = v.twoToneEnabled;
   if (secondaryMetalness !== undefined) out.secondaryMetalness = secondaryMetalness;
   if (secondaryRoughness !== undefined) out.secondaryRoughness = secondaryRoughness;
   if (CUSTOM_TEXTURE_IDS.includes(v.secondaryTexturePreset as CustomFinishTextureId)) {

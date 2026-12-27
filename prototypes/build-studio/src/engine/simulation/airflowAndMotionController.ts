@@ -366,7 +366,7 @@ export class AirflowAndMotionController implements Disposable {
     if (!capturing) this.fanBlur.update(this.fanAnimator.handles);
   }
 
-  /** True when the last `animate` moved more than fan rotors and lights, e.g. thermal geometry. */
+  /** True when the last `animate` changed more than fan angles and lights, e.g. thermal geometry or blade swaps. */
   get hasLayoutMotion(): boolean {
     return this.layoutMotion;
   }
@@ -430,9 +430,11 @@ export class AirflowAndMotionController implements Disposable {
     }
 
     // After the LED update, so discs and fading blades show this frame's colours.
-    this.fanBlur.update(this.fanAnimator.handles);
+    const swappedBlades = this.fanBlur.update(this.fanAnimator.handles);
 
     this.layoutMotion = this.thermalController?.animate(dtSec) ?? false;
+    // Blurred blades cast no AO, so the frame that swaps them needs a fresh AO map.
+    this.layoutMotion ||= swappedBlades;
     return animating || this.layoutMotion;
   }
 

@@ -9,13 +9,23 @@ export const QUALITY_SETTINGS = {
 /** `full` = MSAA + GTAO + bloom, `bloom` = MSAA + bloom, `off` = one direct `renderer.render`. */
 export type PostProcessMode = 'off' | 'bloom' | 'full';
 
-/** Viewport post-processing for a quality tier on this GPU. Integrated Intel graphics skip GTAO even on `high`. */
+/** Restored builds, links and embedders can carry a tier this version does not know: assume the cheapest one. */
+export function normalizeQualityTier(tier: unknown): QualityTier {
+  return tier === 'high' || tier === 'standard' ? tier : 'mobile';
+}
+
+/**
+ * Viewport post-processing for a quality tier on this GPU. Hardware limits win over the requested tier: software
+ * renderers always draw directly, and phones, tablets and Intel iGPUs never run GTAO. Unknown tiers draw directly.
+ */
 export function resolvePostProcessMode(
   tier: QualityTier,
-  gpu: Pick<GpuOsProfile, 'isSoftwareRenderer' | 'gpuTier' | 'gpuVendor'>,
+  gpu: Pick<GpuOsProfile, 'isSoftwareRenderer' | 'gpuTier' | 'gpuVendor' | 'isMobileOrTablet'>,
 ): PostProcessMode {
-  if (tier === 'mobile' || gpu.isSoftwareRenderer) return 'off';
+  if (gpu.isSoftwareRenderer || gpu.gpuTier === 'software') return 'off';
   if (tier === 'standard') return 'bloom';
+  if (tier !== 'high') return 'off';
+  if (gpu.gpuTier === 'mobile' || gpu.isMobileOrTablet) return 'bloom';
   return gpu.gpuVendor === 'intel' && gpu.gpuTier === 'integrated' ? 'bloom' : 'full';
 }
 

@@ -263,14 +263,16 @@ class RotorBlur {
     this.disc.visible = false;
   }
 
-  update(rpmFactor: number): void {
+  /** Returns true when the blur was swapped in or out. */
+  update(rpmFactor: number): boolean {
     const amount = blurAmount(rpmFactor);
     // Swapped in from the first turn, still fully sharp: shaders then compile at power-on, not mid spin-up.
+    const swapped = this.active !== rpmFactor > 0;
     if (rpmFactor <= 0) {
       this.restore();
-      return;
+      return swapped;
     }
-    if (!this.active) {
+    if (swapped) {
       this.active = true;
       // A sibling of the rotor: it shares the hub position but never spins itself.
       this.rotor.parent?.add(this.disc);
@@ -295,6 +297,7 @@ class RotorBlur {
       material.emissive.copy(this.led.emissive);
       material.emissiveIntensity = this.led.emissiveIntensity * 0.35;
     }
+    return swapped;
   }
 
   /** Original blades back in place, disc detached. */
@@ -336,8 +339,10 @@ export class FanBlurSystem {
     this.blurs.clear();
   }
 
-  update(rotors: readonly BlurRotor[]): void {
-    if (this.suspended) return;
+  /** Returns true when any rotor swapped between authored and blurred blades, which changes what casts AO. */
+  update(rotors: readonly BlurRotor[]): boolean {
+    let swapped = false;
+    if (this.suspended) return swapped;
     for (const { node, axis, speed } of rotors) {
       let blur = this.blurs.get(node);
       if (blur === undefined) {
@@ -348,8 +353,9 @@ export class FanBlurSystem {
         blur = profile ? new RotorBlur(node, axis, profile, meshes) : null;
         this.blurs.set(node, blur);
       }
-      blur?.update(speed);
+      if (blur?.update(speed)) swapped = true;
     }
+    return swapped;
   }
 
   /** Snapshots and path tracing freeze the blades sharp; the next update after resuming restores the blur. */

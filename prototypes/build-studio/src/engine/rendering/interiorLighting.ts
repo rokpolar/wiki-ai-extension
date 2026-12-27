@@ -226,10 +226,13 @@ export function cavityEnvironmentFactor(state: CavityState): number {
 
 /**
  * Darkens image-based light inside the case. three r176 ignores `envMapIntensity` for materials lit by
- * `scene.environment`, so enclosed materials reference the same map explicitly and scale it themselves.
+ * `scene.environment`, so enclosed materials reference the same map explicitly and scale it themselves. A material
+ * authored with its own `envMap` keeps that map and is dimmed on top of its authored intensity.
  */
 export class CavityLighting {
-  private readonly authored = new WeakMap<THREE.MeshStandardMaterial, number>();
+  private readonly authored = new WeakMap<
+    THREE.MeshStandardMaterial, Pick<THREE.MeshStandardMaterial, 'envMap' | 'envMapIntensity'>
+  >();
   private materials = new Set<THREE.MeshStandardMaterial>();
   private applied = { factor: 1, environment: null as THREE.Texture | null, intensity: 1 };
 
@@ -261,18 +264,22 @@ export class CavityLighting {
         this.release(material);
         continue;
       }
-      if (!this.authored.has(material)) this.authored.set(material, material.envMapIntensity);
-      material.envMap = environment;
-      material.envMapIntensity = factor * intensity;
+      let authored = this.authored.get(material);
+      if (!authored) {
+        authored = { envMap: material.envMap, envMapIntensity: material.envMapIntensity };
+        this.authored.set(material, authored);
+      }
+      material.envMap = authored.envMap ?? environment;
+      material.envMapIntensity = factor * (authored.envMap ? authored.envMapIntensity : intensity);
     }
   }
 
   private release(material: THREE.MeshStandardMaterial): void {
     const authored = this.authored.get(material);
-    if (authored === undefined) return;
+    if (!authored) return;
     this.authored.delete(material);
-    material.envMap = null;
-    material.envMapIntensity = authored;
+    material.envMap = authored.envMap;
+    material.envMapIntensity = authored.envMapIntensity;
   }
 
   dispose(): void {

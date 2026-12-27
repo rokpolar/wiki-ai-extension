@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RenderLoopController, type RenderLoopHost } from '../../src/engine/core/renderLoopController';
 import { cloneRgbConfig } from '../../src/engine/domain/presets';
 import {
-  FAN_BASE_RPM, FAN_INERTIA, FAN_VISUAL_RPM_SCALE, FanAnimator, stepRpmFactor, type FanHostKind,
+  FAN_BASE_RPM, FAN_INERTIA, FAN_STOP_SPEED, FAN_VISUAL_RPM_SCALE, FanAnimator, stepRpmFactor, type FanHostKind,
 } from '../../src/engine/simulation/fanAnimator';
 import {
   BLUR_FADE_END, BLUR_FADE_START, blurAmount, blurSourceMaterial, createBlurDiscGeometry, FanBlurSystem, measureRotor,
@@ -293,6 +293,17 @@ describe('fan inertia', () => {
     expect(FAN_BASE_RPM).toMatchObject({ psu: 900, fan_top: 1200, gpu: 1350, cooler: 1500, radiator: 1500 });
   });
 
+  it('snaps to exactly zero below the stop threshold and never hovers above it', () => {
+    for (const kind of Object.keys(FAN_INERTIA) as FanHostKind[]) for (const dt of [0.001, 0.0071, 0.01664, 0.05]) {
+      let speed = 1;
+      for (let i = 0; i < 10_000 && speed > 0; i++) {
+        speed = stepRpmFactor(speed, false, dt, kind);
+        expect(speed === 0 || speed >= FAN_STOP_SPEED, `${kind} ${speed}`).toBe(true);
+      }
+      expect(speed).toBe(0);
+    }
+  });
+
   it('never turns a visible blade more than half a pitch per 60 Hz frame', () => {
     const perFrame = (1500 * FAN_VISUAL_RPM_SCALE * 360) / 60 / 60;
     expect(perFrame * BLUR_FADE_END).toBeLessThan(360 / 11 / 2);
@@ -394,5 +405,65 @@ describe('rotor-only frames', () => {
     flush(32);
     expect(post.render).toHaveBeenCalledWith(host.camera, expect.objectContaining({ reuseAO: false }));
     expect(host.updateRotorMatrices).not.toHaveBeenCalled();
+  });
+});
+
+describe('coast-down', () => {
+  /** The real fan on a real motion controller, spun up and then switched off. */
+  async function spinning() {
+    const fans = [await loadModel('/models/NF-A12x25.glb'), await loadModel('/models/NF-A12x25.glb')];
+    const authored = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
+    const scene = new THREE.Scene();
+    // Two inertias, so the fans stop in different frames.
+    const mountedHardware = new Map(['socket_fan_top', 'socket_psu_atx'].map((id, i) => {
+      const group = new THREE.Group();
+      group.add(fans[i]);
+      scene.add(group);
+      return [id, { group, pooled: true }] as const;
+    }));
+    const fanAnimator = new FanAnimator();
+    const { engine, motion } = createHeadlessStudioEngine(
+      { scene, mountedHardware, config: { systemPowerOn: true, rgbEnabled: false } }, { fanAnimator },
+    );
+    motion.refreshMotionAndLights();
+    scene.traverse((o) => { if (o instanceof THREE.Mesh) authored.set(o, o.material); });
+    expect(fanAnimator.handles.length).toBe(2);
+    for (let i = 0; i < 300; i++) motion.animate(1 / 60);
+    expect(discsIn(scene)).toHaveLength(2);
+    (engine as unknown as { config: { systemPowerOn: boolean } }).config.systemPowerOn = false;
+    const restored = () => discsIn(scene).length === 0 && [...authored].every(([mesh, material]) => mesh.material === material);
+    return { motion, fanAnimator, restored, scene };
+  }
+
+  const steps: [string, (i: number) => number][] = [
+    ['0.01664', () => 0.01664],
+    ['1/60', () => 1 / 60],
+    ['1/144', () => 1 / 144],
+    ['0.05', () => 0.05],
+    ['irregular', (i) => [0.0083, 0.01664, 0.031, 0.0049, 0.05, 0.0127, 0.0221][i % 7]],
+  ];
+  it.each(steps)('keeps rendering until every NF-A12x25 rotor is at 0 with its own blades (dt %s)', async (_label, dt) => {
+    const { motion, fanAnimator, restored, scene } = await spinning();
+    let frames = 0;
+    let restoredInLastFrame = false;
+    let swaps = 0;
+    for (;;) {
+      const discs = discsIn(scene).length;
+      // The render loop draws a frame exactly when `animate` returns true, and stops when it returns false.
+      const awake = motion.animate(dt(frames));
+      if (!awake) break;
+      restoredInLastFrame = restored();
+      if (discsIn(scene).length !== discs) {
+        swaps++;
+        // Restored blades cast AO again: that frame may not reuse the old map.
+        expect(motion.hasLayoutMotion).toBe(true);
+      }
+      expect(++frames).toBeLessThan(5000);
+    }
+    expect(swaps).toBe(2);
+    expect(restoredInLastFrame).toBe(true);
+    expect(fanAnimator.handles.map((fan) => fan.speed)).toEqual([0, 0]);
+    expect(fanAnimator.rpmFactor).toBe(0);
+    expect(motion.animate(dt(0))).toBe(false);
   });
 });

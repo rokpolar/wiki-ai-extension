@@ -25,6 +25,7 @@ import {
   type SocketFrame,
 } from './matingSystem';
 import { batchStaticMeshes } from '../core/meshBatcher';
+import { isControllableRgbMaterial } from '../simulation/rgbController';
 import type { AluminumGrainSet } from '../rendering/pbrTextures';
 import { buildProceduralPart, buildSocketCpuMount, type ProceduralKind } from './proceduralHardware';
 import { canFitFanAtSocket, getFanSizeMm } from './fanSlotLayout';
@@ -467,12 +468,19 @@ export interface HardwareMountHost {
   syncSocketAnchors(): void;
 }
 
-export function seatHardware(host: HardwareMountHost, mount: PlannedMount, socket: SocketAnchor, group: THREE.Group, pooled: boolean) {
+export function seatHardware(
+  host: HardwareMountHost,
+  mount: PlannedMount,
+  socket: SocketAnchor,
+  group: THREE.Group,
+  pooled: boolean,
+  ownedMaterials: THREE.Material[] = [],
+) {
   const plate = mount.adapter && host.glbHardwarePool.get(mount.adapter.glbUrl);
   if (mount.isAioRadiator) mountToSocket(socket.anchor, group);
   else seatPart(socket.anchor, group, mount.item, host.mountOptions,
     isAioCooler(mount.item), mount.adapter, plate, mount.socketId, socket.frame.fanDefaultDir);
-  host.mountedHardware.set(mount.socketId, { group, pooled, plate });
+  host.mountedHardware.set(mount.socketId, { group, pooled, plate, ownedMaterials });
   host.mountMeta.set(mount.socketId, {
     category: mount.isAioRadiator ? 'aio_radiator' : mount.item.category,
     label: mount.isAioRadiator ? `${mount.item.name} 라디에이터` : mount.item.name,
@@ -498,16 +506,44 @@ export function mountProcedural(host: HardwareMountHost, mount: PlannedMount): v
   }
 }
 
+/**
+ * Gives `root` its own copies of the LED and diffuser materials, which `RgbController` recolours and relights.
+ * Textures stay shared with the pool.
+ */
+function detachRgbMaterials(root: THREE.Object3D): THREE.Material[] {
+  const copies = new Map<THREE.Material, THREE.Material>();
+  const own = (material: THREE.Material): THREE.Material => {
+    if (!isControllableRgbMaterial(material)) return material;
+    let copy = copies.get(material);
+    if (!copy) copies.set(material, copy = material.clone());
+    return copy;
+  };
+  root.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    node.material = Array.isArray(node.material) ? node.material.map(own) : own(node.material);
+  });
+  return [...copies.values()];
+}
+
+function hasRgbMaterials(root: THREE.Object3D): boolean {
+  let found = false;
+  root.traverse((node) => {
+    if (node instanceof THREE.Mesh) found ||= [node.material].flat().some(isControllableRgbMaterial);
+  });
+  return found;
+}
+
 /** Mounts a pooled GLB; a second socket needing the same part (DIMM, fan, ...) gets a clone sharing its GPU data. */
 export function mountPooledGlb(host: HardwareMountHost, mount: PlannedMount, pooled: THREE.Group): void {
   const socket = host.sockets.get(mount.socketId);
   if (!socket || host.mountedHardware.has(mount.socketId)) return;
   const inUse = new Set<THREE.Object3D>();
   for (const entry of host.mountedHardware.values()) inUse.add(entry.group);
-  // Keep the stock fan pair intact in the cache when fitting a slim replacement.
+  // Keep the stock fan pair intact in the cache when fitting a slim replacement, and LEDs as authored.
   const replaceFan = mount.isAioRadiator && socket.frame.rearFanDepthMm != null;
-  const group = replaceFan || inUse.has(pooled) ? pooled.clone(true) : pooled;
-  seatHardware(host, mount, socket, group, true);
+  const rgb = hasRgbMaterials(pooled);
+  const group = replaceFan || rgb || inUse.has(pooled) ? pooled.clone(true) : pooled;
+  seatHardware(host, mount, socket, group, true, rgb ? detachRgbMaterials(group) : []);
   if (mount.kind === 'mobo') {
     host.setBoardFrames(group);
     attachSocketCpu(host, group, mount.item);
@@ -603,6 +639,8 @@ export function clearMountedHardware(
         if (n instanceof THREE.Mesh) n.geometry.dispose();
       });
     }
+    // Their textures belong to the pool.
+    for (const material of entry.ownedMaterials ?? []) material.dispose();
     // Only dispose procedural hardware; pooled real GLBs stay cached until engine.dispose()
     if (!entry.pooled) {
       disposeObject3D(entry.group, sharedTextures);

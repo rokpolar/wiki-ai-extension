@@ -175,6 +175,29 @@ export function prepareCaseMaterials(
   return { entries: [...byKey.values()], sourceTextures };
 }
 
+/** The three user-paintable colours of a case. */
+type PaintZone = 'primary' | 'secondary' | 'rail';
+
+/** Parts painted by zone colour only: wood, textile and mesh keep their authored surface. */
+const COLOR_ONLY_ZONES: Readonly<Record<string, PaintZone>> = {
+  SFF_North_Trim: 'rail',
+  SFF_North_Screen: 'primary',
+  SFF_North_Side: 'primary',
+  SFF_Ridge_Textile: 'secondary',
+  SFF_Mood_Textile: 'secondary',
+};
+
+const ROLE_ZONES: Partial<Record<MaterialRole, PaintZone>> = {
+  // `frost` (FormD T1 shells) takes the primary colour just like `alu`.
+  alu: 'primary', frost: 'primary', carbon: 'secondary', rail: 'rail',
+};
+
+/** Single source of truth for which colour a material takes; null for fixed, glass and unpainted parts. */
+function paintZoneOf({ role, source }: Pick<CaseMaterialEntry, 'role' | 'source'>): PaintZone | null {
+  if (role === 'fixed') return null;
+  return COLOR_ONLY_ZONES[source.name] ?? ROLE_ZONES[role] ?? null;
+}
+
 export function reclassifyCaseMaterials(
   entries: readonly CaseMaterialEntry[],
   fixedParts: readonly CaseFixedPartSpec[],
@@ -252,23 +275,17 @@ export function applyCaseFinish(
       material.roughness = source.standard.roughness;
       continue;
     }
-    if (source.name === 'SFF_North_Trim') {
-      material.color.set(finish.railHex);
-    } else if (source.name === 'SFF_North_Screen' || source.name === 'SFF_North_Side') {
-      material.color.set(finish.albedoHex);
-    } else if (source.name === 'SFF_Ridge_Textile' || source.name === 'SFF_Mood_Textile') {
-      material.color.set(finish.secondaryHex);
-    } else if (role === 'alu' || role === 'frost') {
-      material.color.set(finish.albedoHex);
+    const zone = paintZoneOf(entry);
+    if (!zone) continue;
+    material.color.set({ primary: finish.albedoHex, secondary: finish.secondaryHex, rail: finish.railHex }[zone]);
+    if (source.name in COLOR_ONLY_ZONES) continue;
+    if (zone === 'primary') {
       material.metalness = finish.metalness;
       material.roughness = finish.roughness;
-    } else if (role === 'carbon') {
-      material.color.set(finish.secondaryHex);
+    } else if (zone === 'secondary') {
       const metalness = finish.secondaryMetalness ?? finish.metalness;
       material.metalness = source.perf ? Math.min(metalness, 0.7) : metalness;
       material.roughness = finish.secondaryRoughness ?? finish.roughness;
-    } else if (role === 'rail') {
-      material.color.set(finish.railHex);
     }
   }
 }
@@ -320,18 +337,18 @@ export function describeCavity(entries: readonly CaseMaterialEntry[]) {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+type PaintableEntry = Pick<CaseMaterialEntry, 'role' | 'bucket' | 'source'>;
+
 /** True when the shell has separately painted primary and secondary zones (fixed parts never count). */
-export function hasTwoToneZones(entries: readonly Pick<CaseMaterialEntry, 'role' | 'bucket'>[]): boolean {
-  const outer = (...roles: MaterialRole[]) =>
-    entries.some((entry) => entry.bucket === 'outer' && roles.includes(entry.role));
-  // `frost` (FormD T1 shells) takes the primary colour just like `alu`.
-  return outer('alu', 'frost') && outer('carbon');
+export function hasTwoToneZones(entries: readonly PaintableEntry[]): boolean {
+  const zones = new Set(entries.filter((entry) => entry.bucket === 'outer').map(paintZoneOf));
+  return zones.has('primary') && zones.has('secondary');
 }
 
 /** Two-tone painting is offered for official two-tone colorways and for shells with two paintable zones. */
 export function supportsTwoTonePaint(
   finishes: readonly Pick<CaseFinishSpec, 'isTwoTone'>[],
-  entries: readonly Pick<CaseMaterialEntry, 'role' | 'bucket'>[] = [],
+  entries: readonly PaintableEntry[] = [],
 ): boolean {
   return finishes.some((finish) => finish.isTwoTone) || hasTwoToneZones(entries);
 }

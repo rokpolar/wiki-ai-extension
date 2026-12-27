@@ -16,6 +16,18 @@ const texturePresetOf = (id?: CustomFinishTextureId) => CUSTOM_TEXTURE_PRESETS.f
 const splitGradient = ({ primaryHex, secondaryHex }: { primaryHex: string; secondaryHex: string }) =>
   `linear-gradient(135deg, ${primaryHex} 50%, ${secondaryHex} 50%)`;
 
+/**
+ * Drops every separate-secondary setting, as `?paint=` links do: a value left behind would silently come back
+ * (or be swapped onto the primary zone) the next time the option is switched on.
+ */
+function withoutSecondarySurface(custom: CustomCaseFinish): CustomCaseFinish {
+  const {
+    twoToneEnabled: _enabled, secondaryTexturePreset: _preset, secondaryMetalness: _metalness,
+    secondaryRoughness: _roughness, ...single
+  } = custom;
+  return single;
+}
+
 interface Surface {
   texturePreset?: CustomFinishTextureId;
   metalness?: number;
@@ -143,13 +155,13 @@ export function CustomPaintControls({
                 style={{ background: splitGradient(swatch) }}
                 onClick={() => {
                   const texture = texturePresetOf(swatch.texturePreset);
-                  patch({
+                  onChange({
+                    ...withoutSecondarySurface(custom),
                     enabled: true,
                     primaryHex: swatch.primaryHex,
                     secondaryHex: swatch.secondaryHex,
                     railHex: swatch.railHex,
                     texturePreset: swatch.texturePreset,
-                    ...(custom.twoToneEnabled ? { twoToneEnabled: false } : {}),
                     ...(texture ? { metalness: texture.metalness, roughness: texture.roughness } : {}),
                   });
                 }}
@@ -243,15 +255,16 @@ export function CustomPaintControls({
                 type="checkbox"
                 aria-label={t('paint.twoTone.separate')}
                 checked={custom.twoToneEnabled === true}
-                onChange={(event) => patch(event.target.checked
+                onChange={(event) => onChange(event.target.checked
                   ? {
+                      ...custom,
                       enabled: true,
                       twoToneEnabled: true,
                       secondaryMetalness,
                       secondaryRoughness,
                       secondaryTexturePreset: custom.secondaryTexturePreset ?? custom.texturePreset,
                     }
-                  : { twoToneEnabled: false })}
+                  : withoutSecondarySurface(custom))}
               />
             </label>
             {custom.twoToneEnabled && (

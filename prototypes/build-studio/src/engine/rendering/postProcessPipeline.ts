@@ -34,6 +34,52 @@ export const BLOOM_SETTINGS = {
 
 const MSAA_SAMPLES = 4;
 
+/** Encoded beauty image: MSAA colour plus the depth that AO and overlays read. */
+function createSceneTarget(renderer: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
+  const target = new THREE.WebGLRenderTarget(1, 1, {
+    // r176 has no constant for this type; unknown names are looked up on the WebGL context.
+    type: 'UNSIGNED_INT_2_10_10_10_REV' as unknown as THREE.TextureDataType,
+    internalFormat: 'RGB10_A2',
+    samples: Math.min(MSAA_SAMPLES, renderer.capabilities.maxSamples),
+    depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
+    colorSpace: THREE.SRGBColorSpace,
+  });
+  // Three r176 only applies in-material tone mapping and output encoding to targets with this flag.
+  return Object.assign(target, { isXRRenderTarget: true });
+}
+
+/** Scene-linear ping-pong buffer. Only the scene needs MSAA and depth. */
+const createWorkTarget = () =>
+  new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+
+function disposeTarget(target: THREE.WebGLRenderTarget): void {
+  target.depthTexture?.dispose();
+  target.dispose();
+}
+
+/**
+ * Whether this context can render to the pipeline's buffers. WebGL2 only makes half-float colour renderable
+ * through an extension, and some drivers advertise it yet reject the framebuffer, so 1x1 targets are probed too.
+ */
+export function supportsHdrPostProcess(renderer: THREE.WebGLRenderer): boolean {
+  const { extensions } = renderer;
+  if (!extensions.has('EXT_color_buffer_float') && !extensions.has('EXT_color_buffer_half_float')) return false;
+  const gl = renderer.getContext();
+  const previous = renderer.getRenderTarget();
+  const targets = [createWorkTarget(), createSceneTarget(renderer)];
+  try {
+    return targets.every((target) => {
+      renderer.setRenderTarget(target);
+      return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    });
+  } catch {
+    return false;
+  } finally {
+    renderer.setRenderTarget(previous);
+    targets.forEach(disposeTarget);
+  }
+}
+
 /**
  * The MSAA buffer holds `sRGB(c / (1 + peak))`, not linear light. Resolving and blending linear HDR
  * would turn dark-on-bright edges jagged and thin out every contact shadow compared with the direct canvas
@@ -154,8 +200,13 @@ export class StudioAOPass extends GTAOPass {
   }
 
   override render(...args: Parameters<GTAOPass['render']>): void {
-    super.render(...args);
-    this.hasMap = true;
+    try {
+      super.render(...args);
+      this.hasMap = true;
+    } finally {
+      // No-op after a normal frame; puts the hidden layers back when the G-buffer pass threw.
+      this._restoreVisibility();
+    }
   }
 
   /** Layer masks rather than `visible`, so opaque children of a glass or overlay node still count. */
@@ -176,14 +227,15 @@ export class StudioAOPass extends GTAOPass {
     this.hiddenLayers.length = 0;
   }
 
-  protected _renderOverride(...args: unknown[]): void {
+  protected _renderOverride(renderer: THREE.WebGLRenderer, ...rest: unknown[]): void {
     if (this.skipping) return;
     // The beauty pass has just updated every world matrix.
-    const { matrixWorldAutoUpdate } = this.scene;
+    const { matrixWorldAutoUpdate, overrideMaterial } = this.scene;
     this.scene.matrixWorldAutoUpdate = false;
     try {
-      gtaoInternals._renderOverride.apply(this, args);
+      gtaoInternals._renderOverride.call(this, renderer, ...rest);
     } finally {
+      this.scene.overrideMaterial = overrideMaterial;
       this.scene.matrixWorldAutoUpdate = matrixWorldAutoUpdate;
     }
   }
@@ -223,27 +275,18 @@ export class PostProcessPipeline {
   private readonly workTarget: THREE.WebGLRenderTarget;
   private readonly depthCopy: FullScreenQuad;
   private readonly size = new THREE.Vector2();
+  private readonly savedClearColor = new THREE.Color();
   private width = 0;
   private height = 0;
 
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
-    scene: THREE.Scene,
+    private readonly scene: THREE.Scene,
     camera: THREE.Camera,
     readonly mode: Exclude<PostProcessMode, 'off'>,
   ) {
-    // Only the scene needs MSAA and depth; the ping-pong target stays a plain colour buffer.
-    this.workTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
-    this.sceneTarget = new THREE.WebGLRenderTarget(1, 1, {
-      // r176 has no constant for this type; unknown names are looked up on the WebGL context.
-      type: 'UNSIGNED_INT_2_10_10_10_REV' as unknown as THREE.TextureDataType,
-      internalFormat: 'RGB10_A2',
-      samples: Math.min(MSAA_SAMPLES, renderer.capabilities.maxSamples),
-      depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
-      colorSpace: THREE.SRGBColorSpace,
-    });
-    // Three r176 only applies in-material tone mapping and output encoding to targets with this flag.
-    Object.assign(this.sceneTarget, { isXRRenderTarget: true });
+    this.workTarget = createWorkTarget();
+    this.sceneTarget = createSceneTarget(renderer);
 
     this.composer = new EffectComposer(renderer, this.workTarget);
     this.composer.renderTarget2.dispose();
@@ -304,7 +347,12 @@ export class PostProcessPipeline {
 
     const shown = overlays.filter((root) => root.visible);
     const { autoReset } = renderer.info;
-    const { autoClear } = renderer;
+    const { autoClear, toneMapping, shadowMap } = renderer;
+    const { enabled: shadowEnabled, autoUpdate: shadowAutoUpdate } = shadowMap;
+    const { overrideMaterial } = this.scene;
+    const clearColor = renderer.getClearColor(this.savedClearColor);
+    const clearAlpha = renderer.getClearAlpha();
+    const renderTarget = renderer.getRenderTarget();
     renderer.info.autoReset = false;
     renderer.info.reset();
     for (const root of shown) root.visible = false;
@@ -326,18 +374,23 @@ export class PostProcessPipeline {
       }
     } finally {
       for (const root of shown) root.visible = true;
+      // three restores its own state only on success: after an exception the direct path must start clean.
+      this.scene.overrideMaterial = overrideMaterial;
       renderer.autoClear = autoClear;
+      renderer.toneMapping = toneMapping;
+      shadowMap.enabled = shadowEnabled;
+      shadowMap.autoUpdate = shadowAutoUpdate;
+      renderer.setClearColor(clearColor, clearAlpha);
       renderer.info.autoReset = autoReset;
-      renderer.setRenderTarget(null);
+      renderer.setRenderTarget(renderTarget);
     }
   }
 
   dispose(): void {
     for (const pass of this.composer.passes) pass.dispose();
     this.composer.dispose();
-    this.sceneTarget.depthTexture?.dispose();
-    this.sceneTarget.dispose();
-    this.workTarget.dispose();
+    disposeTarget(this.sceneTarget);
+    disposeTarget(this.workTarget);
     this.depthCopy.material.dispose();
     this.depthCopy.dispose();
   }

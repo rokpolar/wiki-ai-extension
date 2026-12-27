@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { loadModel } from './datum-scene';
 import {
   applyCaseFinish, createCustomFinishFromBase, CUSTOM_COLOR_SWATCHES, CUSTOM_TEXTURE_PRESETS,
-  hasTwoToneZones, resolveEffectiveCaseFinish, supportsTwoTonePaint, swapCustomFinishZones, TWO_TONE_SWATCHES,
+  hasTwoToneZones, prepareCaseMaterials, reclassifyCaseMaterials, resolveEffectiveCaseFinish, supportsTwoTonePaint, swapCustomFinishZones, TWO_TONE_SWATCHES,
   type CaseMaterialEntry,
 } from '../../src/engine/rendering/caseMaterials';
-import { getCaseFinishes, resolveCaseFinish } from '../../src/engine/domain/caseRegistry';
+import { getCaseDefinition, getCaseFinishes, resolveCaseFinish } from '../../src/engine/domain/caseRegistry';
 import { parseInitialStateFromUrl, sanitizeCustomCaseFinish, sanitizeRestoredStudioConfig, serializeCustomFinishParam } from '../../src/utils/studioConfig';
-import type { CustomCaseFinish } from '../../src/engine/domain/types';
+import type { CaseId, CustomCaseFinish } from '../../src/engine/domain/types';
 
 const base = resolveCaseFinish('lp-p8', resolveCaseFinish('lp-p8', 'obsidian').id);
 const custom: CustomCaseFinish = {
@@ -140,6 +141,47 @@ describe('two-tone detection', () => {
   });
 });
 
+describe('paint zones of the real case models', () => {
+  const load = async (caseId: CaseId) => {
+    const def = getCaseDefinition(caseId);
+    const model = await loadModel(def.glbUrl);
+    const nodes = model.children.map((object) => ({ object, partGroup: Number(object.userData.part ?? 0) }));
+    const grain = { roughnessMap: new THREE.Texture(), bumpMap: new THREE.Texture() } as never;
+    const perforation = { alphaMap: null, normalMap: null, roughnessMap: null } as never;
+    const { entries } = prepareCaseMaterials(nodes, caseId, () => perforation, new Set());
+    reclassifyCaseMaterials(entries, def.fixedParts ?? [], grain);
+    return entries;
+  };
+  const look = ({ material }: CaseMaterialEntry) => {
+    const { color, metalness, roughness } = material as THREE.MeshStandardMaterial;
+    return { color: `#${color.getHexString()}`, metalness, roughness };
+  };
+
+  it.each<[CaseId, boolean]>([
+    ['formd-t1', true], ['ncase-m2-round', true], ['dan-a4-h2o', true],
+    ['fractal-design-ridge', true], ['fractal-design-mood', true], ['lp-p8', false],
+  ])('%s has two paintable zones: %s', async (caseId, expected) => {
+    expect(hasTwoToneZones(await load(caseId))).toBe(expected);
+  });
+
+  it.each<[CaseId, string]>([
+    ['fractal-design-ridge', 'SFF_Ridge_Textile'], ['fractal-design-mood', 'SFF_Mood_Textile'],
+  ])('%s fabric takes combos and swaps but stays fabric', async (caseId, name) => {
+    const entries = await load(caseId);
+    const fabric = entries.find((e) => e.source.name === name)!;
+    const shell = entries.find((e) => e.source.name === 'SFF_Case_Primary')!;
+    const authored = look(fabric);
+    const finish = resolveCaseFinish(caseId, getCaseDefinition(caseId).defaultFinish);
+    applyCaseFinish(entries, resolveEffectiveCaseFinish(finish, twoTone));
+    expect(look(shell)).toEqual({ color: '#112233', metalness: 0.6, roughness: 0.3 });
+    expect(look(fabric)).toEqual({ ...authored, color: '#445566' });
+    applyCaseFinish(entries, resolveEffectiveCaseFinish(finish, swapCustomFinishZones(twoTone)));
+    expect(look(shell)).toEqual({ color: '#445566', metalness: 0.12, roughness: 0.58 });
+    expect(look(fabric)).toEqual({ ...authored, color: '#112233' });
+    expect(authored.metalness).toBe(0);
+  });
+});
+
 describe('two-tone finish', () => {
   const surface = (e: CaseMaterialEntry) => {
     const { metalness, roughness } = e.material as THREE.MeshStandardMaterial;
@@ -210,7 +252,11 @@ describe('two-tone ?paint= and ?build= persistence', () => {
   it('restores saved builds and clamps', () => {
     const restored = sanitizeRestoredStudioConfig(JSON.parse(JSON.stringify({ customFinish: twoTone })), 'formd-t1');
     expect(restored.customFinish).toEqual(twoTone);
-    expect(sanitizeCustomCaseFinish({ ...twoTone, secondaryMetalness: 4, secondaryRoughness: 0, twoToneEnabled: 'yes' }))
-      .toEqual({ ...twoTone, twoToneEnabled: undefined, secondaryMetalness: 1, secondaryRoughness: 0.05 });
+    expect(sanitizeCustomCaseFinish({ ...twoTone, secondaryMetalness: 4, secondaryRoughness: 0 }))
+      .toEqual({ ...twoTone, secondaryMetalness: 1, secondaryRoughness: 0.05 });
+    // A secondary surface without the option being on is stale: links drop it, and so do saved builds.
+    for (const twoToneEnabled of [false, 'yes', undefined]) {
+      expect(sanitizeCustomCaseFinish({ ...twoTone, twoToneEnabled })).toEqual(custom);
+    }
   });
 });

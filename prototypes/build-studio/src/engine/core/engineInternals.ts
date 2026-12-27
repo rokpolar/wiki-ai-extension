@@ -44,6 +44,8 @@ export interface MountedHardwareEntry {
   group: THREE.Group;
   pooled: boolean;
   plate?: THREE.Group;
+  /** LED materials copied for this mount: disposed with it, while their textures stay with the pool. */
+  ownedMaterials?: THREE.Material[];
 }
 
 export interface MountMeta {

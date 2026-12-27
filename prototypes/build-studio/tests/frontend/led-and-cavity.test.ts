@@ -1,14 +1,20 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
+import { prepareRealHardwareMaterials } from '../../src/engine/assembly/hardwareMounter';
 import { disposeObject3D } from '../../src/engine/core/disposeThree';
+import type { MountedHardwareEntry } from '../../src/engine/core/engineInternals';
+import { HARDWARE_CATALOG } from '../../src/engine/domain/hardwareCatalog';
 import { cloneRgbConfig } from '../../src/engine/domain/presets';
 import { describeCavity, prepareCaseMaterials } from '../../src/engine/rendering/caseMaterials';
 import {
   addGlassRimAttribute, CAVITY_CLOSED_FACTOR, cavityEnvironmentFactor, CavityLighting, createTemperedGlass,
   InteriorRgbLighting, type CavityState,
 } from '../../src/engine/rendering/interiorLighting';
-import { applyLedDiffuserShader, calibrateLedIntensity, RgbController } from '../../src/engine/simulation/rgbController';
+import {
+  applyLedDiffuserShader, calibrateLedIntensity, isControllableRgbMaterial, RgbController,
+} from '../../src/engine/simulation/rgbController';
 import { applyPowerLedMaterials, createFallbackPowerButton } from '../../src/engine/simulation/systemPowerAndRgb';
+import { loadModel } from './datum-scene';
 import { createHeadlessStudioEngine } from './studioEngineFixture';
 
 const FRAGMENT = '#include <common>\n#include <emissivemap_fragment>\n#include <opaque_fragment>\n#include <dithering_fragment>';
@@ -207,6 +213,36 @@ describe('CavityLighting', () => {
     expect(b.envMap).toBeNull();
   });
 
+  it('gives an authored envMap and intensity back on open, replacement, removal and dispose', () => {
+    const own = new THREE.Texture();
+    const disposed = vi.fn();
+    own.addEventListener('dispose', disposed);
+    const chrome = new THREE.MeshStandardMaterial({ envMap: own, envMapIntensity: 1.6 });
+    const plain = new THREE.MeshStandardMaterial({ envMapIntensity: 1.1 });
+    const state = () => [chrome.envMap, chrome.envMapIntensity, plain.envMap, plain.envMapIntensity];
+    const cavity = new CavityLighting();
+    const enclose = () => {
+      cavity.setMaterials([chrome, plain]);
+      cavity.update(0.5, envA, 0.8);
+      expect(state()).toEqual([own, 0.8, envA, 0.4]);
+      // A second override must not mistake the shared map for the authored one.
+      cavity.update(0.25, envB, 1);
+      expect(state()).toEqual([own, 0.4, envB, 0.25]);
+    };
+    const releases: [string, () => void][] = [
+      ['open', () => cavity.update(1, envB, 1)],
+      ['no environment', () => cavity.update(0.5, null, 1)],
+      ['replacement', () => cavity.setMaterials([new THREE.MeshStandardMaterial()])],
+      ['dispose', () => cavity.dispose()],
+    ];
+    for (const [label, release] of releases) {
+      enclose();
+      release();
+      expect(state(), label).toEqual([own, 1.6, null, 1.1]);
+    }
+    expect(disposed).not.toHaveBeenCalled();
+  });
+
   it('never lets part disposal free the shared environment', () => {
     const env = new THREE.Texture();
     env.isRenderTargetTexture = true;
@@ -271,5 +307,90 @@ describe('tempered glass edge', () => {
       expect(fragmentShader).toContain('vGlassRim.z > 0.0');
       expect(vertexShader).toContain('attribute vec4 glassRim');
     }
+  });
+});
+
+describe('pooled LED materials', () => {
+  const url = '/models/TridentZ5.glb';
+  const item = HARDWARE_CATALOG.find((part) => part.glbUrl === url)!;
+  const materialsOf = (root: THREE.Object3D) => {
+    const found = new Set<THREE.MeshStandardMaterial>();
+    root.traverse((o) => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) found.add(m); });
+    return [...found];
+  };
+  const snapshot = (m: THREE.MeshStandardMaterial) => ({
+    uuid: m.uuid, color: m.color.getHex(), emissive: m.emissive.getHex(), emissiveIntensity: m.emissiveIntensity,
+    roughness: m.roughness, metalness: m.metalness, envMap: m.envMap, map: m.map, emissiveMap: m.emissiveMap,
+    userData: JSON.stringify(m.userData), patched: m.onBeforeCompile, toneMapped: m.toneMapped,
+  });
+
+  it('are never touched by mounting, relighting or unmounting a real Trident Z5 RGB kit', async () => {
+    const model = await loadModel(url);
+    prepareRealHardwareMaterials(model, { roughnessMap: null, bumpMap: null } as never);
+    const pooled = new THREE.Group();
+    pooled.add(model);
+    const pool = materialsOf(pooled);
+    const leds = pool.filter(isControllableRgbMaterial);
+    expect(leds.length).toBeGreaterThan(0);
+    const before = pool.map(snapshot);
+
+    const freed: unknown[] = [];
+    const watch = (o: THREE.EventDispatcher<{ dispose: object }>) => o.addEventListener('dispose', () => freed.push(o));
+    for (const material of pool) {
+      watch(material);
+      for (const value of Object.values(material)) if (value instanceof THREE.Texture) watch(value);
+    }
+
+    const slots = ['socket_ram_1', 'socket_ram_2'];
+    const sockets = new Map(slots.map((id) => [id, { id, anchor: new THREE.Group(), frame: {}, basePosition: new THREE.Vector3() }]));
+    const { engine, motion } = createHeadlessStudioEngine({ sockets, config: { systemPowerOn: true, rgbEnabled: true } });
+    const e = engine as unknown as {
+      config: { systemPowerOn: boolean }; mountedHardware: Map<string, MountedHardwareEntry>;
+      mountPooledGlb(mount: object, group: THREE.Group): void; clearMountedHardware(): void;
+    };
+    const mountKit = () => {
+      for (const socketId of slots) {
+        e.mountPooledGlb({ socketId, kind: 'ram', item }, pooled);
+        // Copies start with the pool's own textures; the controller may then drop them from the copy only.
+        const copies = e.mountedHardware.get(socketId)!.ownedMaterials as THREE.MeshStandardMaterial[];
+        expect(copies.map((m) => [m.map, m.emissiveMap])).toEqual(leds.map((m) => [m.map, m.emissiveMap]));
+      }
+      motion.refreshMotionAndLights();
+    };
+
+    mountKit();
+    const owned = slots.map((id) => e.mountedHardware.get(id)!.ownedMaterials!);
+    for (const [i, id] of slots.entries()) {
+      const { group } = e.mountedHardware.get(id)!;
+      expect(group).not.toBe(pooled);
+      expect(materialsOf(group).filter(isControllableRgbMaterial)).toEqual(owned[i]);
+      expect(owned[i]).toHaveLength(leds.length);
+      // Everything that never changes is still shared.
+      for (const material of materialsOf(group)) if (!owned[i].includes(material)) expect(pool).toContain(material);
+    }
+    expect(owned[0].some((m) => owned[1].includes(m))).toBe(false);
+
+    // Lit, then faded to the milky unpowered look.
+    const lit = owned.flat().map((m) => (m as THREE.MeshStandardMaterial).emissiveIntensity);
+    expect(Math.max(...lit)).toBeGreaterThan(0);
+    e.config.systemPowerOn = false;
+    for (let i = 0; i < 300; i++) motion.animate(1 / 60);
+    for (const m of owned.flat()) expect((m as THREE.MeshStandardMaterial).emissiveIntensity).toBe(0);
+    expect(pool.map(snapshot)).toEqual(before);
+
+    const disposedCopies = new Set<unknown>();
+    for (const m of owned.flat()) m.addEventListener('dispose', () => disposedCopies.add(m));
+    e.clearMountedHardware();
+    expect(disposedCopies.size).toBe(owned.flat().length);
+    expect(freed).toEqual([]);
+    expect(pool.map(snapshot)).toEqual(before);
+
+    // A remount starts from the authored look again.
+    e.config.systemPowerOn = true;
+    mountKit();
+    expect(e.mountedHardware.get(slots[0])!.ownedMaterials).toHaveLength(leds.length);
+    expect(pool.map(snapshot)).toEqual(before);
+    e.clearMountedHardware();
+    expect(freed).toEqual([]);
   });
 });

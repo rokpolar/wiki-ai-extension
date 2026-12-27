@@ -3,7 +3,7 @@ import { ComparisonCoordinator, type ComparePeerUnit, type ComparisonHost } from
 import { EnvironmentController } from './rendering/environmentController';
 import { CavityLighting, cavityEnvironmentFactor } from './rendering/interiorLighting';
 import { blurSourceMaterial } from './simulation/fanBlurDisc';
-import { PostProcessPipeline } from './rendering/postProcessPipeline';
+import { PostProcessPipeline, supportsHdrPostProcess } from './rendering/postProcessPipeline';
 import { computeDeskCaseOffset, isDeskStudioPreset } from './rendering/studioRooms';
 import { AirflowAndMotionController } from './simulation/airflowAndMotionController';
 import type { ThermalSimulationConfig, ThermalSimulationSnapshot } from '../experimental/thermal/thermalTypes';
@@ -23,7 +23,7 @@ import {
   reclassifyCaseMaterials,
   type CaseMaterials,
 } from './rendering/caseMaterials';
-import { QUALITY_SETTINGS, resolvePostProcessMode, type GpuOsProfile } from './core/gpuProfile';
+import { normalizeQualityTier, QUALITY_SETTINGS, resolvePostProcessMode, type GpuOsProfile } from './core/gpuProfile';
 import * as THREE from 'three';
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -276,6 +276,8 @@ export class StudioEngine {
   private pointerController?: PointerInteractionController;
   private renderLoop?: RenderLoopController;
   private postProcess: PostProcessPipeline | null = null;
+  /** Unsupported or failed on this context. Retried after a quality change or a context restore. */
+  private postProcessDisabled = false;
   private cavityLighting?: CavityLighting;
   private cavityShell = { perforated: false, glazed: false };
   private cavityDirty = true;
@@ -294,6 +296,7 @@ export class StudioEngine {
     this.container = container;
     this.callbacks = callbacks;
     this.config = { ...DEFAULT_STUDIO_CONFIG, ...initialConfig };
+    this.config.qualityTier = normalizeQualityTier(this.config.qualityTier ?? DEFAULT_STUDIO_CONFIG.qualityTier);
     this.caseDef = getCaseDefinition(this.config.caseId);
     this.targetSpineDeltaX = getSpineDeltaX(this.config.caseId, this.config.spineSlotMode);
     this.currentSpineDeltaX = this.targetSpineDeltaX;
@@ -603,8 +606,24 @@ export class StudioEngine {
   private getPostProcess(): PostProcessPipeline | null {
     const mode = resolvePostProcessMode(this.config.qualityTier, this.gpuProfile);
     if (this.postProcess && this.postProcess.mode !== mode) this.releasePostProcess();
-    if (mode === 'off') return null;
-    return (this.postProcess ??= new PostProcessPipeline(this.renderer, this.scene, this.camera, mode));
+    if (mode === 'off' || this.postProcessDisabled) return null;
+    if (this.postProcess) return this.postProcess;
+    try {
+      if (supportsHdrPostProcess(this.renderer)) {
+        this.postProcess = new PostProcessPipeline(this.renderer, this.scene, this.camera, mode);
+      } else {
+        this.postProcessDisabled = true;
+      }
+    } catch (err) {
+      this.failPostProcess(err);
+    }
+    return this.postProcess;
+  }
+
+  private failPostProcess(err: unknown): void {
+    console.warn('Post-processing failed; rendering directly instead:', err);
+    this.postProcessDisabled = true;
+    this.releasePostProcess();
   }
 
   private releasePostProcess(): void {
@@ -653,6 +672,7 @@ export class StudioEngine {
         this.interactiveController?.updateBillboards(this.camera.quaternion);
       },
       getPostProcess: () => this.getPostProcess(),
+      onPostProcessFailure: (err) => this.failPostProcess(err),
       getOverlayRoots: () => [
         ...this.compareEngines().map((unit) => unit.motionController?.getAirflowRoot()),
         this.socketOverlay?.root,
@@ -1419,6 +1439,7 @@ export class StudioEngine {
     if (safePatch.preset !== undefined && !(safePatch.preset in STUDIO_PRESETS)) {
       delete safePatch.preset;
     }
+    if (safePatch.qualityTier !== undefined) safePatch.qualityTier = normalizeQualityTier(safePatch.qualityTier);
     this.config = { ...this.config, ...safePatch };
 
     if (this.comparison?.hasPeers()) {
@@ -1779,6 +1800,7 @@ export class StudioEngine {
   }
 
   private applyQualityTier(tier: QualityTier): void {
+    this.postProcessDisabled = false;
     const { shadowMapSize } = QUALITY_SETTINGS[tier];
     this.keyLight.shadow.mapSize.setScalar(shadowMapSize);
     // Real-time shadows: always on for high/standard, always off on the mobile tier.
@@ -1948,13 +1970,16 @@ export class StudioEngine {
     this.callbacks.onContextLost?.(true);
   };
 
-  private onContextRestored = (): void => {
+  private onContextRestored = (): void => this.restoreContext();
+
+  private restoreContext(): void {
+    this.postProcessDisabled = false;
     this.envController?.clearEnvMapCache();
     this.markShadowDirty();
     this.envController?.applyPreset(this.config.preset);
     this.callbacks.onContextLost?.(false);
     this.invalidate();
-  };
+  }
 
   private handleResize(): void {
     if (this.isCapturing) return;

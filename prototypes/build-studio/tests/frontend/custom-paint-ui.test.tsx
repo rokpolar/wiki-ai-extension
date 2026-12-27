@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CustomPaintControls } from '../../src/components/CustomPaintControls';
 import { CUSTOM_COLOR_SWATCHES, CUSTOM_TEXTURE_PRESETS, TWO_TONE_SWATCHES } from '../../src/engine/rendering/caseMaterials';
+import { parseInitialStateFromUrl, serializeCustomFinishParam } from '../../src/utils/studioConfig';
 import type { CustomCaseFinish } from '../../src/engine/domain/types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -81,6 +82,12 @@ describe('CustomPaintControls', () => {
 
   describe('two-tone cases', () => {
     beforeEach(() => act(() => root.render(<Harness twoTone />)));
+    /** What is in memory equals what a shared link of it restores, with no secondary leftovers. */
+    const expectSameAsLink = () => {
+      expect(Object.keys(latest).filter((key) => /^(twoTone|secondary(?!Hex))/.test(key))).toEqual([]);
+      const url = new URLSearchParams({ paint: serializeCustomFinishParam(latest)! });
+      expect(parseInitialStateFromUrl(url.toString(), () => false).config.customFinish).toEqual(latest);
+    };
     const separate = () => host.querySelector<HTMLInputElement>('input[aria-label="서브 영역 질감 따로 지정"]')!;
 
     it('applies a curated combo to both zones and leaves two-tone mode with a single-tone swatch', () => {
@@ -92,7 +99,22 @@ describe('CustomPaintControls', () => {
         secondaryTexturePreset: secondary.id, secondaryMetalness: secondary.metalness, secondaryRoughness: secondary.roughness,
       });
       act(() => host.querySelector<HTMLButtonElement>('[data-swatch="arctic-white"]')!.click());
-      expect(latest.twoToneEnabled).toBe(false);
+      expectSameAsLink();
+    });
+
+    it('forgets the secondary surface when it is switched off, so swapping and re-enabling start clean', () => {
+      act(() => host.querySelector<HTMLButtonElement>(`[data-two-tone-swatch="${TWO_TONE_SWATCHES[0].id}"]`)!.click());
+      const { metalness, roughness, texturePreset } = latest;
+      act(() => separate().click());
+      expectSameAsLink();
+      expect(latest).toMatchObject({ metalness, roughness, texturePreset });
+      act(() => host.querySelector<HTMLButtonElement>('.custom-paint-swap')!.click());
+      expect(latest).toMatchObject({ metalness, roughness, texturePreset });
+      expectSameAsLink();
+      act(() => separate().click());
+      expect(latest).toMatchObject({
+        twoToneEnabled: true, secondaryMetalness: metalness, secondaryRoughness: roughness, secondaryTexturePreset: texturePreset,
+      });
     });
 
     it('swaps the primary and secondary colors', () => {
@@ -108,7 +130,7 @@ describe('CustomPaintControls', () => {
       setValue(host.querySelector<HTMLInputElement>('input[aria-label="서브 거칠기"]')!, '15');
       expect(latest).toMatchObject({ metalness: 0.5, roughness: 0.5, secondaryMetalness: 0.9, secondaryRoughness: 0.15 });
       act(() => separate().click());
-      expect(latest.twoToneEnabled).toBe(false);
+      expectSameAsLink();
     });
   });
 });

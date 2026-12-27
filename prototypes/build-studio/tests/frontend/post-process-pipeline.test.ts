@@ -1,12 +1,18 @@
 import * as THREE from 'three';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resolvePostProcessMode, type GpuOsProfile } from '../../src/engine/core/gpuProfile';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  AO_SETTINGS, BLOOM_SETTINGS, bloomWeight, PostProcessPipeline, StudioAOPass,
+  normalizeQualityTier, QUALITY_SETTINGS, resolvePostProcessMode, type GpuOsProfile,
+} from '../../src/engine/core/gpuProfile';
+import type { RenderLoopController } from '../../src/engine/core/renderLoopController';
+import type { QualityTier } from '../../src/engine/domain/types';
+import {
+  AO_SETTINGS, BLOOM_SETTINGS, bloomWeight, PostProcessPipeline, StudioAOPass, supportsHdrPostProcess,
 } from '../../src/engine/rendering/postProcessPipeline';
+import { parseInitialStateFromUrl, sanitizeRestoredStudioConfig } from '../../src/utils/studioConfig';
+import { createHeadlessStudioEngine } from './studioEngineFixture';
 
-type Gpu = Pick<GpuOsProfile, 'isSoftwareRenderer' | 'gpuTier' | 'gpuVendor'>;
-const apple: Gpu = { isSoftwareRenderer: false, gpuTier: 'apple-silicon', gpuVendor: 'apple' };
+type Gpu = Pick<GpuOsProfile, 'isSoftwareRenderer' | 'gpuTier' | 'gpuVendor' | 'isMobileOrTablet'>;
+const apple: Gpu = { isSoftwareRenderer: false, gpuTier: 'apple-silicon', gpuVendor: 'apple', isMobileOrTablet: false };
 
 describe('resolvePostProcessMode', () => {
   it('gates the chain by tier', () => {
@@ -17,11 +23,36 @@ describe('resolvePostProcessMode', () => {
   });
 
   it('keeps software renderers on the direct path at every tier and skips GTAO on Intel iGPUs', () => {
-    const software: Gpu = { isSoftwareRenderer: true, gpuTier: 'software', gpuVendor: 'software' };
+    const software: Gpu = { ...apple, isSoftwareRenderer: true, gpuTier: 'software', gpuVendor: 'software' };
     for (const tier of ['high', 'standard', 'mobile'] as const) {
       expect(resolvePostProcessMode(tier, software)).toBe('off');
     }
     expect(resolvePostProcessMode('high', { ...apple, gpuTier: 'integrated', gpuVendor: 'intel' })).toBe('bloom');
+  });
+
+  it('never runs GTAO on phones and tablets, whatever quality was requested', () => {
+    const tablet: Gpu = { ...apple, isMobileOrTablet: true };
+    for (const gpu of [tablet, { ...apple, gpuTier: 'mobile' } as Gpu]) {
+      expect(resolvePostProcessMode('high', gpu)).toBe('bloom');
+      expect(resolvePostProcessMode('standard', gpu)).toBe('bloom');
+      expect(resolvePostProcessMode('mobile', gpu)).toBe('off');
+    }
+  });
+
+  it('draws directly for tiers it does not know', () => {
+    for (const tier of ['low', 'ultra', '', undefined, null]) {
+      expect(resolvePostProcessMode(tier as QualityTier, apple), String(tier)).toBe('off');
+      expect(normalizeQualityTier(tier), String(tier)).toBe('mobile');
+    }
+    for (const tier of Object.keys(QUALITY_SETTINGS)) expect(normalizeQualityTier(tier)).toBe(tier);
+  });
+
+  it('resolves `low` from links and saved builds to the cheapest tier instead of high', () => {
+    const { config, hasExplicitTier } = parseInitialStateFromUrl('?tier=low', () => false);
+    expect([config.qualityTier, hasExplicitTier]).toEqual(['mobile', true]);
+    expect(parseInitialStateFromUrl('?tier=ultra', () => false).hasExplicitTier).toBe(false);
+    expect(sanitizeRestoredStudioConfig({ qualityTier: 'low' }, 'lp-p8').qualityTier).toBe('mobile');
+    expect(sanitizeRestoredStudioConfig({ qualityTier: 'standard' }, 'lp-p8').qualityTier).toBe('standard');
   });
 });
 
@@ -47,8 +78,11 @@ function fakeRenderer(pixelRatio = 1) {
   const size = new THREE.Vector2(800, 600);
   const calls: { object: THREE.Object3D; target: THREE.WebGLRenderTarget | null; visible: THREE.Object3D[] }[] = [];
   const info = { autoReset: true, reset: vi.fn() };
+  const clearColor = new THREE.Color('#123456');
+  let clearAlpha = 0.25;
+  const status = { complete: true, extensions: ['EXT_color_buffer_float'], probed: [] as THREE.WebGLRenderTarget[] };
   const renderer = {
-    autoClear: true, info, shadowMap: { needsUpdate: false }, toneMapping: THREE.AgXToneMapping,
+    autoClear: true, info, shadowMap: { enabled: true, autoUpdate: false, needsUpdate: false }, toneMapping: THREE.AgXToneMapping,
     toneMappingExposure: 1, outputColorSpace: THREE.SRGBColorSpace, capabilities: { maxSamples: 8 },
     state: { buffers: { stencil: { setTest: vi.fn() } } },
     getPixelRatio: () => pixelRatio,
@@ -56,7 +90,14 @@ function fakeRenderer(pixelRatio = 1) {
     getDrawingBufferSize: vi.fn((v: THREE.Vector2) => v.copy(size)),
     getRenderTarget: () => target,
     setRenderTarget: (t: THREE.WebGLRenderTarget | null) => { target = t; },
-    getClearColor: (c: THREE.Color) => c, setClearColor: vi.fn(), getClearAlpha: () => 0, setClearAlpha: vi.fn(),
+    getClearColor: (c: THREE.Color) => c.copy(clearColor), getClearAlpha: () => clearAlpha,
+    setClearColor: (c: THREE.ColorRepresentation, alpha = 1) => { clearColor.set(c); clearAlpha = alpha; },
+    setClearAlpha: (alpha: number) => { clearAlpha = alpha; },
+    extensions: { has: (name: string) => status.extensions.includes(name) },
+    getContext: () => ({
+      FRAMEBUFFER: 1, FRAMEBUFFER_COMPLETE: 2,
+      checkFramebufferStatus: () => { status.probed.push(target!); return status.complete ? 2 : 3; },
+    }),
     clear: vi.fn(), clearDepth: vi.fn(),
     render: vi.fn((object: THREE.Object3D) => {
       const visible: THREE.Object3D[] = [];
@@ -64,7 +105,7 @@ function fakeRenderer(pixelRatio = 1) {
       calls.push({ object, target, visible });
     }),
   };
-  return { renderer: renderer as unknown as THREE.WebGLRenderer, calls, size, info };
+  return { renderer: renderer as unknown as THREE.WebGLRenderer, calls, size, info, status };
 }
 
 const box = (material: THREE.Material, name = '') => {
@@ -232,5 +273,209 @@ describe('PostProcessPipeline', () => {
     const pass = new StudioAOPass(new THREE.Scene(), new THREE.PerspectiveCamera());
     expect(pass.blendIntensity).toBe(AO_SETTINGS.intensity);
     pass.dispose();
+  });
+});
+
+/** Everything a frame may change on the scene and renderer. */
+const renderState = (renderer: THREE.WebGLRenderer, scene: THREE.Scene) => ({
+  overrideMaterial: scene.overrideMaterial, matrixWorldAutoUpdate: scene.matrixWorldAutoUpdate,
+  clearColor: renderer.getClearColor(new THREE.Color()).getHex(), clearAlpha: renderer.getClearAlpha(),
+  autoClear: renderer.autoClear, target: renderer.getRenderTarget(), toneMapping: renderer.toneMapping,
+  shadows: { ...renderer.shadowMap }, autoReset: renderer.info.autoReset,
+});
+
+/** Throws from inside GTAO's normal pass, after it replaced the scene and clear state. */
+const failInGtao = (renderer: THREE.WebGLRenderer, scene: THREE.Scene) => {
+  const draw = vi.mocked(renderer.render).getMockImplementation()!;
+  const seen = { failures: 0, hiddenLayers: [] as number[] };
+  vi.mocked(renderer.render).mockImplementation((object, camera) => {
+    if (object === scene && scene.overrideMaterial) {
+      seen.failures++;
+      scene.traverse((o) => { if (o.name === 'glass') seen.hiddenLayers.push(o.layers.mask); });
+      throw new Error('GTAO draw failed');
+    }
+    draw(object, camera);
+  });
+  return seen;
+};
+
+describe('post-processing failures', () => {
+  let queue: FrameRequestCallback[] = [];
+  const flush = (now: number) => { for (const cb of queue.splice(0)) cb(now); };
+  beforeEach(() => {
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => queue.push(cb));
+    vi.stubGlobal('cancelAnimationFrame', vi.fn());
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    queue = [];
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function setupEngine() {
+    const fake = fakeRenderer();
+    const scene = new THREE.Scene();
+    const glass = box(new THREE.MeshPhysicalMaterial({ transmission: 0.9 }), 'glass');
+    glass.layers.enable(3);
+    // One batched case panel: its authored source is hidden only while a frame is drawn.
+    const source = box(new THREE.MeshStandardMaterial(), 'source');
+    const caseRoot = new THREE.Group();
+    const panel = new THREE.Group();
+    panel.add(source);
+    caseRoot.add(panel);
+    scene.add(glass, caseRoot);
+    const batch = box(new THREE.MeshStandardMaterial(), 'batch');
+    const anchor = { object: panel, basePosition: new THREE.Vector3() };
+    const { engine } = createHeadlessStudioEngine({
+      config: { qualityTier: 'high' }, renderer: fake.renderer, scene, caseRoot, gpuProfile: { ...apple, airflowMaxFps: 30 },
+      controls: { update: () => false, target: new THREE.Vector3() }, isVisibleInViewport: true, isCapturing: false,
+      isolatedUuid: null, isCurrentlyXray: false, caseBatches: [{ batch, sources: [source], anchor }], postProcess: null,
+      postProcessDisabled: false, animateBuild: () => false, disposed: false, fitShadowCamera: vi.fn(),
+    });
+    const internals = engine as unknown as {
+      postProcess: PostProcessPipeline | null; postProcessDisabled: boolean; config: { qualityTier: QualityTier };
+      createRenderLoop(): RenderLoopController; getPostProcess(): PostProcessPipeline | null;
+      restoreContext(): void; applyQualityTier(tier: QualityTier): void;
+    };
+    const loop = internals.createRenderLoop();
+    const direct = () => fake.calls.filter((c) => c.object === scene && c.target === null);
+    return { ...fake, scene, glass, source, batch, internals, loop, direct };
+  }
+
+  it('restores all scene and renderer state when the GTAO override render throws', () => {
+    const { renderer } = fakeRenderer();
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera();
+    const glass = box(new THREE.MeshPhysicalMaterial({ transmission: 0.9 }), 'glass');
+    glass.layers.enable(3);
+    const overlay = new THREE.Group();
+    scene.add(glass, overlay);
+    const pipeline = new PostProcessPipeline(renderer, scene, camera, 'full');
+    const before = renderState(renderer, scene);
+    const seen = failInGtao(renderer, scene);
+    expect(() => pipeline.render(camera, { overlays: [overlay] })).toThrow('GTAO draw failed');
+    expect(seen.hiddenLayers).toEqual([0]);
+    expect(renderState(renderer, scene)).toEqual(before);
+    expect(glass.layers.mask).toBe(1 | (1 << 3));
+    expect(overlay.visible).toBe(true);
+    pipeline.dispose();
+  });
+
+  it('finishes the failing frame directly, stays on the direct path and keeps producing frames', () => {
+    const { renderer, scene, glass, source, batch, internals, loop, direct } = setupEngine();
+    const before = renderState(renderer, scene);
+    const seen = failInGtao(renderer, scene);
+    loop.invalidate();
+    flush(16);
+    expect(seen.failures).toBe(1);
+    expect(direct()).toHaveLength(1);
+    // The fallback still draws the batched case, and the authored nodes come back afterwards.
+    expect(direct()[0].visible).toContain(batch);
+    expect(direct()[0].visible).not.toContain(source);
+    expect([source.visible, source.layers.mask !== 0, batch.parent]).toEqual([true, true, null]);
+    expect(glass.layers.mask).toBe(1 | (1 << 3));
+    expect(renderState(renderer, scene)).toEqual(before);
+    expect([internals.postProcess, internals.postProcessDisabled]).toEqual([null, true]);
+
+    loop.invalidate();
+    expect(loop.isRunning()).toBe(true);
+    flush(32);
+    expect(direct()).toHaveLength(2);
+    expect(seen.failures).toBe(1);
+  });
+
+  it('retries only after the quality or the context changes', () => {
+    const { renderer, scene, internals, loop, status } = setupEngine();
+    failInGtao(renderer, scene);
+    loop.invalidate();
+    flush(16);
+    expect(internals.getPostProcess()).toBeNull();
+    Object.assign(internals, { envController: { clearEnvMapCache: vi.fn(), applyPreset: vi.fn(), updateForCamera: vi.fn() } });
+    internals.restoreContext();
+    expect(internals.getPostProcess()).toBeInstanceOf(PostProcessPipeline);
+
+    status.probed.length = 0;
+    status.complete = false;
+    internals.config.qualityTier = 'standard';
+    for (let i = 0; i < 3; i++) expect(internals.getPostProcess()).toBeNull();
+    // The unsupported result is remembered instead of probing on every frame.
+    expect(status.probed).toHaveLength(1);
+    status.complete = true;
+    Object.assign(internals, { keyLight: new THREE.DirectionalLight(), applyCaseOpacity: vi.fn(), syncEffectivePixelRatio: vi.fn() });
+    internals.applyQualityTier('standard');
+    expect(internals.getPostProcess()?.mode).toBe('bloom');
+  });
+
+  it('never stalls the loop when the direct render itself throws, and puts the case back', () => {
+    const { renderer, source, batch, internals, loop, direct } = setupEngine();
+    internals.postProcessDisabled = true;
+    vi.mocked(renderer.render).mockImplementationOnce(() => { throw new Error('lost'); });
+    loop.invalidate();
+    expect(() => flush(16)).toThrow('lost');
+    expect([source.visible, batch.parent]).toEqual([true, null]);
+    expect(loop.isRunning()).toBe(false);
+    loop.invalidate();
+    flush(32);
+    expect(direct()).toHaveLength(1);
+  });
+
+  it('puts the case back when creating the chain throws', () => {
+    const { source, batch, internals, loop, direct } = setupEngine();
+    (internals as { getPostProcess(): unknown }).getPostProcess = () => { throw new Error('no memory'); };
+    loop.invalidate();
+    expect(() => flush(16)).toThrow('no memory');
+    expect([source.visible, batch.parent]).toEqual([true, null]);
+    delete (internals as Partial<typeof internals>).getPostProcess;
+    internals.postProcessDisabled = true;
+    loop.invalidate();
+    flush(32);
+    expect(direct()).toHaveLength(1);
+  });
+
+  it('draws directly when half-float buffers are not renderable', () => {
+    for (const change of [{ extensions: [] as string[] }, { complete: false }]) {
+      const { internals, loop, direct, status, calls } = setupEngine();
+      Object.assign(status, change);
+      loop.invalidate();
+      flush(16);
+      expect(internals.postProcess).toBeNull();
+      expect(direct()).toHaveLength(1);
+      expect(calls).toHaveLength(1);
+    }
+  });
+});
+
+describe('supportsHdrPostProcess', () => {
+  it('needs a half-float extension', () => {
+    const { renderer, status } = fakeRenderer();
+    status.extensions = [];
+    expect(supportsHdrPostProcess(renderer)).toBe(false);
+    expect(status.probed).toHaveLength(0);
+    for (const name of ['EXT_color_buffer_float', 'EXT_color_buffer_half_float']) {
+      status.extensions = [name];
+      expect(supportsHdrPostProcess(renderer), name).toBe(true);
+    }
+  });
+
+  it('probes the exact buffers the chain uses, frees them and keeps the bound target', () => {
+    const { renderer, status } = fakeRenderer();
+    const bound = new THREE.WebGLRenderTarget(4, 4);
+    renderer.setRenderTarget(bound);
+    const freed = vi.spyOn(THREE.WebGLRenderTarget.prototype, 'dispose');
+    expect(supportsHdrPostProcess(renderer)).toBe(true);
+    expect(freed).toHaveBeenCalledTimes(2);
+    freed.mockRestore();
+    const [work, beauty] = status.probed;
+    const pipeline = new PostProcessPipeline(renderer, new THREE.Scene(), new THREE.PerspectiveCamera(), 'full');
+    const describeTarget = (t: THREE.WebGLRenderTarget) =>
+      [t.texture.type, t.texture.internalFormat, t.samples, !!t.depthTexture, t.depthBuffer];
+    expect(describeTarget(work)).toEqual(describeTarget(pipeline.composer.renderTarget1));
+    expect(describeTarget(beauty)).toEqual(describeTarget(pipeline.composer.renderTarget2));
+    expect(renderer.getRenderTarget()).toBe(bound);
+    status.complete = false;
+    expect(supportsHdrPostProcess(renderer)).toBe(false);
+    expect(renderer.getRenderTarget()).toBe(bound);
+    pipeline.dispose();
   });
 });

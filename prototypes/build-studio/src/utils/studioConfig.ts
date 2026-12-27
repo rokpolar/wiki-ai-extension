@@ -274,23 +274,45 @@ export function sanitizeCustomCaseFinish(raw: unknown): CustomCaseFinish | undef
   if (typeof v.texturePreset === 'string' && CUSTOM_TEXTURE_IDS.includes(v.texturePreset as CustomFinishTextureId)) {
     out.texturePreset = v.texturePreset as CustomFinishTextureId;
   }
+  const optional = (x: unknown, lo: number, hi: number) =>
+    (typeof x === 'number' && Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : undefined);
+  const secondaryMetalness = optional(v.secondaryMetalness, 0, 1);
+  const secondaryRoughness = optional(v.secondaryRoughness, 0.05, 0.95);
+  if (typeof v.twoToneEnabled === 'boolean') out.twoToneEnabled = v.twoToneEnabled;
+  if (secondaryMetalness !== undefined) out.secondaryMetalness = secondaryMetalness;
+  if (secondaryRoughness !== undefined) out.secondaryRoughness = secondaryRoughness;
+  if (CUSTOM_TEXTURE_IDS.includes(v.secondaryTexturePreset as CustomFinishTextureId)) {
+    out.secondaryTexturePreset = v.secondaryTexturePreset as CustomFinishTextureId;
+  }
   return out;
 }
 
-/** Compact `?paint=` value: `primary,secondary,rail,metalness,roughness[,preset]` (hex without `#`). */
+const TWO_TONE_MARKER = '2t';
+
+/**
+ * Compact `?paint=` value: `primary,secondary,rail,metalness,roughness[,preset]` (hex without `#`).
+ * Two-tone finishes append `,2t,metalness,roughness[,preset]` for the secondary zone and keep the first preset
+ * slot (possibly empty), so older links parse unchanged and older clients ignore the suffix.
+ */
 export function serializeCustomFinishParam(custom?: CustomCaseFinish): string | null {
   if (!custom?.enabled) return null;
   const strip = (h: string) => h.replace(/^#/, '').toLowerCase();
   const num = (n: number) => String(Math.round(n * 100) / 100);
   const parts = [strip(custom.primaryHex), strip(custom.secondaryHex), strip(custom.railHex),
     num(custom.metalness), num(custom.roughness)];
-  if (custom.texturePreset) parts.push(custom.texturePreset);
+  if (custom.texturePreset || custom.twoToneEnabled) parts.push(custom.texturePreset ?? '');
+  if (custom.twoToneEnabled) {
+    parts.push(TWO_TONE_MARKER, num(custom.secondaryMetalness ?? custom.metalness),
+      num(custom.secondaryRoughness ?? custom.roughness));
+    if (custom.secondaryTexturePreset) parts.push(custom.secondaryTexturePreset);
+  }
   return parts.join(',');
 }
 
 function parseCustomFinishParam(value: string | null): CustomCaseFinish | undefined {
   if (!value) return undefined;
-  const [primary, secondary, rail, metal, rough, preset] = value.split(',').map((x) => x.trim());
+  const [primary, secondary, rail, metal, rough, preset, marker, metal2, rough2, preset2] =
+    value.split(',').map((x) => x.trim());
   if (!primary || !secondary || !rail || metal === undefined || rough === undefined) return undefined;
   if (metal === '' || rough === '') return undefined;
   return sanitizeCustomCaseFinish({
@@ -298,6 +320,12 @@ function parseCustomFinishParam(value: string | null): CustomCaseFinish | undefi
     primaryHex: `#${primary}`, secondaryHex: `#${secondary}`, railHex: `#${rail}`,
     metalness: Number(metal), roughness: Number(rough),
     texturePreset: preset,
+    ...(marker === TWO_TONE_MARKER ? {
+      twoToneEnabled: true,
+      secondaryMetalness: metal2 ? Number(metal2) : undefined,
+      secondaryRoughness: rough2 ? Number(rough2) : undefined,
+      secondaryTexturePreset: preset2,
+    } : {}),
   });
 }
 

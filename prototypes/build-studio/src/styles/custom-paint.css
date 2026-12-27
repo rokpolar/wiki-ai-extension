@@ -41,3 +41,27 @@
 .custom-paint-color code { color: var(--muted); font-size: 11px; }
 .custom-paint-textures { flex-wrap: wrap; }
 
+
+/* Two-tone cases */
+.custom-paint-two-tone,
+.custom-paint-secondary { display: flex; flex-direction: column; gap: 6px; }
+.custom-paint-secondary { border-top: 1px solid var(--border); padding-top: 8px; }
+.custom-paint-subtitle { color: var(--muted); font-size: 11.5px; }
+.custom-paint-combos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.custom-paint-combo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.custom-paint-combo:hover { border-color: var(--accent); }
+.custom-paint-combo-chip { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--border); }
+.custom-paint-swap { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }

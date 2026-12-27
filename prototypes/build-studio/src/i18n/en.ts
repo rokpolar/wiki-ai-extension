@@ -100,6 +100,15 @@ export const en: Record<TranslationKey, string> = {
   'paint.metalnessAria': 'Metalness',
   'paint.roughness': 'Roughness ({value}%)',
   'paint.roughnessAria': 'Roughness',
+  'paint.twoTone.title': 'Two-Tone Combos',
+  'paint.twoTone.paletteAria': 'Two-Tone Color Combinations',
+  'paint.twoTone.swap': 'Swap Primary / Secondary',
+  'paint.twoTone.separate': 'Separate Secondary Texture',
+  'paint.twoTone.textureAria': 'Secondary Surface Texture',
+  'paint.twoTone.metalness': 'Secondary Metalness ({value}%)',
+  'paint.twoTone.metalnessAria': 'Secondary Metalness',
+  'paint.twoTone.roughness': 'Secondary Roughness ({value}%)',
+  'paint.twoTone.roughnessAria': 'Secondary Roughness',
 
   // Power & RGB Controls
   'rgb.summary': 'Power / RGB Lighting',

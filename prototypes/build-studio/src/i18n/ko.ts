@@ -98,6 +98,15 @@ export const ko = {
   'paint.metalnessAria': '금속감',
   'paint.roughness': '거칠기 ({value}%)',
   'paint.roughnessAria': '거칠기',
+  'paint.twoTone.title': '투톤 조합',
+  'paint.twoTone.paletteAria': '투톤 컬러 조합',
+  'paint.twoTone.swap': '메인/서브 맞바꾸기',
+  'paint.twoTone.separate': '서브 영역 질감 따로 지정',
+  'paint.twoTone.textureAria': '서브 표면 질감',
+  'paint.twoTone.metalness': '서브 금속감 ({value}%)',
+  'paint.twoTone.metalnessAria': '서브 금속감',
+  'paint.twoTone.roughness': '서브 거칠기 ({value}%)',
+  'paint.twoTone.roughnessAria': '서브 거칠기',
 
   // Power & RGB Controls
   'rgb.summary': '전원 / RGB 조명',

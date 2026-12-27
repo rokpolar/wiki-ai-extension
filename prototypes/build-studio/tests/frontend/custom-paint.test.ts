@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
   applyCaseFinish, createCustomFinishFromBase, CUSTOM_COLOR_SWATCHES, CUSTOM_TEXTURE_PRESETS,
-  resolveEffectiveCaseFinish, type CaseMaterialEntry,
+  hasTwoToneZones, resolveEffectiveCaseFinish, supportsTwoTonePaint, swapCustomFinishZones, TWO_TONE_SWATCHES,
+  type CaseMaterialEntry,
 } from '../../src/engine/rendering/caseMaterials';
-import { resolveCaseFinish } from '../../src/engine/domain/caseRegistry';
+import { getCaseFinishes, resolveCaseFinish } from '../../src/engine/domain/caseRegistry';
 import { parseInitialStateFromUrl, sanitizeCustomCaseFinish, sanitizeRestoredStudioConfig, serializeCustomFinishParam } from '../../src/utils/studioConfig';
 import type { CustomCaseFinish } from '../../src/engine/domain/types';
 
@@ -112,5 +113,104 @@ describe('?paint= URL param', () => {
     expect(parseInitialStateFromUrl('?paint=zzz', () => false).config.customFinish).toBeUndefined();
     expect(parseInitialStateFromUrl('?paint=112233,445566', () => false).config.customFinish).toBeUndefined();
     expect(parseInitialStateFromUrl('?case=lp-p8', () => false).config.customFinish).toBeUndefined();
+  });
+});
+
+const twoTone: CustomCaseFinish = {
+  ...custom, twoToneEnabled: true, secondaryTexturePreset: 'powder-coat', secondaryMetalness: 0.12, secondaryRoughness: 0.58,
+};
+const parsePaint = (value: string) =>
+  parseInitialStateFromUrl(`?paint=${encodeURIComponent(value)}`, () => false).config.customFinish;
+
+describe('two-tone detection', () => {
+  it('follows official two-tone finishes', () => {
+    expect(supportsTwoTonePaint(getCaseFinishes('formd-t1'))).toBe(true);
+    expect(supportsTwoTonePaint(getCaseFinishes('hyte-x50'))).toBe(false);
+  });
+
+  it('needs separate outer primary and secondary zones', () => {
+    const alu = entry('SFF_Case_Primary', 'alu');
+    const carbon = entry('SFF_Case_Secondary', 'carbon');
+    expect(hasTwoToneZones([alu, carbon])).toBe(true);
+    expect(supportsTwoTonePaint([], [alu, carbon])).toBe(true);
+    expect(hasTwoToneZones([entry('Frost • anodized', 'frost'), carbon])).toBe(true);
+    expect(hasTwoToneZones([alu])).toBe(false);
+    expect(hasTwoToneZones([alu, { ...carbon, bucket: 'chassis' }])).toBe(false);
+    expect(hasTwoToneZones([alu, { ...carbon, role: 'fixed' }])).toBe(false);
+  });
+});
+
+describe('two-tone finish', () => {
+  const surface = (e: CaseMaterialEntry) => {
+    const { metalness, roughness } = e.material as THREE.MeshStandardMaterial;
+    return { metalness, roughness };
+  };
+
+  it('gives the secondary zone its own surface only when enabled', () => {
+    const alu = entry('SFF_Case_Primary', 'alu');
+    const carbon = entry('SFF_Case_Secondary', 'carbon');
+    applyCaseFinish([alu, carbon], resolveEffectiveCaseFinish(base, twoTone));
+    expect(surface(alu)).toEqual({ metalness: 0.6, roughness: 0.3 });
+    expect(surface(carbon)).toEqual({ metalness: 0.12, roughness: 0.58 });
+    applyCaseFinish([alu, carbon], resolveEffectiveCaseFinish(base, { ...twoTone, twoToneEnabled: false }));
+    expect(surface(carbon)).toEqual({ metalness: 0.6, roughness: 0.3 });
+  });
+
+  it('caps perforated secondary metalness and falls back to the primary surface', () => {
+    const mesh = entry('SFF_Perf_Mesh', 'carbon');
+    mesh.source.perf = true;
+    applyCaseFinish([mesh], resolveEffectiveCaseFinish(base, { ...twoTone, secondaryMetalness: 0.95 }));
+    expect(surface(mesh).metalness).toBe(0.7);
+    const finish = resolveEffectiveCaseFinish(base, { ...custom, twoToneEnabled: true });
+    expect(finish).toMatchObject({ secondaryMetalness: 0.6, secondaryRoughness: 0.3 });
+  });
+
+  it('swaps colors, and surfaces only when they differ per zone', () => {
+    expect(swapCustomFinishZones(custom)).toEqual({ ...custom, primaryHex: '#445566', secondaryHex: '#112233' });
+    const swapped = swapCustomFinishZones(twoTone);
+    expect(swapped).toMatchObject({
+      primaryHex: '#445566', metalness: 0.12, roughness: 0.58, texturePreset: 'powder-coat',
+      secondaryHex: '#112233', secondaryMetalness: 0.6, secondaryRoughness: 0.3, secondaryTexturePreset: 'anodized',
+    });
+    expect(swapCustomFinishZones(swapped)).toEqual(twoTone);
+  });
+
+  it('ships valid curated combos', () => {
+    const textures = CUSTOM_TEXTURE_PRESETS.map((p) => p.id);
+    expect(new Set(TWO_TONE_SWATCHES.map((s) => s.id)).size).toBe(TWO_TONE_SWATCHES.length);
+    for (const s of TWO_TONE_SWATCHES) {
+      for (const hex of [s.primaryHex, s.secondaryHex, s.railHex]) expect(hex).toMatch(/^#[0-9a-f]{6}$/);
+      expect(textures).toContain(s.texturePreset);
+      expect(textures).toContain(s.secondaryTexturePreset);
+    }
+  });
+});
+
+describe('two-tone ?paint= and ?build= persistence', () => {
+  it('round-trips with and without presets', () => {
+    const param = serializeCustomFinishParam(twoTone)!;
+    expect(param).toBe('112233,445566,778899,0.6,0.3,anodized,2t,0.12,0.58,powder-coat');
+    expect(parsePaint(param)).toEqual(twoTone);
+    const { texturePreset: _a, secondaryTexturePreset: _b, ...bare } = twoTone;
+    expect(serializeCustomFinishParam(bare)).toBe('112233,445566,778899,0.6,0.3,,2t,0.12,0.58');
+    expect(parsePaint(serializeCustomFinishParam(bare)!)).toEqual(bare);
+  });
+
+  it('keeps existing links identical and ignores unknown suffixes', () => {
+    expect(serializeCustomFinishParam({ ...twoTone, twoToneEnabled: false })).toBe(serializeCustomFinishParam(custom));
+    expect(parsePaint('112233,445566,778899,0.6,0.3,anodized')).toEqual(custom);
+    expect(parsePaint('112233,445566,778899,0.6,0.3,anodized,zz,1,1')).toEqual(custom);
+  });
+
+  it('survives malformed secondary values', () => {
+    const parsed = parsePaint('112233,445566,778899,0.6,0.3,anodized,2t,abc,,lava')!;
+    expect(parsed).toEqual({ ...custom, twoToneEnabled: true });
+  });
+
+  it('restores saved builds and clamps', () => {
+    const restored = sanitizeRestoredStudioConfig(JSON.parse(JSON.stringify({ customFinish: twoTone })), 'formd-t1');
+    expect(restored.customFinish).toEqual(twoTone);
+    expect(sanitizeCustomCaseFinish({ ...twoTone, secondaryMetalness: 4, secondaryRoughness: 0, twoToneEnabled: 'yes' }))
+      .toEqual({ ...twoTone, twoToneEnabled: undefined, secondaryMetalness: 1, secondaryRoughness: 0.05 });
   });
 });

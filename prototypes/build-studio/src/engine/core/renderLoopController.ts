@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { AirflowFrameCache } from './AirflowFrameCache';
 import type { AirflowParticleSystem } from '../simulation/airflowParticles';
+import type { PostProcessPipeline } from '../rendering/postProcessPipeline';
 import { restoreCaseBatches, substituteCaseBatches, type CaseBatch } from '../assembly/caseLoader';
 
 export interface CameraLerpState {
@@ -39,10 +40,18 @@ export interface RenderLoopHost {
   getBatchUnits(): RenderBatchUnit[];
   /** Advance build animations (self + peers). Returns true while anything is still animating. */
   animateBuilds(dtSec: number): boolean;
+  /** After `animateBuilds`: true when only fan rotors and lights changed, so the static scene can be reused. */
+  isRotorOnlyMotion?(): boolean;
+  /** World matrices of the parts a rotor-only frame moves. */
+  updateRotorMatrices?(): void;
   updateActiveRoom(): void;
   fitShadowCamera(): void;
   updateSocketBillboards(): void;
   onFpsSample(fps: number): void;
+  /** HDR post chain, or null for the direct single-pass path. */
+  getPostProcess?(): PostProcessPipeline | null;
+  /** Display-referred overlay roots, composited after tone mapping by the post chain. */
+  getOverlayRoots?(): THREE.Object3D[];
 }
 
 const FPS_SAMPLE_WINDOW_MS = 800;
@@ -139,7 +148,11 @@ export class RenderLoopController {
       animating ||= this.controlsMoving;
     }
 
-    if (host.animateBuilds(dtSec)) animating = true;
+    const buildsMoving = host.animateBuilds(dtSec);
+    // Camera, layout, shadows and pending invalidations all need the full path.
+    const rotorOnly = buildsMoving && !animating && !this.viewChanged && !this.needsRender
+      && !host.renderer.shadowMap.needsUpdate && (host.isRotorOnlyMotion?.() ?? false);
+    animating ||= buildsMoving;
 
     const moving = animating || this.viewChanged;
     this.viewChanged = false;
@@ -164,7 +177,7 @@ export class RenderLoopController {
     }
 
     if (shouldRender) {
-      this.renderFrame(moving, airflow);
+      this.renderFrame(moving, airflow, rotorOnly);
       this.needsRender = false;
       this.frameCounter++;
     }
@@ -188,14 +201,15 @@ export class RenderLoopController {
     return true;
   }
 
-  private renderFrame(moving: boolean, airflow: AirflowParticleSystem | null): void {
+  private renderFrame(moving: boolean, airflow: AirflowParticleSystem | null, rotorOnly: boolean): void {
     const { renderer, scene, camera } = this.host;
     if (moving || this.needsRender) {
-      this.host.updateActiveRoom();
+      if (!rotorOnly) this.host.updateActiveRoom();
       this.airflowCache?.invalidate();
     }
     if (renderer.shadowMap.needsUpdate) this.host.fitShadowCamera();
-    this.host.updateSocketBillboards();
+    if (rotorOnly) this.host.updateRotorMatrices?.();
+    else this.host.updateSocketBillboards();
 
     // Substitute only during rasterization. Picking, snapshots and layout see authored nodes.
     const active: CaseBatch[] = [];
@@ -203,9 +217,16 @@ export class RenderLoopController {
       if (!unit.caseRoot.visible || unit.isolatedUuid || unit.isCurrentlyXray || unit.hasCustomPanelMotion) continue;
       substituteCaseBatches(unit.caseRoot, unit.caseBatches, active);
     }
+    const post = this.host.getPostProcess?.() ?? null;
+    const draw = (target?: THREE.WebGLRenderTarget) => {
+      if (post) post.render(camera, { overlays: this.host.getOverlayRoots?.(), target, reuseAO: rotorOnly });
+      else renderer.render(scene, camera);
+    };
+    const { matrixWorldAutoUpdate } = scene;
+    if (rotorOnly) scene.matrixWorldAutoUpdate = false;
     try {
       if (!airflow) {
-        renderer.render(scene, camera);
+        draw();
         return;
       }
       // During orbit the next frame cannot reuse the bake. Avoid the MSAA resolve and copy.
@@ -214,15 +235,17 @@ export class RenderLoopController {
       for (const contact of contacts) contact.visible = false;
       try {
         if (moving) {
-          renderer.render(scene, camera);
+          draw();
         } else {
-          this.airflowCache ??= new AirflowFrameCache(renderer);
-          this.airflowCache.render(renderer, scene, camera, airflow);
+          if (this.airflowCache && this.airflowCache.multisampled === !!post) this.releaseAirflowCache();
+          this.airflowCache ??= new AirflowFrameCache(renderer, !post);
+          this.airflowCache.render(renderer, scene, camera, airflow, post ? draw : undefined);
         }
       } finally {
         for (const contact of contacts) contact.visible = true;
       }
     } finally {
+      scene.matrixWorldAutoUpdate = matrixWorldAutoUpdate;
       restoreCaseBatches(active);
     }
   }

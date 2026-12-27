@@ -6,6 +6,19 @@ export const QUALITY_SETTINGS = {
   high: { dprCap: 2, shadowMapSize: 2048, maxInteriorLights: 3, glassTransmission: true },
 } as const;
 
+/** `full` = MSAA + GTAO + bloom, `bloom` = MSAA + bloom, `off` = one direct `renderer.render`. */
+export type PostProcessMode = 'off' | 'bloom' | 'full';
+
+/** Viewport post-processing for a quality tier on this GPU. Integrated Intel graphics skip GTAO even on `high`. */
+export function resolvePostProcessMode(
+  tier: QualityTier,
+  gpu: Pick<GpuOsProfile, 'isSoftwareRenderer' | 'gpuTier' | 'gpuVendor'>,
+): PostProcessMode {
+  if (tier === 'mobile' || gpu.isSoftwareRenderer) return 'off';
+  if (tier === 'standard') return 'bloom';
+  return gpu.gpuVendor === 'intel' && gpu.gpuTier === 'integrated' ? 'bloom' : 'full';
+}
+
 interface QualityHints {
   isMobileViewport?: boolean;
   hardwareConcurrency?: number;

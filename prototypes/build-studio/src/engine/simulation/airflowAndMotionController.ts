@@ -14,6 +14,7 @@ import { InteriorRgbLighting } from '../rendering/interiorLighting';
 import { fanZoneOfSocket, isFanSocket, resolveFanSlotDirection } from '../assembly/fanSlotLayout';
 import { analyzeAirflow, type AirflowAnalysis, type ResolvedFanMount } from './airflowAnalyzer';
 import { AirflowParticleSystem } from './airflowParticles';
+import { FanBlurSystem } from './fanBlurDisc';
 import { FanAnimator, fanHostKindFromSocket, type FanScanHost } from './fanAnimator';
 import { RgbController, type RgbDriveState, type RgbHost } from './rgbController';
 import {
@@ -82,6 +83,8 @@ export class AirflowAndMotionController implements Disposable {
   private airflowElapsedSec = 0;
   private readonly fanAnimator: FanAnimator;
   private readonly rgbController: RgbController;
+  private readonly fanBlur = new FanBlurSystem();
+  private layoutMotion = false;
   private readonly interiorLighting: InteriorRgbLighting;
   private powerClick: PowerButtonController | null;
   private powerLedMaterials: THREE.MeshStandardMaterial[] = [];
@@ -90,6 +93,7 @@ export class AirflowAndMotionController implements Disposable {
   private caseAccentLight: THREE.Object3D | null = null;
   private disposed = false;
   private lastAnalysisKey: string | null = null;
+  private readonly chamber = new THREE.Box3();
 
   /** Force the next analysis publish (e.g. catalog specs changed under the same IDs). */
   public invalidateAnalysis(): void {
@@ -338,6 +342,7 @@ export class AirflowAndMotionController implements Disposable {
   }
 
   refreshMotionAndLights(): void {
+    this.fanBlur.release();
     const fanHosts: FanScanHost[] = [];
     const rgbHosts: RgbHost[] = [];
     for (const [socketId, entry] of this.host.mountedHardware) {
@@ -348,6 +353,28 @@ export class AirflowAndMotionController implements Disposable {
     this.fanAnimator.rescan(fanHosts);
     this.rgbController.sync(rgbHosts);
     this.rgbController.update(0, this.rgbDriveState());
+  }
+
+  /** Puts the authored blades back. Must run before mounted hardware is cloned, disposed or rescanned. */
+  releaseFanBlur(): void {
+    this.fanBlur.release();
+  }
+
+  /** Still captures show sharp blades; the live blur returns as soon as the capture ends. */
+  setCaptureMode(capturing: boolean): void {
+    this.fanBlur.suspend(capturing);
+    if (!capturing) this.fanBlur.update(this.fanAnimator.handles);
+  }
+
+  /** True when the last `animate` moved more than fan rotors and lights, e.g. thermal geometry. */
+  get hasLayoutMotion(): boolean {
+    return this.layoutMotion;
+  }
+
+  /** World matrices of everything `animate` can move while the rest of the scene stands still. */
+  updateMovingMatrices(): void {
+    for (const { node } of this.fanAnimator.handles) node.updateWorldMatrix(false, true);
+    for (const light of this.interiorLighting.lights) light.updateWorldMatrix(false, false);
   }
 
   installCasePowerAndAccents(caseBox: THREE.Box3): void {
@@ -387,7 +414,9 @@ export class AirflowAndMotionController implements Disposable {
     const { systemPowerOn: powerOn, rgbEnabled, rtLightingEnabled, qualityTier } = config;
     const samples = powerOn && rgbEnabled && rtLightingEnabled
       ? this.rgbController.getActiveInteriorRgbColors() : [];
-    const fading = this.interiorLighting.sync(samples, { powerOn, rgbEnabled, rtLightingEnabled, qualityTier }, dtSec);
+    const fading = this.interiorLighting.sync(
+      samples, { powerOn, rgbEnabled, rtLightingEnabled, qualityTier, explode: config.explodeAmount }, dtSec,
+      samples.length > 0 ? this.interiorBounds() : undefined);
     if (lightsLive || fading) animating = true;
 
     if (this.powerClick) {
@@ -400,14 +429,23 @@ export class AirflowAndMotionController implements Disposable {
       if (Math.abs(this.powerLedFactor - target) > 0.001) animating = true;
     }
 
-    if (this.thermalController?.animate(dtSec)) animating = true;
-    return animating;
+    // After the LED update, so discs and fading blades show this frame's colours.
+    this.fanBlur.update(this.fanAnimator.handles);
+
+    this.layoutMotion = this.thermalController?.animate(dtSec) ?? false;
+    return animating || this.layoutMotion;
+  }
+
+  /** Shell bounds are kept in case space; interior lights are placed in world space. */
+  private interiorBounds(): THREE.Box3 {
+    return this.chamber.copy(this.host.getShellBounds()).applyMatrix4(this.host.caseRoot.matrixWorld);
   }
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
     this.pendingThermalConfig = null;
+    this.fanBlur.dispose();
     this.thermalController?.dispose();
     this.thermalController = null;
     this.airflowParticleSystem = null;

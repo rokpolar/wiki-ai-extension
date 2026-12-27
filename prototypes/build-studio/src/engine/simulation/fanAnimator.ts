@@ -16,11 +16,30 @@ export const FAN_BASE_RPM: Record<FanHostKind, number> = {
   psu: 900,
 };
 
-/** Full-speed 1200 RPM aliases at 60fps; this scale keeps blade motion readable. */
-export const FAN_VISUAL_RPM_SCALE = 0.16;
+/**
+ * Real speeds alias at 60fps. At this scale even a 1500 RPM cooler turns less than half a blade pitch per frame
+ * while its blades are still visible, so they never appear to stop or run backwards before the blur takes over.
+ */
+export const FAN_VISUAL_RPM_SCALE = 0.12;
 
 export const FAN_SPIN_UP_SEC = 1.2;
 export const FAN_COAST_DOWN_SEC = 1.8;
+
+/** Seconds from standstill to nominal speed and back. Bigger or slower-driven rotors take longer. */
+export const FAN_INERTIA: Record<FanHostKind, { up: number; down: number }> = {
+  fan_top: { up: FAN_SPIN_UP_SEC, down: FAN_COAST_DOWN_SEC },
+  fan_rear: { up: FAN_SPIN_UP_SEC, down: FAN_COAST_DOWN_SEC },
+  cooler: { up: 1.05, down: 1.65 },
+  radiator: { up: 1.3, down: 2 },
+  gpu: { up: 1.45, down: 2.2 },
+  psu: { up: 1.7, down: 2.6 },
+};
+
+/** tanh spin-up is rescaled so it reaches exactly 1 after the nominal duration. */
+const SPIN_UP_LIMIT = 0.995;
+const SPIN_UP_SPAN = Math.atanh(SPIN_UP_LIMIT);
+/** Share of air drag against bearing friction in the coast-down: higher drops faster at first. */
+const COAST_ANGLE = 1.1;
 
 const AXIS_VECTOR: Record<FanSpinAxis, THREE.Vector3> = {
   x: new THREE.Vector3(1, 0, 0),
@@ -34,6 +53,8 @@ export interface SpinningFanHandle {
   rpm: number;
   direction: 1 | -1;
   kind: FanHostKind;
+  /** Current share of the nominal RPM, 0..1. Survives rescans. */
+  speed: number;
 }
 
 export interface FanScanHost {
@@ -61,12 +82,22 @@ export function fanDirectionSign(
   return 1;
 }
 
-export function stepRpmFactor(current: number, powerOn: boolean, dt: number): number {
-  const target = powerOn ? 1 : 0;
-  const duration = powerOn ? FAN_SPIN_UP_SEC : FAN_COAST_DOWN_SEC;
-  if (current === target || duration <= 0) return target;
-  const step = Math.max(0, dt) / duration;
-  return current < target ? Math.min(target, current + step) : Math.max(target, current - step);
+/**
+ * Rotor speed after `dt`, following the closed-form motor and drag curves so the result does not depend on the
+ * frame rate. Spin-up: constant torque against quadratic drag (tanh). Coast-down: drag plus friction (tan),
+ * quick at first and then a slow roll to a full stop.
+ */
+export function stepRpmFactor(current: number, powerOn: boolean, dt: number, kind: FanHostKind = 'fan_top'): number {
+  const { up, down } = FAN_INERTIA[kind];
+  const elapsed = Math.max(0, dt);
+  if (powerOn) {
+    if (current >= 1) return 1;
+    const next = Math.tanh(Math.atanh(Math.max(0, current) * SPIN_UP_LIMIT) + (SPIN_UP_SPAN * elapsed) / up) / SPIN_UP_LIMIT;
+    return next > 0.99999 ? 1 : next;
+  }
+  if (current <= 0) return 0;
+  const phase = Math.atan(Math.min(1, current) * Math.tan(COAST_ANGLE)) - (COAST_ANGLE * elapsed) / down;
+  return phase <= 1e-6 ? 0 : Math.tan(phase) / Math.tan(COAST_ANGLE);
 }
 
 /** Angular step in radians. Proportional to `dt` at a constant rpm factor. */
@@ -205,6 +236,7 @@ function localBounds(root: THREE.Object3D): THREE.Box3 {
 
 export class FanAnimator {
   private fans: SpinningFanHandle[] = [];
+  /** Fastest fan's share of its nominal RPM. */
   rpmFactor = 0;
 
   get handles(): readonly SpinningFanHandle[] {
@@ -213,9 +245,11 @@ export class FanAnimator {
 
   primeSpin(factor: number): void {
     this.rpmFactor = Math.max(0, Math.min(1, factor));
+    for (const fan of this.fans) fan.speed = this.rpmFactor;
   }
 
   rescan(hosts: readonly FanScanHost[]): void {
+    const speeds = new Map(this.fans.map((fan) => [fan.node, fan.speed]));
     this.fans = [];
     for (const host of hosts) {
       const rotors = collectRotorNodes(host.object);
@@ -226,6 +260,7 @@ export class FanAnimator {
           rpm: FAN_BASE_RPM[host.kind],
           direction: 1,
           kind: host.kind,
+          speed: speeds.get(node) ?? this.rpmFactor,
         });
       }
     }
@@ -240,16 +275,19 @@ export class FanAnimator {
     powerOn: boolean,
     mount: Pick<MountOptions, 'fanTopDirection' | 'fanRearDirection'>,
   ): boolean {
-    this.rpmFactor = stepRpmFactor(this.rpmFactor, powerOn, dt);
-    if (this.rpmFactor > 0) {
-      for (const fan of this.fans) {
-        if (!fan.node.parent) continue;
-        const direction = fanDirectionSign(fan.kind, mount);
-        fan.direction = direction;
-        const delta = stepFanAngle(fan.rpm, this.rpmFactor, dt, direction);
-        fan.node.rotateOnAxis(AXIS_VECTOR[fan.axis], delta);
-      }
+    let fastest = this.fans.length > 0 ? 0 : stepRpmFactor(this.rpmFactor, powerOn, dt);
+    for (const fan of this.fans) {
+      const before = fan.speed;
+      fan.speed = stepRpmFactor(before, powerOn, dt, fan.kind);
+      fastest = Math.max(fastest, fan.speed);
+      if (!fan.node.parent || (before === 0 && fan.speed === 0)) continue;
+      fan.direction = fanDirectionSign(fan.kind, mount);
+      // Mean speed over the step keeps the angle smooth through acceleration.
+      const delta = stepFanAngle(fan.rpm, (before + fan.speed) / 2, dt, fan.direction);
+      fan.node.rotateOnAxis(AXIS_VECTOR[fan.axis], delta);
+      fan.node.quaternion.normalize();
     }
+    this.rpmFactor = fastest;
     return this.needsFrame(powerOn);
   }
 

@@ -4,7 +4,7 @@ import { SearchableSelect } from '../SearchableSelect';
 import { CustomPaintControls } from '../CustomPaintControls';
 import { MountControls } from '../MountControls';
 import { SheetHandle } from './SheetHandle';
-import { createCustomFinishFromBase } from '../../engine/rendering/caseMaterials';
+import { createCustomFinishFromBase, supportsTwoTonePaint } from '../../engine/rendering/caseMaterials';
 import { getCaseFinishes, resolveCaseFinish } from '../../engine/domain/caseRegistry';
 import { fanZoneOfSocket } from '../../engine/assembly/fanSlotLayout';
 import { isPartCompatibleWithSocket } from '../../engine/assembly/socketOverlay';
@@ -55,6 +55,8 @@ export interface PartsSidebarProps {
   onPartChange: (category: PartCategory, id: string) => void;
   onFanZoneChange?: (zone: FanZoneId, partId: string) => void;
   patchConfig: (patch: Partial<StudioConfig>) => void;
+  /** The loaded shell exposes separate primary / secondary paint zones (official two-tone finishes imply it). */
+  hasTwoToneZones?: boolean;
 }
 
 export function PartsSidebar({
@@ -83,6 +85,7 @@ export function PartsSidebar({
   onPartChange,
   onFanZoneChange,
   patchConfig,
+  hasTwoToneZones = false,
 }: PartsSidebarProps) {
   const { locale, t } = useI18n();
   const sockets = activeSockets ?? [];
@@ -187,6 +190,7 @@ export function PartsSidebar({
         </div>
 
         <CustomPaintControls
+          supportsTwoTone={hasTwoToneZones || supportsTwoTonePaint(getCaseFinishes(config.caseId))}
           custom={config.customFinish ?? createCustomFinishFromBase(resolveCaseFinish(config.caseId, config.caseFinish))}
           onChange={(next) => patchConfig({ customFinish: next })}
           onImportFromOfficial={() => patchConfig({

@@ -2,6 +2,9 @@ import * as THREE from 'three';
 
 export const POWER_CLICK_SLOP_PX = 5;
 
+/** Scene-linear HDR peak: tone mapping keeps the ring white and the bloom pass gives it a small halo. */
+export const POWER_LED_INTENSITY = 3.4;
+
 export function isStationaryClick(dx: number, dy: number, slop = POWER_CLICK_SLOP_PX): boolean {
   return dx * dx + dy * dy < slop * slop;
 }
@@ -43,10 +46,9 @@ export function createFallbackPowerButton(): THREE.Group {
     name: 'SFF_LED_Fixed_Power',
     color: '#f4feff',
     emissive: '#e9fdff',
-    emissiveIntensity: 2.5,
+    emissiveIntensity: POWER_LED_INTENSITY,
     roughness: 0.18,
     metalness: 0.04,
-    toneMapped: false,
   });
   ledMat.userData.isPowerLed = true;
   ledMat.userData.isFixedLed = true;
@@ -147,7 +149,7 @@ export function applyPowerLedMaterials(
   for (const material of materials) {
     material.color.set(lit ? '#f4feff' : '#2a313a');
     material.emissive.set(lit ? '#e9fdff' : '#000000');
-    material.emissiveIntensity = lit ? 2.5 * powerFactor * boost : 0;
+    material.emissiveIntensity = lit ? POWER_LED_INTENSITY * powerFactor * boost : 0;
   }
 }
 

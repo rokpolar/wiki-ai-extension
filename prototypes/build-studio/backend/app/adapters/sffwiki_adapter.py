@@ -512,8 +512,8 @@ class SffwikiAdapter:
                 if fixed_override:
                     case.fixedParts = list(fixed_override)
                 catalog.cases[idx] = case
-            if sub := new_case_subs.get(case.id):
-                metrics = sub.validation.metrics
+            if case_sub := new_case_subs.get(case.id):
+                metrics = case_sub.validation.metrics
                 case.defaultSelection = default_selection(
                     case, catalog.parts, metrics.detectedNodes, getattr(metrics, "socketMetadata", None) or {},
                 )

@@ -319,6 +319,7 @@ def _pick_cooler(
         max_cooler = min(max_cooler, combined) if max_cooler > 0 else combined
     coolers = by_category.get("cooler", ())
     air = [p for p in coolers if p.specs.coolerStyle != "aio"]
+    pref: tuple[str, ...]
     if max_cooler > 0:
         fitting_air = [p for p in air if p.specs.heightMm is not None and p.specs.heightMm <= max_cooler]
         if fitting_air:

@@ -135,6 +135,77 @@ def test_no_gpu_renders_on_the_cpu(blender, capsys, prefs):
     assert "Cycles device: CPU (fallback" in capsys.readouterr().out
 
 
+class LockedDevice:
+    """A device that is found but cannot be switched on."""
+
+    def __init__(self, kind):
+        self.name = self.type = kind
+
+    @property
+    def use(self):
+        return False
+
+    @use.setter
+    def use(self, value):
+        if value:
+            raise RuntimeError("device lost")
+
+
+def test_a_device_that_cannot_be_enabled_falls_back_to_the_cpu(blender, capsys):
+    prefs = Preferences()
+    prefs.refresh_devices = lambda: setattr(prefs, "devices", [LockedDevice("CUDA")])
+    scene = blender(prefs)
+    assert configure_cycles_device(scene, "cuda") == "CPU"
+    assert scene.cycles.device == "CPU" and prefs.compute_device_type == "NONE"
+    out = capsys.readouterr().out
+    assert "CUDA could not be activated (RuntimeError: device lost)" in out
+    assert "Cycles device: CPU (fallback" in out and "Cycles device: GPU" not in out
+
+
+@pytest.mark.parametrize("error", [TypeError("enum GPU not found"), RuntimeError("no kernel"), AttributeError("x")])
+def test_a_scene_that_refuses_the_gpu_falls_back_to_the_cpu(blender, capsys, error):
+    class Cycles:
+        device = "unset"
+
+        def __setattr__(self, name, value):
+            if value == "GPU":
+                raise error
+            super().__setattr__(name, value)
+
+    prefs = Preferences(devices=("OPTIX", "CUDA"))
+    scene = blender(prefs)
+    scene.cycles = Cycles()
+    assert configure_cycles_device(scene) == "CPU"
+    assert scene.cycles.device == "CPU" and prefs.compute_device_type == "NONE"
+    assert f"OPTIX could not be activated ({type(error).__name__}" in capsys.readouterr().out
+
+
+def test_auto_tries_the_next_backend_when_activation_fails(blender):
+    prefs = Preferences()
+
+    def refresh():
+        kind = prefs.compute_device_type
+        prefs.devices = [LockedDevice("OPTIX")] if kind == "OPTIX" else [
+            SimpleNamespace(name="GTX", type="CUDA", use=False)]
+
+    prefs.refresh_devices = refresh
+    scene = blender(prefs)
+    assert configure_cycles_device(scene) == "CUDA"
+    assert scene.cycles.device == "GPU" and prefs.used() == ["CUDA"]
+
+
+def test_preferences_that_cannot_be_reset_still_give_the_cpu(blender, capsys):
+    class Stuck(Preferences):
+        def __setattr__(self, name, value):
+            if name == "compute_device_type":
+                raise RuntimeError("locked")
+            super().__setattr__(name, value)
+
+    scene = blender(Stuck())
+    assert configure_cycles_device(scene) == "CPU" and scene.cycles.device == "CPU"
+    assert "could not reset the Cycles preferences" in capsys.readouterr().out
+
+
 def test_blender_without_refresh_devices(blender):
     prefs = Preferences(devices=("CUDA",))
     older = SimpleNamespace(compute_device_type="NONE", devices=[])

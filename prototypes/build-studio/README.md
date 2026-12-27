@@ -69,7 +69,7 @@ npm run verify:models:live
 | `cpu` | CPU, without looking for a GPU |
 | `optix`, `cuda`, `hip`, `metal`, `oneapi` | That backend; the CPU when it has no device |
 
-The first lines of each job's `render.log` that start with `[studio-render]` name the device used. The first GPU render may spend a minute or more compiling kernels (jobs time out after 180 s), so render once after starting a GPU renderer. The default image (Debian's Blender) renders on the CPU. For an x86_64 host with an NVIDIA GPU, install the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), place `deploy/docker-compose.gpu.yml` and `deploy/Dockerfile.renderer.gpu` next to the deployed `docker-compose.yml`, and add the override:
+The first lines of each job's `render.log` that start with `[studio-render]` name the device used. The CPU fallback applies when the device is chosen; a GPU that fails during a render fails that job. The first GPU render may spend a minute or more compiling kernels (jobs time out after 180 s), so render once after starting a GPU renderer. The default image (Debian's Blender) renders on the CPU. For an x86_64 host with an NVIDIA GPU, install the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), place `deploy/docker-compose.gpu.yml` and `deploy/Dockerfile.renderer.gpu` next to the deployed `docker-compose.yml`, and add the override:
 
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile render up -d --build studio_renderer

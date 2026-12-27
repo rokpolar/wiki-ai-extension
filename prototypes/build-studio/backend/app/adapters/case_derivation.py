@@ -200,9 +200,13 @@ def _mobo_socket_interfaces(sockets: Collection[str], metadata: Metadata) -> Opt
         declared = {_canonical(i) for i in _interfaces(metadata.get(name, {}))}
         if declared:
             accepted.update(declared)
-        elif match := _BOARD_SOCKET.match(name):
-            if iface := _BOARD_INTERFACE_BY_TOKEN.get(match[1]):
-                accepted.add(iface)
+        else:
+            # Studio reads the size from the name too (`boardInterfaceByName`), else takes it for the shared datum.
+            # Without any metadata the model may still declare something that was never recorded.
+            match = _BOARD_SOCKET.match(name)
+            iface = _BOARD_INTERFACE_BY_TOKEN.get(match[1]) if match else None
+            if iface or metadata:
+                accepted.add(iface or "mobo.atx_family.v1")
     return accepted or None
 
 
@@ -479,7 +483,8 @@ def default_selection(
 def _takes_curated(slot: str, part: HardwarePartSpec, sockets: Collection[str], metadata: Metadata) -> bool:
     """False when the sockets of the case's own GLB rule a curated part out.
 
-    A socket that declares no interface proves nothing, because the names in old models can be misleading.
+    A socket that declares no interface proves nothing, because the names in old models can be misleading. A board
+    socket is the exception once metadata is recorded: Studio then mounts by its name.
     """
     interface = _canonical(part.mountInterface)
     declared = {name: accepted for name, meta in metadata.items()
@@ -488,8 +493,9 @@ def _takes_curated(slot: str, part: HardwarePartSpec, sockets: Collection[str], 
     def declares(family: str) -> bool:
         return any(name.startswith(family) for name in declared)
 
-    if slot == "mobo" and interface and declares("socket_mobo_"):
-        return interface in (_mobo_socket_interfaces(sockets, metadata) or ())
+    if slot == "mobo" and interface and metadata:
+        accepted_boards = _mobo_socket_interfaces(sockets, metadata)
+        return accepted_boards is None or interface in accepted_boards
     if slot == "psu" and interface and declares("socket_psu_"):
         factors = psu_form_factors({*sockets, *metadata}, metadata)
         return not factors or interface in {PSU_INTERFACE_BY_FORM_FACTOR[factor] for factor in factors}

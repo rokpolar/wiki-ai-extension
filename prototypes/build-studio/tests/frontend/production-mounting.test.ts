@@ -100,6 +100,46 @@ describe('radiator on fan slots', () => {
   });
 });
 
+describe('board socket without an interface', () => {
+  const boardSocket = async (name: string, extras: Record<string, unknown> = {}) => {
+    const root = await loadModel(getCaseDefinition('fractal-design-meshify-2').glbUrl);
+    const socket = root.getObjectByName('socket_mobo_itx')!;
+    socket.name = name;
+    delete socket.userData.mountInterface;
+    delete socket.userData.compatibleInterfaces;
+    Object.assign(socket.userData, extras);
+    return root;
+  };
+
+  it('takes the board its name states, with the memory and cooler on it', async () => {
+    const build = await mountProduction(await boardSocket('socket_mobo_matx'),
+      { mobo: 'matx-b850m', ram: 'trident-z5-rgb', cooler: 'pa120-mini' });
+    expect([...new Set(build.plan.mounts.map(({ kind }) => kind))]).toEqual(['mobo', 'ram', 'cooler']);
+    expect(kinds(build)[0]).toBe('mobo@socket_mobo_matx');
+    expect(build.plan.warnings).toEqual([]);
+    expect([...build.host.mountedHardware.keys()]).toEqual(expect.arrayContaining(build.plan.mounts.map(({ socketId }) => socketId)));
+  });
+
+  it.each([
+    ['socket_mobo_itx', {}, 'rog-b850i'],
+    ['socket_mobo_dtx', {}, 'rog-b850i'],
+    ['socket_mobo_matx', {}, 'matx-b850m'],
+    ['socket_mobo_atx', {}, 'atx-x870e'],
+    ['socket_mobo_eatx', {}, 'atx-x870e'],
+    ['socket_mobo_main', {}, 'rog-b850i'],
+    // What a socket states wins over its name.
+    ['socket_mobo_matx', { mountInterface: 'mobo.atx.v1' }, 'atx-x870e'],
+    ['socket_mobo_matx', { compatibleInterfaces: ['mobo.itx.v1'] }, 'rog-b850i'],
+  ])('%s %o takes only %s', async (name, extras, expected) => {
+    const root = await boardSocket(name, extras);
+    const mounted = [];
+    for (const mobo of ['rog-b850i', 'matx-b850m', 'atx-x870e']) {
+      if ((await mountProduction(root.clone(), { mobo })).plan.mounts.length) mounted.push(mobo);
+    }
+    expect(mounted).toEqual([expected]);
+  });
+});
+
 describe('vertical-only GPU mount', () => {
   const m2 = () => loadModel(getCaseDefinition('ncase-m2-round').glbUrl);
   const without = async (name: string) => {

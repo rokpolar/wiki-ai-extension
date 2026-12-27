@@ -361,7 +361,7 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
 
 /** Reconcile the selectable chassis with the server's active revisions. Seed profiles own
  * their special mechanics. Community models provide their own datum sockets in the GLB.
- * With `catalogParts`, gaps in a community case's default build are filled from them. */
+ * With `catalogParts`, slots a community case's default build leaves out are filled from them. */
 export function syncApprovedCases(
   cases: readonly RemoteCaseSpec[],
   catalogParts: readonly HardwareCatalogItem[] = [],
@@ -377,7 +377,7 @@ export function syncApprovedCases(
     const def = fixedCase(id, record);
     def.supportsPowerCables = false;
     def.sidePanelGroups = [];
-    def.defaultSelection = resolveCaseDefaultSelection(def, catalogParts);
+    def.defaultSelection = resolveCaseDefaultSelection(def, catalogParts, item.defaultSelection);
     approvedCases.set(id, record);
     CASE_REGISTRY[id] = def;
     retained.add(id);

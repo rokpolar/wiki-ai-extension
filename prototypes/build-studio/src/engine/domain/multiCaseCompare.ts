@@ -44,18 +44,20 @@ export function makeSlot(
     mountOptions: structuredClone(DEFAULT_STUDIO_CONFIG.mountOptions) };
 }
 
-export function addSlot(slots: CompareSlot[], cloneIndex?: number, caseId?: CaseId) {
+type ServerDefaults = Partial<BuildSelection> | null;
+
+export function addSlot(slots: CompareSlot[], cloneIndex?: number, caseId?: CaseId, remoteDefaultSelection?: ServerDefaults) {
   if (slots.length >= 4) return slots;
   if (cloneIndex !== undefined) {
     return [...slots, structuredClone(slots[cloneIndex])];
   }
   const id = caseId ?? compareIds.find(item => !slots.some(slot => slot.caseId === item)) ?? compareIds[0];
-  return [...slots, makeSlot(id)];
+  return [...slots, makeSlot(id, undefined, remoteDefaultSelection)];
 }
 
-export function replaceSlotCase(slots: CompareSlot[], index: number, caseId: CaseId) {
+export function replaceSlotCase(slots: CompareSlot[], index: number, caseId: CaseId, remoteDefaultSelection?: ServerDefaults) {
   if (index < 0 || index >= slots.length) return slots;
-  return slots.map((slot, i) => (i === index ? makeSlot(caseId) : slot));
+  return slots.map((slot, i) => (i === index ? makeSlot(caseId, undefined, remoteDefaultSelection) : slot));
 }
 
 export function removeSlot(slots: CompareSlot[], index: number, minSlots = 2) {

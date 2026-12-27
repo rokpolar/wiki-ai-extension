@@ -599,6 +599,18 @@ def test_revised_sockets_replace_only_the_curated_parts_they_rule_out():
     assert after == before
 
 
+@pytest.mark.parametrize("name, board", [
+    ("socket_mobo_itx", "rog-b850i"), ("socket_mobo_matx", "matx-b850m"), ("socket_mobo_atx", "atx-x870e"),
+    ("socket_mobo_eatx", "atx-x870e"), ("socket_mobo_main", "rog-b850i"),
+])
+def test_board_socket_without_an_interface_goes_by_its_name(name, board):
+    # Metadata was recorded and has nothing on the board socket. Studio mounts by the name then.
+    metadata = {"socket_gpu_pcie": socket("pcie.x16.v1"), "socket_psu_sfx": socket("psu.sfx.v1")}
+    before, after = fill_seed("fractal-design-terra", [name, *metadata], metadata)
+    assert before["mobo"] == "rog-b850i"
+    assert after == {**before, "mobo": board}
+
+
 def test_revision_without_a_mountable_board_leaves_nothing_floating():
     before, after = fill_seed("fractal-design-terra", {"socket_mobo_eatx": socket("mobo.eatx.v1")})
     assert before["mobo"] and before["ram"] and before["cooler"]

@@ -3,10 +3,13 @@ import type { RemoteCaseSpec } from '../../src/api/catalogApi';
 import { CASE_REGISTRY, getCaseDefinition, getCaseFinishes, getSeedCase, syncApprovedCases } from '../../src/engine/domain/caseRegistry';
 import { compareIds } from '../../src/engine/domain/multiCaseCompare';
 import { evaluateCompatibility, HARDWARE_CATALOG } from '../../src/engine/domain/hardwareCatalog';
-import { resolveCaseDefaultSelection } from '../../src/engine/domain/defaultBuildSelection';
+import {
+  ALL_PART_CATEGORIES, reconcileUntouchedDefaultSelection, resolveCaseDefaultSelection,
+} from '../../src/engine/domain/defaultBuildSelection';
 import { makeSlot } from '../../src/engine/domain/multiCaseCompare';
 import { parseInitialStateFromUrl } from '../../src/utils/studioConfig';
 import { resolveStudioQuery } from '../../src/utils/filterDeepLink';
+import type { BuildSelection } from '../../src/engine/domain/types';
 import { mountBuild } from './datum-scene';
 
 const id = 'new-chassis';
@@ -16,7 +19,8 @@ const remote: RemoteCaseSpec = {
   wikiTitle: 'New Chassis', dimensionsMm: [195, 392, 278], volumeL: 21.25,
   maxGpuLengthMm: 0, maxGpuSlots: 0, maxCoolerHeightMm: 0, supportedPsuFormFactors: ['SFX'],
   supportedCategories: ['mobo', 'ram', 'cooler', 'gpu', 'psu'],
-  defaultSelection: { mobo: null, gpu: null, cooler: null, ram: null, psu: null, fan_top: null, fan_rear: null },
+  // A server that has derived no defaults, so the slots are left out rather than `null`.
+  defaultSelection: {} as BuildSelection,
   glbUrl: base.glbUrl, finishes: base.finishes, defaultFinish: 'obsidian',
 };
 
@@ -74,9 +78,9 @@ it.each([
   expect(makeSlot(id).selection).toEqual(defaultSelection);
 });
 
-it('keeps curated parts over nulls and replaces only what has no model', () => {
+it('keeps curated parts the server leaves out and replaces only what has no model', () => {
   const def = getCaseDefinition('lp-p8');
-  const nothing = { ...remote.defaultSelection };
+  const nothing = {};
   expect(resolveCaseDefaultSelection(def, HARDWARE_CATALOG, nothing)).toEqual(def.defaultSelection);
   expect(resolveCaseDefaultSelection(def, HARDWARE_CATALOG, { ...nothing, cooler: 'nh-d12l' }).cooler).toBe('nh-d12l');
   expect(resolveCaseDefaultSelection(def, HARDWARE_CATALOG, { ...nothing, cooler: 'gone' }).cooler).toBe('pa120-mini');
@@ -107,6 +111,28 @@ it('leaves room for the kept cooler when it replaces a card, and falls back to a
 
 it('lets the server fill a deep-linked seed case', async () => {
   const link = await resolveStudioQuery('?case=lp-p8', HARDWARE_CATALOG,
-    [{ id: 'lp-p8', name: 'LP-P8', defaultSelection: { cooler: 'nh-d12l', gpu: null } }]);
-  expect(link.selection).toMatchObject({ cooler: 'nh-d12l', gpu: 'rtx-5090-fe' });
+    [{ id: 'lp-p8', name: 'LP-P8', defaultSelection: { cooler: 'nh-d12l', psu: null } }]);
+  expect(link.selection).toMatchObject({ cooler: 'nh-d12l', gpu: 'rtx-5090-fe', psu: null });
+});
+
+const cleared = { mobo: null, ram: null, cooler: null };
+const withoutMatx = HARDWARE_CATALOG.filter(p => p.id !== 'matx-b850m');
+
+it('never brings back parts the server cleared because the revised sockets rule them out', () => {
+  // Terra revised to take Micro-ATX boards only, while the catalog has none.
+  const terra = getCaseDefinition('fractal-design-terra');
+  expect(terra.defaultSelection).toMatchObject({ mobo: 'rog-b850i', ram: 'trident-z5-rgb', cooler: 'axp90-x47-cu' });
+  const served = { ...terra.defaultSelection, ...cleared };
+  expect(resolveCaseDefaultSelection(terra, withoutMatx, served)).toEqual(served);
+  expect(resolveCaseDefaultSelection(terra, [], served)).toEqual(served);
+  expect(resolveCaseDefaultSelection(terra, withoutMatx, cleared)).toMatchObject({ ...cleared, psu: 'sf1000' });
+  const untouched = new Set(ALL_PART_CATEGORIES);
+  expect(reconcileUntouchedDefaultSelection(terra.defaultSelection, untouched, terra, withoutMatx, served)).toEqual(served);
+});
+
+it('keeps the cleared slots of a community case empty, although its profile lists Mini-ITX', () => {
+  const selection = { ...getCaseDefinition('fractal-design-terra').defaultSelection, ...cleared };
+  syncApprovedCases([{ ...remote, supportedMotherboards: ['Mini-ITX', 'Micro-ATX'], defaultSelection: selection }], withoutMatx);
+  expect(getCaseDefinition(id).defaultSelection).toEqual(selection);
+  expect(makeSlot(id, withoutMatx, selection).selection).toEqual(selection);
 });

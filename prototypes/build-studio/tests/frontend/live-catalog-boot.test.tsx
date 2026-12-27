@@ -121,12 +121,49 @@ it('replaces an unlisted default once the live catalog arrives', async () => {
   expect(seen.engine.selection).toEqual(sidebar().selection);
 });
 
-it('does so even when the server leaves the slot open', async () => {
+it('fills a slot the server leaves out, and empties one it clears', async () => {
   await open('?case=fractal-design-terra');
-  await answer(liveCatalog({ psu: null }));
-  const { psu } = sidebar().selection;
+  await answer(liveCatalog({ psu: undefined, gpu: null }));
+  const { psu, gpu } = sidebar().selection;
   expect(psu).not.toBe('sf1000');
   expect(seed.parts.find((part) => part.id === psu)?.category).toBe('psu');
+  expect(gpu).toBeNull();
+});
+
+/** Terra revised to take Micro-ATX boards only, while the catalog has none: nothing fits on the server. */
+const cleared = { mobo: null, ram: null, cooler: null };
+const matxOnlyTerra = () => {
+  const catalog = liveCatalog();
+  return {
+    ...catalog,
+    cases: catalog.cases.map((item) => (item.id === 'fractal-design-terra'
+      ? { ...item, defaultSelection: { ...item.defaultSelection, ...cleared } } : item)),
+    parts: catalog.parts.filter((part) => part.id !== 'matx-b850m'),
+  };
+};
+
+it('keeps slots empty that the server cleared for a revised case', async () => {
+  await open('?case=fractal-design-terra');
+  expect(sidebar().selection.mobo).toBe('rog-b850i');
+  await answer(matxOnlyTerra());
+  expect(sidebar().selection).toMatchObject({ ...cleared, gpu: 'rtx-5090-fe', psu: 'loki-1000-sfxl' });
+  expect(seen.engine.selection).toEqual(sidebar().selection);
+});
+
+it('keeps them empty when the user switches to the case later', async () => {
+  await open('?case=formd-t1');
+  await answer(matxOnlyTerra());
+  await act(async () => sidebar().onCaseSwitch('fractal-design-terra'));
+  expect(sidebar().selection).toMatchObject(cleared);
+});
+
+it('keeps them empty in comparison slots that are added or changed', async () => {
+  await open('?compare=formd-t1,dan-a4-h2o');
+  await answer(matxOnlyTerra());
+  await act(async () => compare().addCase('fractal-design-terra'));
+  await act(async () => compare().changeCase(1, 'fractal-design-terra'));
+  expect(compare().slots.map(({ caseId }) => caseId)).toEqual(['formd-t1', 'fractal-design-terra', 'fractal-design-terra']);
+  for (const { selection } of compare().slots.slice(1)) expect(selection).toMatchObject(cleared);
 });
 
 it('keeps every slot the user changed, also an emptied one, and moves the others', async () => {

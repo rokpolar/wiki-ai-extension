@@ -174,7 +174,9 @@ export function reconcileUntouchedDefaultSelection(
 
 /**
  * The build a case opens with. Curated parts stay as long as they can be shown (the server's choice first, then
- * the bundled one, so a `null` never erases a part), and every other core slot gets a modelled part that fits.
+ * the bundled one), and every other core slot gets a modelled part that fits.
+ * A slot the server sends as `null` stays empty: it knows the sockets of the current model and fills every slot it
+ * has a fitting part for. Only slots it leaves out are filled here.
  * An empty catalog says nothing about availability, so the curated parts are then returned as they are.
  */
 export function resolveCaseDefaultSelection(
@@ -185,7 +187,9 @@ export function resolveCaseDefaultSelection(
   const selection: BuildSelection = {
     mobo: null, ram: null, gpu: null, psu: null, cooler: null, fan_top: null, fan_rear: null,
   };
+  const isCleared = (slot: PartCategory) => remoteDefaultSelection?.[slot] === null;
   for (const slot of Object.keys(selection) as PartCategory[]) {
+    if (isCleared(slot)) continue;
     const curated = [remoteDefaultSelection?.[slot], caseDef.defaultSelection[slot]];
     selection[slot] = curated.find((id) => id && (!catalogParts.length || isRestorablePart(catalogParts, slot, id))) ?? null;
   }
@@ -196,11 +200,11 @@ export function resolveCaseDefaultSelection(
   const chosen: Chosen = {};
   for (const slot of CORE_SLOTS) chosen[slot] = modeled.find((item) => item.id === selection[slot]);
   for (const slot of CORE_SLOTS) {
-    if (chosen[slot] || !caseDef.supportedCategories.includes(slot)) continue;
+    if (chosen[slot] || isCleared(slot) || !caseDef.supportedCategories.includes(slot)) continue;
     chosen[slot] = pickCore(slot, caseDef.summary, modeled.filter((item) => item.category === slot), chosen);
     selection[slot] = chosen[slot]?.id ?? null;
   }
-  if (!hadCore && !selection.fan_top && !isAio(chosen.cooler) && caseDef.supportedCategories.includes('fan_top')) {
+  if (!hadCore && !selection.fan_top && !isCleared('fan_top') && !isAio(chosen.cooler) && caseDef.supportedCategories.includes('fan_top')) {
     selection.fan_top = pickTopFan(caseDef.summary, modeled.filter((item) => item.category === 'fan_top'))?.id ?? null;
   }
   return selection;

@@ -46,6 +46,8 @@ export interface StudioComparison {
   mergeWarnings: (engineList: readonly string[] | undefined, slot: CompareSlot) => string[] | undefined;
   warnings: (index: number) => string[] | undefined;
   mountWarnings: string[];
+  /** The default build the live catalog serves for a case, once it is known. */
+  defaultsOf: (caseId: CaseId) => BuildSelection | undefined;
   editSlot: (next: CompareSlot[], index: number, clonedFrom?: number) => void;
   toggleComparison: () => void;
 }
@@ -247,6 +249,7 @@ export function useStudioComparison({
     mergeWarnings,
     warnings,
     mountWarnings,
+    defaultsOf,
     editSlot,
     toggleComparison,
   };

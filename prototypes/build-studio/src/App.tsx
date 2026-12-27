@@ -146,7 +146,7 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
     shareUrl, setShareUrl, applySavedBuildRecord, refreshCatalog } = persistence;
 
   const {
-    compareOpen: comparing, slots, active, warnings, mountWarnings, editSlot, toggleComparison,
+    compareOpen: comparing, slots, active, warnings, mountWarnings, defaultsOf, editSlot, toggleComparison,
   } = useStudioComparison({
     initialIds, rawCompareIds, catalogSettled, remoteCases, caseIdRef, selectionRef, untouchedDefaultSlotsRef,
     engineRef, config, selection, primaryWarnings, catalogParts, loading,
@@ -370,9 +370,9 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
           catalog={catalogParts}
           warnings={warnings}
           focus={(i) => editSlot(slots, i)}
-          addCase={(caseId) => editSlot(addSlot(slots, undefined, caseId), slots.length)}
+          addCase={(caseId) => editSlot(addSlot(slots, undefined, caseId, defaultsOf(caseId)), slots.length)}
           duplicate={() => editSlot(addSlot(slots, active), slots.length, active)}
-          changeCase={(i, caseId) => editSlot(replaceSlotCase(slots, i, caseId), i)}
+          changeCase={(i, caseId) => editSlot(replaceSlotCase(slots, i, caseId, defaultsOf(caseId)), i)}
           remove={(i) => {
             const next = removeSlot(slots, i, 1);
             editSlot(next, active > i ? active - 1 : Math.min(active, next.length - 1));

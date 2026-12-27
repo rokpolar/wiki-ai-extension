@@ -73,6 +73,17 @@ export const CATEGORY_SOCKET_PREFIX: Record<PartCategory, string> = {
 };
 export const RAD_SOCKET_PREFIX = 'socket_rad_';
 
+const BOARD_INTERFACE_BY_TOKEN: Record<string, string> = { matx: 'mobo.matx.v1', atx: 'mobo.atx.v1', eatx: 'mobo.atx.v1' };
+
+/**
+ * Interface of a board socket that states none: the size in its name, else the shared datum that takes Mini-ITX
+ * boards. The server chooses boards by the same rule (`_mobo_socket_interfaces` in `case_derivation.py`).
+ */
+function boardInterfaceByName(socketName: string): string {
+  const token = /^socket_mobo_([a-z]+)/.exec(socketName)?.[1] ?? '';
+  return BOARD_INTERFACE_BY_TOKEN[token] ?? MOUNT_INTERFACES.mobo;
+}
+
 /** Inverse of {@link CATEGORY_SOCKET_PREFIX} (radiator sockets belong to the cooler). */
 export function categoryOfSocket(socketName: string): PartCategory | null {
   if (socketName.startsWith(RAD_SOCKET_PREFIX)) return 'cooler';
@@ -151,6 +162,8 @@ export function extractSocketFrames(root: THREE.Object3D): Map<string, SocketFra
       const id = radiatorInterface(extras.rad_support_mm);
       if (extras.mountInterface !== id && !compatible.includes(id)) compatible.push(id);
     }
+    const declared = typeof extras.mountInterface === 'string' ? extras.mountInterface : '';
+    const undeclaredBoard = node.name.startsWith(CATEGORY_SOCKET_PREFIX.mobo) && !declared && !compatible.some(Boolean);
     const label = typeof extras.label === 'string' && extras.label.trim() ? extras.label.trim() : undefined;
     const fanDefaultDir = extras.default_dir === 'intake' || extras.default_dir === 'exhaust'
       ? extras.default_dir
@@ -158,7 +171,7 @@ export function extractSocketFrames(root: THREE.Object3D): Map<string, SocketFra
     frames.set(node.name, {
       name: node.name,
       label,
-      mountInterface: typeof extras.mountInterface === 'string' ? extras.mountInterface : '',
+      mountInterface: undeclaredBoard ? boardInterfaceByName(node.name) : declared,
       compatibleInterfaces: compatible,
       fanSizesMm: fanSizesMm?.length ? fanSizesMm : undefined,
       fanDefaultDir,

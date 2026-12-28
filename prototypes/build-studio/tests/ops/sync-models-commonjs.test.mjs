@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { isCliEntry, modelBaseUrl, verifyCommonJsLoader } from '../../scripts/ops/sync-models.mjs';
+import { isCliEntry, modelBaseUrl, sameContent, verifyCommonJsLoader } from '../../scripts/ops/sync-models.mjs';
 
 const SCRIPT_URL = new URL('../../scripts/ops/sync-models.mjs', import.meta.url);
 const SECRET = 'EXISTING_SITE_SCRIPT_BODY';
@@ -114,4 +114,11 @@ test('models load from the site unless an R2 release is named', () => {
   const urls = { r2Domain: 'https://cdn.example', siteUrl: 'https://site.example' };
   assert.equal(modelBaseUrl({ ...urls, release: null }), 'https://site.example/build-studio');
   assert.equal(modelBaseUrl({ ...urls, release: 'v13' }), 'https://cdn.example/releases/v13');
+});
+
+test('a release file counts as unchanged only when its MD5 matches', () => {
+  assert.equal(sameContent('"900150983cd24fb0d6963f7d28e17f72"', 'abc'), true);
+  assert.equal(sameContent('"900150983cd24fb0d6963f7d28e17f72"', 'abd'), false);
+  assert.equal(sameContent('"900150983cd24fb0d6963f7d28e17f72-2"', 'abc'), false);
+  assert.equal(sameContent(null, 'abc'), false);
 });

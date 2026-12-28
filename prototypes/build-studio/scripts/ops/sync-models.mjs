@@ -7,10 +7,10 @@
  *   2. Run backend pytest, frontend Vitest, and production Vite build
  *   3. Check (read-only) that MediaWiki:Common.js loads `/build-studio/embed-loader.js`; abort before
  *      any upload or deploy if it does not. This script never edits wiki pages.
- *   4. Only with `--release`: upload GLB & Basis assets to that Cloudflare R2 release (`models.sffwiki.org`)
+ *   4. Only with `--release` (or `R2_RELEASE`): upload GLB & Basis assets to that Cloudflare R2 release (`models.sffwiki.org`)
  *      and build the site to load them from there. Published files are cached as immutable, so a changed
  *      file needs a new release name; without `--force-r2` the script refuses to overwrite one.
- *      Without `--release`, models ship in `dist/` and load from the site itself, as production does.
+ *      Without a release, models ship in `dist/` and load from the site itself, as production does.
  *   5. Deploy backend (`app/`, `data/`, `deploy/`) + frontend (`dist/`, `previews/`) to `sffwiki`
  *   6. Run live E2E checks across Build Studio catalog, R2 CDN, previews, and every Wiki article's
  *      `asset-by-page` turntable endpoint.
@@ -23,8 +23,9 @@
  *   node scripts/ops/sync-models.mjs --execute --skip-tests
  */
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { extname, join, resolve } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -90,6 +91,34 @@ function parseArgs(argv) {
 /** Where the deployed site loads models from: an explicit R2 release, otherwise the site itself. */
 export function modelBaseUrl({ release, r2Domain, siteUrl }) {
   return release ? `${r2Domain}/releases/${release}` : `${siteUrl}/build-studio`;
+}
+
+/**
+ * True only when R2 reports the same content: a plain R2 ETag is the MD5 of the object. Size alone misses edits
+ * that keep the length, and a multipart ETag proves nothing, so both count as different.
+ */
+export function sameContent(etag, bytes) {
+  return (etag ?? '').replace(/^W\//, '').replace(/"/g, '') === createHash('md5').update(bytes).digest('hex');
+}
+
+/**
+ * The conflict check reads the public URL; `--immutable` guards the bucket itself at write time. rclone ignores
+ * that flag for single-file copies (`copyto`), so this copies the folder filtered to one file.
+ */
+export function uploadArgs({ fullPath, contentType }, dest, force = false) {
+  return [
+    'copy',
+    dirname(fullPath),
+    dest.slice(0, dest.lastIndexOf('/')),
+    '--include',
+    `/${basename(fullPath)}`,
+    '--checksum',
+    ...(force ? [] : ['--immutable']),
+    '--header-upload',
+    `Content-Type: ${contentType}`,
+    '--header-upload',
+    `Cache-Control: ${IMMUTABLE_CC}`,
+  ];
 }
 
 function run(cmd, args, cwd = ROOT, extraEnv = {}) {
@@ -258,9 +287,9 @@ async function headStatusAndSize(url) {
     // identity: compressed responses carry no usable content-length
     const res = await fetch(url, { method: 'HEAD', headers: { 'accept-encoding': 'identity' } });
     const len = res.headers.get('content-length');
-    return { status: res.status, size: len ? Number(len) : null };
+    return { status: res.status, size: len ? Number(len) : null, etag: res.headers.get('etag') };
   } catch {
-    return { status: 0, size: null };
+    return { status: 0, size: null, etag: null };
   }
 }
 
@@ -299,7 +328,7 @@ async function syncR2(opts) {
     const publicUrl = `${baseUrl}/${f.relPath}`;
     if (!opts.forceR2) {
       const remote = await headStatusAndSize(publicUrl);
-      if (remote.status === 200 && remote.size === f.bytes) {
+      if (remote.status === 200 && sameContent(remote.etag, readFileSync(f.fullPath))) {
         skipped++;
         continue;
       }
@@ -321,15 +350,7 @@ async function syncR2(opts) {
     const dest = `${opts.r2Remote.replace(/\/+$/, '')}/releases/${opts.release}/${f.relPath}`;
     console.log(`  ↑ Upload ${f.relPath} (${(f.bytes / 1024).toFixed(1)} KB) -> ${dest}`);
     if (opts.execute) {
-      run('rclone', [
-        'copyto',
-        f.fullPath,
-        dest,
-        '--header-upload',
-        `Content-Type: ${f.contentType}`,
-        '--header-upload',
-        `Cache-Control: ${IMMUTABLE_CC}`,
-      ]);
+      run('rclone', uploadArgs(f, dest, opts.forceR2));
       uploaded++;
     }
   }
@@ -529,6 +550,10 @@ async function main() {
     return;
   }
 
+  if (opts.execute && opts.skipBuild) {
+    throw new Error('--skip-build cannot be used with --execute: dist/ may have been built for another release.');
+  }
+
   auditLocalAssets(items);
 
   if (!opts.skipTests) {
@@ -542,8 +567,8 @@ async function main() {
   if (!opts.skipBuild) {
     run('npm', ['run', 'build'], ROOT, {
       VITE_BASE: '/build-studio/',
-      // undefined drops any inherited value, so the default build matches production
-      VITE_MODEL_BASE_URL: opts.release ? modelBaseUrl(opts) : undefined,
+      // Empty, not unset: Vite would otherwise fall back to a value left in an .env file
+      VITE_MODEL_BASE_URL: opts.release ? modelBaseUrl(opts) : '',
     });
   }
 

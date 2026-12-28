@@ -39,8 +39,9 @@ export function MountControls({ caseId, selection, sfx, aio, value, gpuSockets, 
   const gpuIds = gpuSockets?.map((s) => s.socketId) ?? [];
   const activeGpuSocketId = gpuSockets ? resolveActiveGpuSocketId(gpuSockets, value) : '';
   if (!(selection.psu || selection.gpu || selection.cooler || top || rear)) return null;
-  return <details className="panel-section mount-controls">
+  return <details className="disclosure mount-controls">
     <summary>{t('mount.summary')}</summary>
+    <div className="disclosure-body">
     {selection.psu && m2 && sfx && select(t('mount.psuPosition'), 'psuPosition', [
       ['front', t('mount.psuPos.front')],
       ['side', t('mount.psuPos.side')],
@@ -99,5 +100,6 @@ export function MountControls({ caseId, selection, sfx, aio, value, gpuSockets, 
     {onParticlesChange && <label className="toggle-row">{t('mount.showAirflow')}
       <input type="checkbox" checked={showParticles} onChange={e => onParticlesChange(e.target.checked)}/>
     </label>}
+    </div>
   </details>;
 }

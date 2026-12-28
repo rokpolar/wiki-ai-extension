@@ -1,4 +1,4 @@
-import { Box, Copy, ExternalLink, LayoutGrid, Save, Sparkles } from 'lucide-react';
+import { Box, Columns2, Copy, ExternalLink, LayoutGrid, Save, Sparkles } from 'lucide-react';
 import { filterReturnHref } from '../../utils/filterDeepLink';
 import { useStudioActions, useStudioState } from '../../state/studioStore';
 import { useI18n } from '../../i18n';
@@ -46,7 +46,9 @@ export function StudioTopBar({
 
       <div className="topbar-actions">
         <button className={`top-btn ${comparing ? 'primary' : ''}`} aria-pressed={comparing}
-          disabled={loading || sandboxPreviewActive} onClick={onToggleComparison}>{t('topbar.caseCompare')}</button>
+          disabled={loading || sandboxPreviewActive} aria-label={t('topbar.caseCompare')} onClick={onToggleComparison}>
+          <Columns2 size={14} /> <span>{t('topbar.caseCompare')}</span>
+        </button>
         {filterTemplate && (
           <a
             href={filterReturnHref(filterTemplate) ?? '/filter-extension/'}
@@ -63,10 +65,11 @@ export function StudioTopBar({
           target="_blank"
           rel="noopener noreferrer"
         >
-          <ExternalLink size={13} /> <span>{t('topbar.productCompare')}</span>
+          <ExternalLink size={14} /> <span>{t('topbar.productCompare')}</span>
         </a>
         <button
           className={`top-btn ${sandboxPreviewActive ? 'locked' : ''}`}
+          aria-label={t('topbar.uploadModel')}
           disabled={comparing} onClick={onOpenSandbox}
         >
           <Box size={14} /> <span>{t('topbar.uploadModel')}</span>
@@ -74,6 +77,7 @@ export function StudioTopBar({
         <button
           className="top-btn"
           disabled={!apiConnected || comparing}
+          aria-label={t('topbar.gallery')}
           onClick={onOpenGallery}
         >
           <LayoutGrid size={14} /> <span>{t('topbar.gallery')}</span>
@@ -84,17 +88,18 @@ export function StudioTopBar({
             title={shareUrl ?? ''}
             onClick={onCopyShareUrl}
           >
-            <Copy size={13} /> #{savedBuildId}
+            <Copy size={14} /> #{savedBuildId}
           </button>
         )}
         <button
           className="top-btn"
           disabled={loading || savingBuild || !apiConnected || comparing}
+          aria-label={savingBuild ? t('topbar.saving') : t('topbar.saveShare')}
           onClick={onOpenSaveModal}
         >
           <Save size={14} /> <span>{savingBuild ? t('topbar.saving') : t('topbar.saveShare')}</span>
         </button>
-        <div className="lang-toggle" role="group" aria-label={t('common.langToggleLabel')}>
+        <div className="segmented inline lang-toggle" role="group" aria-label={t('common.langToggleLabel')}>
           <button
             type="button"
             className={`lang-toggle-btn ${locale === 'ko' ? 'active' : ''}`}

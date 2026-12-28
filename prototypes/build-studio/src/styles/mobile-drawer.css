@@ -5,7 +5,6 @@
   display: none;
 }
 
-
 @media (max-width: 900px) {
   .studio-topbar {
     height: auto;
@@ -17,11 +16,10 @@
   }
 
   .brand {
-    font-size: 12.5px;
+    font-size: var(--fs-md);
     gap: 6px;
   }
 
-  .brand .badge,
   .wiki-nav-btn {
     display: none;
   }
@@ -33,7 +31,7 @@
 
   .top-btn {
     padding: 6px 9px;
-    font-size: 11.5px;
+    font-size: var(--fs-sm);
   }
 
   .studio-main {
@@ -45,7 +43,7 @@
     position: fixed;
     inset: 0;
     z-index: 35;
-    background: rgba(6, 9, 14, 0.56);
+    background: var(--scrim);
     -webkit-backdrop-filter: blur(2px);
     backdrop-filter: blur(2px);
   }
@@ -104,8 +102,8 @@
     justify-content: space-between;
     padding-bottom: 10px;
     border-bottom: 1px solid var(--border);
-    font-size: 13px;
-    font-weight: 650;
+    font-size: var(--fs-md);
+    font-weight: 600;
   }
 
   .camera-bar {
@@ -130,10 +128,10 @@
     display: flex;
     gap: 6px;
     padding: 4px;
-    border-radius: 12px;
-    background: rgba(16, 20, 24, 0.94);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    backdrop-filter: blur(12px);
+    border-radius: var(--radius-lg);
+    background: var(--overlay);
+    border: 1px solid var(--border);
+    backdrop-filter: var(--overlay-blur);
   }
 
   .mobile-drawer-bar button {
@@ -144,8 +142,8 @@
     background: transparent;
     color: var(--text);
     padding: 6px;
-    border-radius: 8px;
-    font-size: 12px;
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
@@ -153,28 +151,20 @@
 
   .mobile-drawer-bar button.active {
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
   }
 
   .mobile-drawer-bar button:disabled {
     opacity: 0.45;
   }
-
-  .airflow-legend {
-    top: 10px;
-    right: 10px;
-    left: 10px;
-    flex-wrap: wrap;
-    font-size: 11px;
-  }
 }
-
 
 @media (max-width: 900px) {
   .studio-shell :is(button, .top-btn, select, .toggle-row, input[type="range"]) {
     min-width: 44px;
     min-height: 44px;
   }
+  .disclosure > summary { min-height: 44px; }
   .topbar-actions, .camera-bar button { flex-shrink: 0; }
   .topbar-actions { flex-wrap: nowrap; }
   .studio-topbar { scrollbar-width: none; padding-top: max(6px, env(safe-area-inset-top)); }
@@ -188,38 +178,35 @@
     transform: translateX(-50%);
     width: 36px;
     height: 4px;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     background: var(--muted);
   }
   .case-chip {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    color: #c7ddff;
-    background: var(--accent-soft);
+    color: var(--info);
+    background: var(--info-soft);
     padding: 4px 6px;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
   }
-  .warning-count { color: #ffcd80; }
+  .warning-count { color: var(--warning); }
   .mobile-drawer-backdrop { animation: sheet-fade 180ms ease; }
 }
 @keyframes sheet-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (max-width: 640px) {
-  .brand .api-pill, .brand .brand-title, .brand .brand-sep { display: none; }
+  .brand .brand-title, .brand .brand-sep, .brand > svg { display: none; }
   .mobile-drawer-bar button:last-child { display: none; }
   .mobile-drawer-bar { gap: 2px; }
   .studio-sidebar { padding-inline: 16px; }
 }
 @media (max-width: 520px) {
-  .brand .api-pill {
+
+  .topbar-actions .top-btn span {
     display: none;
   }
 
-  .top-btn span {
-    display: none;
-  }
-
-  .top-btn {
+  .topbar-actions .top-btn {
     padding: 7px 9px;
   }
 
@@ -227,5 +214,4 @@
     grid-template-columns: 1fr;
   }
 }
-
 

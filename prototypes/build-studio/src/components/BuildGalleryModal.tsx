@@ -251,18 +251,18 @@ export function BuildGalleryModal({
         </div>
 
         <div className="gallery-toolbar">
-          <div className="gallery-filter-pills">
+          <select
+            className="gallery-case-filter"
+            aria-label={t('parts.caseLabel')}
+            value={caseFilter}
+            onChange={(e) => setCaseFilter(e.target.value as typeof caseFilter)}
+          >
             {(['all', ...CASE_IDS] as const).map((cid) => (
-              <button
-                key={cid}
-                type="button"
-                className={caseFilter === cid ? 'active' : ''}
-                onClick={() => setCaseFilter(cid)}
-              >
+              <option key={cid} value={cid}>
                 {cid === 'all' ? t('gallery.allCases') : CASE_REGISTRY[cid].name}
-              </button>
+              </option>
             ))}
-          </div>
+          </select>
 
           <label className="search-box gallery-search">
             <Search size={13} />
@@ -284,7 +284,7 @@ export function BuildGalleryModal({
             )}
           </label>
 
-          <div className="gallery-sort-pills">
+          <div className="segmented inline">
             <button
               type="button"
               className={sort === 'latest' ? 'active' : ''}
@@ -401,7 +401,7 @@ export function BuildGalleryModal({
                         <div className="gallery-card-actions">
                           <button
                             type="button"
-                            className="gallery-mini-btn"
+                            className="icon-close-btn ghost"
                             title={t('gallery.copyLinkTitle')}
                             onClick={() => void onCopyBuildLink(item.id)}
                           >
@@ -409,7 +409,7 @@ export function BuildGalleryModal({
                           </button>
                           <button
                             type="button"
-                            className="gallery-load-btn"
+                            className="top-btn sm primary"
                             disabled={Boolean(openingId)}
                             onClick={() => void handleOpenBuild(item.id)}
                           >

@@ -245,7 +245,7 @@ export function SocketPopover({
         <strong>{socketLabel}</strong>
         <span className="socket-pill iface" title={t('socket.mountInterfaceTitle')}>{socket.mountInterface}</span>
         <span className={`socket-pill ${status.cls}`}>{status.text}</span>
-        <button type="button" className="socket-popover-close" aria-label={t('common.close')} onClick={onClose}><X size={14} /></button>
+        <button type="button" className="icon-close-btn ghost socket-popover-close" aria-label={t('common.close')} onClick={onClose}><X size={14} /></button>
       </header>
       <div className="socket-popover-body">
         {fanTopBlockedByAio ? (
@@ -255,11 +255,11 @@ export function SocketPopover({
         ) : (
           <>
             {relocate && (
-              <button type="button" className="socket-relocate" onClick={() => onChangeMountOptions(relocate!.patch)}>
+              <button type="button" className="top-btn active socket-relocate" onClick={() => onChangeMountOptions(relocate!.patch)}>
                 {relocate.label}
               </button>
             )}
-            <input ref={searchRef} type="search" className="socket-search" placeholder={t('socket.searchPlaceholder')} aria-label={t('socket.searchPlaceholder')}
+            <input ref={searchRef} type="search" className="text-input" placeholder={t('socket.searchPlaceholder')} aria-label={t('socket.searchPlaceholder')}
               value={query} onChange={(e) => setQuery(e.target.value)} />
             <ul className="socket-part-list" aria-label={t('socket.listAria')}>
               {socket.occupied && (

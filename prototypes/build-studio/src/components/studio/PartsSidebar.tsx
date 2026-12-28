@@ -121,11 +121,11 @@ export function PartsSidebar({
     >
       <SheetHandle label={t('mobile.parts')} close={onCloseMobile} />
       <div className="panel-section">
-        <h3 className="case-picker-heading sidebar-heading">
+        <h3 className="sidebar-heading">
           {t('sidebar.leftTitle')}
           <button
             type="button"
-            className="sidebar-collapse-btn"
+            className="icon-close-btn ghost sidebar-collapse-btn"
             title={t('sidebar.collapseLeft')}
             aria-label={t('sidebar.collapseLeft')}
             onClick={onCollapse}
@@ -149,11 +149,11 @@ export function PartsSidebar({
             <div className="spine-header">
               <span>{t('parts.spineSlot')}</span>
             </div>
-            <div className="spine-pills">
+            <div className="segmented">
               {spineModes.map((m) => (
                 <button
                   key={m.mode}
-                  className={`spine-pill ${activeSpineSlot === m.mode ? 'active' : ''}`}
+                  className={activeSpineSlot === m.mode ? 'active' : ''}
                   onClick={() => patchConfig({ spineSlotMode: m.mode })}
                 >
                   {m.mode}
@@ -285,7 +285,7 @@ export function PartsSidebar({
       {restoreNotices.map(message => (
         <div role="status" key={message} className="mount-warning">
           {message}{' '}
-          <button type="button" aria-label={t('parts.dismissNotice')}
+          <button type="button" className="top-btn sm" aria-label={t('parts.dismissNotice')}
             onClick={() => onDismissNotice(message)}>{t('common.close')}</button>
         </div>
       ))}

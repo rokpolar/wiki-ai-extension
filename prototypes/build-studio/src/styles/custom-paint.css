@@ -1,24 +1,11 @@
 /* Custom paint */
-.custom-paint-panel { margin-top: 8px; }
 .custom-paint-dot {
   display: inline-block;
   width: 8px;
   height: 8px;
-  margin-left: 6px;
   border-radius: 50%;
   border: 1px solid var(--border);
-  vertical-align: middle;
 }
-.custom-paint-reset {
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--muted);
-  padding: 5px 8px;
-  font-size: 11.5px;
-  cursor: pointer;
-}
-.custom-paint-reset:hover { color: var(--text); border-color: var(--accent); }
 .custom-paint-swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
 .custom-paint-swatch {
   aspect-ratio: 1;
@@ -34,34 +21,31 @@
   grid-template-columns: 1fr 28px auto;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   color: var(--text);
 }
-.custom-paint-color input[type='color'] { width: 28px; height: 18px; padding: 0; border: 0; background: transparent; cursor: pointer; }
-.custom-paint-color code { color: var(--muted); font-size: 11px; }
-.custom-paint-textures { flex-wrap: wrap; }
-
+.custom-paint-color code { color: var(--muted); font-size: var(--fs-xs); }
 
 /* Two-tone cases */
 .custom-paint-two-tone,
 .custom-paint-secondary { display: flex; flex-direction: column; gap: 6px; }
 .custom-paint-secondary { border-top: 1px solid var(--border); padding-top: 8px; }
-.custom-paint-subtitle { color: var(--muted); font-size: 11.5px; }
+.custom-paint-subtitle { color: var(--muted); font-size: var(--fs-sm); }
 .custom-paint-combos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
 .custom-paint-combo {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  padding: 4px 6px;
+  min-height: var(--control-h);
+  padding: 4px 8px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface-2);
   color: var(--text);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   text-align: left;
   cursor: pointer;
 }
-.custom-paint-combo:hover { border-color: var(--accent); }
+.custom-paint-combo:hover { background: var(--surface-hover); border-color: var(--border-strong); }
 .custom-paint-combo-chip { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--border); }
-.custom-paint-swap { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }

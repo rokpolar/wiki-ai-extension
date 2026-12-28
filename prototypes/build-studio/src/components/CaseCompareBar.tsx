@@ -140,7 +140,7 @@ export function CaseCompareBar({
                 {slots.length > 1 && (
                   <button
                     type="button"
-                    className="compare-remove-btn"
+                    className="icon-close-btn ghost compare-remove-btn"
                     aria-label={t('compare.removeSlotAria', { num: i + 1 })}
                     title={t('compare.removeSlotTitle')}
                     onClick={(e) => {
@@ -214,7 +214,7 @@ export function CaseCompareBar({
         <div className="compare-bar-actions">
           <button
             type="button"
-            className={`compare-util-btn ${showDetails ? 'active' : ''}`}
+            className={`top-btn compare-util-btn ${showDetails ? 'active' : ''}`}
             aria-expanded={showDetails}
             onClick={() => setShowDetails((v) => !v)}
             title={t('compare.detailsTitle')}
@@ -224,7 +224,7 @@ export function CaseCompareBar({
           </button>
           <button
             type="button"
-            className="compare-util-btn"
+            className="top-btn compare-util-btn"
             onClick={close}
             title={t('compare.exitTitle')}
           >
@@ -237,7 +237,7 @@ export function CaseCompareBar({
       {pickerOpen && slots.length < 4 && (
         <div className="compare-picker" role="region" aria-label={t('compare.pickerAria')}>
           <div className="compare-picker-head">
-            <label className="compare-picker-search">
+            <label className="search-box compare-picker-search">
               <Search size={13} />
               <input
                 ref={searchRef}
@@ -249,7 +249,7 @@ export function CaseCompareBar({
             </label>
             <button
               type="button"
-              className="compare-clone-btn"
+              className="top-btn compare-clone-btn"
               onClick={handleDuplicate}
               title={t('compare.cloneTitle')}
             >
@@ -259,7 +259,7 @@ export function CaseCompareBar({
             {slots.length >= 2 && (
               <button
                 type="button"
-                className="compare-picker-close"
+                className="icon-close-btn"
                 aria-label={t('compare.closePickerAria')}
                 onClick={() => setPickerOpen(false)}
               >

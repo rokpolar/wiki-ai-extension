@@ -25,7 +25,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { basename, dirname, extname, join, resolve } from 'node:path';
+import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
@@ -102,18 +102,17 @@ export function sameContent(etag, bytes) {
 }
 
 /**
- * The conflict check reads the public URL; `--immutable` guards the bucket itself at write time. rclone ignores
- * that flag for single-file copies (`copyto`), so this copies the folder filtered to one file.
+ * The conflict check reads the public URL, so the write itself must also be safe: `If-None-Match: *` makes R2
+ * create the object only if it does not exist, even when two publishes race. Needs an rclone that forwards the
+ * header (checked with 1.75). `--ignore-times` always sends the file instead of letting rclone skip it.
  */
 export function uploadArgs({ fullPath, contentType }, dest, force = false) {
   return [
-    'copy',
-    dirname(fullPath),
-    dest.slice(0, dest.lastIndexOf('/')),
-    '--include',
-    `/${basename(fullPath)}`,
-    '--checksum',
-    ...(force ? [] : ['--immutable']),
+    'copyto',
+    fullPath,
+    dest,
+    '--ignore-times',
+    ...(force ? [] : ['--header-upload', 'If-None-Match: *']),
     '--header-upload',
     `Content-Type: ${contentType}`,
     '--header-upload',
@@ -342,7 +341,7 @@ async function syncR2(opts) {
   }
   if (conflicts.length > 0) {
     throw new Error(
-      `Release ${opts.release} already has different versions of ${conflicts.length} file(s); nothing was uploaded:\n` +
+      `Release ${opts.release} already has ${conflicts.length} file(s) that differ or cannot be compared; nothing was uploaded:\n` +
         `  ${conflicts.join('\n  ')}\nPublish under a new --release name.`
     );
   }

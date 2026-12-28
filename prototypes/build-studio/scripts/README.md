@@ -15,7 +15,8 @@ Key commands:
 
 ```sh
 npm run sync:models            # dry-run audit + local checks (scripts/ops/sync-models.mjs)
-npm run publish:models         # full publish
+npm run publish:models         # full publish; models are served from the site
+npm run publish:models -- --release v13   # serve models from a new R2 release instead
 npm run verify:models:live     # live end-to-end check only
 node scripts/ops/normalize-datum.mjs --audit
 node scripts/ops/derive-datum-manifest.mjs

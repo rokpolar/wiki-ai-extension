@@ -773,7 +773,10 @@ def _fake_model_api(monkeypatch, studio, **overrides):
                 "case": {
                     "label": "케이스",
                     "originSummary": "발바닥 접지면 중심 (minY = 0)",
-                    "originCheck": {"type": "datumBounds", "checks": [{"axis": "y", "bound": "min", "rangeMm": [-1, 1]}]},
+                    "originCheck": {
+                        "type": "datumBounds",
+                        "checks": [{"axis": "y", "bound": "min", "rangeMm": [-1, 1]}],
+                    },
                     "requiredNodes": ["mate_primary", "socket_mobo_itx"],
                 },
             },
@@ -880,9 +883,9 @@ def test_get_3d_model_info_returns_modeling_rules_for_new_product(monkeypatch):
     assert info["found"] is False and info["title"] == "New Case" and info["category"] == "case"
     assert info["specRules"]["requiredNodes"] == ["mate_primary", "socket_mobo_itx"]
     assert info["specRules"]["originCheck"]["checks"][0]["axis"] == "y"
-    assert info["modelingRules"]["standardSocketPoses"]["socket_mobo_itx"]["standard_left_window"] == {
-        "rotationDeg": [0, -90, 90]
-    }
+    assert info["modelingRules"]["standardSocketPoses"]["socket_mobo_itx"][
+        "standard_left_window"
+    ] == {"rotationDeg": [0, -90, 90]}
     assert info["modelingRules"]["referenceDimensionsMm"] == {
         "moboFormFactors": {"Mini-ITX": [170, 170]}
     }
@@ -1301,12 +1304,20 @@ def test_get_3d_model_info_radiator_mount_and_case_finishes(monkeypatch):
         "activeRevision": 1,
         "revisionCount": 1,
         "finishes": [{"id": "snow-white", "label": "Snow White", "albedoHex": "#f4f5f7"}],
-        "fixedParts": [{"role": "feet", "hex": "#181a1f", "materialMatch": ["SFF_Case_Fixed_Feet"]}],
+        "fixedParts": [
+            {"role": "feet", "hex": "#181a1f", "materialMatch": ["SFF_Case_Fixed_Feet"]}
+        ],
     }
     rules = {
         "categories": {
-            "aio_rad": {"mountInterface": "rad.240.v1", "requiredNodes": ["mate_primary", "port_rad_1", "port_rad_2"]},
-            "case": {"mountInterface": "case.chassis.v1", "requiredNodes": ["mate_primary", "socket_mobo_itx"]},
+            "aio_rad": {
+                "mountInterface": "rad.240.v1",
+                "requiredNodes": ["mate_primary", "port_rad_1", "port_rad_2"],
+            },
+            "case": {
+                "mountInterface": "case.chassis.v1",
+                "requiredNodes": ["mate_primary", "socket_mobo_itx"],
+            },
         }
     }
 
@@ -1374,8 +1385,14 @@ def test_set_case_finishes_success_clear_and_refusals(monkeypatch):
     assert sent[1][1]["json"] == {"finishes": [], "fixedParts": [], "clear": True}
 
     assert call("set_case_finishes", page_title="HYTE Y70")["error"] == "finishes_required"
-    assert call("set_case_finishes", page_title="File:X.png", clear=True)["error"] == "invalid_page_title"
-    assert call("set_case_finishes", page_title="HYTE Y70", part_id="..", clear=True)["error"] == "invalid_part_id"
+    assert (
+        call("set_case_finishes", page_title="File:X.png", clear=True)["error"]
+        == "invalid_page_title"
+    )
+    assert (
+        call("set_case_finishes", page_title="HYTE Y70", part_id="..", clear=True)["error"]
+        == "invalid_part_id"
+    )
     assert (
         call("set_case_finishes", page_title="Other Case", part_id="hyte-y70", clear=True)["error"]
         == "page_title_mismatch"
@@ -1383,7 +1400,9 @@ def test_set_case_finishes_success_clear_and_refusals(monkeypatch):
     assert call("set_case_finishes", page_title="RTX 5090", clear=True)["error"] == "case_only"
 
     session.groups = ["pending"]
-    assert call("set_case_finishes", page_title="HYTE Y70", clear=True)["error"] == "approval_pending"
+    assert (
+        call("set_case_finishes", page_title="HYTE Y70", clear=True)["error"] == "approval_pending"
+    )
     session.groups = ["user"]
 
     put_reply = {"unexpected": True}

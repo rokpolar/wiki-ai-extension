@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { isCliEntry, verifyCommonJsLoader } from '../../scripts/ops/sync-models.mjs';
+import { isCliEntry, modelBaseUrl, verifyCommonJsLoader } from '../../scripts/ops/sync-models.mjs';
 
 const SCRIPT_URL = new URL('../../scripts/ops/sync-models.mjs', import.meta.url);
 const SECRET = 'EXISTING_SITE_SCRIPT_BODY';
@@ -108,4 +108,10 @@ test('isCliEntry is true only for the script itself, including through a symlink
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('models load from the site unless an R2 release is named', () => {
+  const urls = { r2Domain: 'https://cdn.example', siteUrl: 'https://site.example' };
+  assert.equal(modelBaseUrl({ ...urls, release: null }), 'https://site.example/build-studio');
+  assert.equal(modelBaseUrl({ ...urls, release: 'v13' }), 'https://cdn.example/releases/v13');
 });

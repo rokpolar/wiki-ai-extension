@@ -7,16 +7,20 @@
  *   2. Run backend pytest, frontend Vitest, and production Vite build
  *   3. Check (read-only) that MediaWiki:Common.js loads `/build-studio/embed-loader.js`; abort before
  *      any upload or deploy if it does not. This script never edits wiki pages.
- *   4. Upload new/changed GLB & Basis assets to Cloudflare R2 (`models.sffwiki.org`)
+ *   4. Only with `--release`: upload GLB & Basis assets to that Cloudflare R2 release (`models.sffwiki.org`)
+ *      and build the site to load them from there. Published files are cached as immutable, so a changed
+ *      file needs a new release name; without `--force-r2` the script refuses to overwrite one.
+ *      Without `--release`, models ship in `dist/` and load from the site itself, as production does.
  *   5. Deploy backend (`app/`, `data/`, `deploy/`) + frontend (`dist/`, `previews/`) to `sffwiki`
  *   6. Run live E2E checks across Build Studio catalog, R2 CDN, previews, and every Wiki article's
  *      `asset-by-page` turntable endpoint.
  *
  * Usage:
  *   node scripts/ops/sync-models.mjs                 # dry-run audit + local checks
- *   node scripts/ops/sync-models.mjs --execute       # full publish (R2 + server + live E2E verify)
+ *   node scripts/ops/sync-models.mjs --execute       # full publish (server + live E2E verify)
+ *   node scripts/ops/sync-models.mjs --execute --release v13   # same, with models served from R2
  *   node scripts/ops/sync-models.mjs --verify-live   # live E2E check only (no upload/deploy)
- *   node scripts/ops/sync-models.mjs --execute --force-r2 --skip-tests
+ *   node scripts/ops/sync-models.mjs --execute --skip-tests
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
@@ -32,7 +36,7 @@ const SEED_PATH = join(ROOT, 'backend', 'data', 'sffwiki_seed.json');
 
 const DEFAULT_R2_REMOTE = process.env.R2_REMOTE || 'r2:sffwiki-studio-assets';
 const DEFAULT_R2_DOMAIN = (process.env.R2_DOMAIN || 'https://models.sffwiki.org').replace(/\/+$/, '');
-const DEFAULT_RELEASE = process.env.R2_RELEASE || 'v1';
+const DEFAULT_RELEASE = process.env.R2_RELEASE || null;
 const DEFAULT_SITE_URL = (process.env.SFFWIKI_SITE_URL || 'https://sffwiki.org').replace(/\/+$/, '');
 const DEFAULT_SSH_HOST = process.env.SFFWIKI_SSH_HOST || 'sffwiki';
 const DEFAULT_REMOTE_DIR = process.env.SFFWIKI_REMOTE_DIR || '/home/ubuntu/projects/wiki_studio_extension';
@@ -74,10 +78,18 @@ function parseArgs(argv) {
     else if (a === '--skip-build') opts.skipBuild = true;
     else if (a === '--remote' && argv[i + 1]) opts.r2Remote = argv[++i];
     else if (a === '--domain' && argv[i + 1]) opts.r2Domain = argv[++i].replace(/\/+$/, '');
-    else if (a === '--release' && argv[i + 1]) opts.release = argv[++i];
+    else if (a === '--release') {
+      opts.release = argv[++i];
+      if (!opts.release || opts.release.startsWith('--')) throw new Error('--release needs a name, e.g. --release v13');
+    }
     else if (a === '--ssh-host' && argv[i + 1]) opts.sshHost = argv[++i];
   }
   return opts;
+}
+
+/** Where the deployed site loads models from: an explicit R2 release, otherwise the site itself. */
+export function modelBaseUrl({ release, r2Domain, siteUrl }) {
+  return release ? `${r2Domain}/releases/${release}` : `${siteUrl}/build-studio`;
 }
 
 function run(cmd, args, cwd = ROOT, extraEnv = {}) {
@@ -243,7 +255,8 @@ print(f"  GLB parse check  : {len(list(models_dir.glob('*.glb')))} valid")
 
 async function headStatusAndSize(url) {
   try {
-    const res = await fetch(url, { method: 'HEAD' });
+    // identity: compressed responses carry no usable content-length
+    const res = await fetch(url, { method: 'HEAD', headers: { 'accept-encoding': 'identity' } });
     const len = res.headers.get('content-length');
     return { status: res.status, size: len ? Number(len) : null };
   } catch {
@@ -252,7 +265,11 @@ async function headStatusAndSize(url) {
 }
 
 async function syncR2(opts) {
-  const baseUrl = `${opts.r2Domain}/releases/${opts.release}`;
+  if (!opts.release) {
+    console.log('\n[3/5] Skipping R2: no --release given, models are served from the site.');
+    return;
+  }
+  const baseUrl = modelBaseUrl(opts);
   console.log(`\n[3/5] Syncing public/{models,basis} to Cloudflare R2 (${opts.r2Remote}/releases/${opts.release})...`);
 
   const files = [];
@@ -274,6 +291,8 @@ async function syncR2(opts) {
     }
   }
 
+  const pending = [];
+  const conflicts = [];
   let uploaded = 0;
   let skipped = 0;
   for (const f of files) {
@@ -284,7 +303,21 @@ async function syncR2(opts) {
         skipped++;
         continue;
       }
+      if (remote.status === 200) {
+        conflicts.push(f.relPath);
+        continue;
+      }
+      if (remote.status !== 404) throw new Error(`Could not check ${publicUrl} (HTTP ${remote.status}). Nothing was uploaded.`);
     }
+    pending.push(f);
+  }
+  if (conflicts.length > 0) {
+    throw new Error(
+      `Release ${opts.release} already has different versions of ${conflicts.length} file(s); nothing was uploaded:\n` +
+        `  ${conflicts.join('\n  ')}\nPublish under a new --release name.`
+    );
+  }
+  for (const f of pending) {
     const dest = `${opts.r2Remote.replace(/\/+$/, '')}/releases/${opts.release}/${f.relPath}`;
     console.log(`  ↑ Upload ${f.relPath} (${(f.bytes / 1024).toFixed(1)} KB) -> ${dest}`);
     if (opts.execute) {
@@ -414,8 +447,8 @@ async function waitForHealth(siteUrl, retries = 15) {
 }
 
 async function verifyLive(opts, items) {
-  const modelBase = `${opts.r2Domain}/releases/${opts.release}`;
-  console.log(`\n[5/5] Verifying live Build Studio + R2 CDN + Individual Wiki Turntables (${opts.siteUrl})...`);
+  const modelBase = modelBaseUrl(opts);
+  console.log(`\n[5/5] Verifying live Build Studio + models + Individual Wiki Turntables (${opts.siteUrl})...`);
 
   const health = await waitForHealth(opts.siteUrl);
   console.log(`  Health  : ${JSON.stringify(health)}`);
@@ -436,12 +469,12 @@ async function verifyLive(opts, items) {
 
     const r2Url = `${modelBase}${item.glbUrl}`;
     const r2 = await headStatusAndSize(r2Url);
-    if (r2.status !== 200) failures.push(`R2 CDN HTTP ${r2.status}: ${r2Url}`);
+    if (r2.status !== 200) failures.push(`Model HTTP ${r2.status}: ${r2Url}`);
 
     if (item.radiatorGlbUrl) {
       const radUrl = `${modelBase}${item.radiatorGlbUrl}`;
       const rad = await headStatusAndSize(radUrl);
-      if (rad.status !== 200) failures.push(`R2 CDN HTTP ${rad.status}: ${radUrl}`);
+      if (rad.status !== 200) failures.push(`Model HTTP ${rad.status}: ${radUrl}`);
     }
 
     let lookup = { found: false, previewUrl: null };
@@ -477,14 +510,14 @@ async function verifyLive(opts, items) {
     const wikiCol = item.isGeneric || !item.wikiTitle ? 'n/a' : (lookup.found ? 'yes' : 'NO ');
     const okMark = inStudio && r2.status === 200 && lookup.found ? 'OK ' : 'ERR';
     console.log(
-      `  [${okMark}] ${item.id.padEnd(28)} | studio:${inStudio ? 'yes' : 'NO '} | r2:${r2.status} | wiki-embed:${wikiCol} | preview:${previewStatus.padEnd(3)} | ${wikiLabel}`
+      `  [${okMark}] ${item.id.padEnd(28)} | studio:${inStudio ? 'yes' : 'NO '} | model:${r2.status} | wiki-embed:${wikiCol} | preview:${previewStatus.padEnd(3)} | ${wikiLabel}`
     );
   }
 
   if (failures.length > 0) {
     throw new Error(`Live verification failed (${failures.length} issue(s)):\n  - ${failures.join('\n  - ')}`);
   }
-  console.log(`\nAll ${items.length} GLB models verified across Build Studio, R2 CDN, and Wiki Turntables!`);
+  console.log(`\nAll ${items.length} GLB models verified across Build Studio, model files, and Wiki Turntables!`);
 }
 
 async function main() {
@@ -507,16 +540,16 @@ async function main() {
   }
 
   if (!opts.skipBuild) {
-    const modelBase = `${opts.r2Domain}/releases/${opts.release}`;
     run('npm', ['run', 'build'], ROOT, {
       VITE_BASE: '/build-studio/',
-      VITE_MODEL_BASE_URL: modelBase,
+      // undefined drops any inherited value, so the default build matches production
+      VITE_MODEL_BASE_URL: opts.release ? modelBaseUrl(opts) : undefined,
     });
   }
 
   if (!opts.execute) {
     await syncR2(opts);
-    console.log('\nDry-run complete. Re-run with `--execute` (or `npm run publish:models`) to upload to R2, deploy Build Studio, and verify all Wiki turntables live.');
+    console.log('\nDry-run complete. Re-run with `--execute` (or `npm run publish:models`) to deploy Build Studio, and verify all Wiki turntables live.');
     return;
   }
 

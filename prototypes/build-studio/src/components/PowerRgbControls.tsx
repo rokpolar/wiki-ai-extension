@@ -61,12 +61,12 @@ export function PowerRgbControls({
   };
 
   return (
-    <details className="power-rgb-panel">
+    <details className="disclosure">
       <summary>{t('rgb.summary')}</summary>
-      <div className="power-rgb-body">
+      <div className="disclosure-body">
         <button
           type="button"
-          className={`power-toggle-btn ${powerOn ? 'on' : 'off'}`}
+          className={`top-btn ${powerOn ? 'active' : ''}`}
           aria-pressed={powerOn}
           onClick={() => onPower(!powerOn)}
         >
@@ -109,7 +109,7 @@ export function PowerRgbControls({
           </button>
         </div>
 
-        <div className="segmented rgb-effects" role="group" aria-label={t('rgb.effectAria')}>
+        <div className="segmented" role="group" aria-label={t('rgb.effectAria')}>
           {EFFECTS.map((effect) => (
             <button
               key={effect.id}

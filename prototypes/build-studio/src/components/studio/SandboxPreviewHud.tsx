@@ -35,42 +35,42 @@ export function SandboxPreviewHud({
         </strong>
       </div>
       <div className="sandbox-hud-controls">
-        <button type="button" title={t('sandboxHud.rotXTitle')} onClick={() => onNudgeRot(0)}>
+        <button type="button" className="top-btn sm" title={t('sandboxHud.rotXTitle')} onClick={() => onNudgeRot(0)}>
           {t('sandboxHud.rotX', { deg: rotDeg[0] })}
         </button>
-        <button type="button" title={t('sandboxHud.rotYTitle')} onClick={() => onNudgeRot(1)}>
+        <button type="button" className="top-btn sm" title={t('sandboxHud.rotYTitle')} onClick={() => onNudgeRot(1)}>
           {t('sandboxHud.rotY', { deg: rotDeg[1] })}
         </button>
-        <button type="button" title={t('sandboxHud.rotZTitle')} onClick={() => onNudgeRot(2)}>
+        <button type="button" className="top-btn sm" title={t('sandboxHud.rotZTitle')} onClick={() => onNudgeRot(2)}>
           {t('sandboxHud.rotZ', { deg: rotDeg[2] })}
         </button>
-        <button type="button" title={t('sandboxHud.moveAxisTitle', { axis: 'X', delta: '-5' })} onClick={() => onNudgeOffset(0, -5)}>
+        <button type="button" className="top-btn sm" title={t('sandboxHud.moveAxisTitle', { axis: 'X', delta: '-5' })} onClick={() => onNudgeOffset(0, -5)}>
           X-5mm
         </button>
-        <button type="button" title={t('sandboxHud.moveAxisTitle', { axis: 'X', delta: '+5' })} onClick={() => onNudgeOffset(0, 5)}>
+        <button type="button" className="top-btn sm" title={t('sandboxHud.moveAxisTitle', { axis: 'X', delta: '+5' })} onClick={() => onNudgeOffset(0, 5)}>
           X+5mm
         </button>
-        <button type="button" title={t('sandboxHud.moveAxisTitle', { axis: 'Y', delta: '-5' })} onClick={() => onNudgeOffset(1, -5)}>
+        <button type="button" className="top-btn sm" title={t('sandboxHud.moveAxisTitle', { axis: 'Y', delta: '-5' })} onClick={() => onNudgeOffset(1, -5)}>
           Y-5mm
         </button>
-        <button type="button" title={t('sandboxHud.moveAxisTitle', { axis: 'Y', delta: '+5' })} onClick={() => onNudgeOffset(1, 5)}>
+        <button type="button" className="top-btn sm" title={t('sandboxHud.moveAxisTitle', { axis: 'Y', delta: '+5' })} onClick={() => onNudgeOffset(1, 5)}>
           Y+5mm
         </button>
-        <button type="button" title={t('sandboxHud.moveAxisTitle', { axis: 'Z', delta: '-5' })} onClick={() => onNudgeOffset(2, -5)}>
+        <button type="button" className="top-btn sm" title={t('sandboxHud.moveAxisTitle', { axis: 'Z', delta: '-5' })} onClick={() => onNudgeOffset(2, -5)}>
           Z-5mm
         </button>
-        <button type="button" title={t('sandboxHud.moveAxisTitle', { axis: 'Z', delta: '+5' })} onClick={() => onNudgeOffset(2, 5)}>
+        <button type="button" className="top-btn sm" title={t('sandboxHud.moveAxisTitle', { axis: 'Z', delta: '+5' })} onClick={() => onNudgeOffset(2, 5)}>
           Z+5mm
         </button>
-        <button type="button" onClick={onReset}>
+        <button type="button" className="top-btn sm" onClick={onReset}>
           {t('common.reset')}
         </button>
-        <button type="button" disabled={comparing} onClick={onOpenReport}>
+        <button type="button" className="top-btn sm" disabled={comparing} onClick={onOpenReport}>
           {t('sandboxHud.report')}
         </button>
         <button
           type="button"
-          className="danger"
+          className="top-btn sm danger"
           onClick={onClear}
         >
           {t('common.clear')}

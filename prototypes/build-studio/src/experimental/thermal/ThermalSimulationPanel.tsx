@@ -214,7 +214,7 @@ export function ThermalSimulationPanel({
           <progress value={zone.deltaC} max={Math.max(1, snapshot.current.peakDeltaC, ...snapshot.zones.map(z => z.deltaC))} />
           <span>{signed(zone.deltaC)}°C</span><span>{Math.round(zone.heatLoadW)}W</span>
         </div>)}
-        <div className="ts-row">
+        <div className="ts-row ts-toggles">
           <button aria-pressed={showParticles} onClick={() => onParticlesChange(!showParticles)}>{t('thermal.particles')}</button>
           <button aria-pressed={config.showHeatmap} onClick={() => change({ showHeatmap: !config.showHeatmap })}>{t('thermal.heatmap')}</button>
         </div>

@@ -446,7 +446,7 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
           {selectedPart && (
             <div className="part-pill">
               <strong>{selectedPart.label}</strong>
-              <button onClick={() => engineRef.current?.resetAllPartVisibility()}>
+              <button type="button" className="top-btn sm" onClick={() => engineRef.current?.resetAllPartVisibility()}>
                 <RotateCcw size={12} /> {t('common.viewAll')}
               </button>
             </div>

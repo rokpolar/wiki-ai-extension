@@ -49,7 +49,7 @@ export function StudioControlsSidebar({
           {t('sidebar.rightTitle')}
           <button
             type="button"
-            className="sidebar-collapse-btn"
+            className="icon-close-btn ghost sidebar-collapse-btn"
             title={t('sidebar.collapseRight')}
             aria-label={t('sidebar.collapseRight')}
             onClick={onCollapse}
@@ -68,9 +68,9 @@ export function StudioControlsSidebar({
           ))}
         </select>
 
-        <details className="power-rgb-panel">
+        <details className="disclosure">
           <summary>{t('studio.exposureColorTemp')}</summary>
-          <div className="power-rgb-body">
+          <div className="disclosure-body">
             <label className="slider-row">
               <span>{t('studio.exposure', { value: config.exposure.toFixed(2) })}</span>
               <input
@@ -147,7 +147,7 @@ export function StudioControlsSidebar({
           {t('studio.caseControls')}
         </h3>
         <button
-          className={`action-btn ${config.sidePanelOpen ? 'active' : ''}`}
+          className={`top-btn ${config.sidePanelOpen ? 'active' : ''}`}
           onClick={() => patchConfig({ sidePanelOpen: !config.sidePanelOpen })}
         >
           {config.sidePanelOpen ? <Eye size={14} /> : <EyeOff size={14} />}
@@ -206,7 +206,7 @@ export function StudioControlsSidebar({
             </div>
 
             {cableDensity !== 'off' && (
-              <div className="segmented cable-style-grid">
+              <div className="segmented cols-3 cable-style-grid">
                 {(Object.keys(CABLE_STYLES) as CableStyleId[]).map((id) => (
                   <button
                     key={id}

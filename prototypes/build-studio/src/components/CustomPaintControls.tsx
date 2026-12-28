@@ -51,7 +51,7 @@ function SurfaceControls({
   const { locale } = useI18n();
   return (
     <>
-      <div className="segmented custom-paint-textures" role="group" aria-label={ariaLabel}>
+      <div className="segmented cols-3 custom-paint-textures" role="group" aria-label={ariaLabel}>
         {CUSTOM_TEXTURE_PRESETS.map((preset) => {
           const label = translateTexturePreset(preset.id, locale);
           return (
@@ -116,7 +116,7 @@ export function CustomPaintControls({
   const secondaryRoughness = custom.secondaryRoughness ?? custom.roughness;
 
   return (
-    <details className="power-rgb-panel custom-paint-panel">
+    <details className="disclosure">
       <summary>
         {t('paint.summary')}
         {custom.enabled && (
@@ -127,7 +127,7 @@ export function CustomPaintControls({
           />
         )}
       </summary>
-      <div className="power-rgb-body">
+      <div className="disclosure-body">
         <label className="toggle-row">
           <span>{t('paint.enable')}</span>
           <input
@@ -136,7 +136,7 @@ export function CustomPaintControls({
             onChange={(event) => patch({ enabled: event.target.checked })}
           />
         </label>
-        <button type="button" className="custom-paint-reset" onClick={onImportFromOfficial}>
+        <button type="button" className="top-btn custom-paint-reset" onClick={onImportFromOfficial}>
           {t('paint.importOfficial')}
         </button>
 
@@ -208,7 +208,7 @@ export function CustomPaintControls({
             </div>
             <button
               type="button"
-              className="custom-paint-reset custom-paint-swap"
+              className="top-btn custom-paint-reset custom-paint-swap"
               onClick={() => onChange({ ...swapCustomFinishZones(custom), enabled: true })}
             >
               <ArrowLeftRight size={12} aria-hidden="true" />

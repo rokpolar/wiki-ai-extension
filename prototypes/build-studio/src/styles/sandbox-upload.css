@@ -1,23 +1,18 @@
 /* 3D 모델 올리기 - 작업 유형 / 업로드 방법 / 기존 모델 */
-.sandbox-upload { display: grid; gap: 12px; min-height: 0; }
-.sandbox-mode-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.sandbox-mode-bar .top-btn[aria-pressed="true"] {
-  border-color: var(--accent, #60a5fa);
-  background: rgba(96, 165, 250, 0.14);
-  color: var(--text, #e5e7eb);
-}
-.sandbox-mode-hint { font-size: 12px; color: var(--muted, #9ca3af); }
-.sandbox-methods { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.sandbox-mode-bar { padding: 12px 16px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sandbox-methods { padding: 12px 16px; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
 .sandbox-method {
   display: grid;
   gap: 6px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--surface-2);
+  align-content: start;
   padding: 10px 12px;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
 }
-.sandbox-method ol { margin: 0; padding-left: 18px; display: grid; gap: 2px; color: var(--muted, #9ca3af); }
+.sandbox-method ol { margin: 0; padding-left: 18px; display: grid; gap: 2px; color: var(--muted); }
 .sandbox-method .top-btn { justify-self: start; }
 .sandbox-existing-model {
   display: grid;
@@ -25,7 +20,7 @@
   gap: 10px;
   align-items: center;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--surface-2);
   padding: 10px;
 }
@@ -34,15 +29,14 @@
   width: 96px;
   height: 96px;
   object-fit: contain;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.03);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
   display: grid;
   place-items: center;
 }
-.sandbox-existing-model > div { display: grid; gap: 4px; font-size: 12.5px; }
+.sandbox-existing-model > div { display: grid; gap: 4px; font-size: var(--fs-sm); }
 .sandbox-existing-model .top-btn { justify-self: start; }
-[data-testid="submission-badges"] span.warn { color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); }
-
+[data-testid="submission-badges"] span.warn { color: var(--warning); border-color: var(--warning-border); }
 
 /* API 토큰 */
 .api-token-form { display: grid; gap: 10px; }
@@ -54,7 +48,7 @@
   margin: 0;
   padding: 8px 12px 10px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
 }
 .api-token-scopes legend { padding: 0 4px; color: var(--muted); }
 .api-token-scopes label { display: flex; align-items: baseline; gap: 6px; cursor: pointer; }
@@ -64,11 +58,10 @@
 .api-token-secret pre {
   margin: 0;
   padding: 9px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   white-space: pre-wrap;
 }
-.api-token-warning { color: #fcd34d; }
-.top-btn.danger { color: #fca5a5; border-color: rgba(239, 68, 68, 0.45); }
+.api-token-warning { color: var(--warning); }

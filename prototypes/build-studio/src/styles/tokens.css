@@ -1,0 +1,76 @@
+/* Design tokens. Partials use these instead of raw colors, sizes and shadows. */
+:root {
+  /* sffwiki.org palette (dark mode) */
+  --sff-base: #032f40;
+  --sff-point: #f24405;
+  --sff-point-hover: #c93604;
+  --sff-link: #88a3e8;
+
+  /* Surfaces, darkest to lightest */
+  --bg: #101418;
+  --surface: #202122;
+  --surface-2: #27292d;
+  --surface-hover: #33363b;
+  --surface-raised: rgba(255, 255, 255, 0.03);
+  --border: rgba(162, 169, 177, 0.22);
+  --border-strong: rgba(162, 169, 177, 0.45);
+
+  /* Bars and popovers floating over the 3D viewport */
+  --overlay: rgba(16, 20, 24, 0.9);
+  --overlay-blur: blur(12px);
+  --scrim: rgba(6, 9, 14, 0.7);
+  --shadow-float: 0 10px 28px rgba(0, 0, 0, 0.36);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.55);
+
+  /* Text */
+  --text: #eaecf0;
+  --text-strong: #f8f9fa;
+  --muted: #a2a9b1;
+
+  /* Accent: solid = one choice out of several, soft + border = switched on or selected */
+  --accent: var(--sff-point);
+  --accent-hover: var(--sff-point-hover);
+  --on-accent: #fff;
+  --accent-text: #ffa272;
+  --accent-soft: rgba(242, 68, 5, 0.16);
+  --accent-soft-hover: rgba(242, 68, 5, 0.26);
+  --accent-border: rgba(242, 68, 5, 0.5);
+
+  /* Status */
+  --success: #86efac;
+  --success-soft: rgba(34, 197, 94, 0.14);
+  --success-border: rgba(34, 197, 94, 0.4);
+  --warning: #fcd34d;
+  --warning-soft: rgba(245, 158, 11, 0.14);
+  --warning-border: rgba(245, 158, 11, 0.45);
+  --danger: #fca5a5;
+  --danger-soft: rgba(239, 68, 68, 0.16);
+  --danger-border: rgba(239, 68, 68, 0.45);
+  --info: var(--sff-link);
+  --info-soft: rgba(136, 163, 232, 0.16);
+  --info-border: rgba(136, 163, 232, 0.45);
+  --warm: #fdba74;
+  --warm-soft: rgba(249, 115, 22, 0.18);
+  --neutral-border: var(--border);
+  --neutral-soft: rgba(162, 169, 177, 0.16);
+
+  /* Same colors as the 3D socket pins */
+  --pin-mounted: #34d399;
+  --pin-empty: #38bdf8;
+
+  /* Type */
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 15px;
+
+  /* Shape and control sizes */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+  --control-h: 32px;
+  --control-h-sm: 26px;
+  --dur-fast: 140ms;
+}

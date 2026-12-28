@@ -1,5 +1,7 @@
 /* Build Studio styles — partials imported in original cascade order. */
+@import './styles/tokens.css';
 @import './styles/base.css';
+@import './styles/controls.css';
 @import './styles/viewport.css';
 @import './styles/panels.css';
 @import './styles/modals.css';

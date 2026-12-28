@@ -80,9 +80,11 @@ export function ModelSandboxModal(props: ModelSandboxModalProps) {
         </div>
 
         <nav className="sandbox-tabs">
-          {TABS.map(({ id, labelKey }) =>
-            <button className="top-btn" aria-pressed={tab === id} key={id}
-              onClick={() => setTab(id)}>{t(labelKey)}</button>)}
+          <div className="segmented inline">
+            {TABS.map(({ id, labelKey }) =>
+              <button type="button" className={tab === id ? 'active' : ''} aria-pressed={tab === id} key={id}
+                onClick={() => setTab(id)}>{t(labelKey)}</button>)}
+          </div>
         </nav>
         {tab === 'prompt' ? (
           <ModelingPromptPanel
@@ -121,13 +123,15 @@ export function ModelSandboxModal(props: ModelSandboxModalProps) {
           </div>
         ) : (
         <div className="sandbox-upload">
-        <div className="sandbox-mode-bar" role="group" aria-label={t('sandbox.modeGroupAria')}>
+        <div className="sandbox-mode-bar">
+          <div className="segmented inline" role="group" aria-label={t('sandbox.modeGroupAria')}>
           {([['new', t('sandbox.mode.new')], ['update', t('sandbox.mode.update')]] as const).map(([value, label]) =>
-            <button key={value} type="button" className="top-btn" aria-pressed={mode === value}
+            <button key={value} type="button" className={mode === value ? 'active' : ''} aria-pressed={mode === value}
               disabled={submitting} onClick={() => selectMode(value)}>
               {label}
             </button>)}
-          <span className="sandbox-mode-hint">
+          </div>
+          <span className="save-hint">
             {mode === 'new' ? t('sandbox.modeHint.new') : t('sandbox.modeHint.update')}
           </span>
         </div>

@@ -20,14 +20,14 @@ export function DetachedPanelsChip({ panels, onRestorePanel, onRestoreAll }: Det
         <button
           key={panel.uuid}
           type="button"
-          className="dpc-panel"
+          className="top-btn sm"
           title={t('detached.restoreOneTitle')}
           onClick={() => onRestorePanel(panel.uuid)}
         >
           <PanelRightOpen size={11} aria-hidden="true" /> {translateSidePanelLabel(panel.label, locale)}
         </button>
       ))}
-      <button type="button" className="dpc-restore-all" title={t('detached.restoreAllTitle')} onClick={onRestoreAll}>
+      <button type="button" className="top-btn sm" title={t('detached.restoreAllTitle')} onClick={onRestoreAll}>
         <X size={11} aria-hidden="true" /> {t('detached.restoreAll')}
       </button>
     </div>

@@ -29,6 +29,7 @@ vi.mock('../../src/engine/StudioEngine', () => ({
     getGpuProfile() { return { recommendedQualityTier: 'high', pathtraceSupported: false }; }
     setBuildSelection(selection: unknown) { seen.engine.selection = selection; }
     setCatalog(_parts: unknown, selection?: unknown) { if (selection) seen.engine.selection = selection; }
+    getCaseId() { return seen.engine.caseId; }
     async loadCaseById(id: string) { seen.engine.caseId = id; this.callbacks.onLoaded(); }
     syncComparison(slots: typeof seen.engine.slots) { seen.engine.slots = slots; }
     compareWarnings() { return []; }
@@ -286,6 +287,20 @@ it('keeps tracking the build that stays when the comparison is closed', async ()
   await act(async () => compare().close());
   await answer(liveCatalog({ cooler: 'axp90-x47-cu' }));
   expect(sidebar().selection).toMatchObject({ psu: 'loki-1000-sfxl', cooler: 'nh-l9a-am5' });
+  // The main engine showed the first slot until now; it has to follow the build that stayed.
+  expect(seen.engine.caseId).toBe('formd-t1');
+  expect(seen.engine.selection).toEqual(sidebar().selection);
+  expect(query().get('compare')).toBeNull();
+  expect(query().get('case')).toBe('formd-t1');
+});
+
+it('opens the case that still exists when the other compared case was deleted', async () => {
+  await open('?compare=deleted-case,formd-t1');
+  await answer(liveCatalog());
+  expect(seen.compare).toBeNull();
+  expect(seen.engine.caseId).toBe('formd-t1');
+  expect(query().get('compare')).toBeNull();
+  expect(query().get('case')).toBe('formd-t1');
 });
 
 it.each([

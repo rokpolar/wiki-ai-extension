@@ -23,6 +23,12 @@ export function resolveCompareIds(rawIds: readonly string[]): CaseId[] {
   return ids.length >= 2 ? ids : [];
 }
 
+/** The only registered case a comparison link still names, when the others are gone. */
+export function survivingCompareId(rawIds: readonly string[]): CaseId | undefined {
+  const ids = rawIds.filter((id): id is CaseId => compareIds.some((key) => key === id));
+  return rawIds.length >= 2 && ids.length === 1 ? ids[0] : undefined;
+}
+
 /** Whether a comparison link names a case that is not registered (yet). */
 export function hasUnknownCompareId(rawIds: readonly string[]): boolean {
   return rawIds.length >= 2 && rawIds.some((id) => !compareIds.some((key) => key === id));

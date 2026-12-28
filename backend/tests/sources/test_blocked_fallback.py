@@ -3,7 +3,7 @@
 import pytest
 
 from app.core.config import settings
-from app.images import acquisition, candidates, rights
+from app.images import acquisition, candidates, judgment, rights
 from app.integrations import http, source_fetch
 from app.integrations.http import FetchResult
 from app.sources import cache, community, pages, product
@@ -334,3 +334,30 @@ def test_a_short_product_page_with_a_captcha_contact_form_is_read(wire, monkeypa
     out = pages.fetch_page_text(URL)
     assert out["success"] and "277 x 120 x 27 mm" in out["text"] and "fallback" not in out
     assert sent == [(URL, None)] * 2
+
+
+@pytest.mark.parametrize("status", [403, 429])
+def test_a_private_refusal_is_remembered_without_its_cookie(wire, status):
+    sent = wire(
+        status,
+        CHALLENGE,
+        {"Cache-Control": "private, no-store", "Set-Cookie": "__cf_bm=secret; path=/"},
+    )
+    for _ in range(2):
+        assert cache.cached_fetch(URL).status == status
+    assert len(sent) == 1
+    with cache.connect() as conn:
+        rows = [row[0] for row in conn.execute("SELECT result_json FROM source_cache")]
+    assert len(rows) == 1 and "__cf_bm" not in rows[0]
+
+
+def test_observed_images_are_requested_with_their_page():
+    calls = []
+
+    def fetcher(url, referer=""):
+        calls.append((url, referer))
+        return None, {}
+
+    judgment.fetch_from_page(fetcher, "https://cdn.example/a.png", URL)
+    assert calls == [("https://cdn.example/a.png", URL)]
+    assert judgment.fetch_from_page(lambda url: url, "one-argument", URL) == "one-argument"

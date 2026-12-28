@@ -274,7 +274,7 @@ AIO 쿨러는 문서 하나, 부품 하나에 모델이 둘입니다. 워터블�
 
 케이스 GLB의 `mate_primary.extras`에 `finishes`(1~16개)와 선택 `fixedParts`(0~8개)를 포함하거나, 이미 게시된 케이스에 `PUT /models/{id}/finishes`를 호출하면 백엔드 코드 수정이나 재배포 없이 즉시 공식 색상·투톤 팔레트가 카탈로그에 반영됩니다.
 
-- 각 색상 항목은 `label`과 `albedoHex`(`#rrggbb`)가 필수이며, `id`(생략 시 자동 슬러그), `swatchHex`, `secondaryHex`(투톤 내부·프레임 색), `railHex`, `metalness`(0~1), `roughness`(0~1), `isTwoTone`을 선택적으로 지정합니다.
+- 각 색상 항목은 `label`과 `albedoHex`(`#rrggbb`)가 필수이며, `id`(생략 시 자동 슬러그), `swatchHex`, `secondaryHex`(투톤 내부·프레임 색), `railHex`, `metalness`(0~1), `roughness`(0~1), `isTwoTone`, `secondaryMetalness`(0~1), `secondaryRoughness`(0~1, 생략 시 기본 질감 공유)을 선택적으로 지정합니다.
 - GLB 내 `SFF_Case_Primary` 재질은 `albedoHex`로, `SFF_Case_Secondary` 재질은 `secondaryHex`로, `SFF_Case_Fixed_*` 재질은 색상 변경과 무관하게 유지됩니다.
 - 우선순위는 `PUT /models/{id}/finishes` 오버라이드 → GLB `mate_primary.extras.finishes` → 위키 인포박스/규칙 순입니다. `{ "clear": true }`를 보내면 API 오버라이드를 해제합니다.
 - **권한**: 커뮤니티 케이스 소유자 또는 관리자(`models:submit`). 케이스가 아니면 `422`, 소유자가 아니면 `403`입니다.

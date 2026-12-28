@@ -19,6 +19,7 @@ import {
   describeCavity,
   hasTwoToneZones,
   resolveEffectiveCaseFinish,
+  supportsTwoTonePaint,
   prepareCaseMaterials,
   reclassifyCaseMaterials,
   type CaseMaterials,
@@ -45,6 +46,7 @@ import {
   collectHiddenDimmContacts,
   countHardwareTriangles,
   disposeChildren,
+  withSettledCaseNodes,
 } from './assembly/cableAssembly';
 import { buildExternalDeskCables } from './assembly/externalDeskCables';
 import type { ChassisSwaps } from './assembly/riserCableBuilder';
@@ -58,6 +60,7 @@ import {
 import { getCatalogItem, setRuntimeCatalog } from './domain/hardwareCatalog';
 import {
   getCaseDefinition,
+  getCaseFinishes,
   getCaseFixedParts,
   getSpineDeltaX,
   resolveCaseFinish,
@@ -690,10 +693,12 @@ export class StudioEngine {
       getPostProcess: () => this.getPostProcess(),
       onPostProcessFailure: (err) => this.failPostProcess(err),
       getOverlayRoots: () => [
-        ...this.compareEngines().map((unit) => unit.motionController?.getAirflowRoot()),
+        ...this.compareEngines().flatMap((unit) => [
+          unit.motionController?.getThermalOverlayRoot(), unit.motionController?.getAirflowRoot(),
+        ]),
         this.socketOverlay?.root,
         this.interactiveController?.overlay.root,
-      ].filter((root): root is THREE.Group => !!root),
+      ].filter((root): root is NonNullable<typeof root> => !!root),
       onFpsSample: (fps) => {
         this.metrics.fps = fps;
         this.callbacks.onMetricsUpdate?.({ ...this.metrics });
@@ -790,6 +795,11 @@ export class StudioEngine {
 
   public getCaseId(): CaseId {
     return this.caseDef.id;
+  }
+
+  /** The case being loaded, or the loaded one; `getCaseId` lags behind it while a load is in flight. */
+  public getRequestedCaseId(): CaseId {
+    return this.requestedCaseId ?? this.caseDef.id;
   }
 
   private getPerfTextures(variant: PerforatedVariant): PerforatedMeshTextureSet {
@@ -1044,11 +1054,20 @@ export class StudioEngine {
     }
 
     let remaining = toFetch.length;
+    let finished = false;
     this.callbacks.onHardwareLoadingChange?.(remaining);
 
     for (const mount of toFetch) {
       const url = glbUrlOf(mount);
       const adapter = mount.adapter;
+      // Counted off once per mount and before its cables are rebuilt, so the last one builds the full set right away.
+      let left: number | undefined;
+      const settle = () => {
+        if (left !== undefined) return left;
+        left = remaining = Math.max(0, remaining - 1);
+        this.hardwarePending = remaining;
+        return left;
+      };
       void Promise.all([
         url ? this.loadPooledHardwareGlb(mount.item, { urlOverride: url, isAioRadiator: mount.isAioRadiator }) : null,
         adapter ? this.loadPooledHardwareGlb({ ...mount.item, id: adapter.mountInterface }, { urlOverride: adapter.glbUrl }) : null,
@@ -1058,7 +1077,7 @@ export class StudioEngine {
           this.motionController?.releaseFanBlur();
           if (group) this.mountPooledGlb(mount, group);
           else this.mountProcedural(mount);
-          this.hardwarePending = remaining - 1;
+          settle();
           this.applyRgbToggle(this.config.rgbEnabled);
           this.refreshMotionAndLights();
           this.rebuildPowerCables();
@@ -1079,7 +1098,7 @@ export class StudioEngine {
               this.mountProcedural(sibling);
             }
           }
-          this.hardwarePending = remaining - 1;
+          settle();
           this.applyRgbToggle(this.config.rgbEnabled);
           this.refreshMotionAndLights();
           this.rebuildPowerCables();
@@ -1093,16 +1112,16 @@ export class StudioEngine {
           if (this.disposed || this.selectionVersion !== version) return;
           // Async mount finished (GLB, procedural fallback, or adapter failure): re-sync manipulation state.
           this.interactiveController?.onSelectionChanged();
-          remaining = Math.max(0, remaining - 1);
-          this.hardwarePending = remaining;
-          if (!remaining) {
+          const pending = settle();
+          if (!remaining && !finished) {
+            finished = true;
             this.motionController?.refreshThermalGeometry();
             if (this.cableRoot.userData.preview) {
               this.rebuildPowerCables();
               this.recomputeHardwareMetrics();
             }
           }
-          this.callbacks.onHardwareLoadingChange?.(remaining);
+          this.callbacks.onHardwareLoadingChange?.(pending);
         });
     }
   }
@@ -1202,9 +1221,11 @@ export class StudioEngine {
     this.cableRoot.userData.preview = preview && this.showPowerCables;
     this.cableRoot.userData.routesPending = this.showPowerCables && moving;
     if (!moving && this.caseNodes.length && (this.showPowerCables || isAioCooler(getCatalogItem(this.selection.cooler)))) {
-      const context = buildCableSceneContext(this.caseRoot, this.caseNodes, this.currentSpineDeltaX, this.mountedHardware);
-      this.rebuildAioTubes(context);
-      if (this.showPowerCables) {
+      // Open or detached panels must not move the chassis the cables are routed against.
+      withSettledCaseNodes(this.caseRoot, this.caseNodes, this.currentSpineDeltaX, () => {
+        const context = buildCableSceneContext(this.caseRoot, this.caseNodes, this.currentSpineDeltaX, this.mountedHardware);
+        this.rebuildAioTubes(context);
+        if (!this.showPowerCables) return;
         const cables = buildInternalCables({
           selection: this.selection,
           cableStyle: this.config.cableStyle,
@@ -1216,7 +1237,7 @@ export class StudioEngine {
         });
         this.riserSwaps = cables.userData.swaps;
         this.cableRoot.add(cables);
-      }
+      });
     } else {
       this.clearAioTubes();
       this.aioTubesDirty = moving && isAioCooler(getCatalogItem(this.selection.cooler));
@@ -1244,7 +1265,7 @@ export class StudioEngine {
 
   private dropRiserSwaps(): void {
     this.applyRiserSwaps(false);
-    this.riserSwaps?.forEach(rest => rest?.dispose());
+    // Trimmed geometries are cached and shared between rebuilds; they are freed with the authored one.
     this.riserSwaps = new Map();
   }
 
@@ -1275,6 +1296,15 @@ export class StudioEngine {
   private syncExternalCables(): void {
     const root = this.externalCableRoot;
     if (!root) return;
+    // The triangle count includes these cables only while they are shown.
+    const counted = () => (root.visible ? [...root.children] : []);
+    const before = counted();
+    this.updateExternalCables(root);
+    const after = counted();
+    if (before.length !== after.length || before.some((child, i) => child !== after[i])) this.recomputeHardwareMetrics();
+  }
+
+  private updateExternalCables(root: THREE.Group): void {
     const wanted = this.cableDensity === 'full' && this.caseNodes.length > 0 && isDeskStudioPreset(this.config.preset);
     // Exploding, comparing or isolating only hides them; a setting that rules them out frees them.
     if (!wanted) {
@@ -1288,7 +1318,7 @@ export class StudioEngine {
     this.externalCableKey = key;
     disposeChildren(root, this.sharedEngineTextures);
     const byCategory = (prefix: string) => [...this.mountedHardware].find(([socket]) => socket.startsWith(prefix))?.[1].group;
-    const cables = buildExternalDeskCables({
+    const cables = withSettledCaseNodes(this.caseRoot, this.caseNodes, this.currentSpineDeltaX, () => buildExternalDeskCables({
       preset: this.config.preset,
       caseId: this.caseDef.id,
       caseRoot: this.caseRoot,
@@ -1296,7 +1326,7 @@ export class StudioEngine {
       caseParts: this.caseNodes.map(node => node.object),
       psu: byCategory(CATEGORY_SOCKET_PREFIX.psu),
       gpu: byCategory(CATEGORY_SOCKET_PREFIX.gpu),
-    });
+    }));
     if (cables) root.add(cables);
     this.markShadowDirty();
   }
@@ -1396,7 +1426,7 @@ export class StudioEngine {
 
 
   private markShadowDirty(): void {
-    if (this.renderer.shadowMap.enabled) {
+    if (this.renderer?.shadowMap.enabled) {
       this.renderer.shadowMap.needsUpdate = true;
     }
   }
@@ -1825,6 +1855,7 @@ export class StudioEngine {
       return null;
     }
     this.flushCableRebuild();
+    for (const unit of this.compareEngines()) unit.updateCavityLighting();
     const interactiveRoot = this.interactiveController?.overlay.root;
     const interactiveWasVisible = interactiveRoot?.visible ?? false;
     if (interactiveRoot) interactiveRoot.visible = false;
@@ -1834,6 +1865,8 @@ export class StudioEngine {
     } finally {
       if (interactiveRoot) interactiveRoot.visible = interactiveWasVisible;
       for (const unit of this.compareEngines()) unit.motionController?.setCaptureMode(false);
+      // The capture drew over the live canvas without post-processing.
+      this.invalidate();
     }
   }
 
@@ -1884,6 +1917,7 @@ export class StudioEngine {
 
     if (this.isCapturing) throw new Error('스냅샷 촬영이 이미 진행 중입니다.');
     this.flushCableRebuild();
+    for (const unit of this.compareEngines()) unit.updateCavityLighting();
     const previousLerp = this.renderLoop?.cancelCameraLerp() ?? null;
     const captureStarted = performance.now();
     const { clientWidth, clientHeight } = this.container;
@@ -1993,10 +2027,15 @@ export class StudioEngine {
   }
 
   private applyCaseFinish(finishId: StudioConfig['caseFinish']): void {
+    const entries = this.caseMaterials?.entries ?? [];
+    const twoTone = supportsTwoTonePaint(getCaseFinishes(this.caseDef.id), entries);
     applyCaseFinish(
-      this.caseMaterials?.entries ?? [],
-      resolveEffectiveCaseFinish(resolveCaseFinish(this.caseDef.id, finishId), this.config.customFinish),
+      entries,
+      resolveEffectiveCaseFinish(resolveCaseFinish(this.caseDef.id, finishId), this.config.customFinish, twoTone),
     );
+    // Some colorways change the glass tint, which is only read when the glass is configured.
+    this.applyCaseOpacity(this.config.caseOpacity, false);
+    this.markShadowDirty();
   }
 
   private applyCaseOpacity(opacity: number, forceShaderUpdate: boolean): void {
@@ -2054,11 +2093,14 @@ export class StudioEngine {
     const contactMat = this.contactShadowMesh.material as THREE.MeshBasicMaterial;
     this.contactCore.material.opacity = contactMat.opacity = 0.56 * (1 - 0.75 * this.currentExplode);
 
-    return (
+    const stillMoving =
       Math.abs(this.currentExplode - target.explode) > 0.0005 ||
       Math.abs(this.currentSideOpen - target.sideOpen) > 0.0005 ||
-      spineStillMoving
-    );
+      spineStillMoving;
+    this.layoutStepped = true;
+    // The frame that snaps into place reports no more motion, but it still has to be drawn, and in full.
+    if (!stillMoving) this.invalidate();
+    return stillMoving;
   }
 
   private onDoubleClick = (e: MouseEvent): void => {
@@ -2110,6 +2152,7 @@ export class StudioEngine {
     this.envController?.clearEnvMapCache();
     this.markShadowDirty();
     this.envController?.applyPreset(this.config.preset);
+    for (const unit of this.compareEngines()) unit.updateCavityLighting();
     this.callbacks.onContextLost?.(false);
     this.invalidate();
   }
@@ -2128,19 +2171,24 @@ export class StudioEngine {
 
   /** The last `animateBuild` moved parts other than fan rotors (panels, explode, pull-outs, thermal). */
   private layoutMotion = false;
+  /** The current `animateBuild` re-posed the layout, which includes the final settling frame. */
+  private layoutStepped = false;
 
   private animateBuild(dtSec: number) {
     let animating = false;
+    this.layoutStepped = false;
     // Must run before the layout pass so a `layoutDirty` it raises is applied this same frame.
     if (this.interactiveController?.animate(dtSec)) animating = true;
     if (this.updateExplodeAndPanelOffsets(dtSec)) {
       animating = true;
     }
 
-    this.layoutMotion = animating;
+    this.layoutMotion = animating || this.layoutStepped;
+    // Before the fans: blurred blades copy the reflections of their source materials.
+    this.updateCavityLighting();
     if (this.motionController?.animate(dtSec)) animating = true;
     this.layoutMotion ||= this.motionController?.hasLayoutMotion ?? false;
-    this.updateCavityLighting();
+    if (this.motionController?.takeShadowChange()) this.markShadowDirty();
 
     return animating;
   }

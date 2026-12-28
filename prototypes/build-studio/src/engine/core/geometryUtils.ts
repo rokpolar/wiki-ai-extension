@@ -58,6 +58,8 @@ export function countTriangles(root: THREE.Object3D): { triangles: number; meshe
   let triangles = 0;
   let meshes = 0;
   root.traverse((obj) => {
+    // Motion-blur discs come and go with the fan speed; they are not part of the model.
+    if (obj.userData?.isFanBlur) return;
     if (obj instanceof THREE.Mesh) {
       meshes++;
       const geom = obj.geometry;

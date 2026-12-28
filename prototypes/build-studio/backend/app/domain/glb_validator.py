@@ -395,6 +395,8 @@ def _datum(rule, positions, extras, worlds):
         if isinstance(n, str)
         and n.startswith("socket_")
         and (not isinstance(e, dict) or _interface(e.get("mountInterface")) not in INTERFACES)
+        # A board socket is known by its name; only a wrong declaration is worth a warning.
+        and not (n.startswith("socket_mobo_") and isinstance(e, dict) and "mountInterface" not in e)
     ]
     if problems:
         return "fail", "; ".join(problems)

@@ -238,3 +238,39 @@ it.each([
   expect(compared?.severity).toBe(severity);
   if (size === 24.96) expect(compared!.detail).toContain('5mm');
 });
+
+const finish = (over: Record<string, unknown> = {}) => ({ label: 'Panda', albedoHex: '#F2F3F5', secondaryHex: '#1c2026', ...over });
+const caseWith = (extras: Record<string, unknown>) => check('case', { nodes: [mate('case.chassis.v1', extras)] });
+
+it('summarizes embedded case finishes and fixed parts', async () => {
+  const report = await caseWith({
+    finishes: [finish({ secondaryMetalness: 0.2, secondaryRoughness: 0.8 }), finish({ label: 'Matcha' })],
+    fixedParts: [{ role: 'feet', hex: '#181a1f' }],
+  });
+  expect(report.checks.find((c) => c.id === 'finishes')).toMatchObject({
+    severity: 'pass', detail: '2종 (Panda, Matcha) / 고정 파츠 1개',
+  });
+  expect((await caseWith({})).checks.some((c) => c.id === 'finishes')).toBe(false);
+});
+
+it.each([
+  [{ finishes: [] }, 'finishes must be a list'],
+  [{ finishes: [finish({ albedoHex: 'red' })] }, 'albedoHex'],
+  [{ finishes: [finish(), finish()] }, 'duplicate finish id'],
+  [{ finishes: [finish({ secondaryRoughness: 1.2 })] }, 'secondaryRoughness'],
+  [{ finishes: [finish({ isTwoTone: 'yes' })] }, 'isTwoTone'],
+  [{ fixedParts: [{ role: '', hex: '#181a1f' }] }, 'role'],
+])('blocks malformed case finishes like the server: %j', async (extras, reason) => {
+  const report = await caseWith(extras);
+  expect(report.eligibleForSubmission).toBe(false);
+  expect(report.checks.find((c) => c.id === 'finishes')).toMatchObject({
+    severity: 'fail', detail: expect.stringContaining(reason),
+  });
+});
+
+it('does not warn about board sockets without an interface or sockets without extras', async () => {
+  const report = await check('case', {
+    nodes: [mate('case.chassis.v1'), { name: 'socket_mobo_1', extras: { role: 'socket' } }, node('socket_gpu_pcie')],
+  });
+  expect(report.checks.filter((c) => c.detail.includes('socket_mobo_1') && c.severity === 'warn')).toEqual([]);
+});

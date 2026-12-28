@@ -353,6 +353,15 @@ export function supportsTwoTonePaint(
   return finishes.some((finish) => finish.isTwoTone) || hasTwoToneZones(entries);
 }
 
+/** The same paint without the separate surface of the secondary zone. */
+export function withoutTwoToneSurface(custom: CustomCaseFinish): CustomCaseFinish {
+  const {
+    twoToneEnabled: _enabled, secondaryTexturePreset: _preset, secondaryMetalness: _metalness,
+    secondaryRoughness: _roughness, ...rest
+  } = custom;
+  return rest;
+}
+
 /** Exchanges the two zones' colors, and their surface finishes too when the secondary has its own. */
 export function swapCustomFinishZones(custom: CustomCaseFinish): CustomCaseFinish {
   const next = { ...custom, primaryHex: custom.secondaryHex, secondaryHex: custom.primaryHex };
@@ -380,7 +389,11 @@ export function createCustomFinishFromBase(base: CaseFinishSpec, enabled = false
 }
 
 /** Keeps `base.id` so id-driven logic (e.g. Fractal North `-mesh` variants) still works. */
-export function resolveEffectiveCaseFinish(base: CaseFinishSpec, custom?: CustomCaseFinish): CaseFinishSpec {
+export function resolveEffectiveCaseFinish(
+  base: CaseFinishSpec, custom?: CustomCaseFinish,
+  /** False for single-tone shells: a second surface left over from another case is ignored. */
+  twoTone = true,
+): CaseFinishSpec {
   if (!custom?.enabled) return base;
   return {
     id: base.id === 'original' ? 'custom' : base.id,
@@ -391,7 +404,7 @@ export function resolveEffectiveCaseFinish(base: CaseFinishSpec, custom?: Custom
     railHex: custom.railHex,
     metalness: clamp(custom.metalness, 0, 1),
     roughness: clamp(custom.roughness, 0.05, 0.95),
-    ...(custom.twoToneEnabled ? {
+    ...(twoTone && custom.twoToneEnabled ? {
       secondaryMetalness: clamp(custom.secondaryMetalness ?? custom.metalness, 0, 1),
       secondaryRoughness: clamp(custom.secondaryRoughness ?? custom.roughness, 0.05, 0.95),
     } : {}),

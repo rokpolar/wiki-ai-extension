@@ -3,6 +3,7 @@ import {
   ASSET_COMPAT_RULES, GPU_SOCKET_INTERFACES, KNOWN_SOCKET_INTERFACES, MOBO_SOCKET_INTERFACES, SANDBOX_CATEGORY_BUDGETS,
   acceptedMountInterfaces, canonicalMountInterface, validFanExtras,
 } from './rules';
+import { caseFinishesCheck } from './caseFinishes';
 import type { SceneInspection } from './sceneInspection';
 import type { DatumBoundsCheck, GlbValidationCheck, SandboxAssetCategory } from './types';
 
@@ -10,6 +11,7 @@ import type { DatumBoundsCheck, GlbValidationCheck, SandboxAssetCategory } from 
 export function datumChecks(
   category: SandboxAssetCategory,
   scene: Pick<SceneInspection, 'minMm' | 'maxMm' | 'mateNode' | 'socketNodes' | 'positions' | 'bbox' | 'fanSockets' | 'extraLabelCount' | 'motionWarnings'>
+    & Partial<Pick<SceneInspection, 'bareSockets'>>
 ): GlbValidationCheck[] {
   const budget = SANDBOX_CATEGORY_BUDGETS[category];
   const { minMm, maxMm, socketNodes, positions, bbox, fanSockets, extraLabelCount } = scene;
@@ -52,7 +54,10 @@ export function datumChecks(
       mateProblems.push(`assetSpecVersion ≠ ${datum.assetSpecVersion}`);
     }
   }
+  // Like the server: sockets without extras are left to the checks below, and a board socket is known by its name.
   const unknownSockets = socketNodes
+    .filter((obj) => !scene.bareSockets?.has(obj)
+      && !(obj.name.startsWith('socket_mobo_') && obj.userData.mountInterface === undefined))
     .filter((obj) => !KNOWN_SOCKET_INTERFACES.has(obj.userData.mountInterface))
     .map((obj) => obj.name);
   checks.push({
@@ -126,6 +131,8 @@ export function datumChecks(
           ? `분해도 및 패널 개폐 정보 확인 - ${extraLabelCount}개 노드`
           : '분해도 및 패널 개폐용 part, label, panelRole, travelSpace, travel 지정 필수',
     });
+    const finishes = caseFinishesCheck(mateNode?.userData);
+    if (finishes) checks.push(finishes);
   }
   return checks;
 }

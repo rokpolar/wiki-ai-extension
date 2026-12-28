@@ -5,6 +5,7 @@ import pytest
 
 from app.adapters.model_jobs import Design
 from app.domain.glb_validator import validate_glb_bytes
+from app.domain.models import derive_mount_interface, normalize_case_finishes
 from test_aio_radiators import ALICE, OTHER, block, radiator
 from test_model_submissions import ADMIN, API, browser, pack, scene
 from test_studio_revisions import CARD_ID, SERVICE, detail
@@ -232,3 +233,20 @@ def test_aio_360_model_detail_reports_radiator_mount_interface(studio):
     info = detail(studio, "titan-360-aio")
     assert info["mountInterface"] == "cooler.cpu.v1"
     assert info["radiatorMountInterface"] == "rad.360.v1"
+
+
+def test_finishes_keep_the_secondary_surface():
+    finish = {"label": "Panda", "albedoHex": "#f2f3f5", "secondaryMetalness": 0.1, "secondaryRoughness": 0.9}
+    kept, shared = normalize_case_finishes([finish, {"label": "Snow", "albedoHex": "#f4f5f7"}])
+    assert (kept.secondaryMetalness, kept.secondaryRoughness) == (0.1, 0.9)
+    assert (shared.secondaryMetalness, shared.secondaryRoughness) == (None, None)
+    with pytest.raises(ValueError, match="secondaryRoughness"):
+        normalize_case_finishes([{**finish, "secondaryRoughness": 2}])
+
+
+@pytest.mark.parametrize("size,interface", [
+    (80, "fan.80.v1"), (92, "fan.92.v1"), (120, "fan.120.v1"), (140, "fan.140.v1"), (180, "fan.180.v1"),
+    (None, "fan.120.v1"),
+])
+def test_fan_interface_follows_its_size(size, interface):
+    assert derive_mount_interface("fan_top", None, size) == interface

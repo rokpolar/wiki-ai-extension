@@ -29,7 +29,7 @@ def test_se_air_has_same_finishes_and_its_own_clearances():
     common = dict(id="mcprue-apollo-se-air", name=title, brand="MCPRUE", subtitle="Community")
     case = SffwikiAdapter._community_case(sub, {}, common)
     palette = next(c["finishes"] for c in load_seed()["cases"] if c["id"] == "mcprue-apollo-s-v5")
-    assert [finish.model_dump() for finish in case.finishes] == palette
+    assert [finish.model_dump(exclude_none=True) for finish in case.finishes] == palette
     assert case.dimensionsMm == [171.8, 357.6, 252.7]
     assert (case.maxGpuLengthMm, case.maxGpuThicknessMm, case.maxCoolerHeightMm) == (330, 65, 148)
     assert case.fanSupport["rear"] == [92]

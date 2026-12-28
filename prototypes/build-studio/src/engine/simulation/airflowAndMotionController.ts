@@ -134,6 +134,10 @@ export class AirflowAndMotionController implements Disposable {
     return this.airflowRoot;
   }
 
+  getThermalOverlayRoot(): THREE.Object3D | null {
+    return this.thermalController?.getThermalOverlayRoot() ?? null;
+  }
+
   getAirflowArrows(): THREE.Group | null {
     return this.airflowArrowsGroup;
   }
@@ -369,6 +373,11 @@ export class AirflowAndMotionController implements Disposable {
   /** True when the last `animate` changed more than fan angles and lights, e.g. thermal geometry or blade swaps. */
   get hasLayoutMotion(): boolean {
     return this.layoutMotion;
+  }
+
+  /** True once after fading blades started or stopped casting shadows. */
+  takeShadowChange(): boolean {
+    return this.fanBlur.takeShadowChange();
   }
 
   /** World matrices of everything `animate` can move while the rest of the scene stands still. */

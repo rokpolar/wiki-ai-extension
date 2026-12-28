@@ -227,11 +227,13 @@ class RotorBlur {
   private readonly fade = { value: 0 };
   private readonly swaps: {
     mesh: THREE.Mesh; original: THREE.Material | THREE.Material[]; faded: THREE.Material | THREE.Material[];
-    castShadow: boolean;
+    castShadow: boolean; renderOrder: number;
   }[] = [];
   private readonly copies = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>();
   private readonly led: THREE.MeshStandardMaterial | null;
   private active = false;
+  /** Set when a blade started or stopped casting shadows; cleared by the owner. */
+  shadowChanged = false;
 
   constructor(readonly rotor: THREE.Object3D, axis: FanSpinAxis, profile: RotorProfile, meshes: readonly RotorMesh[]) {
     let led: THREE.MeshStandardMaterial | null = null;
@@ -246,7 +248,7 @@ class RotorBlur {
       };
       const original = mesh.material;
       this.swaps.push({
-        mesh, original, castShadow: mesh.castShadow,
+        mesh, original, castShadow: mesh.castShadow, renderOrder: mesh.renderOrder,
         faded: Array.isArray(original) ? original.map(fadeCopy) : fadeCopy(original),
       });
     }
@@ -281,8 +283,13 @@ class RotorBlur {
       this.disc.scale.copy(this.rotor.scale);
       this.disc.visible = true;
       this.disc.updateWorldMatrix(true, false);
-      for (const { mesh, faded } of this.swaps) mesh.material = faded;
+      for (const { mesh, faded, renderOrder } of this.swaps) {
+        mesh.material = faded;
+        // Fading blades write depth: drawn first, they would hide the disc (0). Tempered glass stays on top (2).
+        mesh.renderOrder = Math.max(1, renderOrder);
+      }
     }
+    for (const { mesh, castShadow } of this.swaps) this.setShadow(mesh, castShadow && amount < BLUR_FADE_END);
     this.fade.value = amount;
     for (const [copy, source] of this.copies) syncAppearance(copy, source);
     const { material } = this.disc;
@@ -300,13 +307,23 @@ class RotorBlur {
     return swapped;
   }
 
+  private setShadow(mesh: THREE.Mesh, castShadow: boolean): void {
+    if (mesh.castShadow === castShadow) return;
+    mesh.castShadow = castShadow;
+    this.shadowChanged = true;
+  }
+
   /** Original blades back in place, disc detached. */
   restore(): void {
     if (!this.active) return;
     this.active = false;
     this.disc.removeFromParent();
     this.disc.visible = false;
-    for (const { mesh, original, faded } of this.swaps) if (mesh.material === faded) mesh.material = original;
+    for (const { mesh, original, faded, castShadow, renderOrder } of this.swaps) {
+      if (mesh.material === faded) mesh.material = original;
+      mesh.renderOrder = renderOrder;
+      this.setShadow(mesh, castShadow);
+    }
   }
 
   dispose(): void {
@@ -356,6 +373,17 @@ export class FanBlurSystem {
       if (blur?.update(speed)) swapped = true;
     }
     return swapped;
+  }
+
+  /** Whether any blade started or stopped casting shadows since the last call. */
+  takeShadowChange(): boolean {
+    let changed = false;
+    for (const blur of this.blurs.values()) {
+      if (!blur?.shadowChanged) continue;
+      blur.shadowChanged = false;
+      changed = true;
+    }
+    return changed;
   }
 
   /** Snapshots and path tracing freeze the blades sharp; the next update after resuming restores the blur. */

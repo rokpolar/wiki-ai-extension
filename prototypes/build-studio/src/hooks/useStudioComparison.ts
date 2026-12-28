@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
-import { hasUnknownCompareId, makeSlot, resolveCompareIds, type CompareSlot } from '../engine/domain/multiCaseCompare';
+import {
+  hasUnknownCompareId, makeSlot, resolveCompareIds, survivingCompareId, type CompareSlot,
+} from '../engine/domain/multiCaseCompare';
+import { fitCustomFinishToCase, syncPaintParam } from './customFinishSync';
 import { getCaseDefinition } from '../engine/domain/caseRegistry';
 import { ALL_PART_CATEGORIES, reconcileUntouchedDefaultSelection } from '../engine/domain/defaultBuildSelection';
 import { evaluateCompatibility } from '../engine/domain/hardwareCatalog';
@@ -24,6 +27,7 @@ export interface StudioComparisonOptions {
   selectionRef: MutableRefObject<BuildSelection>;
   untouchedDefaultSlotsRef: MutableRefObject<Set<PartCategory>>;
   engineRef: MutableRefObject<StudioEngine | null>;
+  loadSeqRef: MutableRefObject<number>;
   config: StudioConfig;
   selection: BuildSelection;
   primaryWarnings: string[];
@@ -35,6 +39,7 @@ export interface StudioComparisonOptions {
   setSavedBuildId: Dispatch<SetStateAction<string | null>>;
   setShareUrl: Dispatch<SetStateAction<string | null>>;
   setError: Dispatch<SetStateAction<string | null>>;
+  setLoading: Dispatch<SetStateAction<boolean>>;
 }
 
 export interface StudioComparison {
@@ -61,6 +66,7 @@ export function useStudioComparison({
   selectionRef,
   untouchedDefaultSlotsRef,
   engineRef,
+  loadSeqRef,
   config,
   selection,
   primaryWarnings,
@@ -72,6 +78,7 @@ export function useStudioComparison({
   setSavedBuildId,
   setShareUrl,
   setError,
+  setLoading,
 }: StudioComparisonOptions): StudioComparison {
   const rawIds = rawCompareIds ?? initialIds;
   // Community cases are only known once the live registry has loaded, so links that name one wait for it.
@@ -105,7 +112,17 @@ export function useStudioComparison({
       // Without a live catalog the bundled cases open now, and the whole link once a later refresh succeeds.
       linkResolvedRef.current = Boolean(remoteCases);
       const ids = resolveCompareIds(rawIds);
-      if (ids.length < 2) return;
+      if (ids.length < 2) {
+        // The registry is known and the link cannot be a comparison any more: point it at the case that is left.
+        if (remoteCases) {
+          const url = new URL(window.location.href);
+          const left = survivingCompareId(rawIds);
+          url.searchParams.delete('compare');
+          if (left) url.searchParams.set('case', left);
+          window.history.replaceState(window.history.state, '', url);
+        }
+        return;
+      }
       const next = ids.map((id) => makeSlot(id, catalogParts, defaultsOf(id)));
       const keepActive = ids[0] === config.caseId;
       if (keepActive) next[0] = { ...slots[active], selection: selectionRef.current };
@@ -186,6 +203,51 @@ export function useStudioComparison({
     setError(null);
   }
 
+  /** Leaves the comparison: the one engine that remains, and the link, take over the kept slot. */
+  function syncKeptSlot(keep: CompareSlot) {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('compare')) {
+      url.searchParams.delete('compare');
+      url.searchParams.set('case', keep.caseId);
+    }
+    syncPaintParam(url, keep.customFinish);
+    window.history.replaceState(window.history.state, '', url);
+
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.syncComparison([], () => {}, () => {});
+    const { selection: parts, caseId, ...settings } = keep;
+    engine.updateConfig({ ...settings, customFinish: settings.customFinish });
+    engine.setBuildSelection(parts);
+    const fitPaint = () => {
+      const fitted = fitCustomFinishToCase(engine, caseId, settings.customFinish);
+      if (fitted === settings.customFinish) return;
+      engine.updateConfig({ customFinish: fitted });
+      setConfig((prev) => ({ ...prev, customFinish: fitted }));
+      const next = new URL(window.location.href);
+      syncPaintParam(next, fitted);
+      window.history.replaceState(window.history.state, '', next);
+    };
+    // The removed slot's case may still be loading, so what was requested counts as much as what is shown.
+    const shown = engine.getCaseId?.();
+    if (shown === caseId && (engine.getRequestedCaseId?.() ?? shown) === caseId) {
+      fitPaint();
+      return;
+    }
+    const seq = ++loadSeqRef.current;
+    setLoading(true);
+    void engine.loadCaseById(caseId)
+      .then(() => {
+        if (seq !== loadSeqRef.current) return;
+        engine.setCameraAngle('hero', false);
+        fitPaint();
+      })
+      .catch(() => {}) // the engine reports load errors itself
+      .finally(() => {
+        if (seq === loadSeqRef.current) setLoading(false);
+      });
+  }
+
   // Engine comparison sync + `?compare=` URL query sync.
   const wasMultiSlotsRef = useRef(!pendingCompare && initialIds.length >= 2);
   useEffect(() => {
@@ -206,7 +268,7 @@ export function useStudioComparison({
       }
     } else if (wasMultiSlotsRef.current) {
       wasMultiSlotsRef.current = false;
-      engineRef.current?.syncComparison([], () => {}, () => {});
+      syncKeptSlot(slots[0]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slots, compareOpen, loading, pendingCompare]);
@@ -216,22 +278,17 @@ export function useStudioComparison({
     setPendingCompare(false);
     if (compareOpen) {
       const keep = slots[active] ?? slots[0];
-      engineRef.current?.syncComparison([], () => {}, () => {});
+      wasMultiSlotsRef.current = false;
       setCompareOpen(false);
       setSavedSlots([]);
       untouchedBySlotRef.current = [];
       setActive(0);
       const { selection: parts, ...settings } = keep;
-      setConfig(prev => ({ ...prev, ...settings }));
+      setConfig(prev => ({ ...prev, ...settings, customFinish: settings.customFinish }));
       setSelection(parts);
       caseIdRef.current = settings.caseId;
       selectionRef.current = parts;
-      const url = new URL(window.location.href);
-      if (url.searchParams.has('compare')) {
-        url.searchParams.delete('compare');
-        url.searchParams.set('case', keep.caseId);
-        window.history.replaceState(window.history.state, '', url);
-      }
+      syncKeptSlot(keep);
     } else {
       setCompareOpen(true);
       setSavedSlots([slots[0]]);

@@ -152,7 +152,15 @@ def cached_fetch(url):
                     for v in ("private", "no-store", "no-cache")
                 )
             )
-            if challenge or result.status in {403, 429}:
+            refused = (challenge or result.status in {403, 429}) and result.status not in {401, 407}
+            stored_headers = result.headers
+            if refused:
+                # Bot protection marks its answers private and sets a cookie. Remembering the refusal
+                # is what stops repeated requests, so it is kept, without that cookie.
+                private = False
+                stored_headers = {
+                    k: v for k, v in result.headers.items() if k.lower() != "set-cookie"
+                }
                 ttl = 300
             else:
                 ttl = 600 if 200 <= result.status < 300 else 60
@@ -162,7 +170,7 @@ def cached_fetch(url):
                 else {
                     "url": result.url,
                     "status": result.status,
-                    "headers": result.headers,
+                    "headers": stored_headers,
                     "content": base64.b64encode(result.content).decode("ascii"),
                 }
             )

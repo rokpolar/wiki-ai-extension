@@ -286,17 +286,25 @@ function gridPath(
     const coordinate = Math.floor(id / strides[axis]) % ticks.length;
     return [-1, 1].filter(dir => coordinate + dir >= 0 && coordinate + dir < ticks.length).map(dir => id + dir * strides[axis]);
   });
+  // Cells filled back from the target. Only one of the two searches below ever runs, so they share the array.
+  let marks: Uint8Array | undefined;
+  const targetMarks = () => {
+    if (!marks) {
+      marks = new Uint8Array(count);
+      marks[target] = 1;
+    }
+    return marks;
+  };
   // Fills the space around the target in step with the search. A target in a sealed pocket is thus noticed at once,
   // not after the search has been through the whole case. It ends where the search has been, or in a large space.
-  const reached = new Uint8Array(count);
   const frontier = [target];
-  reached[target] = 1;
   let filled = 0;
   const isSealed = () => {
     if (filled >= MAX_POCKET) return false;
     const id = frontier.pop();
     if (id === undefined) return true;
     filled++;
+    const reached = targetMarks();
     const p = point(id);
     for (const next of neighbours(id)) {
       if (reached[next] || !isOpen(next) || !clear(p, point(next))) continue;
@@ -312,11 +320,10 @@ function gridPath(
   // A long search without a work budget usually means one end is shut in (a PSU chamber, say). Flooding back from the
   // goal finds that out after filling the small side, instead of exhausting the whole case first.
   const flood = [target];
-  const flooded = new Uint8Array(count);
-  flooded[target] = 1;
   let met = false;
   /** False once the goal's surroundings are exhausted without reaching the start. */
   const stillReachable = () => {
+    const flooded = targetMarks();
     for (let n = 0; n < 4 && !met; n++) {
       const id = flood.pop();
       if (id === undefined) return false;

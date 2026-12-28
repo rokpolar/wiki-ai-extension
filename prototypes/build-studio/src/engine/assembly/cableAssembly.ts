@@ -23,6 +23,36 @@ export function disposeChildren(root: THREE.Object3D, sharedTextures: ReadonlySe
 }
 
 /**
+ * Runs `build` with every case part in its closed, spine-settled place, then puts the parts back where they were.
+ * Synchronous, so no frame ever shows the temporary pose.
+ */
+export function withSettledCaseNodes<T>(
+  caseRoot: THREE.Object3D, caseNodes: readonly TrackedNode[], spineDeltaX: number, build: () => T,
+): T {
+  const moved: { object: THREE.Object3D; position: THREE.Vector3; matrix: THREE.Matrix4 }[] = [];
+  const settled = new THREE.Vector3();
+  for (const { object, basePosition, spineFactor } of caseNodes) {
+    settled.copy(basePosition);
+    if (spineFactor) settled.x += spineDeltaX * spineFactor;
+    if (settled.distanceToSquared(object.position) < 1e-14) continue;
+    moved.push({ object, position: object.position.clone(), matrix: object.matrix.clone() });
+    object.position.copy(settled);
+    object.updateMatrix();
+  }
+  if (!moved.length) return build();
+  caseRoot.updateMatrixWorld(true);
+  try {
+    return build();
+  } finally {
+    for (const { object, position, matrix } of moved) {
+      object.position.copy(position);
+      object.matrix.copy(matrix);
+    }
+    caseRoot.updateMatrixWorld(true);
+  }
+}
+
+/**
  * Builds the cable routing context: the closed-case interior envelope (panels slid shut, spine settled) and the
  * mounted hardware keyed by category (duplicates keyed by socket), plus the derived obstacle set.
  */

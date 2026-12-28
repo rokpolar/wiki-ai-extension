@@ -18,7 +18,8 @@ import {
 import { isAioCooler } from './engine/assembly/aioBuilder';
 import { fanZoneOfSocket, patchFanSlot } from './engine/assembly/fanSlotLayout';
 import type { FanZoneId, SocketMarkerInfo } from './engine/domain/types';
-import { parseInitialStateFromUrl, serializeCustomFinishParam } from './utils/studioConfig';
+import { parseInitialStateFromUrl } from './utils/studioConfig';
+import { fitCustomFinishToCase, syncPaintParam } from './hooks/customFinishSync';
 import { StudioEngine } from './engine/StudioEngine';
 import { SaveBuildModal } from './components/SaveBuildModal';
 import { BuildGalleryModal } from './components/BuildGalleryModal';
@@ -146,29 +147,36 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
     shareUrl, setShareUrl, applySavedBuildRecord, refreshCatalog } = persistence;
 
   const {
-    compareOpen: comparing, slots, active, warnings, mountWarnings, defaultsOf, editSlot, toggleComparison,
+    compareOpen: comparing, slots, active, hasMultiSlots, warnings, mountWarnings, defaultsOf, editSlot, toggleComparison,
   } = useStudioComparison({
     initialIds, rawCompareIds, catalogSettled, remoteCases, caseIdRef, selectionRef, untouchedDefaultSlotsRef,
-    engineRef, config, selection, primaryWarnings, catalogParts, loading,
-    setConfig, setSelection, setSelectedPart, setSavedBuildId, setShareUrl, setError,
+    engineRef, loadSeqRef, config, selection, primaryWarnings, catalogParts, loading,
+    setConfig, setSelection, setSelectedPart, setSavedBuildId, setShareUrl, setError, setLoading,
   });
 
-  const patchConfig = (patch: Partial<StudioConfig>) => {
-    if (patch.mountOptions) {
+  // A comparison with a single slot shows the primary engine, so only two or more slots bypass it.
+  const patchConfig = (requested: Partial<StudioConfig>) => {
+    let patch = requested;
+    if (patch.customFinish && !hasMultiSlots && !loading) {
+      patch = { ...patch, customFinish: fitCustomFinishToCase(engineRef.current, config.caseId, patch.customFinish) };
+    }
+    const repainted = 'customFinish' in patch || patch.caseFinish !== undefined;
+    if (patch.mountOptions || repainted) {
       setSavedBuildId(null);
       setShareUrl(null);
     }
-    if ('customFinish' in patch && !comparing) {
+    if (repainted) {
       const url = new URL(window.location.href);
-      if (!url.searchParams.has('build')) {
-        const serialized = serializeCustomFinishParam(patch.customFinish);
-        if (serialized) url.searchParams.set('paint', serialized);
-        else url.searchParams.delete('paint');
-        window.history.replaceState(window.history.state, '', url);
+      // The saved build no longer matches what is on screen. Its link also carried the case.
+      if (url.searchParams.has('build')) {
+        url.searchParams.delete('build');
+        if (!hasMultiSlots && !url.searchParams.has('case')) url.searchParams.set('case', config.caseId);
       }
+      if (!hasMultiSlots) syncPaintParam(url, 'customFinish' in patch ? patch.customFinish : config.customFinish);
+      window.history.replaceState(window.history.state, '', url);
     }
     setConfig((prev) => ({ ...prev, ...patch }));
-    if (comparing) {
+    if (hasMultiSlots) {
       const {caseId, caseFinish, customFinish, partFinishes, mountOptions, spineSlotMode, ...visual} = patch;
       engineRef.current?.updateConfig(visual);
     } else engineRef.current?.updateConfig(patch);
@@ -205,9 +213,9 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
   }), [remoteCases]);
   const modeledParts = useMemo(() => catalogParts.filter((item) => item.glbUrl || item.category === 'fan_rear'), [catalogParts]);
   const activeSockets: SocketMarkerInfo[] = useMemo(
-    () => (comparing || loading ? [] : engineRef.current?.getSocketInfos?.() ?? []),
+    () => (hasMultiSlots || loading ? [] : engineRef.current?.getSocketInfos?.() ?? []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [socketTick, comparing, loading, config.caseId, selection, config.mountOptions],
+    [socketTick, hasMultiSlots, loading, config.caseId, selection, config.mountOptions],
   );
   const activeGpuSockets = useMemo(
     () => activeSockets.filter((s) => s.category === 'gpu'),
@@ -287,7 +295,7 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
   useEffect(() => {
     if (activeSpineSlot === undefined || activeSpineSlot === config.spineSlotMode) return;
     setConfig((prev) => ({ ...prev, spineSlotMode: activeSpineSlot }));
-    if (!comparing) engineRef.current?.setSpineSlotMode(activeSpineSlot);
+    if (!hasMultiSlots) engineRef.current?.setSpineSlotMode(activeSpineSlot);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSpineSlot, config.spineSlotMode]);
 
@@ -301,7 +309,7 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
 
   const handleCaseSwitch = useCaseSwitch({
     engineRef, loadSeqRef, caseIdRef, selectionRef, untouchedDefaultSlotsRef,
-    config, setConfig, selection, setSelection, comparing, slots, active, editSlot,
+    config, setConfig, selection, setSelection, comparing: hasMultiSlots, slots, active, editSlot,
     remoteCases, catalogParts, setLoading, setError, setSandboxPreviewActive, setSavedBuildId, setShareUrl,
     closeSocketPopover,
   });
@@ -317,7 +325,7 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
     setSandboxPreviewActive(false);
     setSavedBuildId(null);
     setShareUrl(null);
-    if (!comparing) engineRef.current?.setBuildSelection(next);
+    if (!hasMultiSlots) engineRef.current?.setBuildSelection(next);
     if (category === 'fan_top' || category === 'fan_rear') {
       // A sidebar pick for the zone wins over per-slot part overrides in that zone only
       // (front/bottom/side slots and per-slot direction/offset are preserved).
@@ -372,7 +380,10 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
           focus={(i) => editSlot(slots, i)}
           addCase={(caseId) => editSlot(addSlot(slots, undefined, caseId, defaultsOf(caseId)), slots.length)}
           duplicate={() => editSlot(addSlot(slots, active), slots.length, active)}
-          changeCase={(i, caseId) => editSlot(replaceSlotCase(slots, i, caseId, defaultsOf(caseId)), i)}
+          changeCase={(i, caseId) => {
+            if (hasMultiSlots) editSlot(replaceSlotCase(slots, i, caseId, defaultsOf(caseId)), i);
+            else void handleCaseSwitch(caseId);
+          }}
           remove={(i) => {
             const next = removeSlot(slots, i, 1);
             editSlot(next, active > i ? active - 1 : Math.min(active, next.length - 1));

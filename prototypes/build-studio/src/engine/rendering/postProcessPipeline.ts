@@ -248,6 +248,7 @@ export class StudioAOPass extends GTAOPass {
   override dispose(): void {
     super.dispose();
     // Not covered by the r176 implementation.
+    this.depthTexture.dispose();
     this.gtaoMaterial.dispose();
     this.blendMaterial.dispose();
   }
@@ -366,7 +367,8 @@ export class PostProcessPipeline {
         this.outputPass.render(renderer, target, composer.readBuffer, 0, false);
       }
       for (const root of shown) root.visible = true;
-      if (shown.length > 0) {
+      // A target with a depth texture (the airflow cache) needs the scene depth even without overlays.
+      if (shown.length > 0 || target?.depthTexture) {
         renderer.setRenderTarget(target);
         renderer.autoClear = false;
         this.depthCopy.render(renderer);
@@ -388,6 +390,8 @@ export class PostProcessPipeline {
 
   dispose(): void {
     for (const pass of this.composer.passes) pass.dispose();
+    // Not covered by the r176 implementation.
+    this.bloomPass.materialHighPassFilter.dispose();
     this.composer.dispose();
     disposeTarget(this.sceneTarget);
     disposeTarget(this.workTarget);

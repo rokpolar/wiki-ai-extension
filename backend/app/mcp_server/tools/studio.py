@@ -978,6 +978,8 @@ class CaseFinishSpec(TypedDict, total=False):
     metalness: float
     roughness: float
     isTwoTone: bool
+    secondaryMetalness: float
+    secondaryRoughness: float
 
 
 class CaseFixedPartSpec(TypedDict, total=False):

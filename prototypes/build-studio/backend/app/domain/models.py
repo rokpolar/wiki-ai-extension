@@ -97,10 +97,15 @@ def normalize_case_finishes(raw: Any) -> list["CaseFinishSpec"]:
             is_two_tone = raw_two
         else:
             raise ValueError(f"finishes[{idx}].isTwoTone must be a boolean")
+        # Unset means the secondary zone shares the primary surface, so no default is filled in.
+        secondary_surface = {
+            key: _parse_unit_float(data[key], f"finishes[{idx}].{key}", 0.0)
+            for key in ("secondaryMetalness", "secondaryRoughness") if data.get(key) is not None
+        }
         out.append(CaseFinishSpec(
             id=fid, label=label, swatchHex=swatch, albedoHex=albedo,
             secondaryHex=secondary, railHex=rail, metalness=metalness,
-            roughness=roughness, isTwoTone=is_two_tone,
+            roughness=roughness, isTwoTone=is_two_tone, **secondary_surface,
         ))
     return out
 
@@ -144,6 +149,9 @@ class CaseFinishSpec(BaseModel):
     metalness: float = 0.8
     roughness: float = 0.3
     isTwoTone: bool = False
+    # Secondary-zone surface; the zone shares metalness / roughness when unset.
+    secondaryMetalness: Optional[float] = None
+    secondaryRoughness: Optional[float] = None
 
 
 class CaseFixedPartSpec(BaseModel):
@@ -272,8 +280,28 @@ MOUNT_INTERFACE_BY_CATEGORY = {
 }
 
 
-def derive_mount_interface(category: str, form_factor: Optional[str] = None) -> Optional[str]:
-    """Default v2 mountInterface for a part (PSUs depend on their form factor; unknown → SFX like the legacy default)."""
+def _fan_interface_for_size(fan_size_mm: float) -> str:
+    """Same thresholds as `fanInterfaceForSize` in the frontend's matingSystem.ts."""
+    if fan_size_mm >= 170:
+        return "fan.180.v1"
+    if fan_size_mm >= 135:
+        return "fan.140.v1"
+    if fan_size_mm <= 85:
+        return "fan.80.v1"
+    if fan_size_mm <= 96:
+        return "fan.92.v1"
+    return "fan.120.v1"
+
+
+def derive_mount_interface(
+    category: str, form_factor: Optional[str] = None, fan_size_mm: Optional[float] = None,
+) -> Optional[str]:
+    """Default v2 mountInterface for a part.
+
+    PSUs depend on their form factor (unknown → SFX like the legacy default), fans on their frame size when known.
+    """
+    if category in ("fan_top", "fan_rear") and fan_size_mm and math.isfinite(fan_size_mm):
+        return _fan_interface_for_size(fan_size_mm)
     if category == "mobo" and form_factor in ("Micro-ATX", "ATX"):
         return "mobo.matx.v1" if form_factor == "Micro-ATX" else "mobo.atx.v1"
     if category == "psu":
@@ -301,7 +329,8 @@ class HardwarePartSpec(WikiLinkedModel):
     @model_validator(mode="after")
     def _fill_mount_interface(self):
         if not self.mountInterface:
-            self.mountInterface = derive_mount_interface(self.category, self.specs.formFactor)
+            self.mountInterface = derive_mount_interface(
+                self.category, self.specs.formFactor, self.specs.fanSizeMm or self.specs.widthMm)
         return self
 
 
@@ -422,6 +451,53 @@ _STUDIO_BOOL_KEYS = frozenset({
     "showMatePoints",
     "showPowerCables",
 })
+
+
+_CUSTOM_FINISH_TEXTURES = frozenset({"anodized", "powder-coat", "cerakote-matte", "brushed-metal", "satin-gloss"})
+
+
+def _validate_custom_finish(raw: Any) -> dict[str, Any]:
+    """Custom paint of a saved build. Same fields and bounds as `sanitizeCustomCaseFinish` in studioConfig.ts.
+
+    Unknown keys are dropped, and so is the secondary surface while the two-tone option is off.
+    """
+    name = "studioConfig.customFinish"
+    if not isinstance(raw, dict):
+        raise ValueError(f"{name} must be an object")
+
+    def flag(key: str) -> bool:
+        value = raw.get(key)
+        if value is not None and not isinstance(value, bool):
+            raise ValueError(f"invalid {name}.{key}")
+        return bool(value)
+
+    def surface(key: str, low: float, high: float) -> float:
+        return max(low, min(high, _parse_unit_float(raw[key], f"{name}.{key}", 0.0)))
+
+    def texture(key: str) -> str:
+        if not isinstance(raw[key], str) or raw[key] not in _CUSTOM_FINISH_TEXTURES:
+            raise ValueError(f"invalid {name}.{key}")
+        return raw[key]
+
+    out: dict[str, Any] = {"enabled": flag("enabled")}
+    for key in ("primaryHex", "secondaryHex", "railHex"):
+        out[key] = _parse_hex(raw.get(key), f"{name}.{key}")
+    for key in ("metalness", "roughness"):
+        if raw.get(key) is None:
+            raise ValueError(f"{name}.{key} is required")
+    out["metalness"] = surface("metalness", 0.0, 1.0)
+    out["roughness"] = surface("roughness", 0.05, 0.95)
+    if raw.get("texturePreset") is not None:
+        out["texturePreset"] = texture("texturePreset")
+    if flag("twoToneEnabled"):
+        out["twoToneEnabled"] = True
+        if raw.get("secondaryMetalness") is not None:
+            out["secondaryMetalness"] = surface("secondaryMetalness", 0.0, 1.0)
+        if raw.get("secondaryRoughness") is not None:
+            out["secondaryRoughness"] = surface("secondaryRoughness", 0.05, 0.95)
+        if raw.get("secondaryTexturePreset") is not None:
+            out["secondaryTexturePreset"] = texture("secondaryTexturePreset")
+    return out
 
 
 _FAN_SLOT_KEY_RE = re.compile(r"^socket_fan_(top|bottom|front|rear|side)_[a-z0-9_]+$")
@@ -564,6 +640,11 @@ class SavedBuildPayload(BaseModel):
             cf = cleaned["caseFinish"]
             if not isinstance(cf, str) or not (1 <= len(cf) <= 48):
                 raise ValueError("invalid studioConfig.caseFinish")
+        if "customFinish" in cleaned:
+            if cleaned["customFinish"] is None:
+                del cleaned["customFinish"]
+            else:
+                cleaned["customFinish"] = _validate_custom_finish(cleaned["customFinish"])
         for key, (lo, hi) in _STUDIO_NUMERIC_BOUNDS.items():
             if key in cleaned:
                 raw_num = cleaned[key]

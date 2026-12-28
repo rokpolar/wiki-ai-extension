@@ -18,6 +18,8 @@ export interface SceneInspection {
   fanSockets: THREE.Object3D[];
   mateNode: THREE.Object3D | undefined;
   socketNodes: THREE.Object3D[];
+  /** Socket nodes that were authored without any extras. */
+  bareSockets: ReadonlySet<THREE.Object3D>;
   uniqueMats: Set<THREE.Material>;
   uniqueTex: Set<THREE.Texture>;
   bbox: THREE.Box3;
@@ -58,6 +60,7 @@ export function inspectScene(gltf: GLTF, sceneRoot: THREE.Group): SceneInspectio
   const fanSockets: THREE.Object3D[] = [];
   let mateNode: THREE.Object3D | undefined;
   const socketNodes: THREE.Object3D[] = [];
+  const bareSockets = new Set<THREE.Object3D>();
   const uniqueMats = new Set<THREE.Material>();
   const uniqueTex = new Set<THREE.Texture>();
   const bbox = new THREE.Box3();
@@ -78,7 +81,10 @@ export function inspectScene(gltf: GLTF, sceneRoot: THREE.Group): SceneInspectio
       positions.set(name, new THREE.Vector3().setFromMatrixPosition(obj.matrixWorld));
       if (name.startsWith('socket_fan_') && node.extras !== undefined) fanSockets.push(obj);
       if (name === ASSET_COMPAT_RULES.datumNodes.mate) mateNode = obj;
-      if (name.startsWith('socket_')) socketNodes.push(obj);
+      if (name.startsWith('socket_')) {
+        socketNodes.push(obj);
+        if (node.extras === undefined) bareSockets.add(obj);
+      }
     }
     if (obj.userData.part != null || obj.userData.panelRole != null || obj.userData.travel != null) {
       const { part, panelRole } = obj.userData;
@@ -216,7 +222,7 @@ export function inspectScene(gltf: GLTF, sceneRoot: THREE.Group): SceneInspectio
 
   return {
     triangles, meshes, hasNegativeScale, nonUnitScaleNodes, pureBlackMats, mirrorMats,
-    doubleSideMats, extraLabelCount, motionWarnings, positions, fanSockets, mateNode, socketNodes,
+    doubleSideMats, extraLabelCount, motionWarnings, positions, fanSockets, mateNode, socketNodes, bareSockets,
     uniqueMats, uniqueTex, bbox, dimsMm, bodyDimsMm, minMm, maxMm, maxTexturePx,
   };
 }

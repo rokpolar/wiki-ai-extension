@@ -3,6 +3,7 @@ import { DEFAULT_STUDIO_CONFIG } from '../engine/domain/presets';
 import { getCaseDefinition, getCaseDefaultSpineMode } from '../engine/domain/caseRegistry';
 import { ALL_PART_CATEGORIES, resolveCaseDefaultSelection } from '../engine/domain/defaultBuildSelection';
 import { makeSlot, type CompareSlot } from '../engine/domain/multiCaseCompare';
+import { fitCustomFinishToCase, syncPaintParam } from './customFinishSync';
 import type { StudioEngine } from '../engine/StudioEngine';
 import type { RemoteCaseSpec } from '../api/studioApi';
 import { useI18n } from '../i18n';
@@ -104,6 +105,15 @@ export function useCaseSwitch({
       await engine.loadCaseById(nextCaseId);
       if (seq !== loadSeqRef.current) return;
       engine.setCameraAngle('hero', false);
+      // Only the loaded model tells whether the shell has a second paint zone.
+      const fitted = fitCustomFinishToCase(engine, nextCaseId, nextConfig.customFinish);
+      if (fitted !== nextConfig.customFinish) {
+        engine.updateConfig({ customFinish: fitted });
+        setConfig((prev) => ({ ...prev, customFinish: fitted }));
+        const url = new URL(window.location.href);
+        syncPaintParam(url, fitted);
+        window.history.replaceState(window.history.state, '', url);
+      }
     } catch (err) {
       if (seq !== loadSeqRef.current) return;
       setConfig(prevConfig);

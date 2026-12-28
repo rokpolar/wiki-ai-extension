@@ -102,7 +102,7 @@ empty["sizes_mm"] = [120, 140]      # 장착 가능 팬 직경
 empty["max_thickness_mm"] = 25      # 슬림 전용이면 15
 empty["default_dir"] = "exhaust"    # intake | exhaust
 empty["follow_part"] = "S04"        # 분해도 시 따라갈 레일/패널
-empty["rad_support_mm"] = 240       # 선택: 라디에이터 지원 시 120 | 140 | 240 | 280 | 360
+empty["rad_support_mm"] = 240       # 선택: 라디에이터 지원 시 120 | 140 | 240 | 280 | 360 | 420
 empty["rad_max_stack_mm"] = 46      # 선택: 라디에이터 + 팬 총 허용 두께(mm)
 empty["rail_axis"] = [0, 0, 1]      # 선택: 슬라이드 레일 방향(케이스 공간 단위 벡터)
 empty["rail_min_mm"] = -25          # 선택: rail_axis 지정 시 함께 필수
@@ -329,7 +329,7 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 > - **설정** — `STUDIO_REQUIRE_AUTH`(기본 `true`), `STUDIO_ALLOW_ANON_SUBMISSIONS`(기본 `true`), `STUDIO_ANON_UPLOAD_RATE_LIMIT_PER_HOUR`(기본 `10`), `STUDIO_ANON_UPLOAD_RATE_LIMIT_PER_DAY`(기본 `20`), `STUDIO_ANON_MAX_PENDING_TOTAL`(기본 `100`), `SFFWIKI_AUTH_API_URL`(공개 HTTPS 기본), `SFFWIKI_SITE_URL`(기본 `https://sffwiki.org`), `STUDIO_SERVICE_TOKEN`, `STUDIO_RENDER_RATE_LIMIT_PER_MIN`(기본 `6`), `STUDIO_MAX_CONVERT_BYTES`(기본 `30 MiB`).
 
 1. **작업 유형 & 대상 선택** — `/build-studio/?mode=submit` 또는 **3D 모델 올리기**에서 `[신규 모델 제출]` 또는 `[기존 모델 수정]`을 선택하고 카테고리와 제품 문서를 지정합니다. 신규 모드에서 아직 위키 문서가 없어도 승인 회원은 업로드 시 최소 초안 문서가 자동 생성됩니다.
-2. **모델 제작, 자동 변환, 검수** — 방법 1(MCP 요청 문구 복사)로 연결된 MCP 클라이언트(ChatGPT, Claude, Codex, Cursor 등)에서 바로 생성/게시하거나, 방법 2(표준 프롬프트 복사)로 제작한 `.glb` 또는 `.blend`/`.fbx`/`.obj`/`.stl`/`.ply`/`.gltf` 파일을 올립니다. 비-`.glb` 파일은 `POST /api/studio/convert`로 자동 변환되며, 브라우저 검증기가 문서 치수 오차(≤5mm PASS, ≤15mm WARN, >15mm FAIL), 원점/소켓, 음수 스케일을 검사합니다.
+2. **모델 제작, 자동 변환, 검수** — 방법 1(MCP 요청 문구 복사)로 연결된 MCP 클라이언트(ChatGPT, Claude, Codex, Cursor 등)에서 바로 생성/게시하거나, 방법 2(표준 프롬프트 복사)로 제작한 `.glb` 또는 `.blend`/`.fbx`/`.obj`/`.stl`/`.ply`/`.gltf` 파일을 올립니다. 비-`.glb` 파일은 `POST /api/studio/convert`로 자동 변환되며, 브라우저 검증기가 문서 치수 오차(≤5mm PASS, ≤60mm WARN, >60mm FAIL), 원점/소켓, 음수 스케일을 검사합니다.
 3. **제출 / 즉시 게시** — PASS 또는 WARN 파일만 `POST /api/studio/submissions`로 전송합니다(`file`, `category`, `wikiTitle`, `submissionType`, `license` 등). 승인된 회원은 검증 통과 + 문서 존재/자동 생성 후 즉시 게시(`status="approved"`)되어 카탈로그 캐시가 즉시 갱신되며, `pending` 회원과 비로그인 브라우저(`.glb`만)는 검수 대기열(`status="pending"`)에 등록됩니다.
 4. **검수 및 현황** — **제출 현황**(`GET /api/studio/submissions`)에는 `[신규]`/`[기존 모델 수정]`, `[MCP]`/`[직접 업로드]`/`[API 토큰]`, `[문서 미생성]` 배지가 표시됩니다. 관리자는 `X-Studio-Admin-Token`으로 `pending` 제출물을 승인/반려하며, 승인 시 카탈로그와 위키 턴테이블 캐시가 즉시 무효화됩니다.
 

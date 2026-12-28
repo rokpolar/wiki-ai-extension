@@ -4,7 +4,7 @@ import { useEffect, type Dispatch, type MutableRefObject, type RefObject, type S
 import { cases as seedCases } from '../../backend/data/sffwiki_seed.json';
 import { getCaseDefinition, getCaseFinishes } from '../engine/domain/caseRegistry';
 import { ALL_PART_CATEGORIES, reconcileUntouchedDefaultSelection } from '../engine/domain/defaultBuildSelection';
-import { parseRawCompare, resolveCompareIds } from '../engine/domain/multiCaseCompare';
+import { parseRawCompare, resolveCompareIds, survivingCompareId } from '../engine/domain/multiCaseCompare';
 import { HARDWARE_CATALOG } from '../engine/domain/hardwareCatalog';
 import { StudioEngine } from '../engine/StudioEngine';
 import type { GlbValidationReport } from '../engine/domain/glbValidator';
@@ -224,7 +224,8 @@ export function useStudioEngineBoot({
         defaultSelection: item.defaultSelection,
       }));
       // A comparison opens with its first case that exists, which for community cases only shows now.
-      const compared = resolveCompareIds(parseRawCompare(initialSearch.current))[0];
+      const rawCompare = parseRawCompare(initialSearch.current);
+      const compared = resolveCompareIds(rawCompare)[0] ?? survivingCompareId(rawCompare);
       if (compared) urlParams.set('case', compared);
       const resolved = await resolveStudioQuery('?' + urlParams, parts, caseMeta, async (titles) => {
         try {

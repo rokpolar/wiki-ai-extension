@@ -113,6 +113,10 @@ describe('modelled-in riser of the DAN A4-H2O', () => {
     // Four standoffs stay, the riser's contact strip goes.
     expect(gold.geometry.index!.count).toBeLessThan(authored.index!.count);
     expect(gold.geometry.index!.count).toBeGreaterThan(authored.index!.count / 2);
+    // The trimmed copy is cached for the model's lifetime, so hiding the cables must not free it.
+    const trimmed = gold.geometry;
+    const freed = vi.fn();
+    trimmed.addEventListener('dispose', freed);
 
     e.currentExplode = .4;
     e.syncCableVisibility();
@@ -123,9 +127,13 @@ describe('modelled-in riser of the DAN A4-H2O', () => {
     engine.updateConfig({ cableDensity: 'off' });
     expect(state()).toEqual(original);
     engine.updateConfig({ cableDensity: 'essential' });
+    expect(gold.geometry).toBe(trimmed);
     e.dropRiserSwaps();
     expect(state()).toEqual(original);
     expect(spine.visible).toBe(true);
+    expect(freed).not.toHaveBeenCalled();
+    authored.dispose();
+    expect(freed).toHaveBeenCalledOnce();
   }, 30_000);
 });
 

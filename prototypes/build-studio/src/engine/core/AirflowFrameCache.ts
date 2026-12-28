@@ -87,6 +87,7 @@ export class AirflowFrameCache {
   dispose(): void {
     this.copy.material.dispose();
     this.copy.dispose();
+    this.target.depthTexture?.dispose();
     this.target.dispose();
   }
 }

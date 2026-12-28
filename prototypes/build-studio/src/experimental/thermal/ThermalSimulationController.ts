@@ -44,6 +44,8 @@ export interface ThermalSimulationRuntime extends Disposable {
   jumpToSteadyState(): void;
   getSnapshot(): ThermalSimulationSnapshot | null;
   animate(dtSec: number): boolean;
+  /** Heatmap root; its colours are display-referred, so it is drawn after tone mapping. */
+  getThermalOverlayRoot(): THREE.Object3D | null;
 }
 
 export class ThermalSimulationController implements ThermalSimulationRuntime {
@@ -100,6 +102,10 @@ export class ThermalSimulationController implements ThermalSimulationRuntime {
 
   public getSnapshot(): ThermalSimulationSnapshot | null {
     return this.lastSnapshot;
+  }
+
+  public getThermalOverlayRoot(): THREE.Object3D | null {
+    return this.renderer?.group ?? null;
   }
 
   public animate(dtSec: number): boolean {

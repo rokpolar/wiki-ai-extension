@@ -577,8 +577,8 @@ def _reconcile_intent(uploader, pending, selected):
         return None
 
 
-def image_bytes(url):
-    return _image_candidates.fetch_external_image(url)
+def image_bytes(url, referer=""):
+    return _image_judgment.fetch_from_page(_image_candidates.fetch_external_image, url, referer)
 
 
 def acquire(
@@ -654,9 +654,9 @@ def _acquire(
                 )
         raw_image_fetcher = image_fetcher
 
-        def cached_fetch(url):
+        def cached_fetch(url, referer=""):
             if url not in image_cache:
-                image_cache[url] = raw_image_fetcher(url)
+                image_cache[url] = _image_judgment.fetch_from_page(raw_image_fetcher, url, referer)
             return image_cache[url]
 
         image_fetcher = cached_fetch

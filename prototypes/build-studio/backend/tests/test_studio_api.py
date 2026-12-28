@@ -1277,6 +1277,26 @@ def test_mount_options_build_roundtrip(client):
     assert client.post("/api/studio/builds", json=payload).status_code == 422
 
 
+def test_custom_finish_build_roundtrip(client):
+    def save(finish):
+        return client.post("/api/studio/builds", json=build_payload(studioConfig={"customFinish": finish}))
+
+    finish = {"enabled": True, "primaryHex": "#AABBCC", "secondaryHex": "#112233", "railHex": "#445566",
+              "metalness": 0.4, "roughness": 0, "texturePreset": "anodized", "secondaryMetalness": 0.2,
+              "secondaryTexturePreset": "satin-gloss"}
+    base = {**finish, "primaryHex": "#aabbcc", "roughness": 0.05}
+    one_tone = {k: v for k, v in base.items() if k not in ("secondaryMetalness", "secondaryTexturePreset")}
+    for sent, expected in [
+        ({**finish, "junk": "x"}, one_tone),
+        ({**finish, "twoToneEnabled": True}, {**base, "twoToneEnabled": True}),
+    ]:
+        saved = client.get(f"/api/studio/builds/{save(sent).json()['id']}").json()
+        assert saved["payload"]["studioConfig"]["customFinish"] == expected
+    assert save(None).status_code in (200, 201)
+    for bad in ({"primaryHex": "red"}, {"metalness": "shiny"}, {"texturePreset": "chrome"}, {"enabled": "yes"}):
+        assert save({**finish, **bad}).status_code == 422
+
+
 @pytest.mark.parametrize("case", ["lp-p8", "formd-t1", "dan-a4-h2o", "ncase-m2-round"])
 def test_multi_form_factor_compatibility(client, case):
     warnings = msgs(compat(client, case, {"mobo": "matx-b850m", "psu": "tfx-500w"}), "warn")

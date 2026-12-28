@@ -72,7 +72,8 @@ export function isPartCompatibleWithSocket(item: HardwareCatalogItem, socket: So
   if (!categoryMatches) return false;
   if (socket.isRadiatorSocket) return isAioCooler(item);
   const itemInterface = canonicalMountInterface(
-    item.mountInterface ?? deriveMountInterface(item.category, item.formFactor ?? item.specs.formFactor),
+    item.mountInterface ?? deriveMountInterface(
+      item.category, item.formFactor ?? item.specs.formFactor, item.specs.fanSizeMm ?? item.specs.widthMm),
   );
   const accepted = [socket.mountInterface, ...socket.compatibleInterfaces].map(canonicalMountInterface);
   if (accepted.includes(itemInterface)) return true;

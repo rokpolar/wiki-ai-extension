@@ -161,7 +161,8 @@ export function findSnapTargetsForSocket(params: {
 
   if (isFanSocket(currentSocketId)) {
     if (!item) return [];
-    const itemInterface = item.mountInterface ?? deriveMountInterface(item.category, item.formFactor ?? item.specs.formFactor);
+    const itemInterface = item.mountInterface ?? deriveMountInterface(
+      item.category, item.formFactor ?? item.specs.formFactor, item.specs.fanSizeMm ?? item.specs.widthMm);
     const radOnTop = aioActive && sockets.has('socket_rad_top')
       && ![...(occupiedSocketIds ?? [])].some((id) => id.startsWith('socket_rad_') && !id.startsWith('socket_rad_top'));
     const currentDir = resolveFanSlotDirection(currentSocketId, mountOptions);

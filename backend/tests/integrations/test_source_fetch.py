@@ -299,3 +299,19 @@ def test_the_retry_checks_the_destination_again(monkeypatch):
 
     assert source_fetch.fetch_page(PAGE, session=Session()).status == 403
     assert urls == [PAGE, PAGE]
+
+
+@pytest.mark.parametrize("status", [404, 410])
+def test_a_missing_page_with_a_captcha_notice_is_not_a_challenge(status):
+    html = (
+        "<title>Page not found</title><h1>404</h1><p>We could not find that page.</p>"
+        "<footer>This site is protected by reCAPTCHA. Security check by our partner.</footer>"
+    )
+    assert not source_fetch.is_challenge(status, {}, html)
+    assert source_fetch.is_challenge(status, {}, CLOUDFLARE.decode())
+
+
+def test_gate_titles_only_count_in_the_title():
+    body = "<h1>Access denied</h1><p>Just a moment of your time: attention required.</p>"
+    assert not source_fetch.is_challenge(403, {}, "<title>Forbidden</title>" + body)
+    assert source_fetch.is_challenge(403, {}, "<title>Just a moment...</title>" + body)

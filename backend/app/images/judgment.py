@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import re
 
 from bs4 import BeautifulSoup
@@ -321,9 +322,25 @@ def prioritize_extracted(candidates, identity):
     )
 
 
+def fetch_from_page(image_fetcher, url, page_url=""):
+    """Call an image fetcher with the page it was found on, if the fetcher takes a ``referer``."""
+    if page_url:
+        try:
+            parameters = inspect.signature(image_fetcher).parameters
+        except (TypeError, ValueError):
+            parameters = {}
+        if "referer" in parameters or any(
+            p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters.values()
+        ):
+            return image_fetcher(url, referer=page_url)
+    return image_fetcher(url)
+
+
 def validate_observation(observed, image_fetcher):
     """Keep byte failures and quality holds distinct from product/rights judgments."""
-    content, check = image_fetcher(observed["image_url"])
+    content, check = fetch_from_page(
+        image_fetcher, observed["image_url"], observed.get("source_page_url") or ""
+    )
     observed["file_validation"] = check.get("file_validation") or {}
     observed["byte_error"] = check.get("error_code") or ""
     for key in ("sha256", "mime", "width", "height"):

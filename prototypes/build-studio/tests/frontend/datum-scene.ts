@@ -110,7 +110,8 @@ export async function mountBuild(
   const ifaceOf = (category: PartCategory, id: string | null) => {
     const item = getCatalogItem(id);
     if (!item) return '';
-    return item.mountInterface ?? deriveMountInterface(category, item.formFactor ?? item.specs.formFactor);
+    return item.mountInterface ?? deriveMountInterface(
+      category, item.formFactor ?? item.specs.formFactor, item.specs.fanSizeMm ?? item.specs.widthMm);
   };
 
   // Board first: its `socket_*` Empties become the CPU / DIMM / PCIe sockets (case sockets keep priority).

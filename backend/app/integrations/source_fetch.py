@@ -62,6 +62,7 @@ _WIDGET_ELEMENT = ".g-recaptcha, .h-captcha, .cf-turnstile, altcha-widget"
 # On a refused request a bare mention is enough: not retrying a plain 403 costs little, repeating
 # a request past a CAPTCHA is not allowed.
 _MENTION = re.compile(r"captcha|turnstile|altcha|datadome|ddos-guard|_Incapsula_", re.I)
+_TITLE = re.compile(r"<title\b[^>]*>(.*?)</title>", re.S | re.I)
 _MARKUP = re.compile(r"<!--.*?-->|<script.*?</script>|<style.*?</style>|<[^>]+>", re.S | re.I)
 _DECORATION = re.compile(r"logo|icon|captcha|spinner|loading", re.I)
 # A challenge says little; a longer 200 page has its own content whatever scripts it loads.
@@ -79,12 +80,15 @@ def mentions_challenge(html: str) -> bool:
     html = html or ""
     if any(pattern.search(html) for pattern in (_VENDOR, _WIDGET, _MENTION)):
         return True
-    text = _visible_text(html)
-    return bool(_GATE.search(text) or _GATE_TITLE.search(text))
+    title = _TITLE.search(html)
+    return bool(
+        _GATE.search(_visible_text(html))
+        or (title and _GATE_TITLE.search(_visible_text(title.group(1))))
+    )
 
 
 def _is_interstitial(html: str) -> bool:
-    """Whether a 2xx page is a challenge gate rather than a page that merely has a CAPTCHA form."""
+    """Whether a page is a challenge gate rather than a page that merely has a CAPTCHA form."""
     if not mentions_challenge(html) or len(_visible_text(html)) > _MAX_INTERSTITIAL_TEXT:
         return False
     if _VENDOR.search(html):
@@ -126,7 +130,8 @@ def is_challenge(status: int, headers: Mapping[str, str] | None, html: str) -> b
     sent = {str(key).lower(): str(value).strip().lower() for key, value in (headers or {}).items()}
     if any(sent.get(name) in values for name, values in _CHALLENGE_HEADERS.items()):
         return True
-    if 200 <= status < 300:
+    # A styled "not found" page may carry the site's own CAPTCHA notice, like any ordinary page.
+    if 200 <= status < 300 or status in {404, 410}:
         return _is_interstitial(html or "")
     return mentions_challenge(html)
 

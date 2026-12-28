@@ -56,6 +56,14 @@ export const SCHEMA_MAP = {
   ApiTokenRevokeResponse: 'ApiTokenRevokeResponse',
 };
 
+/** Domain types nested in the API payloads. They live in the engine's `types.ts`, not in src/api. */
+export const DOMAIN_TYPES_FILE = join(STUDIO_ROOT, 'src/engine/domain/types.ts');
+export const DOMAIN_SCHEMA_MAP = {
+  CaseFinishSpec: 'CaseFinishSpec',
+  CaseFixedPartSpec: 'CaseFixedPartSpec',
+  LedProfileSpec: 'LedProfileSpec',
+};
+
 export function resolvePython() {
   if (process.env.PYTHON) return process.env.PYTHON;
   const venv = resolve(STUDIO_ROOT, '../../.venv/bin/python');
@@ -266,18 +274,24 @@ export function checkSchemas(interfaces, openapi, map = SCHEMA_MAP) {
   return { errors, info, verified };
 }
 
-export function runContractCheck(openapi = exportOpenApi(), sources = readApiSources()) {
+export function readDomainSources() {
+  return [{ file: 'types.ts', text: readFileSync(DOMAIN_TYPES_FILE, 'utf8') }];
+}
+
+export function runContractCheck(openapi = exportOpenApi(), sources = readApiSources(), domainSources = readDomainSources()) {
   const routes = extractRoutes(sources);
   const routeResult = checkRoutes(routes, openapi);
   const schemaResult = checkSchemas(parseInterfaces(sources), openapi);
-  const errors = [...findUnrecognizedCalls(sources), ...routeResult.errors, ...schemaResult.errors];
+  const domainResult = checkSchemas(parseInterfaces(domainSources), openapi, DOMAIN_SCHEMA_MAP);
+  const errors = [...findUnrecognizedCalls(sources), ...routeResult.errors, ...schemaResult.errors, ...domainResult.errors];
   if (routes.length === 0) errors.push('no frontend API routes extracted from src/api (parser drift?)');
   return {
     ok: errors.length === 0,
     errors,
-    info: schemaResult.info,
+    info: [...schemaResult.info, ...domainResult.info],
     routes: routeResult.verified,
     schemas: schemaResult.verified,
+    domainSchemas: domainResult.verified,
     openapiPathCount: Object.keys(openapi.paths ?? {}).length,
     openapiSchemaCount: Object.keys(openapi.components?.schemas ?? {}).length,
   };
@@ -301,5 +315,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   }
   for (const r of result.routes) console.log(`${tag}   route  ${r}`);
   for (const s of result.schemas) console.log(`${tag}   schema ${s}`);
+  for (const s of result.domainSchemas) console.log(`${tag}   domain ${s}`);
   console.log(`${tag} OK: ${result.routes.length} frontend routes and ${result.schemas.length} schemas match OpenAPI`);
 }

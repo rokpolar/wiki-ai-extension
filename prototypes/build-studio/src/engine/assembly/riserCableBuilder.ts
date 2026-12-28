@@ -126,7 +126,22 @@ function piecesOf(geometry: THREE.BufferGeometry): Int32Array {
   return pieces;
 }
 
-const trimCache = new WeakMap<THREE.BufferGeometry, { key: string; geometry: THREE.BufferGeometry }>();
+/** Trimmed variants of each authored geometry, by removed pieces. They live exactly as long as the authored one. */
+const trimCache = new WeakMap<THREE.BufferGeometry, Map<string, THREE.BufferGeometry>>();
+
+function trimmedVariants(authored: THREE.BufferGeometry): Map<string, THREE.BufferGeometry> {
+  const cached = trimCache.get(authored);
+  if (cached) return cached;
+  const variants = new Map<string, THREE.BufferGeometry>();
+  trimCache.set(authored, variants);
+  const free = () => {
+    authored.removeEventListener('dispose', free);
+    trimCache.delete(authored);
+    for (const geometry of variants.values()) geometry.dispose();
+  };
+  authored.addEventListener('dispose', free);
+  return variants;
+}
 
 /** `undefined` when no piece matches, `null` when all do, otherwise the geometry without the matching pieces. */
 function withoutPieces(mesh: THREE.Mesh, toPlane: THREE.Matrix4, matches: (box: THREE.Box3) => boolean): THREE.BufferGeometry | null | undefined {
@@ -146,8 +161,9 @@ function withoutPieces(mesh: THREE.Mesh, toPlane: THREE.Matrix4, matches: (box: 
   if (!removed.size) return undefined;
   if (removed.size === boxes.size) return null;
   const key = [...removed].join();
-  const cached = trimCache.get(geometry);
-  if (cached?.key === key) return cached.geometry;
+  const variants = trimmedVariants(geometry);
+  const cached = variants.get(key);
+  if (cached) return cached;
   const kept: number[] = [];
   pieces.forEach((piece, t) => {
     if (!removed.has(piece)) for (let k = 0; k < 3; k++) kept.push(index?.getX(t * 3 + k) ?? t * 3 + k);
@@ -155,7 +171,7 @@ function withoutPieces(mesh: THREE.Mesh, toPlane: THREE.Matrix4, matches: (box: 
   const trimmed = new THREE.BufferGeometry();
   for (const [name, attribute] of Object.entries(geometry.attributes)) trimmed.setAttribute(name, attribute.clone());
   trimmed.setIndex(kept);
-  trimCache.set(geometry, { key, geometry: trimmed });
+  variants.set(key, trimmed);
   return trimmed;
 }
 

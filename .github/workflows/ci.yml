@@ -20,7 +20,9 @@ jobs:
           cache-dependency-path: |
             backend/requirements*.txt
       - run: pip install -r backend/requirements-dev.txt
-      - run: python -m pip_audit --strict -r backend/requirements-dev.txt
+      # GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940): Pillow ImageMath division crash, no fixed release yet. Nothing here
+      # uses ImageMath. Remove the exception once Pillow ships a fix.
+      - run: python -m pip_audit --strict --ignore-vuln GHSA-rr9w-vmjp-9cg9 -r backend/requirements-dev.txt
 
   backend:
     runs-on: ubuntu-latest

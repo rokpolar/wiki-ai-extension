@@ -353,10 +353,10 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 
 ```bash
 cd prototypes/build-studio
-npm run sync:models        # 드라이런 감사 (GLB 검증 + pytest + Vitest + 빌드 + R2 diff)
-npm run publish:models     # R2 증분 업로드 → 서버 배포 → MediaWiki:Common.js 확인 → 전 모델 라이브 E2E 검증
-npm run verify:models:live # 운영 Build Studio, R2, 개별 위키 asset-by-page 상태만 재검증
+npm run sync:models        # 드라이런 감사 (GLB 검증 + pytest + Vitest + 빌드)
+npm run publish:models     # MediaWiki:Common.js 확인 → (`-- --release vN` 또는 R2_RELEASE 지정 시에만 R2 업로드) → 서버 배포 → 전 모델 라이브 E2E 검증
+npm run verify:models:live # 운영 카탈로그, 모델 URL(릴리스 지정 시 R2) 응답, 개별 위키 asset-by-page 상태만 재검증
 ```
 
-- **로컬/에이전트 추가 경로**: `npm run publish:models` 1회로 **R2 CDN(`models.sffwiki.org`) → Build Studio 카탈로그 → 개별 위키 문서 3D 턴테이블(`embed-loader.js` + `asset-by-page`)**이 일괄 동기화/검증됩니다.
+- **로컬/에이전트 추가 경로**: `npm run publish:models` 1회로 **Build Studio 모델·카탈로그 → 개별 위키 문서 3D 턴테이블(`embed-loader.js` + `asset-by-page`)**이 일괄 동기화/검증됩니다.
 - **웹 커뮤니티 업로드 경로**: `/build-studio/?mode=submit`으로 제출 후 관리자가 `POST /api/studio/submissions/{id}/approve` 승인 시, 재배포 없이 GLB와 프리뷰 이미지가 `/api/studio/assets/community/`에 즉시 공개되고 카탈로그, 위키 턴테이블 캐시가 자동 무효화되어 실시간 반영됩니다.

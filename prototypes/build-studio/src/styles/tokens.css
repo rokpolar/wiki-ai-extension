@@ -1,76 +1,86 @@
-/* Design tokens. Partials use these instead of raw colors, sizes and shadows. */
+/* Design tokens — 80% Minimal Dark Studio, 20% SFFWiki brand DNA (deep slate-teal + signal orange). */
 :root {
-  /* sffwiki.org palette (dark mode) */
-  --sff-base: #032f40;
+  /* SFFWiki brand DNA */
+  --sff-base: #062836;
+  --sff-teal-tint: rgba(14, 116, 144, 0.16);
+  --sff-teal-border: rgba(56, 189, 248, 0.24);
   --sff-point: #f24405;
-  --sff-point-hover: #c93604;
-  --sff-link: #88a3e8;
+  --sff-point-hover: #ff5619;
+  --sff-link: #7ec8e3;
 
-  /* Surfaces, darkest to lightest */
-  --bg: #101418;
-  --surface: #202122;
-  --surface-2: #27292d;
-  --surface-hover: #33363b;
-  --surface-raised: rgba(255, 255, 255, 0.03);
-  --border: rgba(162, 169, 177, 0.22);
-  --border-strong: rgba(162, 169, 177, 0.45);
+  /* Cool obsidian studio surfaces (whisper of SFFWiki slate-teal, never muddy gray) */
+  --bg: #0a0e13;
+  --surface: #11161d;
+  --surface-2: #171e27;
+  --surface-3: #222c38;
+  --surface-hover: #1e2733;
+  --surface-raised: rgba(148, 185, 212, 0.045);
+  --border: rgba(148, 178, 202, 0.13);
+  --border-subtle: rgba(148, 178, 202, 0.08);
+  --border-strong: rgba(148, 178, 202, 0.28);
 
-  /* Bars and popovers floating over the 3D viewport */
-  --overlay: rgba(16, 20, 24, 0.9);
-  --overlay-blur: blur(12px);
-  --scrim: rgba(6, 9, 14, 0.7);
-  --shadow-float: 0 10px 28px rgba(0, 0, 0, 0.36);
-  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.55);
+  /* Floating glass chrome over the 3D viewport */
+  --overlay: rgba(12, 17, 23, 0.84);
+  --overlay-blur: blur(16px);
+  --scrim: rgba(5, 8, 12, 0.72);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --shadow-modal: 0 28px 72px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
-  /* Text */
-  --text: #eaecf0;
-  --text-strong: #f8f9fa;
-  --muted: #a2a9b1;
+  /* Typography */
+  --text: #e2e8f0;
+  --text-strong: #f8fafc;
+  --muted: #8b9bb0;
 
-  /* Accent: solid = one choice out of several, soft + border = switched on or selected */
+  /* Accent: reserved for primary CTAs & active indicators so 3D hardware stays hero */
   --accent: var(--sff-point);
   --accent-hover: var(--sff-point-hover);
-  --on-accent: #fff;
-  --accent-text: #ffa272;
-  --accent-soft: rgba(242, 68, 5, 0.16);
-  --accent-soft-hover: rgba(242, 68, 5, 0.26);
-  --accent-border: rgba(242, 68, 5, 0.5);
+  --on-accent: #ffffff;
+  --accent-text: #ff9c73;
+  --accent-soft: rgba(242, 68, 5, 0.13);
+  --accent-soft-hover: rgba(242, 68, 5, 0.22);
+  --accent-border: rgba(242, 68, 5, 0.44);
 
-  /* Status */
-  --success: #86efac;
-  --success-soft: rgba(34, 197, 94, 0.14);
-  --success-border: rgba(34, 197, 94, 0.4);
+  /* Selected control surfaces (calm studio neutral + crisp rim) */
+  --selected-bg: #232e3c;
+  --selected-border: rgba(186, 214, 236, 0.24);
+  --selected-shadow: 0 1px 3px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+
+  /* Semantic status */
+  --success: #6ee7b7;
+  --success-soft: rgba(16, 185, 129, 0.13);
+  --success-border: rgba(52, 211, 153, 0.36);
   --warning: #fcd34d;
-  --warning-soft: rgba(245, 158, 11, 0.14);
-  --warning-border: rgba(245, 158, 11, 0.45);
+  --warning-soft: rgba(245, 158, 11, 0.13);
+  --warning-border: rgba(245, 158, 11, 0.4);
   --danger: #fca5a5;
-  --danger-soft: rgba(239, 68, 68, 0.16);
-  --danger-border: rgba(239, 68, 68, 0.45);
+  --danger-soft: rgba(239, 68, 68, 0.14);
+  --danger-border: rgba(239, 68, 68, 0.42);
   --info: var(--sff-link);
-  --info-soft: rgba(136, 163, 232, 0.16);
-  --info-border: rgba(136, 163, 232, 0.45);
+  --info-soft: rgba(56, 189, 248, 0.12);
+  --info-border: rgba(56, 189, 248, 0.32);
   --warm: #fdba74;
-  --warm-soft: rgba(249, 115, 22, 0.18);
+  --warm-soft: rgba(249, 115, 22, 0.15);
   --neutral-border: var(--border);
-  --neutral-soft: rgba(162, 169, 177, 0.16);
+  --neutral-soft: rgba(148, 178, 202, 0.12);
 
   /* Same colors as the 3D socket pins */
   --pin-mounted: #34d399;
   --pin-empty: #38bdf8;
 
-  /* Type */
+  /* Type scale */
   --fs-xs: 11px;
   --fs-sm: 12px;
   --fs-md: 13px;
   --fs-lg: 15px;
 
   /* Shape and control sizes */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-xs: 5px;
+  --radius-sm: 7px;
+  --radius-md: 9px;
+  --radius-lg: 13px;
   --radius-pill: 999px;
-  --control-h: 32px;
-  --control-h-sm: 26px;
-  --dur-fast: 140ms;
+  --control-h: 34px;
+  --control-h-sm: 28px;
+  --dur-fast: 150ms;
 }

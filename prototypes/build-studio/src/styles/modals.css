@@ -1,17 +1,21 @@
 /* ---------- SFFWiki links & part wiki badge ---------- */
 .wiki-home-link {
-  color: var(--sff-link);
+  color: var(--text-strong);
   text-decoration: none;
-  font-weight: 600;
-  font-size: var(--fs-md);
-  padding: 2px 6px;
+  font-weight: 800;
+  font-size: 19px;
+  letter-spacing: -0.025em;
+  line-height: 1;
+  padding: 4px 2px;
+  border: none;
   border-radius: var(--radius-sm);
-  background: var(--info-soft);
-  transition: background var(--dur-fast) ease;
+  background: transparent;
+  transition: color var(--dur-fast) ease, opacity var(--dur-fast) ease;
 }
 
 .wiki-home-link:hover {
-  background: var(--info-border);
+  color: var(--sff-link);
+  background: transparent;
 }
 
 .brand-sep {
@@ -214,11 +218,16 @@
   border: 1px solid var(--border);
   background: var(--surface-2);
   overflow: hidden;
-  transition: border-color var(--dur-fast) ease, transform var(--dur-fast) ease;
+  transition:
+    border-color var(--dur-fast) ease,
+    transform var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease;
 }
 
 .gallery-card:hover {
   border-color: var(--border-strong);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.36);
 }
 
 .gallery-thumb-btn {
@@ -381,6 +390,337 @@
   display: flex;
   justify-content: center;
   padding-top: 16px;
+}
+
+/* ---------- Case Picker Modal (filter-extension card catalog) ---------- */
+.case-picker-modal {
+  width: min(1040px, 100%);
+  height: min(780px, calc(100vh - 32px));
+  height: min(780px, calc(100dvh - 32px));
+}
+
+.case-picker-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-raised);
+  flex-shrink: 0;
+}
+
+.case-picker-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.case-picker-search {
+  flex: 1;
+  min-width: 190px;
+}
+
+.case-picker-brand-select {
+  width: 168px;
+  flex-shrink: 0;
+}
+
+.case-picker-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.case-picker-pill-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.case-picker-filter-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--border);
+}
+
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease;
+}
+
+.filter-pill:hover:not(.active) {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.filter-pill.active {
+  background: var(--selected-bg);
+  border-color: var(--sff-teal-border);
+  color: var(--text-strong);
+  font-weight: 600;
+  box-shadow: var(--selected-shadow);
+}
+
+.case-picker-reset {
+  margin-left: auto;
+}
+
+.case-picker-body {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px;
+}
+
+.case-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(222px, 1fr));
+  gap: 12px;
+}
+
+.case-picker-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) ease,
+    transform var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease;
+}
+
+.case-picker-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.36);
+}
+
+.case-picker-card.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), 0 10px 24px rgba(242, 68, 5, 0.16);
+}
+
+.case-picker-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: var(--bg);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.case-picker-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  padding: 0;
+  display: block;
+  transition: transform 220ms ease;
+}
+
+.case-picker-card:hover .case-picker-thumb img {
+  transform: scale(1.03);
+}
+
+.case-picker-thumb-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  background: radial-gradient(circle at 30% 30%, #1d2836, #0d1218);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-align: center;
+}
+
+.case-picker-badges-top {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.case-vol-badge {
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(12, 17, 23, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text-strong);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.case-ff-badge {
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(12, 17, 23, 0.82);
+  border: 1px solid var(--sff-teal-border);
+  color: var(--sff-link);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.case-ff-badge.matx {
+  border-color: rgba(148, 178, 202, 0.32);
+  color: var(--text);
+}
+
+.case-ff-badge.atx {
+  border-color: rgba(148, 178, 202, 0.25);
+  color: var(--muted);
+}
+
+.case-selected-badge {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 10.5px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.case-picker-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px 11px;
+  flex: 1;
+}
+
+.case-picker-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 14px;
+}
+
+.case-picker-brand {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.case-picker-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.case-picker-swatches span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.case-picker-name {
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.case-picker-specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.case-picker-specs span {
+  padding: 2px 6px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  color: var(--text);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.case-picker-dims {
+  margin-top: auto;
+  padding-top: 3px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .case-picker-brand-select {
+    width: 100%;
+  }
+
+  .case-picker-filter-sep {
+    display: none;
+  }
+
+  .case-picker-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .case-picker-card-body {
+    padding: 8px 9px 9px;
+  }
+
+  .case-picker-name {
+    font-size: var(--fs-sm);
+  }
 }
 
 /* ---------- Legal notice (비공식 참고 모델 / 법적 고지) ---------- */

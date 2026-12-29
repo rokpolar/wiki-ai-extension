@@ -22,6 +22,16 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition:
+    background var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+
+.searchable-select-trigger:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text-strong);
 }
 
 .searchable-select-trigger:disabled {
@@ -32,7 +42,7 @@
 .searchable-select-trigger:focus-visible,
 .searchable-select-trigger[aria-expanded='true'],
 .searchable-select-search:focus-within {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--sff-link);
   outline-offset: -2px;
 }
 
@@ -108,7 +118,7 @@
 
 .searchable-select-option:hover,
 .searchable-select-option[data-active='true'] {
-  background: var(--accent-soft);
+  background: var(--selected-bg);
 }
 
 .searchable-select-option-copy {

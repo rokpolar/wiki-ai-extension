@@ -42,9 +42,9 @@ function normalizeCatalogItem(raw: HardwareCatalogItem): HardwareCatalogItem {
 
 export const CATEGORY_LABELS: Record<PartCategory, string> = {
   mobo: '메인보드',
-  ram: '메모리 (RAM)',
+  ram: '메모리',
   gpu: '그래픽카드',
-  psu: '파워 (PSU)',
+  psu: '파워',
   cooler: 'CPU 쿨러',
   fan_top: '상단 팬',
   fan_rear: '후면 팬',

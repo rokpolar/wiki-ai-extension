@@ -2,7 +2,7 @@
   position: relative;
   flex: 1;
   min-width: 0;
-  background: var(--text);
+  background: var(--bg);
 }
 
 .viewport-canvas-host {
@@ -36,7 +36,9 @@
   border-radius: var(--radius-lg);
   background: var(--overlay);
   backdrop-filter: var(--overlay-blur);
+  -webkit-backdrop-filter: var(--overlay-blur);
   border: 1px solid var(--border);
+  box-shadow: var(--shadow-float);
   font-size: var(--fs-sm);
 }
 
@@ -46,34 +48,39 @@
   left: 50%;
   transform: translateX(-50%);
   padding: 8px 14px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-pill);
   background: var(--overlay);
   backdrop-filter: var(--overlay-blur);
+  -webkit-backdrop-filter: var(--overlay-blur);
   box-shadow: var(--shadow-float);
   border: 1px solid var(--accent-border);
-  color: var(--text);
+  color: var(--text-strong);
   font-size: var(--fs-sm);
   font-weight: 500;
 }
 
+/* Floating glass camera dock */
 .camera-bar {
   position: absolute;
-  bottom: 14px;
+  bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  gap: 4px;
-  padding: 5px;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 6px;
   border-radius: var(--radius-lg);
   background: var(--overlay);
   backdrop-filter: var(--overlay-blur);
-  border: 1px solid var(--border);
+  -webkit-backdrop-filter: var(--overlay-blur);
+  border: 1px solid rgba(186, 214, 236, 0.16);
+  box-shadow: var(--shadow-float);
 }
 
 .spine-box {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
 .spine-header {
@@ -81,14 +88,15 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
+  font-weight: 600;
   color: var(--muted);
 }
 
 /* ---- `?preview=<id>` draft banner: above .camera-bar, clear of the top-center sandbox HUD ---- */
 .draft-preview-banner {
   position: absolute;
-  bottom: 60px;
+  bottom: 64px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 22;
@@ -103,6 +111,7 @@
   border-radius: var(--radius-lg);
   background: var(--overlay);
   backdrop-filter: var(--overlay-blur);
+  -webkit-backdrop-filter: var(--overlay-blur);
   border: 1px solid var(--warning-border);
   box-shadow: var(--shadow-float);
   font-size: var(--fs-sm);

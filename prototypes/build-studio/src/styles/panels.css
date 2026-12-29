@@ -118,6 +118,86 @@
   letter-spacing: 0.04em;
 }
 
+/* Case picker trigger button in left sidebar */
+.case-picker-trigger {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 6px 9px 6px 6px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+
+.case-picker-trigger:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text-strong);
+}
+
+.case-picker-trigger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.case-picker-trigger-thumb {
+  width: 44px;
+  height: 32px;
+  border-radius: calc(var(--radius-md) - 3px);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.case-picker-trigger-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.case-picker-trigger-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.case-picker-trigger-name {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.case-picker-trigger-meta {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.case-picker-trigger-icon {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
 .mount-controls select {
   width: 62%;
   flex-shrink: 0;
@@ -154,7 +234,6 @@
 .slider-row input[type='range'] {
   width: 100%;
   margin: 2px 0;
-  accent-color: var(--accent);
 }
 
 .toggle-row {
@@ -188,15 +267,19 @@
   color: var(--text);
   font-size: var(--fs-sm);
   cursor: pointer;
+  transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease;
 }
 
 .swatch-btn:hover {
+  background: var(--surface-hover);
   border-color: var(--border-strong);
 }
 
 .swatch-btn.active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  background: var(--selected-bg);
+  color: var(--text-strong);
+  box-shadow: var(--selected-shadow);
 }
 
 .swatch-dot {
@@ -242,4 +325,3 @@
     width: 236px;
   }
 }
-

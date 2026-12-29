@@ -72,7 +72,7 @@ describe('Build Studio deep links', () => {
     ]);
     const message = formatCategoryConflicts(result.categoryConflicts)!;
     expect(message).toContain('상단 팬');
-    expect(message).toContain('파워 (PSU)');
+    expect(message).toContain('파워');
   });
 
   it('does not flag repeated references to the same part or different categories', async () => {

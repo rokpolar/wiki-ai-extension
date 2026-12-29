@@ -43,6 +43,7 @@ export interface RemoteCaseSpec {
   radSupportMm?: number[];
   maxRadiatorStackMm?: number | null;
   glbUrl?: string;
+  previewUrl?: string | null;
   wikiTitle?: string;
   wikiAliases?: string[];
   wikiUrl?: string;

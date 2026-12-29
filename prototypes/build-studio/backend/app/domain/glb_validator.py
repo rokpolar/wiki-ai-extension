@@ -612,10 +612,10 @@ def _budget(value, target, maximum):
     return "pass" if value <= target else "warn" if value <= maximum else "fail"
 
 
-def _case_finishes_from_extras(
+def _finishes_from_extras(
     extras: dict[str, Any],
 ) -> tuple[list[CaseFinishSpec], list[CaseFixedPartSpec], tuple[str, str] | None]:
-    """Extract optional case finishes & fixedParts declared in mate_primary.extras."""
+    """Extract optional finishes & fixedParts declared in mate_primary.extras."""
     mate = extras.get(MATE)
     if not isinstance(mate, dict):
         return [], [], None
@@ -656,16 +656,14 @@ def _validate(data, category, target_dims, max_bytes, file_name, wiki_title):
     doc = _document(data, min(max_bytes, budget["maxUploadBytes"]))
     scene, positions, extras, worlds, body_dims = _scene(doc)
     interface = _mate_interface(extras)
-    case_finishes, case_fixed_parts, finishes_check = (
-        _case_finishes_from_extras(extras) if category == "case" else ([], [], None)
-    )
+    finishes, fixed_parts, finishes_check = _finishes_from_extras(extras)
     m = GlbValidationMetrics(
         fileName=file_name, fileBytes=len(data), **scene, **_materials(doc),
         mountInterface=interface if interface in _accepted_interfaces(rule) else None,
         chassisLayout=_chassis_layout(extras) if category == "case" else None,
         socketMetadata=_socket_metadata(extras) if category == "case" else {},
-        finishes=case_finishes,
-        fixedParts=case_fixed_parts,
+        finishes=finishes,
+        fixedParts=fixed_parts,
     )
     checks = []
 
@@ -725,8 +723,8 @@ def _validate(data, category, target_dims, max_bytes, file_name, wiki_title):
         if outside:
             add("socket-bounds", "소켓 위치", "warn",
                 f"섀시 범위를 {SOCKET_OUTSIDE_MM}mm 넘게 벗어남, 개구부와 맞는지 확인하세요: " + ", ".join(outside))
-        if finishes_check is not None:
-            add("finishes", "색상 팔레트", *finishes_check)
+    if finishes_check is not None:
+        add("finishes", "색상 팔레트", *finishes_check)
     add("tris", "삼각형", _budget(m.triangles, budget["recTris"], budget["maxTris"]), str(m.triangles))
     add(
         "size",

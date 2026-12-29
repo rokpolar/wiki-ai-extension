@@ -16,12 +16,14 @@ export const CASE_IDS: CaseId[] = [...SEED_CASE_IDS];
 /** FormD T1 sliding spine position (GPU chamber thickness in slots). LP-P8 ignores it. */
 export type SpineSlotMode = 2.0 | 2.25 | 2.5 | 2.75 | 3.0 | 3.25;
 
-export type PartFinishId =
+export type KnownPartFinishId =
   | 'default'
   | 'matte-black'
   | 'arctic-white'
   | 'anodized-silver'
   | 'copper-edition';
+
+export type PartFinishId = KnownPartFinishId | (string & {});
 
 export type KnownCaseFinishId =
   | 'obsidian'
@@ -43,9 +45,9 @@ export interface CaseFinishSpec {
   metalness: number;
   roughness: number;
   isTwoTone?: boolean;
-  /** Secondary-zone PBR; the zone shares `metalness` / `roughness` when omitted. */
-  secondaryMetalness?: number;
-  secondaryRoughness?: number;
+  /** Secondary-zone PBR; the zone shares `metalness` / `roughness` when omitted or null. */
+  secondaryMetalness?: number | null;
+  secondaryRoughness?: number | null;
 }
 
 export type CustomFinishTextureId = 'anodized' | 'powder-coat' | 'cerakote-matte' | 'brushed-metal' | 'satin-gloss';
@@ -129,6 +131,8 @@ export interface FanSlotOverride {
   direction?: 'intake' | 'exhaust';
   /** Individual slide offset (mm) along the socket's effective rail axis. */
   railOffsetMm?: number;
+  /** Individual color finish for this fan socket; top / rear sockets fall back to the category's `partFinishes`. */
+  finishId?: PartFinishId;
 }
 
 export type RgbZoneId = 'case_exterior' | 'case_interior' | 'ram' | 'cooler' | 'gpu' | 'fans';
@@ -181,7 +185,10 @@ export interface StudioConfig {
   cableStyle: CableStyleId;
   caseId: CaseId;
   spineSlotMode: SpineSlotMode;
-  /** Procedural-hardware finish overrides per category (real GLB parts keep their native materials) */
+  /**
+   * Selected hardware finish per category, for both real GLB and procedural parts. A missing entry, `'default'`
+   * or the part's own default finish keeps its native materials.
+   */
   partFinishes: Partial<Record<PartCategory, PartFinishId>>;
   /** Optional user-defined paint layered over `caseFinish` (fixed parts and glass are never repainted). */
   customFinish?: CustomCaseFinish;
@@ -331,6 +338,14 @@ export interface HardwareCatalogItem {
     socket?: string;
   };
   accentColor?: string;
+  /** Selectable colorways; the UI offers them when there are at least two. */
+  finishes?: CaseFinishSpec[];
+  /** Finish the model ships with (its native materials); the first of `finishes` when omitted. */
+  defaultFinish?: PartFinishId | null;
+  /** Zones that keep their own color whichever finish is selected. */
+  fixedParts?: CaseFixedPartSpec[];
+  /** Where `finishes` / `fixedParts` came from. */
+  appearanceSource?: 'seed' | 'wiki-rules' | 'wiki-llm' | 'model' | null;
 }
 
 export interface BuildSelection {

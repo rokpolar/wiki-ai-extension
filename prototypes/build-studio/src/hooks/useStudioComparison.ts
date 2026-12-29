@@ -6,6 +6,7 @@ import { fitCustomFinishToCase, syncPaintParam } from './customFinishSync';
 import { getCaseDefinition } from '../engine/domain/caseRegistry';
 import { ALL_PART_CATEGORIES, reconcileUntouchedDefaultSelection } from '../engine/domain/defaultBuildSelection';
 import { evaluateCompatibility } from '../engine/domain/hardwareCatalog';
+import { syncMountOptionsParam, syncPartFinishesParam } from '../utils/studioConfig';
 import type { RemoteCaseSpec } from '../api/studioApi';
 import type { StudioEngine } from '../engine/StudioEngine';
 import type {
@@ -206,11 +207,14 @@ export function useStudioComparison({
   /** Leaves the comparison: the one engine that remains, and the link, take over the kept slot. */
   function syncKeptSlot(keep: CompareSlot) {
     const url = new URL(window.location.href);
-    if (url.searchParams.has('compare')) {
+    if (url.searchParams.has('compare') || url.searchParams.has('build')) {
       url.searchParams.delete('compare');
+      url.searchParams.delete('build');
       url.searchParams.set('case', keep.caseId);
     }
     syncPaintParam(url, keep.customFinish);
+    syncPartFinishesParam(url, keep.partFinishes);
+    syncMountOptionsParam(url, keep.mountOptions);
     window.history.replaceState(window.history.state, '', url);
 
     const engine = engineRef.current;
@@ -261,9 +265,10 @@ export function useStudioComparison({
       if (!linkResolvedRef.current && !userModifiedRef.current) return;
       const url = new URL(window.location.href);
       const nextCompare = slots.map(s => s.caseId).join(',');
-      if (url.searchParams.get('compare') !== nextCompare) {
+      const singleBuildParams = ['case', 'build', 'pfin', 'mountOptions'];
+      if (url.searchParams.get('compare') !== nextCompare || singleBuildParams.some((p) => url.searchParams.has(p))) {
+        for (const param of singleBuildParams) url.searchParams.delete(param);
         url.searchParams.set('compare', nextCompare);
-        url.searchParams.delete('case');
         window.history.replaceState(window.history.state, '', url);
       }
     } else if (wasMultiSlotsRef.current) {

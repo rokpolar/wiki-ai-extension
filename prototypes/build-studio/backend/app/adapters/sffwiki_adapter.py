@@ -18,12 +18,14 @@ from pathlib import Path
 import re
 import threading
 import time
-from typing import Any, Callable, Literal, Optional, cast, get_args
+from typing import Any, Callable, Literal, Optional, TypeVar, cast, get_args
 from urllib.parse import quote
 
 import httpx
 
-from .case_appearance import AppearanceInput, CaseAppearanceExtractor, extract_appearance_rules
+from .case_appearance import (
+    AppearanceInput, CaseAppearanceExtractor, extract_appearance_rules, extract_part_finishes_from_color_text,
+)
 from .case_derivation import (
     GENERIC_SUBTITLES, SELECTION_SLOTS, case_profile, default_selection, fill_default_selection, subtitle,
 )
@@ -38,6 +40,7 @@ from ..domain.models import (
     AvailableModelsResponse,
     SeedCaseId,
     CaseFinishSpec,
+    CaseFixedPartSpec,
     CaseSpec,
     CatalogResponse,
     HardwarePartSpec,
@@ -91,6 +94,7 @@ def _seed_parts() -> tuple[HardwarePartSpec, ...]:
 
 
 Product = CaseSpec | HardwarePartSpec
+_P = TypeVar("_P", CaseSpec, HardwarePartSpec)
 
 
 @dataclass(frozen=True)
@@ -147,10 +151,60 @@ def _is_live_row(item: Product) -> bool:
 _RAD_INTERFACE = re.compile(r"rad\.(\d+)\.v1")
 
 
+def _apply_glb_finishes(item: Product, sub: ModelSubmission) -> None:
+    """Colorways embedded in a published GLB replace the item's own."""
+    metrics = sub.validation.metrics
+    glb_finishes = list(getattr(metrics, "finishes", None) or [])
+    glb_fixed = list(getattr(metrics, "fixedParts", None) or [])
+    if glb_finishes:
+        item.finishes = glb_finishes
+        item.defaultFinish = glb_finishes[0].id
+        item.appearanceSource = "model"
+    if glb_fixed:
+        item.fixedParts = glb_fixed
+
+
+def _with_custom_finishes(item: _P, overrides: dict[str, tuple[list[CaseFinishSpec], list[CaseFixedPartSpec]]]) -> _P:
+    """The item with the palette set through the API, which wins over the GLB's and the wiki's."""
+    override = overrides.get(item.id) or (
+        overrides.get(item._revision_part_id) if item._revision_part_id else None)
+    if not override:
+        return item
+    finishes, fixed_parts = override
+    item = item.model_copy(deep=True)
+    item.finishes = list(finishes)
+    item.defaultFinish = finishes[0].id
+    item.appearanceSource = "model"
+    if fixed_parts:
+        item.fixedParts = list(fixed_parts)
+    return item
+
+
+def _add_wiki_finishes(part: HardwarePartSpec, color_text: str) -> bool:
+    """Fill a part's colorways from its wiki page, unless calibrated ones are already there."""
+    if part.finishes or part.isGeneric or not color_text:
+        return False
+    finishes = extract_part_finishes_from_color_text(color_text, part.name)
+    if not finishes:
+        return False
+    part.finishes = finishes
+    part.defaultFinish = finishes[0].id
+    part.appearanceSource = "wiki-rules"
+    return True
+
+
 def _attach_radiator(part: HardwarePartSpec, sub: ModelSubmission, glb_url: str, preview_url: str | None) -> None:
     """Serve a published radiator next to the waterblock, whose own model and dimensions stay as they are."""
     part.radiatorGlbUrl = glb_url
     part.modelTier = "glb"
+    own_fixed = list(part.fixedParts)
+    if part.appearanceSource not in ("seed", "model"):
+        _apply_glb_finishes(part, sub)  # the waterblock's own palette covers the whole cooler
+    # Fixed materials belong to each model, so the radiator's stay fixed whichever palette is served.
+    known = {(fixed.role, frozenset(fixed.materialMatch)) for fixed in own_fixed}
+    part.fixedParts = own_fixed + [
+        fixed for fixed in getattr(sub.validation.metrics, "fixedParts", None) or []
+        if (fixed.role, frozenset(fixed.materialMatch)) not in known]
     if not part.glbUrl:
         part._community_asset = True
         part.previewUrl = part.previewUrl or preview_url
@@ -432,6 +486,7 @@ class SffwikiAdapter:
                         source="community", modelTier="glb", glbUrl=glb_url if slot == "primary" else None,
                         specs=live.get("specs", {}),
                     )
+                    _add_wiki_finishes(match, live.get("colorText", ""))
                     catalog.parts.append(match)
                 match._wiki_detached = link.detached
             else:
@@ -473,16 +528,9 @@ class SffwikiAdapter:
             match.wikiUrl = match.wikiUrl or sub.wikiUrl
             match.mountInterface = sub.validation.mount_interface or match.mountInterface
             match._community_asset = True
+            _apply_glb_finishes(match, sub)
             if isinstance(match, CaseSpec):
                 case_subs[match.id] = sub
-                glb_finishes = list(getattr(sub.validation.metrics, "finishes", None) or [])
-                glb_fixed = list(getattr(sub.validation.metrics, "fixedParts", None) or [])
-                if glb_finishes:
-                    match.finishes = glb_finishes
-                    match.defaultFinish = glb_finishes[0].id
-                    match.appearanceSource = "model"
-                if glb_fixed:
-                    match.fixedParts = glb_fixed
             if isinstance(match, HardwarePartSpec):
                 match.modelTier = "glb"
                 if category == "psu":
@@ -506,20 +554,11 @@ class SffwikiAdapter:
         gone = {item.id for item in products if item.id in stripped and not _has_model(item)}
         catalog.cases = [case for case in catalog.cases if case.id not in gone]
         catalog.parts = [part for part in catalog.parts if part.id not in gone or _is_live_row(part)]
+        catalog.parts = [_with_custom_finishes(part, custom_finishes) for part in catalog.parts]
         # Derive or complete default builds once community parts and unlisted removals have settled.
         modeled = [part for part in catalog.parts if part.glbUrl]
         for idx, case in enumerate(catalog.cases):
-            override = custom_finishes.get(case.id) or (
-                custom_finishes.get(case._revision_part_id) if case._revision_part_id else None)
-            if override:
-                finishes_override, fixed_override = override
-                case = case.model_copy(deep=True)
-                case.finishes = list(finishes_override)
-                case.defaultFinish = finishes_override[0].id
-                case.appearanceSource = "model"
-                if fixed_override:
-                    case.fixedParts = list(fixed_override)
-                catalog.cases[idx] = case
+            catalog.cases[idx] = case = _with_custom_finishes(case, custom_finishes)
             sockets: list[str] = []
             metadata: dict[str, Any] = {}
             if case_sub := case_subs.get(case.id):
@@ -792,6 +831,13 @@ class SffwikiAdapter:
             (record.get("category", "case"), _norm(record["title"])): record
             for record in [*live_cases, *live_parts]
         }
+        colors = {(record["category"], _norm(record["title"])): record["colorText"]
+                  for record in live_parts if record.get("category") and record.get("colorText")}
+        for part in resp.parts:
+            names = [part.wikiTitle or "", *part.wikiAliases]
+            color_text = next((text for name in names if (text := colors.get((part.category, _norm(name))))), "")
+            if _add_wiki_finishes(part, color_text):
+                resp.source = "sffwiki+seed"
         resp._incomplete = not ok
         products: list[Product] = [*resp.cases, *resp.parts]
         for item in products:
@@ -955,6 +1001,8 @@ class SffwikiAdapter:
                     fileSizeBytes=file_size,
                     previewUrl=p.previewUrl or preview_url,
                     dimensionsMm=dims,
+                    finishes=p.finishes,
+                    fixedParts=p.fixedParts,
                     embedUrl=f"/build-studio/?embed=part&part={quote(p.id)}",
                     studioUrl=f"/build-studio/?part={quote(p.id)}",
                 )

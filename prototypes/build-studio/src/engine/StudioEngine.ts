@@ -54,9 +54,11 @@ import { resolveCableDensity, syncCablePatch } from './domain/cableDensity';
 import { addGroup, createContactShadow, createRoomRoot, createStudioScene } from './core/sceneSetup';
 import { objectIsPowerButton } from './simulation/systemPowerAndRgb';
 import {
+  applyAioTubeFinish,
   createEpdmSleeveTexture,
   isAioCooler,
 } from './assembly/aioBuilder';
+import { resolvePartFinish } from './domain/partFinishes';
 import { getCatalogItem, setRuntimeCatalog } from './domain/hardwareCatalog';
 import {
   getCaseDefinition,
@@ -469,6 +471,7 @@ export class StudioEngine {
       getMountedHardware: () => e.mountedHardware,
       getMountMeta: () => e.mountMeta,
       getMountOptions: () => e.config.mountOptions,
+      getPartFinishes: () => e.config.partFinishes,
       getSelection: () => e.selection,
       isInteractiveAllowed: () => !e.isCapturing && !e.comparison?.hasPeers() && !e.sandboxPreview,
       isSidePanelOpen: () => e.currentSideOpen > 0.01 || e.config.sidePanelOpen,
@@ -983,6 +986,7 @@ export class StudioEngine {
   }
 
   private mountPooledGlb(mount: PlannedMount, pooled: THREE.Group): void {
+    this.releaseCavityLighting();
     mountPooledGlb(this.mountHost, mount, pooled);
   }
 
@@ -1351,7 +1355,10 @@ export class StudioEngine {
       this.sharedEngineTextures.add(this.epdmSleeveTex);
     }
     const tubes = buildAioTubeGroup(context, cooler, this.config.cableStyle, this.epdmSleeveTex);
-    if (tubes) this.aioTubeRoot.add(tubes);
+    if (tubes) {
+      applyAioTubeFinish(tubes, resolvePartFinish(cooler, this.config.partFinishes.cooler), this.config.cableStyle);
+      this.aioTubeRoot.add(tubes);
+    }
     this.aioTubesDirty = false;
   }
 
@@ -1483,6 +1490,7 @@ export class StudioEngine {
 
   private clearMountedHardware(): void {
     this.motionController?.releaseFanBlur();
+    this.releaseCavityLighting();
     clearMountedHardware(this.mountedHardware, this.mountMeta, this.sharedEngineTextures);
   }
 
@@ -2193,6 +2201,12 @@ export class StudioEngine {
     return animating;
   }
 
+  /** Gives every material its authored reflections back, so a mount never clones a dimmed one. Redone next frame. */
+  private releaseCavityLighting(): void {
+    this.cavityLighting?.setMaterials([]);
+    this.cavityDirty = true;
+  }
+
   /** Dims studio reflections on enclosed hardware, inner chassis and cables; opening the case restores them. */
   private updateCavityLighting(): void {
     if (!this.scene) return;
@@ -2318,7 +2332,7 @@ const FAN_RAIL_INVARIANT_KEYS = [
 
 /**
  * `true` when `prev → next` only moves fans along their rails (`fanRailOffsetMm` / `fanSlots[id].railOffsetMm`):
- * every other mount option and each slot's `partId` / `direction` are unchanged.
+ * every other mount option and each slot's `partId` / `direction` / `finishId` are unchanged.
  */
 export function isFanRailOffsetOnlyChange(prev: MountOptions, next: MountOptions): boolean {
   if (FAN_RAIL_INVARIANT_KEYS.some((key) => prev[key] !== next[key])) return false;
@@ -2327,7 +2341,7 @@ export function isFanRailOffsetOnlyChange(prev: MountOptions, next: MountOptions
   for (const id of new Set([...Object.keys(prevSlots), ...Object.keys(nextSlots)])) {
     const a = prevSlots[id];
     const b = nextSlots[id];
-    if (a?.partId !== b?.partId || a?.direction !== b?.direction) return false;
+    if (a?.partId !== b?.partId || a?.direction !== b?.direction || a?.finishId !== b?.finishId) return false;
   }
   return true;
 }

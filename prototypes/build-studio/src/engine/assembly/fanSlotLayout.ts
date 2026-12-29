@@ -5,6 +5,7 @@ import type {
   FanZoneId,
   HardwareCatalogItem,
   MountOptions,
+  PartFinishId,
   SocketId,
 } from '../domain/types';
 
@@ -382,15 +383,18 @@ export function patchFanSlot(
   return { fanSlots: next };
 }
 
+/** `inheritedFinishId` is the color the fan shows without a finish of its own on the source socket. */
 export function moveFanBetweenSockets(
   options: MountOptions,
   fromSocketId: SocketId,
   toSocketId: SocketId,
   partId: string,
-  direction: 'intake' | 'exhaust'
+  direction: 'intake' | 'exhaust',
+  inheritedFinishId?: PartFinishId,
 ): Partial<MountOptions> {
   const next: Record<SocketId, FanSlotOverride> = { ...options.fanSlots };
+  const finishId = options.fanSlots?.[fromSocketId]?.finishId ?? inheritedFinishId;
   next[fromSocketId] = { partId: null };
-  next[toSocketId] = { partId, direction, railOffsetMm: 0 };
+  next[toSocketId] = { partId, direction, railOffsetMm: 0, ...(finishId ? { finishId } : {}) };
   return { fanSlots: next };
 }

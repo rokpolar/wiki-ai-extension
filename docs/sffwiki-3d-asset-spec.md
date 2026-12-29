@@ -138,6 +138,9 @@ empty["rail_max_mm"] = 25           # 선택: rail_axis 지정 시 함께 필수
 | `SFF_Case_Primary` | 케이스 메인 외장 바디 (색상 변경 반응) | 케이스 기본색 | `0.76 ~ 0.90` | `0.24 ~ 0.36` | 출시 색상(`finishes[]`) 선택 시 자동 변경 + 미세 아노다이징 결 적용 |
 | `SFF_Case_Secondary` | 투톤 보조 외장 패널 (색상 변경 반응) | 보조색 | `0.76 ~ 0.90` | `0.26 ~ 0.38` | 투톤 마감 시 `secondaryHex` 반영 |
 | `SFF_Case_Fixed_*` | **고정 색상 파츠** (T1 측면 블랙 메쉬, 원목 전면, 내부 섀시, 나사, 고무발) | 실물 고유색 | 실물 기준 | 실물 기준 | **색상 변경에 반응하지 않고 실물 그대로 고정** |
+| `SFF_Part_Primary` | 부품(팬, CPU 쿨러, AIO, GPU, RAM, 파워 등) 주 색상 면 (색상 변경 반응, 선택) | 부품 기본색 | 실물 기준 | 실물 기준 | `mate_primary.extras.finishes` 또는 `PUT /models/{id}/finishes`로 색상 지정 |
+| `SFF_Part_Secondary` / `SFF_Part_Accent` | 부품 보조·포인트 색상 면 (색상 변경 반응, 선택) | 보조색 / 포인트색 | 실물 기준 | 실물 기준 | `SFF_Part_Secondary`는 `secondaryHex`, `SFF_Part_Accent`는 `railHex` 반영 |
+| `SFF_Part_Fixed_*` | **부품 고정 색상 면** | 실물 고유색 | 실물 기준 | 실물 기준 | **색상 변경에 반응하지 않음** |
 | `SFF_Alu_Anodized_*` | CNC 알루미늄 프레임, 패널, 방열판 | `#1c2026` / `#c8cdd4` / `#8b9099` | `0.85 ~ 0.95` | `0.24 ~ 0.38` | 엔진 미세 브러시드 노멀 자동 부여 |
 | `SFF_Steel_Powder_*` | 분체도장 강판, 내부 레일 | `#181a1e` / `#e8ebef` | `0.15 ~ 0.30` | `0.48 ~ 0.65` | 과도한 광택 금지 |
 | `SFF_Heatsink_Fin_*` | 쿨러, GPU 알루미늄/니켈 핀 | `#b8bec7` / `#22252b` | `0.88 ~ 0.96` | `0.20 ~ 0.34` | |
@@ -216,10 +219,11 @@ Web Plugin 없이 만드는 모델도 Mechanical Datum Contract v2를 따르면 
 - socket_* / port_* 는 6-DoF Empty(translation + quaternion)다. 장착은 mate_primary를 그 프레임에 일치시키는 한 번의 강체 결합이다.
 
 [SFF_* PBR]
-- 프리픽스: SFF_Case_Primary, SFF_Case_Secondary, SFF_Case_Fixed_*, SFF_Alu_Anodized_*, SFF_Steel_Powder_*, SFF_Heatsink_Fin_*, SFF_Copper_Pipe, SFF_PCB_Matte, SFF_Plastic_Matte_*, SFF_Glass_Smoke, SFF_Perf_Mesh, SFF_LED_Fixed_*, SFF_LED_ARGB, SFF_LED_RGB_*
+- 프리픽스: SFF_Case_Primary, SFF_Case_Secondary, SFF_Case_Fixed_*, SFF_Part_Primary, SFF_Part_Secondary, SFF_Part_Accent, SFF_Part_Fixed_*, SFF_Alu_Anodized_*, SFF_Steel_Powder_*, SFF_Heatsink_Fin_*, SFF_Copper_Pipe, SFF_PCB_Matte, SFF_Plastic_Matte_*, SFF_Glass_Smoke, SFF_Perf_Mesh, SFF_LED_Fixed_*, SFF_LED_ARGB, SFF_LED_RGB_*
 - 순수 #000000 금지(최소 #14161a). Roughness >= 0.04 (SFF_Glass_Smoke 제외).
 - SFF_Perf_Mesh 는 2트라이 평면 + 알파맵. 실제 구멍 지오메트리 금지.
 - SFF_Case_Primary 는 케이스 색을 따른다. SFF_Case_Fixed_* 는 고정색이다.
+- 멀티 컬러 부품은 SFF_Part_Primary / SFF_Part_Secondary / SFF_Part_Accent 가 각각 finishes 의 albedoHex / secondaryHex / railHex 를 따르고 SFF_Part_Fixed_* 는 고정색이다. 출시 색상은 mate_primary extras의 finishes 에 선언한다.
 - SFF_LED_Fixed_* 는 출고 단색. SFF_LED_ARGB / SFF_LED_RGB_* 는 0이 아닌 emissive.
 
 [검수]

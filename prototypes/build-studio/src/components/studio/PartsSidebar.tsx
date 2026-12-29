@@ -7,7 +7,8 @@ import { MountControls } from '../MountControls';
 import { SheetHandle } from './SheetHandle';
 import { createCustomFinishFromBase, supportsTwoTonePaint } from '../../engine/rendering/caseMaterials';
 import { getCaseFinishes, resolveCaseFinish } from '../../engine/domain/caseRegistry';
-import { fanZoneOfSocket } from '../../engine/assembly/fanSlotLayout';
+import { getDefaultPartFinishId, getPartFinishes, isNativePartFinish, resolvePartFinish } from '../../engine/domain/partFinishes';
+import { fanZoneOfSocket, patchFanSlot } from '../../engine/assembly/fanSlotLayout';
 import { isPartCompatibleWithSocket } from '../../engine/assembly/socketOverlay';
 import { translateCategory, translateEngineWarning, useI18n } from '../../i18n';
 import type {
@@ -15,7 +16,9 @@ import type {
   CaseId,
   FanZoneId,
   HardwareCatalogItem,
+  MountOptions,
   PartCategory,
+  PartFinishId,
   SocketMarkerInfo,
   SpineModeLimits,
   StudioConfig,
@@ -29,6 +32,60 @@ const EXTRA_FAN_ZONE_LABELS: Record<'front' | 'bottom' | 'side', { ko: string; e
   bottom: { ko: '하단 팬', en: 'Bottom Fans' },
   side: { ko: '측면 팬', en: 'Side Fans' },
 };
+
+interface PartSwatchRowProps {
+  item: HardwareCatalogItem | null | undefined;
+  /** Name of the row the swatches belong to, for the group's accessible label. */
+  partLabel: string;
+  currentId: PartFinishId | undefined;
+  disabled: boolean;
+  /** Receives undefined when the part should keep its native look. */
+  onSelect: (finishId: PartFinishId | undefined) => void;
+}
+
+function PartSwatchRow({ item, partLabel, currentId, disabled, onSelect }: PartSwatchRowProps) {
+  const { t } = useI18n();
+  const offered = getPartFinishes(item);
+  if (!item || offered.length < 2) return null;
+  const resolved = resolvePartFinish(item, currentId);
+  // A restored build may use a color that is no longer offered: list it, as it is what the model shows.
+  const finishes = resolved && !offered.some((f) => f.id === resolved.id) ? [...offered, resolved] : offered;
+  // `default` and the part's own default finish both mean "native", so only one of them is highlighted.
+  const native = finishes.find((f) => f.id === 'default')
+    ?? finishes.find((f) => f.id === getDefaultPartFinishId(item)) ?? finishes[0];
+  // Unknown ids are drawn with the native materials too.
+  const activeId = (resolved ?? native).id;
+
+  return (
+    <div className="part-swatch-row" role="group" aria-label={t('parts.partColorLabel', { part: partLabel })}>
+      {finishes.map((finish) => {
+        const finishLabel = finish.id === 'default' ? t('parts.finishDefault') : finish.label;
+        const active = finish.id === activeId;
+        return (
+          <button
+            key={finish.id}
+            type="button"
+            className={`part-swatch-btn ${active ? 'active' : ''}`}
+            title={finishLabel}
+            aria-pressed={active}
+            disabled={disabled}
+            onClick={() => onSelect(isNativePartFinish(item, finish.id) ? undefined : finish.id)}
+          >
+            <span
+              className={`swatch-dot ${finish.id === 'default' ? 'neutral' : ''}`}
+              style={finish.id === 'default' ? undefined : {
+                background: finish.isTwoTone
+                  ? `linear-gradient(135deg, ${finish.albedoHex} 50%, ${finish.secondaryHex} 50%)`
+                  : finish.swatchHex,
+              }}
+            />
+            <span className="part-swatch-label">{finishLabel}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 export interface PartsSidebarProps {
   mobileOpen: boolean;
@@ -115,6 +172,36 @@ export function PartsSidebar({
     const zoneSockets = fanSocketsByZone.get(zone);
     if (!zoneSockets || zoneSockets.length === 0) return allModeledFans;
     return allModeledFans.filter((item) => zoneSockets.some((s) => isPartCompatibleWithSocket(item, s)));
+  };
+
+  // A modeled AIO radiator in the top zone replaces the top fans with its own, which take the cooler's finish.
+  const radiatorReplacesTopFans = isAioSelected
+    && Boolean(catalogParts.find((i) => i.id === selection.cooler)?.radiatorGlbUrl)
+    && (sockets.length === 0
+      || sockets.some((s) => s.isRadiatorSocket && s.occupied && s.socketId.startsWith('socket_rad_top')));
+  const selectPartFinish = (category: PartCategory, finishId: PartFinishId | undefined) => {
+    const partFinishes = { ...config.partFinishes };
+    if (finishId) partFinishes[category] = finishId;
+    else delete partFinishes[category];
+    const patch: Partial<StudioConfig> = { partFinishes };
+    if (category === 'fan_top' || category === 'fan_rear') {
+      // Per-socket colors would hide the zone-wide pick.
+      const zone = category === 'fan_top' ? 'top' : 'rear';
+      let mountOptions: MountOptions = config.mountOptions;
+      for (const [socketId, slot] of Object.entries(config.mountOptions.fanSlots ?? {})) {
+        if (slot.finishId === undefined || fanZoneOfSocket(socketId) !== zone) continue;
+        mountOptions = { ...mountOptions, ...patchFanSlot(mountOptions, socketId, { finishId: undefined }) };
+      }
+      if (mountOptions !== config.mountOptions) patch.mountOptions = mountOptions;
+    }
+    patchConfig(patch);
+  };
+  const selectZoneFinish = (zoneSockets: readonly SocketMarkerInfo[], finishId: PartFinishId | undefined) => {
+    let mountOptions: MountOptions = config.mountOptions;
+    for (const { socketId } of zoneSockets) {
+      mountOptions = { ...mountOptions, ...patchFanSlot(mountOptions, socketId, { finishId }) };
+    }
+    patchConfig({ mountOptions });
   };
 
   const selectedCase = caseOptions.find((opt) => opt.value === config.caseId);
@@ -252,6 +339,8 @@ export function PartsSidebar({
             : category === 'fan_rear'
               ? fansForZone('rear')
               : modeledParts.filter((item) => item.category === category);
+          const selectedItem = allCatItems.find((i) => i.id === selection[category])
+            ?? catalogParts.find((i) => i.id === selection[category]);
           const categoryLabel = translateCategory(category, locale);
           const label =
             category === 'fan_top' && isAioSelected
@@ -281,6 +370,13 @@ export function PartsSidebar({
                 onChange={(id) => onPartChange(category, id)}
                 emptyStateText={t('parts.noCategoryModels', { category: categoryLabel })}
               />
+              <PartSwatchRow
+                item={category === 'fan_top' && radiatorReplacesTopFans ? null : selectedItem}
+                partLabel={label}
+                currentId={config.partFinishes[category]}
+                disabled={loading}
+                onSelect={(finishId) => selectPartFinish(category, finishId)}
+              />
             </div>
           );
         })}
@@ -293,10 +389,16 @@ export function PartsSidebar({
           const label = zoneSockets.length > 1
             ? `${baseLabel} (${zoneSockets.length})`
             : baseLabel;
-          const mountedIds = zoneSockets
-            .map((s) => config.mountOptions.fanSlots?.[s.socketId]?.partId ?? s.mountedPartId)
-            .filter((id): id is string => typeof id === 'string' && id.length > 0);
-          const currentValue = mountedIds[0] ?? '';
+          // The first occupied socket stands for the zone; an emptied slot (`partId: null`) does not count.
+          const shown = zoneSockets
+            .map((s) => {
+              const slot = config.mountOptions.fanSlots?.[s.socketId];
+              return { partId: slot?.partId === undefined ? s.mountedPartId : slot.partId, finishId: slot?.finishId };
+            })
+            .find((s) => Boolean(s.partId));
+          const currentValue = shown?.partId ?? '';
+          const selectedZoneItem = compatibleFans.find((i) => i.id === currentValue)
+            ?? catalogParts.find((i) => i.id === currentValue);
 
           return (
             <div key={`fan_zone_${zone}`} className="field-group">
@@ -318,6 +420,13 @@ export function PartsSidebar({
                 onOpen={onCatalogOpen}
                 onChange={(id) => onFanZoneChange(zone, id)}
                 emptyStateText={t('parts.noCategoryModels', { category: baseLabel })}
+              />
+              <PartSwatchRow
+                item={selectedZoneItem}
+                partLabel={label}
+                currentId={shown?.finishId}
+                disabled={loading}
+                onSelect={(finishId) => selectZoneFinish(zoneSockets, finishId)}
               />
             </div>
           );

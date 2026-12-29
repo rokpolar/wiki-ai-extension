@@ -2553,7 +2553,50 @@
         "PA120 Mini",
         "PA120 Mini Black"
       ],
-      "mountInterface": "cooler.cpu.v1"
+      "mountInterface": "cooler.cpu.v1",
+      "finishes": [
+        {
+          "id": "black",
+          "label": "Black",
+          "swatchHex": "#222225",
+          "albedoHex": "#222225",
+          "secondaryHex": "#101114",
+          "railHex": "#212328",
+          "metalness": 0.55,
+          "roughness": 0.36,
+          "isTwoTone": false,
+          "secondaryMetalness": 0.06,
+          "secondaryRoughness": 0.43
+        },
+        {
+          "id": "white",
+          "label": "White",
+          "swatchHex": "#e8eaed",
+          "albedoHex": "#e4e6e9",
+          "secondaryHex": "#eceef0",
+          "railHex": "#cfd3d8",
+          "metalness": 0.12,
+          "roughness": 0.42,
+          "isTwoTone": false,
+          "secondaryMetalness": 0.04,
+          "secondaryRoughness": 0.48
+        },
+        {
+          "id": "silver",
+          "label": "Silver",
+          "swatchHex": "#c4c7c9",
+          "albedoHex": "#c4c7c9",
+          "secondaryHex": "#303136",
+          "railHex": "#bcc1cb",
+          "metalness": 0.84,
+          "roughness": 0.34,
+          "isTwoTone": true,
+          "secondaryMetalness": 0.08,
+          "secondaryRoughness": 0.5
+        }
+      ],
+      "defaultFinish": "black",
+      "appearanceSource": "seed"
     },
     {
       "id": "nh-l9a-am5",
@@ -2575,7 +2618,37 @@
       "wikiTitle": "Noctua NH-L9a-AM5 chromax.black",
       "wikiAliases": [
         "NH-L9a-AM5 chromax.black"
-      ]
+      ],
+      "finishes": [
+        {
+          "id": "chromax-black",
+          "label": "chromax.black",
+          "swatchHex": "#373939",
+          "albedoHex": "#373939",
+          "secondaryHex": "#303136",
+          "railHex": "#33363b",
+          "metalness": 0.73,
+          "roughness": 0.33,
+          "isTwoTone": false,
+          "secondaryMetalness": 0.08,
+          "secondaryRoughness": 0.53
+        },
+        {
+          "id": "classic-brown",
+          "label": "Classic Brown",
+          "swatchHex": "#cfa985",
+          "albedoHex": "#c4c7c9",
+          "secondaryHex": "#754632",
+          "railHex": "#d7d5cf",
+          "metalness": 0.84,
+          "roughness": 0.38,
+          "isTwoTone": true,
+          "secondaryMetalness": 0.04,
+          "secondaryRoughness": 0.48
+        }
+      ],
+      "defaultFinish": "chromax-black",
+      "appearanceSource": "seed"
     },
     {
       "id": "axp90-x47-cu",
@@ -2599,7 +2672,63 @@
         "Thermalright AXP90-X47 Full Copper",
         "AXP90-X47 FULL"
       ],
-      "mountInterface": "cooler.cpu.v1"
+      "mountInterface": "cooler.cpu.v1",
+      "finishes": [
+        {
+          "id": "full-copper",
+          "label": "Full Copper",
+          "swatchHex": "#c87242",
+          "albedoHex": "#ee9368",
+          "secondaryHex": "#861c31",
+          "railHex": "#bcc1cb",
+          "metalness": 0.92,
+          "roughness": 0.23,
+          "isTwoTone": true,
+          "secondaryMetalness": 0.08,
+          "secondaryRoughness": 0.36
+        },
+        {
+          "id": "black",
+          "label": "Black",
+          "swatchHex": "#373939",
+          "albedoHex": "#373939",
+          "secondaryHex": "#303136",
+          "railHex": "#33363b",
+          "metalness": 0.73,
+          "roughness": 0.33,
+          "isTwoTone": false,
+          "secondaryMetalness": 0.08,
+          "secondaryRoughness": 0.53
+        },
+        {
+          "id": "white",
+          "label": "White",
+          "swatchHex": "#e8eaed",
+          "albedoHex": "#e4e6e9",
+          "secondaryHex": "#eceef0",
+          "railHex": "#cfd3d8",
+          "metalness": 0.12,
+          "roughness": 0.42,
+          "isTwoTone": false,
+          "secondaryMetalness": 0.04,
+          "secondaryRoughness": 0.48
+        },
+        {
+          "id": "silver",
+          "label": "Silver",
+          "swatchHex": "#c4c7c9",
+          "albedoHex": "#c4c7c9",
+          "secondaryHex": "#303136",
+          "railHex": "#bcc1cb",
+          "metalness": 0.84,
+          "roughness": 0.34,
+          "isTwoTone": true,
+          "secondaryMetalness": 0.08,
+          "secondaryRoughness": 0.5
+        }
+      ],
+      "defaultFinish": "full-copper",
+      "appearanceSource": "seed"
     },
     {
       "id": "axp90-x53-black",
@@ -2622,7 +2751,63 @@
       "wikiAliases": [
         "AXP90-X53 Black",
         "Thermalright AXP90-X53"
-      ]
+      ],
+      "finishes": [
+        {
+          "id": "black",
+          "label": "Black",
+          "swatchHex": "#373939",
+          "albedoHex": "#373939",
+          "secondaryHex": "#303136",
+          "railHex": "#33363b",
+          "metalness": 0.73,
+          "roughness": 0.33,
+          "isTwoTone": false,
+          "secondaryMetalness": 0.08,
+          "secondaryRoughness": 0.53
+        },
+        {
+          "id": "white",
+          "label": "White",
+          "swatchHex": "#e8eaed",
+          "albedoHex": "#e4e6e9",
+          "secondaryHex": "#eceef0",
+          "railHex": "#cfd3d8",
+          "metalness": 0.12,
+          "roughness": 0.42,
+          "isTwoTone": false,
+          "secondaryMetalness": 0.04,
+          "secondaryRoughness": 0.48
+        },
+        {
+          "id": "silver",
+          "label": "Silver",
+          "swatchHex": "#c4c7c9",
+          "albedoHex": "#c4c7c9",
+          "secondaryHex": "#303136",
+          "railHex": "#bcc1cb",
+          "metalness": 0.84,
+          "roughness": 0.34,
+          "isTwoTone": true,
+          "secondaryMetalness": 0.08,
+          "secondaryRoughness": 0.5
+        },
+        {
+          "id": "full-copper",
+          "label": "Full Copper",
+          "swatchHex": "#c87242",
+          "albedoHex": "#d98a5f",
+          "secondaryHex": "#303136",
+          "railHex": "#bcc1cb",
+          "metalness": 0.9,
+          "roughness": 0.26,
+          "isTwoTone": true,
+          "secondaryMetalness": 0.08,
+          "secondaryRoughness": 0.53
+        }
+      ],
+      "defaultFinish": "black",
+      "appearanceSource": "seed"
     },
     {
       "id": "nh-d12l",
@@ -2641,7 +2826,37 @@
       "accentColor": "#343438",
       "glbUrl": "/models/NH-D12L-chromax-black.glb",
       "wikiTitle": "Noctua NH-D12L chromax.black",
-      "mountInterface": "cooler.cpu.v1"
+      "mountInterface": "cooler.cpu.v1",
+      "finishes": [
+        {
+          "id": "chromax-black",
+          "label": "chromax.black",
+          "swatchHex": "#2c2d36",
+          "albedoHex": "#2c2d36",
+          "secondaryHex": "#202025",
+          "railHex": "#232327",
+          "metalness": 0.89,
+          "roughness": 0.32,
+          "isTwoTone": false,
+          "secondaryMetalness": 0.05,
+          "secondaryRoughness": 0.55
+        },
+        {
+          "id": "classic-brown",
+          "label": "Classic Brown",
+          "swatchHex": "#cfa985",
+          "albedoHex": "#c4c7c9",
+          "secondaryHex": "#754632",
+          "railHex": "#d7d5cf",
+          "metalness": 0.84,
+          "roughness": 0.38,
+          "isTwoTone": true,
+          "secondaryMetalness": 0.04,
+          "secondaryRoughness": 0.48
+        }
+      ],
+      "defaultFinish": "chromax-black",
+      "appearanceSource": "seed"
     },
     {
       "id": "cm-atmos-240",
@@ -2727,7 +2942,33 @@
         "NF-A12x25 PWM",
         "NF-A12x25"
       ],
-      "mountInterface": "fan.120.v1"
+      "mountInterface": "fan.120.v1",
+      "finishes": [
+        {
+          "id": "classic-brown",
+          "label": "Classic Brown",
+          "swatchHex": "#cfa985",
+          "albedoHex": "#e7c8ad",
+          "secondaryHex": "#814e46",
+          "railHex": "#723831",
+          "metalness": 0.0,
+          "roughness": 0.43,
+          "isTwoTone": true
+        },
+        {
+          "id": "chromax-black",
+          "label": "chromax.black",
+          "swatchHex": "#303136",
+          "albedoHex": "#303136",
+          "secondaryHex": "#404147",
+          "railHex": "#252427",
+          "metalness": 0.08,
+          "roughness": 0.53,
+          "isTwoTone": false
+        }
+      ],
+      "defaultFinish": "classic-brown",
+      "appearanceSource": "seed"
     },
     {
       "id": "nf-a12x15-slim",
@@ -2747,7 +2988,33 @@
       "wikiTitle": "Noctua NF-A12x15 PWM chromax.black",
       "wikiAliases": [
         "NF-A12x15 PWM chromax.black"
-      ]
+      ],
+      "finishes": [
+        {
+          "id": "chromax-black",
+          "label": "chromax.black",
+          "swatchHex": "#303136",
+          "albedoHex": "#303136",
+          "secondaryHex": "#404147",
+          "railHex": "#252427",
+          "metalness": 0.08,
+          "roughness": 0.53,
+          "isTwoTone": false
+        },
+        {
+          "id": "classic-brown",
+          "label": "Classic Brown",
+          "swatchHex": "#cfa985",
+          "albedoHex": "#d8bc97",
+          "secondaryHex": "#754632",
+          "railHex": "#503025",
+          "metalness": 0.04,
+          "roughness": 0.54,
+          "isTwoTone": true
+        }
+      ],
+      "defaultFinish": "chromax-black",
+      "appearanceSource": "seed"
     },
     {
       "id": "phanteks-t30",
@@ -2788,7 +3055,33 @@
       "wikiAliases": [
         "NF-A14x25 G2",
         "Noctua NF-A14x25 G2 PWM"
-      ]
+      ],
+      "finishes": [
+        {
+          "id": "classic-brown",
+          "label": "Classic Brown",
+          "swatchHex": "#cfa985",
+          "albedoHex": "#d8bc97",
+          "secondaryHex": "#754632",
+          "railHex": "#503025",
+          "metalness": 0.04,
+          "roughness": 0.54,
+          "isTwoTone": true
+        },
+        {
+          "id": "chromax-black",
+          "label": "chromax.black",
+          "swatchHex": "#303136",
+          "albedoHex": "#303136",
+          "secondaryHex": "#404147",
+          "railHex": "#252427",
+          "metalness": 0.08,
+          "roughness": 0.53,
+          "isTwoTone": false
+        }
+      ],
+      "defaultFinish": "classic-brown",
+      "appearanceSource": "seed"
     },
     {
       "id": "matx-b850m",
@@ -2870,7 +3163,37 @@
         "NH-L12S"
       ],
       "mountInterface": "cooler.cpu.v1",
-      "isGeneric": false
+      "isGeneric": false,
+      "finishes": [
+        {
+          "id": "classic-brown",
+          "label": "Classic Brown",
+          "swatchHex": "#cfa985",
+          "albedoHex": "#c4c7c9",
+          "secondaryHex": "#88442e",
+          "railHex": "#d7d5cf",
+          "metalness": 0.84,
+          "roughness": 0.38,
+          "isTwoTone": true,
+          "secondaryMetalness": 0.0,
+          "secondaryRoughness": 0.38
+        },
+        {
+          "id": "chromax-black",
+          "label": "chromax.black",
+          "swatchHex": "#2c2d35",
+          "albedoHex": "#2c2d35",
+          "secondaryHex": "#202227",
+          "railHex": "#1c1f23",
+          "metalness": 0.62,
+          "roughness": 0.38,
+          "isTwoTone": false,
+          "secondaryMetalness": 0.06,
+          "secondaryRoughness": 0.45
+        }
+      ],
+      "defaultFinish": "classic-brown",
+      "appearanceSource": "seed"
     },
     {
       "id": "is-55-black",
@@ -2893,7 +3216,37 @@
         "IS-55 BLACK"
       ],
       "mountInterface": "cooler.cpu.v1",
-      "isGeneric": false
+      "isGeneric": false,
+      "finishes": [
+        {
+          "id": "black",
+          "label": "Black",
+          "swatchHex": "#2c2d35",
+          "albedoHex": "#2c2d35",
+          "secondaryHex": "#202227",
+          "railHex": "#1c1f23",
+          "metalness": 0.62,
+          "roughness": 0.38,
+          "isTwoTone": false,
+          "secondaryMetalness": 0.06,
+          "secondaryRoughness": 0.38
+        },
+        {
+          "id": "white",
+          "label": "White",
+          "swatchHex": "#e8eaed",
+          "albedoHex": "#e4e6e9",
+          "secondaryHex": "#eceef0",
+          "railHex": "#cfd3d8",
+          "metalness": 0.12,
+          "roughness": 0.42,
+          "isTwoTone": false,
+          "secondaryMetalness": 0.04,
+          "secondaryRoughness": 0.48
+        }
+      ],
+      "defaultFinish": "black",
+      "appearanceSource": "seed"
     },
     {
       "id": "axp120-x67",
@@ -2916,7 +3269,50 @@
         "AXP120-X67"
       ],
       "mountInterface": "cooler.cpu.v1",
-      "isGeneric": false
+      "isGeneric": false,
+      "finishes": [
+        {
+          "id": "silver",
+          "label": "Silver",
+          "swatchHex": "#c4c7c9",
+          "albedoHex": "#c4c7c9",
+          "secondaryHex": "#979d9a",
+          "railHex": "#d7d5cf",
+          "metalness": 0.84,
+          "roughness": 0.38,
+          "isTwoTone": true,
+          "secondaryMetalness": 0.08,
+          "secondaryRoughness": 0.38
+        },
+        {
+          "id": "black",
+          "label": "Black",
+          "swatchHex": "#2c2d35",
+          "albedoHex": "#2c2d35",
+          "secondaryHex": "#202227",
+          "railHex": "#1c1f23",
+          "metalness": 0.62,
+          "roughness": 0.38,
+          "isTwoTone": false,
+          "secondaryMetalness": 0.06,
+          "secondaryRoughness": 0.38
+        },
+        {
+          "id": "white",
+          "label": "White",
+          "swatchHex": "#e8eaed",
+          "albedoHex": "#e4e6e9",
+          "secondaryHex": "#eceef0",
+          "railHex": "#cfd3d8",
+          "metalness": 0.12,
+          "roughness": 0.42,
+          "isTwoTone": false,
+          "secondaryMetalness": 0.04,
+          "secondaryRoughness": 0.48
+        }
+      ],
+      "defaultFinish": "silver",
+      "appearanceSource": "seed"
     },
     {
       "id": "nh-u12a-chromax-black",
@@ -2939,7 +3335,37 @@
         "NH-U12A chromax.black"
       ],
       "mountInterface": "cooler.cpu.v1",
-      "isGeneric": false
+      "isGeneric": false,
+      "finishes": [
+        {
+          "id": "chromax-black",
+          "label": "chromax.black",
+          "swatchHex": "#2c2d35",
+          "albedoHex": "#2c2d35",
+          "secondaryHex": "#202227",
+          "railHex": "#1c1f23",
+          "metalness": 0.62,
+          "roughness": 0.38,
+          "isTwoTone": false,
+          "secondaryMetalness": 0.06,
+          "secondaryRoughness": 0.38
+        },
+        {
+          "id": "classic-brown",
+          "label": "Classic Brown",
+          "swatchHex": "#cfa985",
+          "albedoHex": "#c4c7c9",
+          "secondaryHex": "#754632",
+          "railHex": "#d7d5cf",
+          "metalness": 0.84,
+          "roughness": 0.38,
+          "isTwoTone": true,
+          "secondaryMetalness": 0.04,
+          "secondaryRoughness": 0.48
+        }
+      ],
+      "defaultFinish": "chromax-black",
+      "appearanceSource": "seed"
     },
     {
       "id": "krakencore240",
@@ -2973,7 +3399,37 @@
         "hex": "#84d4ff",
         "mode": "argb"
       },
-      "isGeneric": false
+      "isGeneric": false,
+      "finishes": [
+        {
+          "id": "black",
+          "label": "Black",
+          "swatchHex": "#2c2d35",
+          "albedoHex": "#2c2d35",
+          "secondaryHex": "#202227",
+          "railHex": "#44474f",
+          "metalness": 0.62,
+          "roughness": 0.38,
+          "isTwoTone": false,
+          "secondaryMetalness": 0.06,
+          "secondaryRoughness": 0.38
+        },
+        {
+          "id": "white",
+          "label": "White",
+          "swatchHex": "#e8eaed",
+          "albedoHex": "#e4e6e9",
+          "secondaryHex": "#eceef0",
+          "railHex": "#cfd3d8",
+          "metalness": 0.12,
+          "roughness": 0.42,
+          "isTwoTone": false,
+          "secondaryMetalness": 0.04,
+          "secondaryRoughness": 0.48
+        }
+      ],
+      "defaultFinish": "black",
+      "appearanceSource": "seed"
     },
     {
       "id": "emtek-rtx-3050-storm-x-nano",

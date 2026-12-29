@@ -270,14 +270,16 @@ AIO 쿨러는 문서 하나, 부품 하나에 모델이 둘입니다. 워터블�
 - **복원**: 관리자가 이전 버전으로 롤백하거나, 승인된 회원이 새 모델을 게시하면 다시 공개됩니다. 관리자가 삭제한 제품도 마찬가지입니다.
 - **오류**: 공개된 모델이 없으면 `404`, 문서와 함께 삭제하는 작업이 진행 중이거나 그사이 새 버전이 게시되면 `409`입니다.
 
-### 7.3 케이스 커스텀·투톤 색상 팔레트
+### 7.3 케이스·부품 커스텀·투톤 색상 팔레트
 
-케이스 GLB의 `mate_primary.extras`에 `finishes`(1~16개)와 선택 `fixedParts`(0~8개)를 포함하거나, 이미 게시된 케이스에 `PUT /models/{id}/finishes`를 호출하면 백엔드 코드 수정이나 재배포 없이 즉시 공식 색상·투톤 팔레트가 카탈로그에 반영됩니다.
+케이스와 부품(시스템 팬, CPU 쿨러, AIO, 그래픽카드, RAM, 파워, 메인보드) GLB의 `mate_primary.extras`에 `finishes`(1~16개)와 선택 `fixedParts`(0~8개)를 포함하거나, 이미 게시된 모델에 `PUT /models/{id}/finishes`를 호출하면 백엔드 코드 수정이나 재배포 없이 즉시 공식 색상·투톤 팔레트가 카탈로그에 반영됩니다.
 
 - 각 색상 항목은 `label`과 `albedoHex`(`#rrggbb`)가 필수이며, `id`(생략 시 자동 슬러그), `swatchHex`, `secondaryHex`(투톤 내부·프레임 색), `railHex`, `metalness`(0~1), `roughness`(0~1), `isTwoTone`, `secondaryMetalness`(0~1), `secondaryRoughness`(0~1, 생략 시 기본 질감 공유)을 선택적으로 지정합니다.
 - GLB 내 `SFF_Case_Primary` 재질은 `albedoHex`로, `SFF_Case_Secondary` 재질은 `secondaryHex`로, `SFF_Case_Fixed_*` 재질은 색상 변경과 무관하게 유지됩니다.
+- 부품은 선택적으로 `SFF_Part_Primary`(`albedoHex`), `SFF_Part_Secondary`(`secondaryHex`), `SFF_Part_Accent`(포인트 색상, `railHex`)를 색상 변경 재질명으로, `SFF_Part_Fixed_*`를 고정색 재질명으로 사용합니다.
+- `finishes[0]`은 GLB에 제작된 원래 외관을 나타내므로 색상 값을 GLB의 실제 재질과 맞추세요. **부품**은 이 항목을 선택하면 다시 칠하지 않고 GLB 재질을 그대로 표시하며, 나머지 항목(`finishes[1]`부터)만 모델 색을 바꿉니다. **케이스**는 첫 항목도 `SFF_Case_Primary` / `SFF_Case_Secondary` 재질에 적용되므로, 값이 다르면 기본 외관부터 GLB와 달라집니다.
 - 우선순위는 `PUT /models/{id}/finishes` 오버라이드 → GLB `mate_primary.extras.finishes` → 위키 인포박스/규칙 순입니다. `{ "clear": true }`를 보내면 API 오버라이드를 해제합니다.
-- **권한**: 커뮤니티 케이스 소유자 또는 관리자(`models:submit`). 케이스가 아니면 `422`, 소유자가 아니면 `403`입니다.
+- **권한**: 커뮤니티 모델 소유자 또는 관리자(`models:submit`). 소유자가 아니면 `403`입니다.
 
 ### 7.4 대상 모델이 불확실한 승인 (관리자)
 

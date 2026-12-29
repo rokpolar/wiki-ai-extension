@@ -294,6 +294,7 @@ def parse_sffwiki_group_payload(template: str, payload: Any) -> list[dict]:
     Case   -> {title, dimensionsMm, volumeL, maxCoolerHeightMm, maxGpuLengthMm, maxGpuThicknessMm, maxGpuSlots,
                supportedMotherboards, supportedPsuFormFactors, radSupportMm, layout}
     others -> {title, brand, category, specs:{...}} (HardwarePartSpec-shaped specs)
+    Any of them may carry `colorText`, the page's raw color fields.
     Missing/unparseable fields are simply omitted.
     """
     out: list[dict] = []
@@ -311,6 +312,13 @@ def parse_sffwiki_group_payload(template: str, payload: Any) -> list[dict]:
             "brand": brand,
             "wikiUrl": _sanitize_wiki_url(rec.get("url") or rec.get("wikiUrl")),
         }
+        color_bits = [
+            str(f.get(k)).strip()
+            for k in ("색상", "컬러", "Color", "Colors", "출시 색상")
+            if f.get(k)
+        ]
+        if color_bits:
+            item["colorText"] = ", ".join(color_bits)
         if template == "Case":
             case_dims: list[float | None] = [_num_val(num_map, f"사이즈.{axis}") for axis in "WDH"]
             if any(dim is None for dim in case_dims):
@@ -335,13 +343,6 @@ def parse_sffwiki_group_payload(template: str, payload: Any) -> list[dict]:
                 item["layout"] = layout
             if (v := _pick_num(num_map, "PCIe 슬롯", f)) is not None:
                 item["maxGpuSlots"] = v
-            color_bits = [
-                str(f.get(k)).strip()
-                for k in ("색상", "컬러", "Color", "Colors", "출시 색상")
-                if f.get(k)
-            ]
-            if color_bits:
-                item["colorText"] = ", ".join(color_bits)
             desc_bits = [
                 str(f.get(k)).strip()
                 for k in ("비고", "특징", "설명", "재질", "패널", "측면 패널")

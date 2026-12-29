@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import type { HardwareCatalogItem, PartCategory, PartFinishId } from '../domain/types';
 import { buildAioRadiatorStack, buildAioWaterblock, isAioCooler } from './aioBuilder';
 import { deriveMountInterface } from './matingSystem';
-import { PART_FINISH_OVERRIDES, toDatum, type PartFinishOverride } from './procedural/materials';
+import { resolvePartFinishOverride, toDatum, type PartFinishOverride } from './procedural/materials';
 import { buildFan, createFanAssembly } from './procedural/fans';
 import { buildMotherboard, buildRam } from './procedural/motherboardAndRam';
 import { buildGpu, buildPsu } from './procedural/gpuAndPsu';
@@ -36,17 +36,22 @@ export type ProceduralKind = PartCategory | 'aio_radiator';
 /**
  * Builds ONE procedural instance of `item` in its datum frame. The engine decides which sockets exist and
  * how many instances a part needs (e.g. one DIMM per `socket_dimm_*`, one fan per `socket_fan_top_*`).
- * `topFan` only feeds the fans attached to a procedural AIO radiator.
+ * `topFan` only feeds the fans attached to a procedural AIO radiator. `finishId` is the finish of this very mount
+ * as resolved by `resolveMountFinishId`:
+ * pass `'default'` for a native look, e.g. a front fan. Only when omitted does the category's `partFinishes` apply.
  */
 export function buildProceduralPart(
   kind: ProceduralKind,
   item: HardwareCatalogItem,
   rgbEnabled: boolean,
   partFinishes: Partial<Record<PartCategory, PartFinishId>> = {},
-  topFan: HardwareCatalogItem | null = null
+  topFan: HardwareCatalogItem | null = null,
+  finishId?: PartFinishId
 ): THREE.Group {
-  const finishFor = (cat: PartCategory): PartFinishOverride | null =>
-    PART_FINISH_OVERRIDES[partFinishes[cat] ?? 'default'] ?? null;
+  const ownCategory: PartCategory = kind === 'aio_radiator' ? 'cooler' : kind;
+  const finishFor = (cat: PartCategory): PartFinishOverride | null => cat === ownCategory
+    ? resolvePartFinishOverride(item, finishId ?? partFinishes[cat])
+    : resolvePartFinishOverride(topFan, partFinishes[cat]);
   switch (kind) {
     case 'mobo':
       return buildMotherboard(item, rgbEnabled, finishFor('mobo'));

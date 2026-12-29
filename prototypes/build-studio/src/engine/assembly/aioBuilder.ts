@@ -16,7 +16,7 @@ import {
 } from './cableRouter3D';
 import * as THREE from 'three';
 import type { PartFinishOverride } from './proceduralHardware';
-import type { CableStyleId, HardwareCatalogItem } from '../domain/types';
+import type { CableStyleId, CaseFinishSpec, HardwareCatalogItem } from '../domain/types';
 import { CABLE_STYLES } from './cableStyles';
 
 export const AIO_PORT_BLOCK_1 = 'aio_port_block_1';
@@ -770,6 +770,34 @@ function hoseGeometry(route: CableRoute) {
   return geometry;
 }
 
+const TUBE_SLEEVE = 'aio_tube_sleeve';
+const TUBE_COLLAR = 'aio_tube_collar';
+
+function aioTubeColors(whiteSleeve: boolean, styleId: CableStyleId): { sleeve: string; collar: string } {
+  if (whiteSleeve) return { sleeve: '#dce0e8', collar: '#c6ccd6' };
+  return {
+    sleeve: styleId === 'titanium-grey' ? '#3a404c' : '#15181e',
+    collar: styleId === 'black-vermilion' ? CABLE_STYLES[styleId].accentHex : '#2c3340',
+  };
+}
+
+/**
+ * Matches freshly built hoses to the cooler's selected finish: light sleeves for a light one, dark ones otherwise.
+ * Null keeps the native look. The materials belong to `tubes` alone, so they are recoloured in place.
+ */
+export function applyAioTubeFinish(
+  tubes: THREE.Object3D, finish: CaseFinishSpec | null, styleId: CableStyleId = 'carbon-black',
+): void {
+  if (!finish) return;
+  const { r, g, b } = new THREE.Color(finish.albedoHex);
+  const colors = aioTubeColors(0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45, styleId);
+  tubes.traverse((node) => {
+    if (!(node instanceof THREE.Mesh) || !(node.material instanceof THREE.MeshStandardMaterial)) return;
+    if (node.material.name === TUBE_SLEEVE) node.material.color.set(colors.sleeve);
+    else if (node.material.name === TUBE_COLLAR) node.material.color.set(colors.collar);
+  });
+}
+
 export function buildAioCoolantTubes(
   context: PowerCableSceneContext,
   styleId: CableStyleId = 'carbon-black',
@@ -857,9 +885,10 @@ export function buildAioCoolantTubes(
   const ensureMaterials = () => {
     if (tubeMat && collarMat) return { tubeMat, collarMat };
     const weaveTex = sharedWeaveTex ?? (typeof document === 'undefined' ? null : createEpdmSleeveTexture());
-    const style = CABLE_STYLES[styleId];
+    const colors = aioTubeColors(whiteSleeve, styleId);
     tubeMat = new THREE.MeshStandardMaterial({
-      color: whiteSleeve ? '#dce0e8' : styleId === 'titanium-grey' ? '#3a404c' : '#15181e',
+      name: TUBE_SLEEVE,
+      color: colors.sleeve,
       roughness: 0.78,
       metalness: 0.08,
       bumpMap: weaveTex,
@@ -867,7 +896,8 @@ export function buildAioCoolantTubes(
       fog: false,
     });
     collarMat = new THREE.MeshStandardMaterial({
-      color: whiteSleeve ? '#c6ccd6' : styleId === 'black-vermilion' ? style.accentHex : '#2c3340',
+      name: TUBE_COLLAR,
+      color: colors.collar,
       roughness: 0.3,
       metalness: 0.82,
       fog: false,

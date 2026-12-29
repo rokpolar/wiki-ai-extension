@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { PartFinishId } from '../../domain/types';
+import type { HardwareCatalogItem, PartFinishId } from '../../domain/types';
+import { isNativePartFinish, resolvePartFinish } from '../../domain/partFinishes';
 import { PROCEDURAL_DATUM_ADAPTERS } from '../../domain/datumDefaults';
 import { MATE_NODE, SPEC_VERSION } from '../matingSystem';
 
@@ -10,7 +11,7 @@ export interface PartFinishOverride {
   roughness: number;
 }
 
-/** Procedural-part finish overrides ('default' keeps each part's own colors). Real GLB parts are untouched. */
+/** Procedural-part finish overrides ('default' keeps each part's own colors). Fallback for finishes without a spec. */
 export const PART_FINISH_OVERRIDES: Record<PartFinishId, PartFinishOverride | null> = {
   default: null,
   'matte-black': { bodyHex: '#1a1d22', accentHex: '#2a2f37', metalness: 0.35, roughness: 0.62 },
@@ -18,6 +19,19 @@ export const PART_FINISH_OVERRIDES: Record<PartFinishId, PartFinishOverride | nu
   'anodized-silver': { bodyHex: '#b8bfca', accentHex: '#8f98a5', metalness: 0.85, roughness: 0.28 },
   'copper-edition': { bodyHex: '#b8683c', accentHex: '#d17c4c', metalness: 0.88, roughness: 0.28 },
 };
+
+/** Colours a procedural part takes for `finishId`, or null to keep its own. */
+export function resolvePartFinishOverride(
+  item: HardwareCatalogItem | null, finishId: PartFinishId | undefined,
+): PartFinishOverride | null {
+  if (!finishId || isNativePartFinish(item, finishId)) return null;
+  const legacy = Object.hasOwn(PART_FINISH_OVERRIDES, finishId) ? PART_FINISH_OVERRIDES[finishId] : null;
+  const spec = resolvePartFinish(item, finishId);
+  // `buildCpuCooler` recognizes the copper edition by identity.
+  const ownSpec = item?.finishes?.some((finish) => finish.id === finishId);
+  if (!spec || (finishId === 'copper-edition' && !ownSpec)) return legacy;
+  return { bodyHex: spec.albedoHex, accentHex: spec.secondaryHex, metalness: spec.metalness, roughness: spec.roughness };
+}
 
 export type DatumAdapterKey = keyof typeof PROCEDURAL_DATUM_ADAPTERS;
 

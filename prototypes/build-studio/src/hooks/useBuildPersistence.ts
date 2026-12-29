@@ -9,6 +9,7 @@ import {
   setRuntimeCaseSpineModes,
 } from '../engine/domain/caseRegistry';
 import { HARDWARE_CATALOG } from '../engine/domain/hardwareCatalog';
+import { sanitizePartFinishes } from '../engine/domain/partFinishes';
 import {
   ALL_PART_CATEGORIES, reconcileUntouchedDefaultSelection, resolveCaseDefaultSelection,
 } from '../engine/domain/defaultBuildSelection';
@@ -149,7 +150,7 @@ export function useBuildPersistence({
       ...sanitizeRestoredStudioConfig(p.studioConfig as unknown as Record<string, unknown>, p.caseId),
       caseId: p.caseId,
       spineSlotMode: getCaseSpineLimits(p.caseId, requestedSpine).mode,
-      partFinishes: p.partFinishes ?? {},
+      partFinishes: sanitizePartFinishes(p.partFinishes),
       qualityTier: activeTier.current,
     };
     const live = latestCatalogRef.current;

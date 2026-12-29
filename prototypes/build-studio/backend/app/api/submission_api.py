@@ -399,7 +399,7 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         x_studio_service_token: str = Header(""),
         x_studio_on_behalf_of: str = Header(""),
     ) -> ModelFinishesResponse:
-        """Set or clear custom/two-tone color finishes for a case model."""
+        """Set or clear custom/two-tone color finishes for a case or part model."""
         actor = auth.resolve_actor(request, x_studio_admin_token, x_studio_service_token,
                                    x_studio_on_behalf_of, browser=True)
         auth.require_scope(actor, "models:submit")

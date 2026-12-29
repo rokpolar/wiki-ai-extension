@@ -31,7 +31,7 @@ import type {
   SelectedHardwareInfo,
   SnapTargetCandidate,
 } from '../domain/interactionTypes';
-import type { BuildSelection, MountOptions, SocketId } from '../domain/types';
+import type { BuildSelection, MountOptions, SocketId, StudioConfig } from '../domain/types';
 import {
   applyDetachedPanelOffsets,
   getDetachedPanelInfos,
@@ -57,6 +57,8 @@ export interface InteractiveControllerHost {
   getMountedHardware(): ReadonlyMap<SocketId, MountedHardwareEntry>;
   getMountMeta(): ReadonlyMap<SocketId, MountMeta>;
   getMountOptions(): MountOptions;
+  /** Category colors; without it a moved fan only keeps the color set on its own socket. */
+  getPartFinishes?(): StudioConfig['partFinishes'];
   getSelection(): BuildSelection;
   /** `!isCapturing && !comparing && !sandboxPreview` */
   isInteractiveAllowed(): boolean;
@@ -293,7 +295,9 @@ export class InteractiveManipulationController implements Disposable {
   public detachSelectedPart(): boolean {
     const socketId = this.selectedSocketId;
     if (this.disposed || !socketId || !isFanSocket(socketId)) return false;
-    this.host.commitMountOptions(patchFanSlot(this.host.getMountOptions(), socketId, { partId: null }));
+    this.host.commitMountOptions(patchFanSlot(this.host.getMountOptions(), socketId, {
+      partId: null, finishId: undefined,
+    }));
     this.selectPart(null);
     this.host.markLayoutDirty();
     this.host.invalidate();
@@ -1052,6 +1056,7 @@ export class InteractiveManipulationController implements Disposable {
       occupiedSocketIds: new Set(this.host.getMountedHardware().keys()),
       mountedFanSizes: this.buildMountedFanSizes(),
       claimedExclusiveGroups,
+      partFinishes: this.host.getPartFinishes?.(),
     });
   }
 

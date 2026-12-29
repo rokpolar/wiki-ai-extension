@@ -10,6 +10,7 @@ import {
 } from './matingSystem';
 import {
   canFitFanAtSocket,
+  fanZoneOfSocket,
   getFanSizeMm,
   isFanSocket,
   moveFanBetweenSockets,
@@ -20,7 +21,9 @@ import { formatSocketLabel, isPartCompatibleWithSocket } from './socketOverlay';
 import { isLegacyGpuPair, patchGpuSocketSelection } from './variableMounting';
 import { getCaseDefinition, getSeedCase } from '../domain/caseRegistry';
 import type { SnapTargetCandidate } from '../domain/interactionTypes';
-import type { CaseId, HardwareCatalogItem, MountOptions, PartCategory, SocketId } from '../domain/types';
+import type {
+  CaseId, HardwareCatalogItem, MountOptions, PartCategory, PartFinishId, SocketId, StudioConfig,
+} from '../domain/types';
 
 /**
  * Pure rules/maths for direct manipulation of internal parts: rotate/flip, alternate-socket snapping,
@@ -136,6 +139,12 @@ export function computeNextRotateSpec(
   }
 }
 
+/** Category color a fan socket falls back to; only the top and rear zones have one. */
+function zoneFinishOf(socketId: SocketId, partFinishes: StudioConfig['partFinishes'] | undefined): PartFinishId | undefined {
+  const zone = fanZoneOfSocket(socketId);
+  return zone === 'top' ? partFinishes?.fan_top : zone === 'rear' ? partFinishes?.fan_rear : undefined;
+}
+
 /** Alternate compatible sockets the part can be dragged onto (the current socket is excluded). */
 export function findSnapTargetsForSocket(params: {
   currentSocketId: SocketId;
@@ -151,10 +160,12 @@ export function findSnapTargetsForSocket(params: {
   mountedFanSizes?: ReadonlyMap<SocketId, number>;
   /** Exclusive groups already claimed by other mounted sockets; fan targets in them are skipped. */
   claimedExclusiveGroups?: ReadonlySet<string>;
+  /** Category colors, so a moved fan keeps the one it showed. */
+  partFinishes?: StudioConfig['partFinishes'];
 }): SnapTargetCandidate[] {
   const {
     currentSocketId, category, item, caseId, sockets, mountOptions, aioActive, occupiedSocketIds,
-    mountedFanSizes, claimedExclusiveGroups,
+    mountedFanSizes, claimedExclusiveGroups, partFinishes,
   } = params;
   const wanted: [SocketId, Partial<MountOptions>][] = [];
   const fanTargets = new Set<SocketId>();
@@ -186,7 +197,10 @@ export function findSnapTargetsForSocket(params: {
         });
         if (!fits) continue;
       }
-      wanted.push([id, moveFanBetweenSockets(mountOptions, currentSocketId, id, item.id, currentDir)]);
+      // A native fan entering a colored zone needs an explicit 'default' to stay native.
+      const inherited = zoneFinishOf(currentSocketId, partFinishes)
+        ?? (zoneFinishOf(id, partFinishes) ? 'default' : undefined);
+      wanted.push([id, moveFanBetweenSockets(mountOptions, currentSocketId, id, item.id, currentDir, inherited)]);
       fanTargets.add(id);
     }
   } else if (category === 'psu' && isSfxPsu(item)) {

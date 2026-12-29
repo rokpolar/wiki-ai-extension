@@ -1179,6 +1179,11 @@ def test_public_studio_response_field_names(client):
         "id", "category", "brand", "name", "subtitle", "modelTier", "source", "socketId",
         "specs", "accentColor", "wikiTitle", "wikiAliases", "wikiUrl", "glbUrl", "mountInterface",
         "radiatorGlbUrl", "defaultLed", "previewUrl", "isGeneric",
+        "finishes", "defaultFinish", "fixedParts", "appearanceSource",
+    }
+    finish_fields = {
+        "id", "label", "swatchHex", "albedoHex", "secondaryHex", "railHex", "metalness", "roughness", "isTwoTone",
+        "secondaryMetalness", "secondaryRoughness",
     }
     spine_fields = {"spineSlot", "maxCoolerHeightMm", "maxGpuThicknessMm", "maxGpuSlots"}
     for case in data["cases"]:
@@ -1187,6 +1192,14 @@ def test_public_studio_response_field_names(client):
             assert set(mode) == spine_fields
     for part in data["parts"]:
         assert set(part) == part_fields, part["id"]
+        assert all(set(finish) == finish_fields for finish in part["finishes"])
+    parts = {part["id"]: part for part in data["parts"]}
+    fan = parts["nf-a12x25-brown"]
+    assert [finish["id"] for finish in fan["finishes"]] == ["classic-brown", "chromax-black"]
+    assert (fan["defaultFinish"], fan["fixedParts"], fan["appearanceSource"]) == ("classic-brown", [], "seed")
+    plain = parts["phanteks-t30"]
+    assert (plain["finishes"], plain["defaultFinish"], plain["fixedParts"], plain["appearanceSource"]) == (
+        [], None, [], None)
 
     asset = client.get("/api/studio/asset-by-page", params={"title": "FormD T1 V2.1"})
     assert asset.status_code == 200

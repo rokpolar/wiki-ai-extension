@@ -472,8 +472,8 @@ class SubmissionServices:
             radiatorActiveRevision=next((rev.revision for rev in radiators if rev.active), None),
             radiatorRevisionCount=len(radiators),
             radiatorMountInterface=radiator_mount,
-            finishes=list(item.finishes) if isinstance(item, CaseSpec) else [],
-            fixedParts=list(item.fixedParts) if isinstance(item, CaseSpec) else [],
+            finishes=list(item.finishes),
+            fixedParts=list(item.fixedParts),
         )
 
     # --- revisions and update protection ----------------------------------------------------
@@ -664,19 +664,20 @@ class SubmissionServices:
 
     def update_model_finishes(self, part_id: str, body: ModelFinishesUpdateRequest,
                               actor: Actor) -> ModelFinishesResponse:
-        """Set or clear a case's custom/two-tone color finishes without touching backend code."""
+        """Set or clear a case's or part's custom/two-tone color finishes without touching backend code."""
         item = self._catalog_item(part_id)
         if item is None:
             raise ServiceError(404, _MODEL_NOT_FOUND)
-        if not isinstance(item, CaseSpec):
-            raise ServiceError(422, dict(code="not_a_case", message="색상 팔레트 설정은 케이스 모델에만 지원됩니다."))
         key = _revision_key(item, item.id)
         if actor.kind == "service":
             self.auth.require_service_publisher(actor.username)
+        # A radiator published before its waterblock is the only model there is, so its owner decides.
+        radiator_only = isinstance(item, HardwarePartSpec) and not item.glbUrl and bool(item.radiatorGlbUrl)
+        slot: AssetSlot = "radiator" if radiator_only else "primary"
         if actor.kind != "admin" and (actor.pending or not actor.verified
-                                      or not self._owns_model(actor, key, item, "primary")):
+                                      or not self._owns_model(actor, key, item, slot)):
             raise ServiceError(403, dict(
-                code=_NOT_MODEL_OWNER, message="이 케이스의 소유자나 관리자만 색상 팔레트를 수정할 수 있습니다."))
+                code=_NOT_MODEL_OWNER, message="이 모델의 소유자나 관리자만 색상 팔레트를 수정할 수 있습니다."))
         with _storage_errors():
             if body.clear:
                 for target in dict.fromkeys([key, item.id]):
@@ -689,13 +690,13 @@ class SubmissionServices:
                     self.store.delete_model_finishes(item.id)
         self.adapter.invalidate_cache()
         updated = self._catalog_item(part_id)
-        assert isinstance(updated, CaseSpec)
+        assert updated is not None
         return ModelFinishesResponse(
             partId=updated.id,
             finishes=list(updated.finishes),
             fixedParts=list(updated.fixedParts),
-            defaultFinish=updated.defaultFinish,
-            source=updated.appearanceSource,
+            defaultFinish=updated.defaultFinish or (updated.finishes[0].id if updated.finishes else "default"),
+            source=updated.appearanceSource or "model",
         )
 
     def _hide_legacy_models(self, part_id: str, key: str, slot: AssetSlot, actor_name: str, note: str) -> None:

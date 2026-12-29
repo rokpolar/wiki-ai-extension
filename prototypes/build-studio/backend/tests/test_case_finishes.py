@@ -101,7 +101,7 @@ def test_glb_validator_rejects_malformed_finishes(bad_finishes):
     assert check.severity == "fail"
 
 
-def test_design_accepts_partial_finishes_and_rejects_non_case():
+def test_design_accepts_partial_finishes_for_cases_and_parts():
     design = Design(
         title="Test Case",
         category="case",
@@ -112,13 +112,13 @@ def test_design_accepts_partial_finishes_and_rejects_non_case():
     assert design.finishes is not None and design.finishes[0].id == "snow-white"
     assert design.finishes[0].secondaryHex == "#f4f5f7"
 
-    with pytest.raises(ValueError, match="only allowed for case"):
-        Design(
-            title="Test GPU",
-            category="gpu",
-            finishes=[{"label": "White", "albedoHex": "#ffffff"}],
-            shapes=[{"kind": "box", "name": "body", "center": [0, 0, 0], "size": [100, 20, 100]}],
-        )
+    part = Design(
+        title="Test GPU",
+        category="gpu",
+        finishes=[{"label": "White", "albedoHex": "#ffffff"}],
+        shapes=[{"kind": "box", "name": "body", "center": [0, 0, 0], "size": [100, 20, 100]}],
+    )
+    assert part.finishes is not None and part.finishes[0].id == "white"
 
 
 # --- End-to-end GLB extras & PUT /models/{part_id}/finishes -----------------------------------
@@ -185,14 +185,15 @@ def test_put_model_finishes_permissions_and_validation(studio):
     part_id = "owned-case"
     payload = {"finishes": [{"label": "Pitch Black", "albedoHex": "#1c1f24"}]}
 
-    # Unauthenticated, non-owner, read-only token, upload session, non-case, missing model
+    # Unauthenticated, non-owner, read-only token, upload session, missing model
     assert_error(studio.put(f"{API}/models/{part_id}/finishes", headers=browser("nobody"), json=payload), 401, "login_required")
     assert_error(studio.put(f"{API}/models/{part_id}/finishes", headers=OTHER, json=payload), 403, "not_model_owner")
     read_tok = token(studio, "models:read")
     assert_error(studio.put(f"{API}/models/{part_id}/finishes", headers=read_tok, json=payload), 403, "insufficient_scope")
     upl = studio.post(API + "/upload-sessions", headers=SERVICE, json={"wikiTitle": "Owned Case", "category": "case"})
     assert_error(studio.put(f"{API}/models/{part_id}/finishes", headers=bearer(upl.json()["token"]), json=payload), 403, "upload_session_not_allowed")
-    assert_error(studio.put(f"{API}/models/{CARD_ID}/finishes", headers=ADMIN, json=payload), 422, "not_a_case")
+    part_res = studio.put(f"{API}/models/{CARD_ID}/finishes", headers=ADMIN, json=payload)
+    assert part_res.status_code == 200 and part_res.json()["defaultFinish"] == "pitch-black"
     assert_error(studio.put(f"{API}/models/does-not-exist/finishes", headers=ADMIN, json=payload), 404, "model_not_found")
     assert studio.put(f"{API}/models/{part_id}/finishes", headers=ALICE, json={"finishes": []}).status_code == 422
 

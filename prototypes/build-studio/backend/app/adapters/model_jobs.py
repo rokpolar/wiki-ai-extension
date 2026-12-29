@@ -207,10 +207,6 @@ class Design(BaseModel):
 
     @model_validator(mode="after")
     def check_shapes(self):
-        if self.finishes is not None and self.category != "case":
-            raise ValueError("finishes are only allowed for case designs")
-        if self.fixed_parts is not None and self.category != "case":
-            raise ValueError("fixed_parts are only allowed for case designs")
         if sum(s.repeat for s in self.shapes) > 800:
             raise ValueError("limited to 800 expanded shapes")
 

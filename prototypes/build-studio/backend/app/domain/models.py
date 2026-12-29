@@ -4,7 +4,7 @@ from __future__ import annotations
 import base64
 import math
 import re
-from typing import Annotated, Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional, get_args
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, FiniteFloat, PrivateAttr, field_validator, model_validator
 from typing_extensions import TypedDict
@@ -34,11 +34,30 @@ _HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 _FINISH_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
 MAX_CUSTOM_FINISHES = 16
 MAX_CUSTOM_FIXED_PARTS = 8
+MAX_PART_FINISHES = 16
 
 
 def _slug_finish_id(raw: str) -> str:
     slug = re.sub(r"[^a-z0-9_-]+", "-", raw.strip().lower()).strip("-_")
     return slug[:48]
+
+
+def normalize_stored_part_finishes(raw: Any) -> dict[str, str]:
+    """Clean ``partFinishes`` of a build saved before they were validated: unusable entries are dropped."""
+    if not isinstance(raw, dict):
+        return {}
+    cleaned: dict[str, str] = {}
+    for category in get_args(PartCategory):
+        value = raw.get(category)
+        if not isinstance(value, str):
+            continue
+        # A valid id stays verbatim: slugging would strip a trailing hyphen or underscore.
+        fid = value.strip()
+        if not _FINISH_ID_RE.fullmatch(fid):
+            fid = _slug_finish_id(fid)
+        if _FINISH_ID_RE.fullmatch(fid):
+            cleaned[category] = fid
+    return cleaned
 
 
 def _parse_hex(value: Any, field_name: str) -> str:
@@ -59,7 +78,7 @@ def _parse_unit_float(value: Any, field_name: str, default: float) -> float:
 
 
 def normalize_case_finishes(raw: Any) -> list["CaseFinishSpec"]:
-    """Validate and normalize 1..16 custom/two-tone case finishes from GLB extras or API input."""
+    """Validate and normalize 1..16 custom/two-tone finishes from GLB extras or API input."""
     if not isinstance(raw, list) or not (1 <= len(raw) <= MAX_CUSTOM_FINISHES):
         raise ValueError(f"finishes must be a list of 1 to {MAX_CUSTOM_FINISHES} items")
     out: list[CaseFinishSpec] = []
@@ -81,6 +100,8 @@ def normalize_case_finishes(raw: Any) -> list["CaseFinishSpec"]:
             raise ValueError(f"finishes[{idx}].id must be a string")
         if not _FINISH_ID_RE.fullmatch(fid):
             raise ValueError(f"finishes[{idx}].id '{fid}' must match [a-z0-9][a-z0-9_-]{{0,47}}")
+        if fid == "default" and idx > 0:
+            raise ValueError(f"finishes[{idx}].id 'default' is reserved for the model's native look")
         if fid in seen:
             raise ValueError(f"duplicate finish id '{fid}'")
         seen.add(fid)
@@ -325,6 +346,11 @@ class HardwarePartSpec(WikiLinkedModel):
     mountInterface: Optional[str] = None
     radiatorGlbUrl: Optional[str] = None
     defaultLed: Optional[LedProfileSpec] = None
+    # Official colorways; finishes[0] is the look the GLB was authored in.
+    finishes: list[CaseFinishSpec] = Field(default_factory=list)
+    defaultFinish: Optional[str] = None
+    fixedParts: list[CaseFixedPartSpec] = Field(default_factory=list)
+    appearanceSource: Optional[Literal["seed", "wiki-rules", "wiki-llm", "model"]] = None
 
     @model_validator(mode="after")
     def _fill_mount_interface(self):
@@ -514,6 +540,7 @@ class FanSlotOverride(BaseModel):
     partId: Optional[str] = None
     direction: Optional[Literal["intake", "exhaust"]] = None
     railOffsetMm: Optional[int] = Field(default=None, ge=-600, le=600)
+    finishId: Optional[str] = None
 
     @field_validator("partId")
     @classmethod
@@ -523,6 +550,16 @@ class FanSlotOverride(BaseModel):
         v = v.strip()
         if not (1 <= len(v) <= 80):
             raise ValueError("fan slot partId must be 1..80 chars")
+        return v
+
+    @field_validator("finishId")
+    @classmethod
+    def _validate_finish_id(cls, v: Optional[str]) -> Optional[str]:
+        v = (v or "").strip()
+        if not v:
+            return None
+        if not _FINISH_ID_RE.fullmatch(v):
+            raise ValueError("fan slot finishId must match [a-z0-9][a-z0-9_-]{0,47}")
         return v
 
     @field_validator("railOffsetMm", mode="before")
@@ -584,8 +621,15 @@ class MountOptions(BaseModel):
         data = self.model_dump(exclude={"fanSlots", "gpuSocketId"})
         if self.gpuSocketId:
             data["gpuSocketId"] = self.gpuSocketId
-        if self.fanSlots:
-            data["fanSlots"] = {k: slot.model_dump(exclude_unset=True) for k, slot in self.fanSlots.items()}
+        slots: dict[str, Any] = {}
+        for key, slot in (self.fanSlots or {}).items():
+            stored = slot.model_dump(exclude_unset=True)
+            if stored.get("finishId") is None:
+                stored.pop("finishId", None)  # unlike partId, an empty finish means the same as an unset one
+            if stored:
+                slots[key] = stored
+        if slots:
+            data["fanSlots"] = slots
         return data
 
 
@@ -604,6 +648,21 @@ class SavedBuildPayload(BaseModel):
     studioConfig: dict[str, Any]
     airflow: dict[str, Any]
     cameraPose: Optional[CameraPose] = None
+
+    @field_validator("partFinishes")
+    @classmethod
+    def _validate_part_finishes(cls, v: dict[str, str]) -> dict[str, str]:
+        if len(v) > MAX_PART_FINISHES:
+            raise ValueError(f"partFinishes must have at most {MAX_PART_FINISHES} entries")
+        cleaned: dict[str, str] = {}
+        for category, raw in v.items():
+            if category not in get_args(PartCategory):
+                raise ValueError(f"invalid partFinishes category: {category!r}")
+            finish_id = raw.strip()
+            if not _FINISH_ID_RE.fullmatch(finish_id):
+                raise ValueError(f"invalid partFinishes.{category}")
+            cleaned[category] = finish_id
+        return cleaned
 
     @field_validator("studioConfig")
     @classmethod
@@ -906,7 +965,7 @@ class ModelDeleteResponse(BaseModel):
 
 
 class ModelFinishesUpdateRequest(BaseModel):
-    """Custom/two-tone color finishes for a case, stored independently of backend code."""
+    """Custom/two-tone color finishes for a case or part, stored independently of backend code."""
 
     finishes: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_CUSTOM_FINISHES)
     fixedParts: list[dict[str, Any]] = Field(default_factory=list, max_length=MAX_CUSTOM_FIXED_PARTS)

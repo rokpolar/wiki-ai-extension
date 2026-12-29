@@ -5,6 +5,7 @@ import { getCaseDefinition, getSeedCase } from '../engine/domain/caseRegistry';
 import { isPartCompatibleWithSocket } from '../engine/assembly/socketOverlay';
 import { isLegacyGpuPair, patchGpuSocketSelection, resolveActiveGpuSocketId } from '../engine/assembly/variableMounting';
 import { fanZoneOfSocket, patchFanSlot, resolveFanSlotDirection } from '../engine/assembly/fanSlotLayout';
+import { getPartFinishes } from '../engine/domain/partFinishes';
 import { translateSocketLabel, useI18n } from '../i18n';
 import type {
   BuildSelection,
@@ -22,6 +23,8 @@ const MARGIN = 8;
 
 interface Props {
   socket: SocketMarkerInfo;
+  /** Optional list of all active sockets on the case (used to check whether a radiator occupies the top zone). */
+  sockets?: readonly SocketMarkerInfo[];
   /** Optional list of all GPU sockets on the active case (enables multi-slot GPU switching). */
   gpuSockets?: readonly SocketMarkerInfo[];
   caseId: CaseId;
@@ -58,7 +61,7 @@ function optionPatchForSocket(
 }
 
 export function SocketPopover({
-  socket, gpuSockets, caseId, parts, selection, mountOptions, viewportWidth, viewportHeight,
+  socket, sockets, gpuSockets, caseId, parts, selection, mountOptions, viewportWidth, viewportHeight,
   onSelectPart, onChangeMountOptions, onClose,
 }: Props) {
   const { locale, t } = useI18n();
@@ -124,19 +127,27 @@ export function SocketPopover({
   const fanZone = fanZoneOfSocket(socket.socketId);
   // Every fan zone (top/bottom/front/rear/side) is controlled per slot via `fanSlots`.
   const isAnyFanSocket = fanZone !== null;
-  const fanTopBlockedByAio = fanZone === 'top' && aioCoolerMounted;
+  const topRadiatorOccupied = sockets && sockets.length > 0
+    ? sockets.some((s) => s.isRadiatorSocket && s.occupied && s.socketId.startsWith('socket_rad_top'))
+    : !socket.occupied || socket.isRadiatorSocket;
+  const fanTopBlockedByAio = fanZone === 'top' && aioCoolerMounted && topRadiatorOccupied;
   const aio = socket.isRadiatorSocket || isAioCooler(mountedItem);
   const multiSlotCategory = socket.category === 'ram';
   const detachLabel = isAnyFanSocket
     ? t('socket.detachSlot')
     : multiSlotCategory ? t('socket.detachAll') : t('socket.detachSingle');
   const onDetach = () => {
-    if (isAnyFanSocket) onChangeMountOptions(patchFanSlot(mountOptions, socket.socketId, { partId: null }));
+    if (isAnyFanSocket) onChangeMountOptions(patchFanSlot(mountOptions, socket.socketId, {
+      partId: null, finishId: undefined,
+    }));
     else onSelectPart(socket.category, null);
   };
   const onPick = (item: HardwareCatalogItem) => {
-    if (isAnyFanSocket) onChangeMountOptions(patchFanSlot(mountOptions, socket.socketId, { partId: item.id }));
-    else onSelectPart(socket.category, item.id, optionPatchForSocket(socket.socketId, item, gpuSockets));
+    if (isAnyFanSocket) {
+      const prevFinish = mountOptions.fanSlots?.[socket.socketId]?.finishId;
+      const finishId = getPartFinishes(item).some((f) => f.id === prevFinish) ? prevFinish : undefined;
+      onChangeMountOptions(patchFanSlot(mountOptions, socket.socketId, { partId: item.id, finishId }));
+    } else onSelectPart(socket.category, item.id, optionPatchForSocket(socket.socketId, item, gpuSockets));
   };
   const option = <K extends keyof MountOptions>(label: string, key: K, choices: [MountOptions[K], string][]) => (
     <label className="socket-option-row">

@@ -110,10 +110,15 @@ export function useCaseSwitch({
       if (fitted !== nextConfig.customFinish) {
         engine.updateConfig({ customFinish: fitted });
         setConfig((prev) => ({ ...prev, customFinish: fitted }));
-        const url = new URL(window.location.href);
-        syncPaintParam(url, fitted);
-        window.history.replaceState(window.history.state, '', url);
       }
+      // A reload must open the new case, without the old build, its part finishes or its mount options.
+      const url = new URL(window.location.href);
+      url.searchParams.delete('build');
+      url.searchParams.delete('pfin');
+      url.searchParams.delete('mountOptions');
+      url.searchParams.set('case', nextCaseId);
+      syncPaintParam(url, fitted);
+      window.history.replaceState(window.history.state, '', url);
     } catch (err) {
       if (seq !== loadSeqRef.current) return;
       setConfig(prevConfig);

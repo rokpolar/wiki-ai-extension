@@ -5,6 +5,7 @@ import { CABLE_STYLES } from '../engine/assembly/cableStyles';
 import { isCableDensity, resolveCableDensity } from '../engine/domain/cableDensity';
 import { detectOsAndMobile, normalizeQualityTier } from '../engine/core/gpuProfile';
 import { HARDWARE_CATALOG } from '../engine/domain/hardwareCatalog';
+import { PART_FINISH_ID_RE, sanitizePartFinishes } from '../engine/domain/partFinishes';
 import { createTranslator, translateCategory, type Locale } from '../i18n';
 import { CAMERA_PRESETS, cloneRgbConfig, DEFAULT_RGB_CONFIG, DEFAULT_STUDIO_CONFIG, STUDIO_PRESETS } from '../engine/domain/presets';
 import type {
@@ -16,6 +17,7 @@ import type {
   CustomCaseFinish,
   CustomFinishTextureId,
   FanSlotOverride,
+  MountOptions,
   QualityTier,
   RgbConfig,
   RgbEffectId,
@@ -127,6 +129,7 @@ export function parseInitialStateFromUrl(
   };
   const paintFinish = parseCustomFinishParam(params.get('paint'));
   if (paintFinish) config.customFinish = paintFinish;
+  config.partFinishes = parsePartFinishesParam(params.get('pfin'));
 
   const coolerParam = params.get('cooler')?.trim() || null;
   const matchedCooler = catalogParts.find(
@@ -206,6 +209,10 @@ function sanitizeFanSlots(raw: unknown): Record<string, FanSlotOverride> | undef
       entry.railOffsetMm = Math.round(Math.max(-600, Math.min(600, slot.railOffsetMm)));
       valid = true;
     }
+    if (typeof slot.finishId === 'string' && PART_FINISH_ID_RE.test(slot.finishId)) {
+      entry.finishId = slot.finishId;
+      valid = true;
+    }
     if (valid) {
       sanitizedSlots[key] = entry;
       count++;
@@ -267,7 +274,50 @@ export function sanitizeRestoredStudioConfig(
   }
   const customFinish = sanitizeCustomCaseFinish(raw.customFinish);
   if (customFinish) out.customFinish = customFinish;
+  if (raw.partFinishes && typeof raw.partFinishes === 'object') {
+    out.partFinishes = sanitizePartFinishes(raw.partFinishes);
+  }
   return out;
+}
+
+/** Compact `?pfin=` value: `category:finish` pairs joined by commas; null when every part keeps its default. */
+export function serializePartFinishesParam(partFinishes?: StudioConfig['partFinishes'] | null): string | null {
+  const pairs = Object.entries(sanitizePartFinishes(partFinishes))
+    .filter(([, finishId]) => finishId !== 'default')
+    .map(([category, finishId]) => `${category}:${finishId}`);
+  return pairs.length ? pairs.join(',') : null;
+}
+
+export function parsePartFinishesParam(raw: string | null | undefined): StudioConfig['partFinishes'] {
+  if (!raw) return {};
+  const pairs = raw.split(',')
+    .map((pair) => pair.split(':').map((x) => x.trim()))
+    .filter((pair) => pair.length === 2 && pair[1] !== 'default');
+  return sanitizePartFinishes(Object.fromEntries(pairs));
+}
+
+/** Mirrors the part colors into `?pfin=`. A saved build carries its own, so its link is left alone. */
+export function syncPartFinishesParam(url: URL, partFinishes: StudioConfig['partFinishes']): void {
+  if (url.searchParams.has('build')) return;
+  const serialized = serializePartFinishesParam(partFinishes);
+  if (serialized) url.searchParams.set('pfin', serialized);
+  else url.searchParams.delete('pfin');
+}
+
+/** JSON for `?mountOptions=` with only the values that differ from the defaults; null when none do. */
+export function serializeMountOptionsParam(mountOptions: MountOptions): string | null {
+  const defaults = DEFAULT_STUDIO_CONFIG.mountOptions;
+  const changed = Object.entries(sanitizeMountOptions(mountOptions))
+    .filter(([key, value]) => value !== defaults[key as keyof MountOptions]);
+  return changed.length ? JSON.stringify(Object.fromEntries(changed)) : null;
+}
+
+/** Mirrors the mount options into `?mountOptions=`. A saved build carries its own, so its link is left alone. */
+export function syncMountOptionsParam(url: URL, mountOptions: MountOptions): void {
+  if (url.searchParams.has('build')) return;
+  const serialized = serializeMountOptionsParam(mountOptions);
+  if (serialized) url.searchParams.set('mountOptions', serialized);
+  else url.searchParams.delete('mountOptions');
 }
 
 const HEX6 = /^#[0-9a-f]{6}$/i;

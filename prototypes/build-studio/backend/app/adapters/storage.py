@@ -5,6 +5,7 @@ from abc import ABC, abstractmethod
 from collections import defaultdict, deque
 from datetime import datetime, timezone
 import hashlib
+import json
 from pathlib import Path
 import re
 import secrets
@@ -14,7 +15,7 @@ import time
 from typing import Any, Callable, Optional
 
 from ..domain.models import (GallerySort, SavedBuildPayload, SavedBuildRecord,
-                     SavedBuildSummary)
+                     SavedBuildSummary, normalize_stored_part_finishes)
 
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,24}$")
 
@@ -41,6 +42,17 @@ def _voter_hash(voter_key: Optional[str]) -> Optional[str]:
     if not voter_key:
         return None
     return hashlib.sha256(f"sffwiki-studio-like:{voter_key}".encode("utf-8")).hexdigest()[:32]
+
+
+def _tolerate_legacy(payload: Any) -> Any:
+    """Stored builds may predate rules that new ones must meet, and must stay readable."""
+    if isinstance(payload, dict) and "partFinishes" in payload:
+        return {**payload, "partFinishes": normalize_stored_part_finishes(payload["partFinishes"])}
+    return payload
+
+
+def _load_payload(raw: str | bytes) -> SavedBuildPayload:
+    return SavedBuildPayload.model_validate(_tolerate_legacy(json.loads(raw)))
 
 
 def _build_search_blob(build_id: str, payload: SavedBuildPayload) -> str:
@@ -171,7 +183,7 @@ class SqliteBuildStore(BuildStore):
                 ).fetchall()
                 for rid, raw in rows:
                     try:
-                        p = SavedBuildPayload.model_validate_json(raw)
+                        p = _load_payload(raw)
                         conn.execute(
                             "UPDATE studio_builds SET case_id = ?, title = ?, search_blob = ? WHERE id = ?",
                             (p.caseId, p.title, _build_search_blob(rid, p), rid),
@@ -243,7 +255,7 @@ class SqliteBuildStore(BuildStore):
             createdAt=row[1],
             views=views,
             likes=likes,
-            payload=SavedBuildPayload.model_validate_json(row[2]),
+            payload=_load_payload(row[2]),
         )
 
     def list_builds(
@@ -294,7 +306,7 @@ class SqliteBuildStore(BuildStore):
                     createdAt=row[1],
                     views=int(row[3] or 0),
                     likes=int(row[4] or 0),
-                    payload=SavedBuildPayload.model_validate_json(row[2]),
+                    payload=_load_payload(row[2]),
                 )
                 summaries.append(to_summary(rec))
             except Exception:
@@ -358,7 +370,9 @@ class RedisBuildStore(BuildStore):
             return None
         if isinstance(raw, bytes):
             raw = raw.decode("utf-8")
-        return SavedBuildRecord.model_validate_json(raw)
+        data = json.loads(raw)
+        data["payload"] = _tolerate_legacy(data["payload"])
+        return SavedBuildRecord.model_validate(data)
 
     def _read_stats(self, build_id: str) -> tuple[int, int]:
         raw = self._r.hgetall(self.STATS_KEY.format(id=build_id)) or {}

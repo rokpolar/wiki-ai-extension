@@ -86,6 +86,8 @@ export const ko = {
   'parts.dismissNotice': '안내 닫기',
   'parts.radiatorFan': '라디에이터 팬',
   'parts.bottomFan': '하단 팬',
+  'parts.finishDefault': '기본',
+  'parts.partColorLabel': '{part} 색상',
 
   // Searchable Select
   'select.searchAriaLabel': '{label} 검색',

@@ -10,9 +10,11 @@ import {
 import { alignAioRadiatorTank, detectAioBlockHoseLocalDir } from './aioOrientation';
 import { assetUrl } from '../core/assetUrl';
 import { isNearBlack } from '../rendering/caseMaterials';
+import { applyPartFinishToGroup } from '../rendering/partMaterials';
 import type { CaseDefinition } from '../domain/caseRegistry';
 import { disposeObject3D, stripSandboxLightsAndCameras } from '../core/disposeThree';
 import { getCatalogItem, ridgeStockFansFit } from '../domain/hardwareCatalog';
+import { resolvePartFinish } from '../domain/partFinishes';
 import {
   CATEGORY_SOCKET_PREFIX,
   MOUNT_INTERFACES,
@@ -29,7 +31,7 @@ import { batchStaticMeshes } from '../core/meshBatcher';
 import { isControllableRgbMaterial } from '../simulation/rgbController';
 import type { AluminumGrainSet } from '../rendering/pbrTextures';
 import { buildProceduralPart, buildSocketCpuMount, type ProceduralKind } from './proceduralHardware';
-import { canFitFanAtSocket, getFanSizeMm } from './fanSlotLayout';
+import { canFitFanAtSocket, fanZoneOfSocket, getFanSizeMm } from './fanSlotLayout';
 import { radiatorInterface, radiatorZoneRank } from './radiatorSlots';
 import { chooseMount, seatPart } from './variableMounting';
 import type {
@@ -45,6 +47,7 @@ import type {
   HardwareCatalogItem,
   MountOptions,
   PartCategory,
+  PartFinishId,
   StudioConfig,
   SocketId,
 } from '../domain/types';
@@ -505,6 +508,21 @@ export interface HardwareMountHost {
   syncSocketAnchors(): void;
 }
 
+/**
+ * Finish selected for a mount. A radiator follows its cooler. A fan socket's own finish wins; only the top and rear
+ * zones then fall back to their category, so recolouring the top fans never repaints front, bottom or side ones.
+ */
+export function resolveMountFinishId(
+  host: Pick<HardwareMountHost, 'mountOptions' | 'partFinishes'>,
+  mount: Pick<PlannedMount, 'item' | 'socketId' | 'isAioRadiator'>,
+): PartFinishId {
+  if (mount.isAioRadiator) return host.partFinishes.cooler ?? 'default';
+  if (!mount.socketId.startsWith('socket_fan_')) return host.partFinishes[mount.item.category] ?? 'default';
+  const zone = fanZoneOfSocket(mount.socketId);
+  const zoneFinish = zone === 'top' ? host.partFinishes.fan_top : zone === 'rear' ? host.partFinishes.fan_rear : undefined;
+  return host.mountOptions.fanSlots?.[mount.socketId]?.finishId ?? zoneFinish ?? 'default';
+}
+
 export function seatHardware(
   host: HardwareMountHost,
   mount: PlannedMount,
@@ -536,7 +554,8 @@ export function mountProcedural(host: HardwareMountHost, mount: PlannedMount): v
     mount.item,
     host.rgbEnabled,
     host.partFinishes,
-    host.fanTopItem
+    host.fanTopItem,
+    resolveMountFinishId(host, mount)
   );
   seatHardware(host, mount, socket, group, false);
   if (mount.kind === 'mobo') {
@@ -578,11 +597,17 @@ export function mountPooledGlb(host: HardwareMountHost, mount: PlannedMount, poo
   if (!socket || host.mountedHardware.has(mount.socketId)) return;
   const inUse = new Set<THREE.Object3D>();
   for (const entry of host.mountedHardware.values()) inUse.add(entry.group);
-  // Keep the stock fan pair intact in the cache when fitting a slim replacement, and LEDs as authored.
+  // Keep the cache as authored: its stock fan pair when fitting a slim replacement, its LEDs and its colours.
   const replaceFan = mount.isAioRadiator && socket.frame.rearFanDepthMm != null;
   const rgb = hasRgbMaterials(pooled);
-  const group = replaceFan || rgb || inUse.has(pooled) ? pooled.clone(true) : pooled;
-  seatHardware(host, mount, socket, group, true, rgb ? detachRgbMaterials(group) : []);
+  const activeFinish = resolvePartFinish(mount.item, resolveMountFinishId(host, mount));
+  const group = replaceFan || rgb || activeFinish !== null || inUse.has(pooled) ? pooled.clone(true) : pooled;
+  // Disjoint sets: the finish never touches controllable LED materials, so nothing is disposed twice.
+  const rgbOwned = rgb ? detachRgbMaterials(group) : [];
+  const finishOwned = activeFinish
+    ? applyPartFinishToGroup(group, mount.item, activeFinish, mount.isAioRadiator ? 'aio_radiator' : mount.item.category)
+    : [];
+  seatHardware(host, mount, socket, group, true, [...rgbOwned, ...finishOwned]);
   if (mount.kind === 'mobo') {
     host.setBoardFrames(group);
     attachSocketCpu(host, group, mount.item);
@@ -673,11 +698,14 @@ export function clearMountedHardware(
     entry.group.removeFromParent();
     entry.plate?.removeFromParent();
     // Replacement geometry is local to the mount. Materials belong to the pool.
+    // Its blades share one geometry, so collect before disposing.
+    const replacementGeometries = new Set<THREE.BufferGeometry>();
     for (const child of entry.group.children) {
       if (child.userData.replacementFan) child.traverse(n => {
-        if (n instanceof THREE.Mesh) n.geometry.dispose();
+        if (n instanceof THREE.Mesh) replacementGeometries.add(n.geometry);
       });
     }
+    for (const geometry of replacementGeometries) geometry.dispose();
     // Their textures belong to the pool.
     for (const material of entry.ownedMaterials ?? []) material.dispose();
     // Only dispose procedural hardware; pooled real GLBs stay cached until engine.dispose()

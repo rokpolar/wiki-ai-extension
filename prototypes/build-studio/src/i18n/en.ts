@@ -88,6 +88,8 @@ export const en: Record<TranslationKey, string> = {
   'parts.dismissNotice': 'Dismiss notice',
   'parts.radiatorFan': 'Radiator Fans',
   'parts.bottomFan': 'Bottom Fans',
+  'parts.finishDefault': 'Default',
+  'parts.partColorLabel': '{part} Color',
 
   // Searchable Select
   'select.searchAriaLabel': 'Search {label}',

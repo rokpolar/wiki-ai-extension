@@ -18,7 +18,8 @@ import {
 import { isAioCooler } from './engine/assembly/aioBuilder';
 import { fanZoneOfSocket, patchFanSlot } from './engine/assembly/fanSlotLayout';
 import type { FanZoneId, SocketMarkerInfo } from './engine/domain/types';
-import { parseInitialStateFromUrl } from './utils/studioConfig';
+import { getPartFinishes } from './engine/domain/partFinishes';
+import { parseInitialStateFromUrl, syncMountOptionsParam, syncPartFinishesParam } from './utils/studioConfig';
 import { fitCustomFinishToCase, syncPaintParam } from './hooks/customFinishSync';
 import { StudioEngine } from './engine/StudioEngine';
 import { assetUrl } from './engine/core/assetUrl';
@@ -155,26 +156,37 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
     setConfig, setSelection, setSelectedPart, setSavedBuildId, setShareUrl, setError, setLoading,
   });
 
+  // Edits also write to it, so a second edit in the same event builds on the first one.
+  const configRef = useRef(config);
+  configRef.current = config;
+  /** Points the link at what is on screen: a saved build that was changed no longer describes it. */
+  const syncEditedUrl = (next: StudioConfig, multiSlots: boolean) => {
+    const url = new URL(window.location.href);
+    // The build's link also carried the case.
+    if (url.searchParams.has('build')) {
+      url.searchParams.delete('build');
+      if (!multiSlots) url.searchParams.set('case', next.caseId);
+    }
+    if (!multiSlots) {
+      syncPaintParam(url, next.customFinish);
+      syncPartFinishesParam(url, next.partFinishes);
+      syncMountOptionsParam(url, next.mountOptions);
+    }
+    window.history.replaceState(window.history.state, '', url);
+  };
+
   // A comparison with a single slot shows the primary engine, so only two or more slots bypass it.
   const patchConfig = (requested: Partial<StudioConfig>) => {
     let patch = requested;
     if (patch.customFinish && !hasMultiSlots && !loading) {
       patch = { ...patch, customFinish: fitCustomFinishToCase(engineRef.current, config.caseId, patch.customFinish) };
     }
-    const repainted = 'customFinish' in patch || patch.caseFinish !== undefined;
+    configRef.current = { ...configRef.current, ...patch };
+    const repainted = 'customFinish' in patch || patch.caseFinish !== undefined || patch.partFinishes !== undefined;
     if (patch.mountOptions || repainted) {
       setSavedBuildId(null);
       setShareUrl(null);
-    }
-    if (repainted) {
-      const url = new URL(window.location.href);
-      // The saved build no longer matches what is on screen. Its link also carried the case.
-      if (url.searchParams.has('build')) {
-        url.searchParams.delete('build');
-        if (!hasMultiSlots && !url.searchParams.has('case')) url.searchParams.set('case', config.caseId);
-      }
-      if (!hasMultiSlots) syncPaintParam(url, 'customFinish' in patch ? patch.customFinish : config.customFinish);
-      window.history.replaceState(window.history.state, '', url);
+      syncEditedUrl(configRef.current, hasMultiSlots);
     }
     setConfig((prev) => ({ ...prev, ...patch }));
     if (hasMultiSlots) {
@@ -295,8 +307,13 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
       // Engine already applied the patch via commitMountOptions → updateConfig; only sync React
       // state and invalidate the share chip here to avoid a duplicate remount.
       setConfig((prev) => ({ ...prev, mountOptions: { ...prev.mountOptions, ...patch } }));
+      // The engine keeps the callback of the first render, so read the live config.
+      const live = configRef.current;
+      configRef.current = { ...live, mountOptions: { ...live.mountOptions, ...patch } };
       setSavedBuildId(null);
       setShareUrl(null);
+      // Dragging is off in comparisons.
+      syncEditedUrl(configRef.current, false);
     },
   });
 
@@ -337,6 +354,9 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
     closeSocketPopover,
   });
 
+  const supportsFinish = (partId: string, finishId: string) =>
+    getPartFinishes(catalogParts.find((p) => p.id === partId)).some((f) => f.id === finishId);
+
   const updatePart = (category: PartCategory, id: string) => {
     untouchedDefaultSlotsRef.current.delete(category);
     const next: BuildSelection = {
@@ -349,17 +369,31 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
     setSavedBuildId(null);
     setShareUrl(null);
     if (!hasMultiSlots) engineRef.current?.setBuildSelection(next);
+    const patch: Partial<StudioConfig> = {};
+    const live = configRef.current;
+    const prevFinish = live.partFinishes[category];
+    if (prevFinish && !supportsFinish(id, prevFinish)) {
+      const partFinishes = { ...live.partFinishes };
+      delete partFinishes[category];
+      patch.partFinishes = partFinishes;
+    }
     if (category === 'fan_top' || category === 'fan_rear') {
-      // A sidebar pick for the zone wins over per-slot part overrides in that zone only
+      // A sidebar pick for the zone wins over per-slot part and color overrides in that zone only
       // (front/bottom/side slots and per-slot direction/offset are preserved).
       const zone = category === 'fan_top' ? 'top' : 'rear';
-      let mountOptions: MountOptions = config.mountOptions;
-      for (const [socketId, slot] of Object.entries(config.mountOptions.fanSlots ?? {})) {
-        if (slot.partId === undefined || fanZoneOfSocket(socketId) !== zone) continue;
-        mountOptions = { ...mountOptions, ...patchFanSlot(mountOptions, socketId, { partId: undefined }) };
+      let mountOptions: MountOptions = live.mountOptions;
+      for (const [socketId, slot] of Object.entries(live.mountOptions.fanSlots ?? {})) {
+        if (slot.partId === undefined && slot.finishId === undefined) continue;
+        if (fanZoneOfSocket(socketId) !== zone) continue;
+        mountOptions = {
+          ...mountOptions,
+          ...patchFanSlot(mountOptions, socketId, { partId: undefined, finishId: undefined }),
+        };
       }
-      if (mountOptions !== config.mountOptions) patchConfig({ mountOptions });
+      if (mountOptions !== live.mountOptions) patch.mountOptions = mountOptions;
     }
+    if (Object.keys(patch).length > 0) patchConfig(patch);
+    else syncEditedUrl(live, hasMultiSlots);
   };
 
   const updateFanZone = (zone: FanZoneId, partId: string) => {
@@ -369,9 +403,13 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
     if (zoneSocketIds.length === 0) return;
     let mountOptions: MountOptions = config.mountOptions;
     for (const socketId of zoneSocketIds) {
+      const prevFinish = mountOptions.fanSlots?.[socketId]?.finishId;
       mountOptions = {
         ...mountOptions,
-        ...patchFanSlot(mountOptions, socketId, { partId: partId === '' ? null : partId }),
+        ...patchFanSlot(mountOptions, socketId, {
+          partId: partId === '' ? null : partId,
+          finishId: prevFinish && supportsFinish(partId, prevFinish) ? prevFinish : undefined,
+        }),
       };
     }
     patchConfig({ mountOptions });
@@ -535,6 +573,7 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
           {socketInfo && socketMarkersOpen && !comparing && !loading && (
             <SocketPopover
               socket={socketInfo}
+              sockets={activeSockets}
               gpuSockets={activeGpuSockets}
               caseId={config.caseId}
               parts={modeledParts}

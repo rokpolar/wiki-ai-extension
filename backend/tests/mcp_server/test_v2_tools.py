@@ -985,9 +985,9 @@ def test_get_3d_model_info_of_a_radiator_without_waterblock(monkeypatch, categor
     assert info["found"] is True and info["glbUrl"] is None and info["radiatorGlbUrl"]
     assert info["category"] == category
 
-    for page in ({"hasExistingModel": False, "matchedId": None}, {"error": "studio_unavailable"}):
-        _fake_model_api(monkeypatch, studio, **{**api, "/wiki/verify": page})
-        assert call("get_3d_model_info", title="AIO", category=category)["found"] is False
+    page = {"hasExistingModel": False, "matchedId": None}
+    _fake_model_api(monkeypatch, studio, **{**api, "/wiki/verify": page})
+    assert call("get_3d_model_info", title="AIO", category=category)["found"] is False
 
 
 def test_get_3d_model_info_without_a_model_or_studio(monkeypatch):
@@ -1344,6 +1344,64 @@ def test_get_3d_model_info_radiator_mount_and_case_finishes(monkeypatch):
     assert case_info["finishes"][0]["id"] == "snow-white"
     assert case_info["fixedParts"][0]["role"] == "feet"
 
+    aio_detail["finishes"] = [{"id": "white", "label": "White", "albedoHex": "#f4f5f7"}]
+    part_info = call("get_3d_model_info", title="Titan 360", category="aio")
+    assert part_info["finishes"] == aio_detail["finishes"] and "fixedParts" not in part_info
+
+
+@pytest.mark.parametrize("category", ["aio", "aio_rad"])
+def test_model_info_propagates_radiator_lookup_error(monkeypatch, category):
+    from app.mcp_server.tools import studio
+
+    _stub_tool_auth(monkeypatch)
+    outage = {"error": "studio_unavailable", "status": 503, "detail": "wiki down"}
+
+    def fake_request(path, method="GET", **kwargs):
+        if path == "/asset-by-page":
+            return {"found": False}
+        if path == "/wiki/verify":
+            return outage
+        raise AssertionError((method, path))
+
+    monkeypatch.setattr(studio, "request", fake_request)
+    assert call("get_3d_model_info", title="Titan 360", category=category) == outage
+
+
+def test_set_case_finishes_radiator_only_aio(monkeypatch):
+    from app.mcp_server.tools import studio
+
+    _studio_session(monkeypatch, studio, groups=["user"])
+    monkeypatch.setenv("STUDIO_SERVICE_TOKEN", "svc")
+    finishes = [{"label": "White", "albedoHex": "#f4f5f7"}]
+    page = {"hasExistingModel": True, "matchedId": "titan-360"}
+    sent = []
+
+    def fake_request(path, method="GET", **kwargs):
+        if path == "/asset-by-page":
+            return {"found": False}
+        if path == "/wiki/verify":
+            assert kwargs["params"] == {"title": "Titan 360", "category": "aio_rad"}
+            return page
+        if path == "/models/titan-360":
+            return {"id": "titan-360", "category": "aio", "wikiTitle": "Titan 360"}
+        if method == "PUT":
+            sent.append(path)
+            return {"partId": "titan-360", "finishes": finishes}
+        raise AssertionError((method, path))
+
+    monkeypatch.setattr(studio, "request", fake_request)
+    res = call("set_case_finishes", page_title="Titan 360", finishes=finishes)
+    assert res["updated"] is True and res["part_id"] == "titan-360"
+    assert sent == ["/models/titan-360/finishes"]
+
+    page = {"hasExistingModel": False}
+    res = call("set_case_finishes", page_title="Titan 360", finishes=finishes)
+    assert res["error"] == "model_not_found"
+
+    page = {"error": "studio_unavailable"}
+    res = call("set_case_finishes", page_title="Titan 360", finishes=finishes)
+    assert res["error"] == "studio_unavailable" and len(sent) == 1
+
 
 def test_set_case_finishes_success_clear_and_refusals(monkeypatch):
     from app.mcp_server.tools import studio
@@ -1362,7 +1420,7 @@ def test_set_case_finishes_success_clear_and_refusals(monkeypatch):
     def fake_request(path, method="GET", **kwargs):
         if method == "PUT":
             sent.append((path, kwargs))
-            return put_reply
+            return {**put_reply, "partId": "rtx-5090"} if "rtx-5090" in path else put_reply
         if path == "/asset-by-page":
             title = (kwargs.get("params") or {}).get("title")
             return {"found": True, "id": "rtx-5090" if title == "RTX 5090" else "hyte-y70"}
@@ -1397,7 +1455,11 @@ def test_set_case_finishes_success_clear_and_refusals(monkeypatch):
         call("set_case_finishes", page_title="Other Case", part_id="hyte-y70", clear=True)["error"]
         == "page_title_mismatch"
     )
-    assert call("set_case_finishes", page_title="RTX 5090", clear=True)["error"] == "case_only"
+    part = call("set_case_finishes", page_title="RTX 5090", finishes=finishes)
+    assert part["updated"] is True and part["part_id"] == "rtx-5090"
+    assert part["finishes"] == put_reply["finishes"]
+    assert sent[-1][0] == "/models/rtx-5090/finishes"
+    assert sent[-1][1]["json"] == {"finishes": finishes, "fixedParts": [], "clear": False}
 
     session.groups = ["pending"]
     assert (

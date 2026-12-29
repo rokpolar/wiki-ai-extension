@@ -42,6 +42,7 @@ function parseFinishes(raw: unknown): string[] {
     if (typeof rawId !== 'string') throw new InvalidExtras(`${at}.id must be a string`);
     const id = rawId.trim() ? rawId.trim().toLowerCase() : slugFinishId(label);
     if (!FINISH_ID.test(id)) throw new InvalidExtras(`${at}.id '${id}' must match [a-z0-9][a-z0-9_-]{0,47}`);
+    if (id === 'default' && i > 0) throw new InvalidExtras(`${at}.id 'default' is reserved for the model's native look`);
     if (seen.has(id)) throw new InvalidExtras(`duplicate finish id '${id}'`);
     seen.add(id);
     requireHex(data.albedoHex, `${at}.albedoHex`);

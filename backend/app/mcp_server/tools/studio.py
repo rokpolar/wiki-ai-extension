@@ -711,6 +711,8 @@ def _model_info(title, category=None):
         return asset
     if not asset.get("found") and category in _AIO_CATEGORIES:
         asset = _radiator_only_asset(title)
+        if asset.get("error"):
+            return {key: value for key, value in asset.items() if key not in ("found", "id")}
     if not asset.get("found") or not asset.get("id"):
         if not category:
             return {"found": False, "title": title}
@@ -744,14 +746,12 @@ def _model_info(title, category=None):
             "requiredNodes": rule.get("requiredNodes"),
         }
         resolved_category = "aio_rad"
-    case_appearance = (
-        {
-            "finishes": detail.get("finishes") or [],
-            "fixedParts": detail.get("fixedParts") or [],
-        }
-        if resolved_category == "case"
-        else {}
-    )
+    # Cases always report both lists; parts only the ones they have.
+    appearance = {
+        key: detail.get(key) or []
+        for key in ("finishes", "fixedParts")
+        if resolved_category == "case" or detail.get(key)
+    }
     return {
         "found": True,
         "title": title,
@@ -769,7 +769,7 @@ def _model_info(title, category=None):
         "activeRevision": detail.get("activeRevision"),
         "revisionCount": detail.get("revisionCount"),
         **(_radiator_info(detail) if is_aio or radiator else {}),
-        **case_appearance,
+        **appearance,
         "recentRevisions": _recent_revisions(history),
         "specRules": _spec_rules_for(rules, resolved_category),
         "modelingRules": _modeling_rules_for(rules, resolved_category),
@@ -866,7 +866,7 @@ def _delete_model(session, title, slot, reason, part_id, dry_run):
 
 
 def _set_case_finishes(session, title, finishes, fixed_parts, clear, part_id):
-    """Set or clear custom/two-tone color finishes for a published case without re-uploading."""
+    """Set or clear custom/two-tone color finishes for a published case or part without re-uploading."""
     if _invalid_title(title):
         return {"error": "invalid_page_title"}
     headers, err = _approved_headers(session)
@@ -880,6 +880,8 @@ def _set_case_finishes(session, title, finishes, fixed_parts, clear, part_id):
     named = bool(part_id)
     if not named:
         asset = request("/asset-by-page", params={"title": title})
+        if not asset.get("error") and not (asset.get("found") and asset.get("id")):
+            asset = _radiator_only_asset(title)
         if asset.get("error"):
             return {key: value for key, value in asset.items() if key not in ("found", "id")}
         part_id = asset.get("id") if asset.get("found") else None
@@ -887,7 +889,7 @@ def _set_case_finishes(session, title, finishes, fixed_parts, clear, part_id):
             return {
                 "error": "model_not_found",
                 "page_title": title,
-                "message": "이 문서에는 색상을 설정할 공개 케이스 3D 모델이 없습니다.",
+                "message": "이 문서에는 색상을 설정할 공개 3D 모델이 없습니다.",
             }
     if part_id in {".", ".."} or "/" in part_id:
         return {"error": "invalid_part_id"}
@@ -901,13 +903,6 @@ def _set_case_finishes(session, title, finishes, fixed_parts, clear, part_id):
             "part_id": part_id,
             "wiki_title": detail.get("wikiTitle"),
             "message": "part_id의 모델이 이 문서의 모델이 아닙니다. 대상을 다시 확인하세요.",
-        }
-    if detail.get("category") != "case":
-        return {
-            "error": "case_only",
-            "part_id": part_id,
-            "category": detail.get("category"),
-            "message": "색상 팔레트(finishes)는 케이스(case) 모델에만 설정할 수 있습니다.",
         }
     body = {
         "finishes": [] if clear else (finishes or []),
@@ -931,7 +926,7 @@ def _set_case_finishes(session, title, finishes, fixed_parts, clear, part_id):
         "message": (
             "커스텀 색상 오버라이드를 해제해 GLB/위키 기본 팔레트로 되돌렸습니다."
             if clear
-            else f"케이스 색상 {len(result['finishes'])}종이 즉시 공개 카탈로그에 반영되었습니다."
+            else f"색상 {len(result['finishes'])}종이 즉시 공개 카탈로그에 반영되었습니다."
         ),
     }
 
@@ -1121,7 +1116,7 @@ def register_tools(mcp):
     async def get_3d_model_info(title: str, category: Category | None = None) -> dict:
         """Look up the Build Studio 3D model of a product by its SFFWiki page title or alias, AND retrieve SFFWiki modeling rules.
         ALWAYS call before generating or uploading (pass category when creating a new model) to check new vs update and get the category's specRules (originSummary, orientationSummary, originCheck bounds, requiredNodes, optionalNodes, mountInterfaces, budgets) and modelingRules (coordinateNotes, requiredReferenceViews, craftsmanshipRules, standardSocketPoses Euler XYZ deg, visualFitCheck for case/mobo, matingRelationships, referenceDimensionsMm, and noManualFallbackRules for placing components when no official manual/drawing exists).
-        Returns found, glbUrl, previewUrl, dimensionsMm, mountInterface, requiredNodes, source (seed|community), owner, activeRevision, revisionCount, recentRevisions, specRules and modelingRules; cases also return finishes and fixedParts; AIO coolers also return radiatorGlbUrl, radiatorActiveRevision and radiatorRevisionCount. Pass category="aio_rad" to get the rules, mountInterface and recentRevisions of the radiator instead of the waterblock (radiatorGlbUrl null = no radiator yet, publish it as new); or {found: false, title} (plus category, specRules and modelingRules when category is given) when the product has no 3D model yet."""
+        Returns found, glbUrl, previewUrl, dimensionsMm, mountInterface, requiredNodes, source (seed|community), owner, activeRevision, revisionCount, recentRevisions, specRules and modelingRules; cases (and parts that have them) also return finishes and fixedParts; AIO coolers also return radiatorGlbUrl, radiatorActiveRevision and radiatorRevisionCount. Pass category="aio_rad" to get the rules, mountInterface and recentRevisions of the radiator instead of the waterblock (radiatorGlbUrl null = no radiator yet, publish it as new); or {found: false, title} (plus category, specRules and modelingRules when category is given) when the product has no 3D model yet."""
         await run_sync(context._session)
         return await run_sync(_model_info, title, category)
 
@@ -1149,12 +1144,12 @@ def register_tools(mcp):
         clear: bool = False,
         part_id: str | None = None,
     ) -> dict:
-        """Set or clear custom/two-tone color finishes for a published case in Build Studio WITHOUT re-uploading the GLB or changing backend code. Changes apply immediately to the live catalog.
-        Use when a case has official multi-color or two-tone editions (e.g. Snow White, Panda, Matcha, Strawberry Milk) that use the model's SFF_Case_Primary (albedoHex) and SFF_Case_Secondary (secondaryHex) materials. Alternatively, embed the same `finishes` / `fixedParts` arrays directly in `mate_primary.extras` inside the case GLB before uploading.
+        """Set or clear custom/two-tone color finishes for a published case OR part (system fan, CPU cooler, AIO, GPU, RAM, PSU, motherboard) in Build Studio WITHOUT re-uploading the GLB or changing backend code. Changes apply immediately to the live catalog.
+        Use when a product has official multi-color or two-tone editions (e.g. Snow White, Panda, Matcha, Strawberry Milk). Cases recolor SFF_Case_Primary (albedoHex) and SFF_Case_Secondary (secondaryHex); parts can optionally name recolorable materials SFF_Part_Primary (albedoHex), SFF_Part_Secondary (secondaryHex) and SFF_Part_Accent (railHex), and finish-invariant ones SFF_Part_Fixed_*. Alternatively, embed the same `finishes` / `fixedParts` arrays directly in `mate_primary.extras` inside the case or part GLB before uploading.
         finishes: 1-16 items with required `label` and `albedoHex` (`#rrggbb`), plus optional `id` (auto-slugged), `swatchHex`, `secondaryHex`, `railHex`, `metalness` (0..1), `roughness` (0..1), `isTwoTone`.
         fixed_parts: optional 0-8 finish-invariant materials (`role`, `hex`, optional `label`, `materialMatch`).
         clear=true removes the API override and restores finishes from the GLB or wiki infobox.
-        Members can update only their own community case; admins can update any case."""
+        Members can update only their own community model; admins can update any model."""
         session = await run_sync(context._write_session)
         return await run_sync(
             _set_case_finishes, session, page_title, finishes, fixed_parts, clear, part_id
@@ -1164,7 +1159,7 @@ def register_tools(mcp):
     async def create_model_upload_session(title: str, category: Category) -> dict:
         """Open a 15-minute upload session so a local .glb/.blend file can be validated, converted and submitted directly to Build Studio over HTTP, without passing the file through chat.
         For an AIO, open one session per half: category "aio" (waterblock) and "aio_rad" (radiator + fans), both with the same title.
-        For multi-color or two-tone cases, assign `SFF_Case_Primary` (exterior) and `SFF_Case_Secondary` (interior/frame) materials and declare the official palette in `mate_primary.extras.finishes` (1-16 entries: `{label, albedoHex, secondaryHex?, railHex?, swatchHex?, metalness?, roughness?, isTwoTone?}`) and optional `mate_primary.extras.fixedParts`, or update an already-published case via `set_case_finishes`—no server code edit is needed.
+        For multi-color or two-tone products, assign `SFF_Case_Primary` (exterior) and `SFF_Case_Secondary` (interior/frame) materials on cases, or optionally `SFF_Part_Primary`, `SFF_Part_Secondary`, `SFF_Part_Accent` (recolorable) and `SFF_Part_Fixed_*` (finish-invariant) on parts (fans, CPU coolers, AIOs, GPUs, RAM, PSUs, etc.), and declare the official palette in `mate_primary.extras.finishes` (1-16 entries: `{label, albedoHex, secondaryHex?, railHex?, swatchHex?, metalness?, roughness?, isTwoTone?}`) and optional `mate_primary.extras.fixedParts`, or update an already-published case or part via `set_case_finishes`—no server code edit is needed.
         Approved SFFWiki members and admins. The returned token acts as the user's account but only for this wiki page and category; it is a secret, so use it only for these uploads and never publish it.
         Local Blender craftsmanship standard (call get_3d_model_info(title, category) first for full specRules & modelingRules):
         - Reference sufficiency: Collect and visually inspect every angle in modelingRules.requiredReferenceViews (official galleries, manuals, teardown reviews) BEFORE modeling. Never fabricate unseen critical faces with "reconstructed" or "illustrative" guesses—tell the user what view is missing or pause instead of shipping guessed geometry.

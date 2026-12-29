@@ -7,7 +7,7 @@ import { caseFinishesCheck } from './caseFinishes';
 import type { SceneInspection } from './sceneInspection';
 import type { DatumBoundsCheck, GlbValidationCheck, SandboxAssetCategory } from './types';
 
-/** Mechanical Datum Contract v2: origin window, mate_primary, required nodes, fan sockets, case extras. */
+/** Mechanical Datum Contract v2: origin window, mate_primary, required nodes, fan sockets, case extras, finishes. */
 export function datumChecks(
   category: SandboxAssetCategory,
   scene: Pick<SceneInspection, 'minMm' | 'maxMm' | 'mateNode' | 'socketNodes' | 'positions' | 'bbox' | 'fanSockets' | 'extraLabelCount' | 'motionWarnings'>
@@ -131,8 +131,10 @@ export function datumChecks(
           ? `분해도 및 패널 개폐 정보 확인 - ${extraLabelCount}개 노드`
           : '분해도 및 패널 개폐용 part, label, panelRole, travelSpace, travel 지정 필수',
     });
-    const finishes = caseFinishesCheck(mateNode?.userData);
-    if (finishes) checks.push(finishes);
   }
+
+  // Every category may declare colorways, as on the server.
+  const finishesCheck = caseFinishesCheck(mateNode?.userData as Record<string, unknown> | undefined);
+  if (finishesCheck) checks.push(finishesCheck);
   return checks;
 }

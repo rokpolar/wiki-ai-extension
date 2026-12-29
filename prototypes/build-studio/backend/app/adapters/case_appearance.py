@@ -231,6 +231,74 @@ def extract_appearance_rules(
     )
 
 
+def _part_finish(
+    fid: str, label: str, albedo: str, secondary: str, rail: str, metalness: float, roughness: float,
+    two_tone: bool = False,
+) -> CaseFinishSpec:
+    return CaseFinishSpec(
+        id=fid, label=label, swatchHex=albedo, albedoHex=albedo, secondaryHex=secondary, railHex=rail,
+        metalness=metalness, roughness=roughness, isTwoTone=two_tone,
+    )
+
+
+# Parts are mostly molded plastic (fans, shrouds) and coated fins, so painted colors stay far less metallic
+# than the anodized case presets above; bare silver and copper are heatsink metal.
+# albedo = frame / fins, secondary = rotor / shroud, rail = trim.
+_PART_FINISH_RULES: tuple[tuple[CaseFinishSpec, str], ...] = (
+    (_part_finish("black", "Black", "#2a2b30", "#3a3b41", "#1c1d21", 0.12, 0.50), r"블랙|검정색?|검은색|흑색|black"),
+    (_part_finish("white", "White", "#e6e8eb", "#dcdfe3", "#c9cdd3", 0.05, 0.46), r"화이트|흰색|하얀색|백색|white"),
+    (_part_finish("silver", "Silver", "#c4c7c9", "#d2d4d6", "#9da2a8", 0.82, 0.32),
+     r"(?:실버|은색|silver)(?!\s*(?:그레이|gr[ae]y))"),
+    (_part_finish("grey", "Grey", "#55575d", "#6b6d74", "#3e4046", 0.15, 0.50),
+     r"그레이|회색|건메탈|티타늄|gr[ae]y|gunmetal|titanium"),
+    # In this market brown means the sand frame / brown rotor pairing.
+    (_part_finish("brown", "Brown", "#dcc09c", "#754632", "#503025", 0.04, 0.50, True), r"브라운|갈색|brown"),
+    (_part_finish("copper", "Copper", "#c87a50", "#b8683c", "#a65c36", 0.90, 0.26), r"코퍼|구리|동색|copper"),
+    (_part_finish("beige", "Beige", "#d8c7ac", "#cbb898", "#b5a283", 0.04, 0.50), r"베이지|크림|beige|cream"),
+    (_part_finish("gold", "Gold", "#c9a45c", "#b8924a", "#9c7a3b", 0.85, 0.30), r"골드|금색|gold"),
+    (_part_finish("red", "Red", "#a8232b", "#8c1d24", "#6f171d", 0.12, 0.45), r"레드|빨간색|빨강|red"),
+    (_part_finish("pink", "Pink", "#e8aebd", "#dc9bad", "#c98799", 0.05, 0.46), r"핑크|분홍색?|pink"),
+    (_part_finish("blue", "Blue", "#2f5f9e", "#274f85", "#1f3f6a", 0.12, 0.45), r"블루|파란색|파랑|네이비|blue|navy"),
+    (_part_finish("green", "Green", "#5a7a5f", "#4b6750", "#3c5340", 0.12, 0.48), r"그린|초록색?|녹색|green"),
+    (_part_finish("purple", "Purple", "#7a68a8", "#67578f", "#544775", 0.12, 0.46), r"퍼플|보라색?|purple"),
+)
+_PART_COLOR_RE = re.compile(
+    "|".join(f"(?P<{finish.id}>(?<![a-z])(?:{pattern})(?![a-z]))" for finish, pattern in _PART_FINISH_RULES),
+    re.IGNORECASE,
+)
+_PART_FINISHES = {finish.id: finish for finish, _ in _PART_FINISH_RULES}
+_PART_TWO_TONE_RE = re.compile(r"(?:투|듀얼|two|dual|2)[\s\-]*(?:톤|tone)", re.IGNORECASE)
+_COMPONENT_RE = re.compile(
+    r"프레임|블레이드|날개|로터|임펠러|하우징|쉬라우드|슈라우드|방열판|히트싱크|베이스|펌프|라디에이터"
+    r"|(?<![a-z])(?:frame|blade|rotor|impeller|hub|housing|shroud|fin|heat\s?sink|base|pump|radiator)s?(?![a-z])",
+    re.IGNORECASE,
+)
+# "White LED", "White RGB lighting" and "White (LED only)" name the color of the light.
+_LIGHT_WORDS = r"(?:a?rgb|leds?|lighting|조명)(?![a-z])(?:\s*(?:a?rgb|leds?|lighting|조명|only|전용)(?![a-z]))*"
+_LIGHT_COLOR_RE = re.compile(rf"[^\s,/()]+\s*(?:\(\s*{_LIGHT_WORDS}\s*\)|{_LIGHT_WORDS})", re.IGNORECASE)
+
+
+def _part_color_ids(text: str) -> list[str]:
+    return list(dict.fromkeys(m.lastgroup for m in _PART_COLOR_RE.finditer(text) if m.lastgroup))
+
+
+def extract_part_finishes_from_color_text(color_text: str, part_name: str = "") -> list[CaseFinishSpec]:
+    """Official part colorways named in a wiki color field; empty unless there is a real choice (two or more).
+
+    The color in ``part_name`` goes first, because the model of e.g. "... White" is authored in white.
+    """
+    # Entries that are two-tone or name a color per component combine colors in one product; lighting is no finish.
+    clauses = [clause for clause in re.split(r"[,;·\n](?![^()]*\))", color_text or "")
+               if not _PART_TWO_TONE_RE.search(clause) and not _COMPONENT_RE.search(clause)]
+    found = _part_color_ids(_LIGHT_COLOR_RE.sub(" ", ", ".join(clauses)))
+    if len(found) < 2:
+        return []
+    native = next((fid for fid in _part_color_ids(part_name or "") if fid in found), None)
+    if native:
+        found.sort(key=lambda fid: fid != native)
+    return [_PART_FINISHES[fid].model_copy() for fid in found]
+
+
 def _build_llm_prompt(case_id: str, wiki_title: str, source_text: str) -> str:
     return (
         "You are an SFF PC hardware data extractor. Extract ONLY official retail colorways, "

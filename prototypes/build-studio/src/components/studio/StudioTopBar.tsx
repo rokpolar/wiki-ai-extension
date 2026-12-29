@@ -1,4 +1,4 @@
-import { Box, Columns2, Copy, ExternalLink, LayoutGrid, Save, Sparkles } from 'lucide-react';
+import { Box, Columns2, Copy, ExternalLink, LayoutGrid, Save } from 'lucide-react';
 import { filterReturnHref } from '../../utils/filterDeepLink';
 import { useStudioActions, useStudioState } from '../../state/studioStore';
 import { useI18n } from '../../i18n';
@@ -39,20 +39,23 @@ export function StudioTopBar({
         >
           SFFWiki
         </a>
-        <span className="brand-sep">/</span>
-        <Sparkles size={15} />
         <span className="brand-title">BUILD STUDIO</span>
       </div>
 
       <div className="topbar-actions">
-        <button className={`top-btn ${comparing ? 'primary' : ''}`} aria-pressed={comparing}
-          disabled={loading || sandboxPreviewActive} aria-label={t('topbar.caseCompare')} onClick={onToggleComparison}>
+        <button
+          className={`top-btn ${comparing ? 'active' : 'subtle'}`}
+          aria-pressed={comparing}
+          disabled={loading || sandboxPreviewActive}
+          aria-label={t('topbar.caseCompare')}
+          onClick={onToggleComparison}
+        >
           <Columns2 size={14} /> <span>{t('topbar.caseCompare')}</span>
         </button>
         {filterTemplate && (
           <a
             href={filterReturnHref(filterTemplate) ?? '/filter-extension/'}
-            className="top-btn wiki-nav-btn"
+            className="top-btn subtle wiki-nav-btn"
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -61,21 +64,22 @@ export function StudioTopBar({
         )}
         <a
           href="https://sffwiki.org/filter-extension/"
-          className="top-btn wiki-nav-btn"
+          className="top-btn subtle wiki-nav-btn"
           target="_blank"
           rel="noopener noreferrer"
         >
           <ExternalLink size={14} /> <span>{t('topbar.productCompare')}</span>
         </a>
         <button
-          className={`top-btn ${sandboxPreviewActive ? 'locked' : ''}`}
+          className={`top-btn ${sandboxPreviewActive ? 'locked' : 'subtle'}`}
           aria-label={t('topbar.uploadModel')}
-          disabled={comparing} onClick={onOpenSandbox}
+          disabled={comparing}
+          onClick={onOpenSandbox}
         >
           <Box size={14} /> <span>{t('topbar.uploadModel')}</span>
         </button>
         <button
-          className="top-btn"
+          className="top-btn subtle"
           disabled={!apiConnected || comparing}
           aria-label={t('topbar.gallery')}
           onClick={onOpenGallery}
@@ -91,8 +95,9 @@ export function StudioTopBar({
             <Copy size={14} /> #{savedBuildId}
           </button>
         )}
+        <span className="topbar-divider" aria-hidden="true" />
         <button
-          className="top-btn"
+          className="top-btn primary"
           disabled={loading || savingBuild || !apiConnected || comparing}
           aria-label={savingBuild ? t('topbar.saving') : t('topbar.saveShare')}
           onClick={onOpenSaveModal}

@@ -21,6 +21,7 @@ import type { FanZoneId, SocketMarkerInfo } from './engine/domain/types';
 import { parseInitialStateFromUrl } from './utils/studioConfig';
 import { fitCustomFinishToCase, syncPaintParam } from './hooks/customFinishSync';
 import { StudioEngine } from './engine/StudioEngine';
+import { assetUrl } from './engine/core/assetUrl';
 import { SaveBuildModal } from './components/SaveBuildModal';
 import { BuildGalleryModal } from './components/BuildGalleryModal';
 import { ModelSandboxModal } from './components/ModelSandboxModal';
@@ -203,12 +204,34 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
     const seed = seedCases.find((item) => item.id === def.id);
     // The bundled definitions are a fallback: an official case missing from the live catalog was unlisted.
     if (remoteCases && !remote) return [];
-    if (!(remote?.glbUrl ?? def.glbUrl)) return [];
+    const glb = remote?.glbUrl ?? def.glbUrl;
+    if (!glb) return [];
+    let previewUrl: string | null = null;
+    if (remote?.previewUrl) {
+      try { previewUrl = assetUrl(remote.previewUrl); } catch { previewUrl = null; }
+    } else if (glb.startsWith('/models/') && glb.toLowerCase().endsWith('.glb')) {
+      const stem = glb.slice('/models/'.length, -4);
+      try { previewUrl = assetUrl(`/previews/${stem}.webp`); } catch { previewUrl = null; }
+    }
+    const finishes = remote?.finishes ?? def.finishes ?? [];
     return [{
       value: def.id,
       label: remote?.name ?? def.name,
       brand: remote?.brand ?? seed?.brand,
+      subtitle: remote?.subtitle ?? seed?.subtitle,
       searchText: [remote?.subtitle || seed?.subtitle, remote?.wikiTitle || seed?.wikiTitle].filter(Boolean).join(' '),
+      previewUrl,
+      volumeL: remote?.volumeL ?? seed?.volumeL,
+      dimensionsMm: remote?.dimensionsMm ?? seed?.dimensionsMm,
+      layout: (remote?.layout ?? seed?.layout) as 'direct' | 'sandwich' | undefined,
+      maxGpuLengthMm: remote?.maxGpuLengthMm ?? seed?.maxGpuLengthMm,
+      maxCoolerHeightMm: remote?.maxCoolerHeightMm ?? seed?.maxCoolerHeightMm,
+      supportedMotherboards: remote?.supportedMotherboards ?? seed?.supportedMotherboards,
+      finishSwatches: finishes.map((f) =>
+        f.isTwoTone && f.secondaryHex
+          ? `linear-gradient(135deg, ${f.albedoHex} 50%, ${f.secondaryHex} 50%)`
+          : f.swatchHex
+      ),
     }];
   }), [remoteCases]);
   const modeledParts = useMemo(() => catalogParts.filter((item) => item.glbUrl || item.category === 'fan_rear'), [catalogParts]);

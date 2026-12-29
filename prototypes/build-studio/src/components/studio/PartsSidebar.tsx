@@ -1,5 +1,6 @@
-import { PanelLeftClose } from 'lucide-react';
-import type { ComponentProps } from 'react';
+import { useState } from 'react';
+import { Box, LayoutGrid, PanelLeftClose } from 'lucide-react';
+import { CasePickerModal, type CaseOption } from '../CasePickerModal';
 import { SearchableSelect } from '../SearchableSelect';
 import { CustomPaintControls } from '../CustomPaintControls';
 import { MountControls } from '../MountControls';
@@ -20,7 +21,7 @@ import type {
   StudioConfig,
 } from '../../engine/domain/types';
 
-export type CaseOption = ComponentProps<typeof SearchableSelect>['options'][number];
+export type { CaseOption };
 
 const EXTRA_FAN_ZONES = ['front', 'bottom', 'side'] as const;
 const EXTRA_FAN_ZONE_LABELS: Record<'front' | 'bottom' | 'side', { ko: string; en: string }> = {
@@ -88,6 +89,8 @@ export function PartsSidebar({
   hasTwoToneZones = false,
 }: PartsSidebarProps) {
   const { locale, t } = useI18n();
+  const [casePickerOpen, setCasePickerOpen] = useState(false);
+  const [thumbBroken, setThumbBroken] = useState<string | null>(null);
   const sockets = activeSockets ?? [];
   const gpuSockets = sockets.filter((s) => s.category === 'gpu');
   const fanSocketsByZone = new Map<FanZoneId, SocketMarkerInfo[]>();
@@ -114,6 +117,12 @@ export function PartsSidebar({
     return allModeledFans.filter((item) => zoneSockets.some((s) => isPartCompatibleWithSocket(item, s)));
   };
 
+  const selectedCase = caseOptions.find((opt) => opt.value === config.caseId);
+  const selectedVol =
+    typeof selectedCase?.volumeL === 'number' && selectedCase.volumeL > 0
+      ? `${selectedCase.volumeL >= 100 ? selectedCase.volumeL.toFixed(0) : selectedCase.volumeL.toFixed(1)}L`
+      : null;
+
   return (
     <aside
       id="parts-sheet"
@@ -133,15 +142,47 @@ export function PartsSidebar({
             <PanelLeftClose size={14} />
           </button>
         </h3>
-        <SearchableSelect
-          ariaLabel={t('parts.caseLabel')}
-          value={config.caseId}
-          options={caseOptions}
-          onOpen={onCatalogOpen}
-          searchPlaceholder={t('parts.caseSearchPlaceholder')}
-          emptyStateText={t('parts.noModels')}
+
+        <button
+          type="button"
+          className="case-picker-trigger"
+          aria-label={t('parts.caseLabel')}
+          aria-haspopup="dialog"
+          aria-expanded={casePickerOpen}
           disabled={loading}
-          onChange={(id) => onCaseSwitch(id as CaseId)}
+          onClick={() => {
+            onCatalogOpen?.();
+            setCasePickerOpen(true);
+          }}
+        >
+          <span className="case-picker-trigger-thumb">
+            {selectedCase?.previewUrl && thumbBroken !== selectedCase.previewUrl ? (
+              <img
+                src={selectedCase.previewUrl}
+                alt=""
+                onError={() => setThumbBroken(selectedCase.previewUrl ?? null)}
+              />
+            ) : (
+              <Box size={15} />
+            )}
+          </span>
+          <span className="case-picker-trigger-copy">
+            <span className="case-picker-trigger-name">
+              {selectedCase?.label ?? config.caseId}
+            </span>
+            <span className="case-picker-trigger-meta">
+              {selectedVol ? `${selectedVol} · ` : ''}{t('parts.casePickerChangeHint')}
+            </span>
+          </span>
+          <LayoutGrid size={14} className="case-picker-trigger-icon" aria-hidden="true" />
+        </button>
+
+        <CasePickerModal
+          open={casePickerOpen}
+          selectedCaseId={config.caseId}
+          options={caseOptions}
+          onClose={() => setCasePickerOpen(false)}
+          onSelect={(caseId) => onCaseSwitch(caseId)}
         />
 
         {spineModes.length > 0 && (

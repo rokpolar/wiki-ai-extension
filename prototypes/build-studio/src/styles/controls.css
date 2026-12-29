@@ -1,5 +1,5 @@
-/* Shared controls: buttons, icon buttons, segmented choices, fields and disclosures.
-   Add a modifier here before styling a one-off button in another partial. */
+/* Shared controls: buttons, icon buttons, segmented choices, fields, sliders and disclosures.
+   80% calm minimal dark studio surfaces, 20% SFFWiki brand punch reserved for primary actions. */
 .studio-shell,
 .modal-backdrop {
   color-scheme: dark;
@@ -10,8 +10,55 @@
 }
 
 :where(button, a, select, summary, input):focus-visible {
-  outline: 2px solid var(--accent-text);
+  outline: 2px solid var(--sff-link);
   outline-offset: 1px;
+}
+
+/* ---- Subtle custom scrollbars ---- */
+.studio-sidebar,
+.gallery-body,
+.case-picker-body,
+.sandbox-col,
+.searchable-select-options,
+.socket-part-list {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 178, 202, 0.22) transparent;
+}
+
+.studio-sidebar::-webkit-scrollbar,
+.gallery-body::-webkit-scrollbar,
+.case-picker-body::-webkit-scrollbar,
+.sandbox-col::-webkit-scrollbar,
+.searchable-select-options::-webkit-scrollbar,
+.socket-part-list::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.studio-sidebar::-webkit-scrollbar-track,
+.gallery-body::-webkit-scrollbar-track,
+.case-picker-body::-webkit-scrollbar-track,
+.sandbox-col::-webkit-scrollbar-track,
+.searchable-select-options::-webkit-scrollbar-track,
+.socket-part-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.studio-sidebar::-webkit-scrollbar-thumb,
+.gallery-body::-webkit-scrollbar-thumb,
+.case-picker-body::-webkit-scrollbar-thumb,
+.sandbox-col::-webkit-scrollbar-thumb,
+.searchable-select-options::-webkit-scrollbar-thumb,
+.socket-part-list::-webkit-scrollbar-thumb {
+  background: rgba(148, 178, 202, 0.2);
+  border-radius: 999px;
+}
+
+.studio-sidebar::-webkit-scrollbar-thumb:hover,
+.gallery-body::-webkit-scrollbar-thumb:hover,
+.case-picker-body::-webkit-scrollbar-thumb:hover,
+.sandbox-col::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 178, 202, 0.34);
 }
 
 /* ---- Button ---- */
@@ -21,7 +68,7 @@
   justify-content: center;
   gap: 6px;
   min-height: var(--control-h);
-  padding: 4px 10px;
+  padding: 4px 11px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--surface-2);
@@ -32,45 +79,82 @@
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease;
+  transition:
+    background var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease;
 }
 
 .top-btn svg {
   flex-shrink: 0;
+  opacity: 0.86;
 }
 
 .top-btn:hover:not(:disabled) {
   background: var(--surface-hover);
   border-color: var(--border-strong);
+  color: var(--text-strong);
+}
+
+.top-btn:hover:not(:disabled) svg {
+  opacity: 1;
 }
 
 .top-btn.sm {
   min-height: var(--control-h-sm);
-  padding: 3px 8px;
+  padding: 3px 9px;
   border-radius: var(--radius-sm);
   font-size: var(--fs-xs);
 }
 
+/* Subtle ghost button for top bar secondary tools */
+.top-btn.subtle {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(148, 178, 202, 0.12);
+  color: var(--text);
+}
+
+.top-btn.subtle:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(148, 178, 202, 0.28);
+  color: var(--text-strong);
+}
+
+/* Primary CTA — SFFWiki signal orange reserved for focal actions */
 .top-btn.primary {
   background: var(--accent);
-  border-color: transparent;
+  border-color: rgba(255, 255, 255, 0.14);
   color: var(--on-accent);
   font-weight: 600;
+  box-shadow: 0 1px 8px rgba(242, 68, 5, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.top-btn.primary svg {
+  opacity: 1;
 }
 
 .top-btn.primary:hover:not(:disabled) {
   background: var(--accent-hover);
-  border-color: transparent;
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 2px 12px rgba(242, 68, 5, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
+/* Active toggle button — calm elevated studio surface with crisp accent ring */
 .top-btn.active {
-  background: var(--accent-soft);
-  border-color: var(--accent);
+  background: var(--selected-bg);
+  border-color: var(--accent-border);
   color: var(--text-strong);
+  box-shadow: var(--selected-shadow);
+}
+
+.top-btn.active svg {
+  color: var(--accent-text);
+  opacity: 1;
 }
 
 .top-btn.active:hover:not(:disabled) {
-  background: var(--accent-soft-hover);
+  background: var(--surface-hover);
   border-color: var(--accent);
 }
 
@@ -115,6 +199,7 @@
 .icon-close-btn:hover:not(:disabled) {
   background: var(--surface-hover);
   border-color: var(--border-strong);
+  color: var(--text-strong);
 }
 
 .icon-close-btn.ghost {
@@ -132,49 +217,57 @@
 }
 
 :is(.top-btn, .icon-close-btn):disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
-/* ---- Segmented: exactly one choice ---- */
+/* ---- Segmented: calm precision studio pill switcher ---- */
 .segmented {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
-  gap: 2px;
-  padding: 2px;
+  gap: 3px;
+  padding: 3px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg);
 }
 
 .segmented button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
   min-height: 26px;
-  padding: 3px 4px;
-  border: none;
-  border-radius: var(--radius-sm);
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-md) - 3px);
   background: transparent;
   color: var(--muted);
   font-size: var(--fs-sm);
+  font-weight: 500;
   line-height: 1.25;
   word-break: keep-all;
   cursor: pointer;
-  transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
+  transition:
+    background var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease;
 }
 
 .segmented button:hover:not(.active) {
-  background: var(--surface-2);
-  color: var(--text-strong);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--text);
 }
 
 .segmented button.active {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--selected-bg);
+  border-color: var(--selected-border);
+  color: var(--text-strong);
   font-weight: 600;
+  box-shadow: var(--selected-shadow);
 }
 
 .segmented.cols-3 {
@@ -205,7 +298,7 @@ select,
   background-color: var(--surface-2);
   color: var(--text);
   font-size: var(--fs-sm);
-  transition: border-color var(--dur-fast) ease;
+  transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
 }
 
 /* Same chevron as SearchableSelect */
@@ -213,7 +306,7 @@ select {
   appearance: none;
   -webkit-appearance: none;
   padding-right: 28px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a2a9b1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238b9bb0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 9px center;
   text-overflow: ellipsis;
@@ -224,11 +317,13 @@ select:hover:not(:disabled),
 .text-input:hover:not(:disabled),
 .search-box:hover {
   border-color: var(--border-strong);
+  background-color: var(--surface-hover);
 }
 
 .text-input:focus,
 .search-box:focus-within {
-  border-color: var(--accent);
+  border-color: var(--sff-link);
+  box-shadow: 0 0 0 3px var(--info-soft);
   outline: none;
 }
 
@@ -259,6 +354,10 @@ select:hover:not(:disabled),
   cursor: pointer;
 }
 
+.search-clear:hover {
+  color: var(--text-strong);
+}
+
 input[type='color'] {
   width: 28px;
   height: 18px;
@@ -268,24 +367,84 @@ input[type='color'] {
   cursor: pointer;
 }
 
+/* ---- Precision Studio Range Sliders ---- */
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 18px;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  border: 1px solid rgba(148, 178, 202, 0.14);
+}
+
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--text-strong);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(148, 178, 202, 0.35);
+  transition: transform var(--dur-fast) ease, box-shadow var(--dur-fast) ease, background var(--dur-fast) ease;
+}
+
+input[type='range']:hover::-webkit-slider-thumb,
+input[type='range']:active::-webkit-slider-thumb {
+  transform: scale(1.1);
+  background: var(--on-accent);
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent);
+}
+
+input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  border: 1px solid rgba(148, 178, 202, 0.14);
+}
+
+input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text-strong);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+}
+
 /* ---- Disclosure ---- */
 .disclosure {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-raised);
+  transition: border-color var(--dur-fast) ease;
+}
+
+.disclosure[open] {
+  border-color: var(--border-strong);
+  background: rgba(148, 185, 212, 0.03);
 }
 
 :is(.disclosure, .sandbox-col details) > summary {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   min-height: var(--control-h);
-  padding: 5px 10px;
+  padding: 5px 11px;
   border-radius: var(--radius-md);
+  color: var(--text);
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 500;
   list-style: none;
   cursor: pointer;
+  transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
 }
 
 :is(.disclosure, .sandbox-col details) > summary::-webkit-details-marker {
@@ -296,10 +455,11 @@ input[type='color'] {
   content: '';
   width: 6px;
   height: 6px;
-  margin: -3px 4px 0 auto;
+  margin: -3px 3px 0 auto;
   border: solid var(--muted);
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
+  transition: transform var(--dur-fast) ease;
 }
 
 .disclosure[open] > summary::after {
@@ -308,46 +468,58 @@ input[type='color'] {
 }
 
 :is(.disclosure, .sandbox-col details) > summary:hover {
-  background: var(--surface-2);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-strong);
 }
 
 .disclosure-body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 4px 10px 10px;
+  gap: 10px;
+  padding: 6px 11px 11px;
+  border-top: 1px solid var(--border-subtle);
 }
 
-/* ---- Chip: borderless button inside a floating viewport bar ---- */
+/* ---- Chip: borderless button inside a floating viewport dock ---- */
 .chip-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   flex-shrink: 0;
   min-height: var(--control-h-sm);
-  padding: 4px 9px;
-  border: none;
+  padding: 4px 10px;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
   font-size: var(--fs-sm);
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
+  transition:
+    background var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease;
 }
 
 .chip-btn:hover:not(:disabled) {
-  background: var(--surface-hover);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-strong);
 }
 
 .chip-btn.active,
 .chip-btn.active:hover:not(:disabled) {
-  background: var(--accent-soft);
+  background: var(--selected-bg);
+  border-color: var(--accent-border);
+  color: var(--text-strong);
+  box-shadow: var(--selected-shadow);
+}
+
+.chip-btn.active svg {
   color: var(--accent-text);
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .chip-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }

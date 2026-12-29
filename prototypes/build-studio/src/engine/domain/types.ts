@@ -296,6 +296,8 @@ export interface HardwareCatalogItem {
   socketId: SocketId;
   /** Real Meshopt GLB model path under /models/ (falls back to procedural when omitted) */
   glbUrl?: string;
+  /** Optional pre-rendered 3D WebP preview URL served by the catalog API / R2 */
+  previewUrl?: string | null;
   /**
    * Datum v2 interface this part's `mate_primary` plugs into (e.g. `psu.atx.v1`). Derived from category and
    * form factor when omitted; a socket only accepts parts whose interface it lists.

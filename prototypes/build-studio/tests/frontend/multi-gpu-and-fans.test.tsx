@@ -266,12 +266,14 @@ describe('UI controls for multi-GPU and all fan zones', () => {
       />,
     ));
 
-    // Rear fan picker is populated with real GLB fans (was empty before!)
+    // Rear fan picker opens visual modal populated with real GLB fans
     const rearTrigger = host.querySelector<HTMLButtonElement>('button[aria-label="후면 팬"]')!;
     expect(rearTrigger).not.toBeNull();
     act(() => rearTrigger.click());
-    expect(host.textContent).toContain('NF-A12x25 PWM');
-    expect(host.textContent).toContain('NF-A14x25 G2');
+    const dialog = document.body.querySelector('[role="dialog"]');
+    expect(dialog).not.toBeNull();
+    expect(dialog!.textContent).toContain('NF-A12x25 PWM');
+    expect(dialog!.textContent).toContain('NF-A14x25 G2');
 
     // Extra fan zones (front, bottom) appear dynamically from activeSockets
     expect(host.querySelector('button[aria-label="전면 팬 (2)"]')).not.toBeNull();

@@ -399,6 +399,24 @@
   height: min(780px, calc(100dvh - 32px));
 }
 
+.part-picker-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.part-picker-detach-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+
+.part-picker-detach-btn:hover {
+  color: var(--danger-text, #f87171);
+}
+
 .case-picker-toolbar {
   display: flex;
   flex-direction: column;

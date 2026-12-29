@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { Box, LayoutGrid, PanelLeftClose } from 'lucide-react';
 import { CasePickerModal, type CaseOption } from '../CasePickerModal';
-import { SearchableSelect } from '../SearchableSelect';
+import {
+  PartCategoryIcon,
+  PartPickerModal,
+  cleanPartName,
+  formatPartSummaryMeta,
+  resolvePartPreviewUrl,
+} from '../PartPickerModal';
 import { CustomPaintControls } from '../CustomPaintControls';
 import { MountControls } from '../MountControls';
 import { SheetHandle } from './SheetHandle';
@@ -147,7 +153,11 @@ export function PartsSidebar({
 }: PartsSidebarProps) {
   const { locale, t } = useI18n();
   const [casePickerOpen, setCasePickerOpen] = useState(false);
+  const [partPickerTarget, setPartPickerTarget] = useState<
+    { kind: 'category'; category: PartCategory } | { kind: 'zone'; zone: (typeof EXTRA_FAN_ZONES)[number] } | null
+  >(null);
   const [thumbBroken, setThumbBroken] = useState<string | null>(null);
+  const [brokenPartThumbs, setBrokenPartThumbs] = useState<Record<string, true>>({});
   const sockets = activeSockets ?? [];
   const gpuSockets = sockets.filter((s) => s.category === 'gpu');
   const fanSocketsByZone = new Map<FanZoneId, SocketMarkerInfo[]>();
@@ -348,28 +358,47 @@ export function PartsSidebar({
               : config.caseId === 'formd-t1' && category === 'fan_top'
                 ? t('parts.bottomFan')
                 : categoryLabel;
+          const previewUrl = resolvePartPreviewUrl(selectedItem);
+          const isPickerOpen = partPickerTarget?.kind === 'category' && partPickerTarget.category === category;
 
           return (
             <div key={category} className="field-group">
               <div className="field-label-row">
                 <span>{label}</span>
               </div>
-              <SearchableSelect
-                ariaLabel={label}
-                value={selection[category] ?? ''}
-                options={allCatItems.map((item) => ({
-                  value: item.id,
-                  label: item.name.replace(/^★\s*|\s*★$/g, ''),
-                  brand: item.brand,
-                  searchText: [item.subtitle, item.wikiTitle, ...(item.wikiAliases ?? [])].join(' '),
-                }))}
-                searchPlaceholder={t('parts.partSearchPlaceholder')}
-                allowEmpty
+              <button
+                type="button"
+                className={`case-picker-trigger part-picker-trigger ${!selectedItem ? 'empty' : ''}`}
+                aria-label={label}
+                aria-haspopup="dialog"
+                aria-expanded={isPickerOpen}
                 disabled={loading}
-                onOpen={onCatalogOpen}
-                onChange={(id) => onPartChange(category, id)}
-                emptyStateText={t('parts.noCategoryModels', { category: categoryLabel })}
-              />
+                onClick={() => {
+                  onCatalogOpen?.();
+                  setPartPickerTarget({ kind: 'category', category });
+                }}
+              >
+                <span className="case-picker-trigger-thumb part-picker-trigger-thumb">
+                  {previewUrl && !brokenPartThumbs[previewUrl] ? (
+                    <img
+                      src={previewUrl}
+                      alt=""
+                      onError={() => setBrokenPartThumbs((prev) => ({ ...prev, [previewUrl]: true }))}
+                    />
+                  ) : (
+                    <PartCategoryIcon category={category} size={14} />
+                  )}
+                </span>
+                <span className="case-picker-trigger-copy">
+                  <span className="case-picker-trigger-name">
+                    {selectedItem ? cleanPartName(selectedItem.name) : t('parts.partPickerEmptySlot')}
+                  </span>
+                  <span className="case-picker-trigger-meta">
+                    {selectedItem ? formatPartSummaryMeta(selectedItem, locale) : t('parts.partPickerSelectHint')}
+                  </span>
+                </span>
+                <LayoutGrid size={13} className="case-picker-trigger-icon" aria-hidden="true" />
+              </button>
               <PartSwatchRow
                 item={category === 'fan_top' && radiatorReplacesTopFans ? null : selectedItem}
                 partLabel={label}
@@ -399,28 +428,47 @@ export function PartsSidebar({
           const currentValue = shown?.partId ?? '';
           const selectedZoneItem = compatibleFans.find((i) => i.id === currentValue)
             ?? catalogParts.find((i) => i.id === currentValue);
+          const previewUrl = resolvePartPreviewUrl(selectedZoneItem);
+          const isPickerOpen = partPickerTarget?.kind === 'zone' && partPickerTarget.zone === zone;
 
           return (
             <div key={`fan_zone_${zone}`} className="field-group">
               <div className="field-label-row">
                 <span>{label}</span>
               </div>
-              <SearchableSelect
-                ariaLabel={label}
-                value={currentValue}
-                options={compatibleFans.map((item) => ({
-                  value: item.id,
-                  label: item.name.replace(/^★\s*|\s*★$/g, ''),
-                  brand: item.brand,
-                  searchText: [item.subtitle, item.wikiTitle, ...(item.wikiAliases ?? [])].join(' '),
-                }))}
-                searchPlaceholder={t('parts.partSearchPlaceholder')}
-                allowEmpty
+              <button
+                type="button"
+                className={`case-picker-trigger part-picker-trigger ${!selectedZoneItem ? 'empty' : ''}`}
+                aria-label={label}
+                aria-haspopup="dialog"
+                aria-expanded={isPickerOpen}
                 disabled={loading}
-                onOpen={onCatalogOpen}
-                onChange={(id) => onFanZoneChange(zone, id)}
-                emptyStateText={t('parts.noCategoryModels', { category: baseLabel })}
-              />
+                onClick={() => {
+                  onCatalogOpen?.();
+                  setPartPickerTarget({ kind: 'zone', zone });
+                }}
+              >
+                <span className="case-picker-trigger-thumb part-picker-trigger-thumb">
+                  {previewUrl && !brokenPartThumbs[previewUrl] ? (
+                    <img
+                      src={previewUrl}
+                      alt=""
+                      onError={() => setBrokenPartThumbs((prev) => ({ ...prev, [previewUrl]: true }))}
+                    />
+                  ) : (
+                    <PartCategoryIcon category="fan_top" size={14} />
+                  )}
+                </span>
+                <span className="case-picker-trigger-copy">
+                  <span className="case-picker-trigger-name">
+                    {selectedZoneItem ? cleanPartName(selectedZoneItem.name) : t('parts.partPickerEmptySlot')}
+                  </span>
+                  <span className="case-picker-trigger-meta">
+                    {selectedZoneItem ? formatPartSummaryMeta(selectedZoneItem, locale) : t('parts.partPickerSelectHint')}
+                  </span>
+                </span>
+                <LayoutGrid size={13} className="case-picker-trigger-icon" aria-hidden="true" />
+              </button>
               <PartSwatchRow
                 item={selectedZoneItem}
                 partLabel={label}
@@ -431,6 +479,62 @@ export function PartsSidebar({
             </div>
           );
         })}
+
+        {(() => {
+          if (!partPickerTarget) return null;
+          if (partPickerTarget.kind === 'category') {
+            const cat = partPickerTarget.category;
+            const catItems = cat === 'fan_top'
+              ? fansForZone('top')
+              : cat === 'fan_rear'
+                ? fansForZone('rear')
+                : modeledParts.filter((item) => item.category === cat);
+            const categoryLabel = translateCategory(cat, locale);
+            const title =
+              cat === 'fan_top' && isAioSelected
+                ? t('parts.radiatorFan')
+                : config.caseId === 'formd-t1' && cat === 'fan_top'
+                  ? t('parts.bottomFan')
+                  : categoryLabel;
+            return (
+              <PartPickerModal
+                open
+                title={title}
+                category={cat}
+                selectedPartId={selection[cat] ?? ''}
+                items={catItems}
+                allowEmpty
+                emptyStateText={t('parts.noCategoryModels', { category: categoryLabel })}
+                onClose={() => setPartPickerTarget(null)}
+                onSelect={(id) => onPartChange(cat, id)}
+              />
+            );
+          }
+          const zone = partPickerTarget.zone;
+          const zoneSockets = fanSocketsByZone.get(zone) ?? [];
+          const compatibleFans = fansForZone(zone);
+          const baseLabel = locale === 'en' ? EXTRA_FAN_ZONE_LABELS[zone].en : EXTRA_FAN_ZONE_LABELS[zone].ko;
+          const title = zoneSockets.length > 1 ? `${baseLabel} (${zoneSockets.length})` : baseLabel;
+          const shown = zoneSockets
+            .map((s) => {
+              const slot = config.mountOptions.fanSlots?.[s.socketId];
+              return slot?.partId === undefined ? s.mountedPartId : slot.partId;
+            })
+            .find((id): id is string => Boolean(id));
+          return (
+            <PartPickerModal
+              open
+              title={title}
+              category="fan_top"
+              selectedPartId={shown ?? ''}
+              items={compatibleFans}
+              allowEmpty
+              emptyStateText={t('parts.noCategoryModels', { category: baseLabel })}
+              onClose={() => setPartPickerTarget(null)}
+              onSelect={(id) => onFanZoneChange?.(zone, id)}
+            />
+          );
+        })()}
       </div>
       {restoreNotices.map(message => (
         <div role="status" key={message} className="mount-warning">

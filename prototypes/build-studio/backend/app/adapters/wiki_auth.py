@@ -32,6 +32,9 @@ class WikiAuthUnavailable(Exception):
     """The MediaWiki API could not verify the session (network error, timeout, bad payload)."""
 
 
+ADMIN_GROUPS = frozenset({"sysop", "bureaucrat"})
+
+
 @dataclass(frozen=True)
 class WikiUser:
     authenticated: bool
@@ -47,6 +50,10 @@ class WikiUser:
     @property
     def can_upload(self) -> bool:
         return self.authenticated and not self.pending and not self.blocked
+
+    @property
+    def is_admin(self) -> bool:
+        return self.can_upload and any(g in ADMIN_GROUPS for g in self.groups)
 
 
 ANONYMOUS = WikiUser(authenticated=False)

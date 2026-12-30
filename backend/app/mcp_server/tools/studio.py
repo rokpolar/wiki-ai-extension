@@ -278,11 +278,11 @@ _APPROVAL_PENDING = {
 }
 
 
-def _approved_headers(session, *, service_only=False):
+def _approved_headers(session):
     """Approved members may publish immediately; pending accounts use the Build Studio web upload."""
     if _is_pending(session):
         return None, dict(_APPROVAL_PENDING)
-    return _service_headers(session) if service_only else _studio_headers(session)
+    return _studio_headers(session)
 
 
 def _publish_page(publish, page_title, category, headers):
@@ -934,7 +934,7 @@ def _set_case_finishes(session, title, finishes, fixed_parts, clear, part_id):
 def _upload_session(session, title, category):
     if _invalid_title(title):
         return {"error": "invalid_page_title"}
-    headers, err = _approved_headers(session, service_only=True)
+    headers, err = _approved_headers(session)
     if err:
         return err
     created = _post(

@@ -327,7 +327,7 @@ class SubmissionAuthContext:
         user = self._live_token_owner(username, token_user_id)
         return Actor(
             "pat", username[:80], user_id=user.user_id if user.user_id is not None else token_user_id,
-            pending=user.pending, token_id=summary.id, scopes=tuple(summary.scopes),
+            pending=user.pending, admin=user.is_admin, token_id=summary.id, scopes=tuple(summary.scopes),
         )
 
     def _resolve_upload_session(self, raw_token: str, *, allowed: bool) -> Actor:
@@ -340,7 +340,8 @@ class SubmissionAuthContext:
         return Actor(
             "upload_session", session["username"][:80],
             user_id=user.user_id if user.user_id is not None else session["userId"],
-            pending=user.pending, token_id=session["sessionId"], scopes=UPLOAD_SESSION_SCOPES,
+            pending=user.pending, admin=bool(session.get("isAdmin")) and not user.pending,
+            token_id=session["sessionId"], scopes=UPLOAD_SESSION_SCOPES,
             bound_wiki_title=session["wikiTitle"], bound_category=session["category"],
         )
 
@@ -360,7 +361,7 @@ class SubmissionAuthContext:
             raise self.auth_error(403, "token_cannot_create_upload_session")
         if not admin_token and not service_token:
             user = self.require_browser_token_manager(request)
-            return Actor("browser", user.username, user_id=user.user_id, pending=user.pending)
+            return Actor("browser", user.username, user_id=user.user_id, pending=user.pending, admin=user.is_admin)
         actor = self.resolve_actor(request, admin_token, service_token, behalf_raw, browser=False)
         if not actor.username:
             raise HTTPException(422, "X-Studio-On-Behalf-Of required")
@@ -446,7 +447,7 @@ class SubmissionAuthContext:
         if user.blocked:
             raise self.auth_error(403, "account_blocked")
         return Actor(
-            "browser", user.username[:80], user_id=user.user_id, pending=user.pending,
+            "browser", user.username[:80], user_id=user.user_id, pending=user.pending, admin=user.is_admin,
             cookies=wiki_cookies(cookie_header),
         )
 

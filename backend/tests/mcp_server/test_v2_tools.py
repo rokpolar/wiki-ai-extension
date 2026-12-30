@@ -1196,10 +1196,9 @@ def test_create_model_upload_session(monkeypatch):
     monkeypatch.setattr(studio.context, "_account_owner", owners.append)
     args = {"title": "noctua's_Cooler", "category": "cooler"}
     monkeypatch.setenv("STUDIO_ADMIN_TOKEN", "admin")
-    session.is_admin = True  # even admins mint through the service token
+    # Non-admins never use STUDIO_ADMIN_TOKEN and require STUDIO_SERVICE_TOKEN.
     assert call("create_model_upload_session", **args) == {"error": "studio_service_unconfigured"}
 
-    monkeypatch.setenv("STUDIO_SERVICE_TOKEN", "svc")
     monkeypatch.setenv("STUDIO_API_URL", "http://studio:8000/api/studio/")
     monkeypatch.setenv("STUDIO_PUBLIC_API_URL", "https://wiki.test/build-studio/api/studio")
     sent = []
@@ -1209,6 +1208,29 @@ def test_create_model_upload_session(monkeypatch):
         return _upload_session_response()
 
     monkeypatch.setattr(studio, "request", fake_request)
+
+    # Admins mint through STUDIO_ADMIN_TOKEN so Studio preserves their admin publish authority.
+    session.is_admin = True
+    admin_result = call("create_model_upload_session", **args)
+    assert sent == [
+        (
+            "/upload-sessions",
+            "POST",
+            {
+                "headers": {
+                    "X-Studio-Admin-Token": "admin",
+                    "X-Studio-On-Behalf-Of": "%ED%99%8D%EA%B8%B8%EB%8F%99",
+                },
+                "json": {"wikiTitle": "noctua's_Cooler", "category": "cooler"},
+            },
+        )
+    ]
+    assert admin_result["sessionId"] == "s1"
+
+    # Non-admins (and admins without STUDIO_ADMIN_TOKEN) mint through STUDIO_SERVICE_TOKEN.
+    sent.clear()
+    session.is_admin = False
+    monkeypatch.setenv("STUDIO_SERVICE_TOKEN", "svc")
     result = call("create_model_upload_session", **args)
     assert sent == [
         (
@@ -1223,7 +1245,7 @@ def test_create_model_upload_session(monkeypatch):
             },
         )
     ]
-    assert owners == [session, session]
+    assert owners == [session, session, session]
     hint = result.pop("cliHint")
     root = "https://wiki.test/build-studio/api/studio"
     assert result == _upload_session_response(
@@ -1234,6 +1256,16 @@ def test_create_model_upload_session(monkeypatch):
     # The hint is pasted into a shell: titles are quoted and the secret is not repeated.
     assert "--title 'Noctua'\"'\"'s Cooler'" in hint and "sff_upl_secret" not in hint
     assert "--url https://wiki.test/build-studio " in hint
+
+    # Admin falls back to STUDIO_SERVICE_TOKEN when STUDIO_ADMIN_TOKEN is unset.
+    sent.clear()
+    session.is_admin = True
+    monkeypatch.delenv("STUDIO_ADMIN_TOKEN")
+    assert call("create_model_upload_session", **args)["sessionId"] == "s1"
+    assert sent[0][2]["headers"] == {
+        "X-Studio-Service-Token": "svc",
+        "X-Studio-On-Behalf-Of": "%ED%99%8D%EA%B8%B8%EB%8F%99",
+    }
 
 
 def test_create_model_upload_session_failures(monkeypatch):

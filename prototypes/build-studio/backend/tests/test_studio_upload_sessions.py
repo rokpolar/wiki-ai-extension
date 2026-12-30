@@ -273,6 +273,95 @@ def test_other_peoples_models_and_pending_accounts_go_to_review(studio):
     assert upload(studio, "Brand New Cooler", "cooler", data, headers=pending).json()["status"] == "pending"
 
 
+def test_admin_upload_session_publishes_replacements_and_keeps_scope_guards(studio):
+    own_card(studio, "Bob")
+    admin_session = session(studio, headers=ADMIN_FOR_ALICE)
+
+    # Direct replacement of another member's model publishes immediately (not pending review).
+    direct = upload(studio, headers=admin_session)
+    assert direct.status_code == 201, direct.text
+    assert direct.json()["status"] == "approved"
+    assert direct.json()["author"] == "Alice"
+
+    # Draft -> publish replacement also publishes immediately.
+    own_card(studio, "Bob")
+    draft = upload(studio, headers=admin_session, draft="true").json()
+    assert draft["status"] == "draft"
+    published = studio.post(f"{QUEUE}/{draft['id']}/publish", headers=admin_session)
+    assert published.status_code == 200, published.text
+    assert published.json()["status"] == "approved"
+
+    # Scope, binding, validation, and other-owner draft isolation remain strictly enforced.
+    assert_error(upload(studio, "Other Card", headers=admin_session), 403, "upload_session_mismatch")
+    assert_error(upload(studio, category="cooler", headers=admin_session), 403, "upload_session_mismatch")
+    assert_error(studio.delete(f"{API}/models/rtx-5090-fe", headers=admin_session), 403, "upload_session_not_allowed")
+    assert_error(
+        studio.post(f"{API}/models/rtx-5090-fe/rollback", headers=admin_session, json={"targetRevision": 1}),
+        403, "upload_session_not_allowed",
+    )
+    assert upload(studio, data=b"broken", headers=admin_session).status_code == 422
+
+    # Another user's private draft on the same page/category cannot be read, published, or deleted.
+    bob_draft = upload(
+        studio, headers={"X-Studio-Service-Token": "svc-token", "X-Studio-On-Behalf-Of": "Bob"}, draft="true"
+    ).json()
+    bob_url = f"{QUEUE}/{bob_draft['id']}"
+    assert_error(studio.get(bob_url, headers=admin_session), 403, "not_submission_owner")
+    assert_error(studio.post(bob_url + "/publish", headers=admin_session), 403, "not_submission_owner")
+    assert_error(studio.delete(bob_url, headers=admin_session), 403, "not_submission_owner")
+
+    # Demoting the account to pending immediately revokes admin publishing even on an active session.
+    own_card(studio, "Bob")
+    studio.live.user = PENDING_ALICE
+    assert upload(studio, headers=admin_session).json()["status"] == "pending"
+
+
+def test_service_token_cannot_escalate_sysop_to_admin_upload_session(settings):
+    sysop = WikiUser(True, "Alice", 1, ("*", "user", "sysop"))
+    client, auth = auth_client(settings, sysop=sysop)
+    auth.service_user = lambda _username: sysop
+    with client:
+        own_card(client, "Bob")
+        # Even for a sysop account, X-Studio-Service-Token mints a non-admin upload session.
+        svc_session = session(client, headers=SERVICE)
+        svc_res = upload(client, headers=svc_session)
+        assert svc_res.status_code == 201, svc_res.text
+        assert svc_res.json()["status"] == "pending"
+
+        # A logged-in browser sysop session does carry admin publish authority.
+        browser_session = session(client, headers=browser("sysop"))
+        doc = scene("gpu")
+        doc["asset"]["extras"] = {"rev": 2}
+        browser_res = upload(client, data=pack(doc), headers=browser_session)
+        assert browser_res.status_code == 201, browser_res.text
+        assert browser_res.json()["status"] == "approved"
+
+
+def test_store_migrates_legacy_upload_sessions_table(settings):
+    settings.db_path.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(settings.db_path)) as db, db:
+        db.executescript("""
+            CREATE TABLE studio_upload_sessions (
+                id TEXT PRIMARY KEY,
+                username TEXT NOT NULL,
+                user_id INTEGER,
+                wiki_title TEXT NOT NULL,
+                category TEXT NOT NULL,
+                token_hash TEXT UNIQUE NOT NULL,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                used_at TEXT
+            );
+        """)
+    store = TokenStore(settings)
+    raw_admin, admin_rec = store.create_upload_session("Alice", 1, CARD, "gpu", is_admin=True)
+    raw_member, member_rec = store.create_upload_session("Alice", 1, CARD, "gpu")
+    assert admin_rec["isAdmin"] is True
+    assert member_rec["isAdmin"] is False
+    assert store.authenticate_upload_session(raw_admin) == admin_rec
+    assert store.authenticate_upload_session(raw_member) == member_rec
+
+
 def test_convert(settings):
     _, auth = auth_client(settings, alice=ALICE)
     calls = []

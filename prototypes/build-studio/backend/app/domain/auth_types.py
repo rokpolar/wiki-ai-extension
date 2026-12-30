@@ -19,6 +19,7 @@ class Actor:
     username: str = ""
     user_id: int | None = None
     pending: bool = False
+    admin: bool = False
     cookies: dict = field(default_factory=dict)
     token_id: str | None = None
     scopes: tuple[str, ...] = ()
@@ -29,6 +30,15 @@ class Actor:
     @property
     def verified(self) -> bool:
         return self.kind in ("admin", "service", "pat", "upload_session", "browser") and bool(self.username)
+
+    @property
+    def can_admin_publish(self) -> bool:
+        """May replace official or other members' models without review.
+
+        Unlike ``kind == "admin"``, this never bypasses GLB validation, upload-session bindings,
+        rate limits, or access checks on other users' private drafts and admin-only routes.
+        """
+        return not self.pending and (self.kind == "admin" or self.admin)
 
     def has_scope(self, scope: str) -> bool:
         """Tokens are limited to their scopes; trusted kinds have all of them.

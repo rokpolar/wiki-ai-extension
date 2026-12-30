@@ -270,7 +270,9 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         # Bind to the canonical title: drafts are stored under it and checked again when published.
         page = services.lookup_page(body.wikiTitle, body.category)
         raw_token, session = tokens.create_upload_session(
-            actor.username, actor.user_id, page.wikiTitle, body.category, body.ttlMinutes)
+            actor.username, actor.user_id, page.wikiTitle, body.category, body.ttlMinutes,
+            is_admin=actor.can_admin_publish,
+        )
         return UploadSessionCreateResponse(
             sessionId=session["sessionId"],
             token=raw_token,

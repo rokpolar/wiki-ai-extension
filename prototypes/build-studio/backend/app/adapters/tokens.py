@@ -104,7 +104,7 @@ class TokenStore:
             if self.ready:
                 return
             self.db.parent.mkdir(parents=True, exist_ok=True)
-            with self._connection() as db:
+            with self._connection() as db, db:
                 db.executescript("""
                     PRAGMA journal_mode=WAL;
                     CREATE TABLE IF NOT EXISTS studio_api_tokens (
@@ -134,10 +134,16 @@ class TokenStore:
                         token_hash TEXT UNIQUE NOT NULL,
                         created_at TEXT NOT NULL,
                         expires_at TEXT NOT NULL,
-                        used_at TEXT
+                        used_at TEXT,
+                        is_admin INTEGER NOT NULL DEFAULT 0
                     );
                     CREATE INDEX IF NOT EXISTS studio_upload_sessions_expiry ON studio_upload_sessions (expires_at);
                 """)
+                columns = {
+                    row[1] for row in db.execute("PRAGMA table_info(studio_upload_sessions)").fetchall()
+                }
+                if "is_admin" not in columns:
+                    db.execute("ALTER TABLE studio_upload_sessions ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0")
             self.ready = True
 
     @contextmanager
@@ -284,7 +290,7 @@ class TokenStore:
     # --- upload sessions --------------------------------------------------------------------
 
     def create_upload_session(self, username: str, user_id: int | None, wiki_title: str, category: str,
-                              ttl_minutes: int = 15) -> tuple[str, dict[str, Any]]:
+                              ttl_minutes: int = 15, *, is_admin: bool = False) -> tuple[str, dict[str, Any]]:
         """Return ``(plaintext, session)``; the session is reusable until it expires, never renewed."""
         username, wiki_title = username.strip(), wiki_title.strip()
         if not username or not wiki_title or not category:
@@ -293,27 +299,39 @@ class TokenStore:
             raise ValueError("ttl_minutes must be positive")
         raw_token = UPLOAD_SESSION_PREFIX + secrets.token_urlsafe(_TOKEN_BYTES)
         session_id = secrets.token_urlsafe(12)
+        admin_flag = bool(is_admin)
         now = _now()
         created_at, expires_at = _iso(now), _iso(now + timedelta(minutes=ttl_minutes))
         with self._write() as db:
             db.execute("DELETE FROM studio_upload_sessions WHERE expires_at<=?", (created_at,))
             db.execute(
                 "INSERT INTO studio_upload_sessions (id, username, user_id, wiki_title, category, token_hash,"
-                " created_at, expires_at) VALUES (?,?,?,?,?,?,?,?)",
-                (session_id, username, user_id, wiki_title, category, _hash(raw_token), created_at, expires_at),
+                " created_at, expires_at, is_admin) VALUES (?,?,?,?,?,?,?,?,?)",
+                (session_id, username, user_id, wiki_title, category, _hash(raw_token),
+                 created_at, expires_at, int(admin_flag)),
             )
         return raw_token, dict(sessionId=session_id, username=username, userId=user_id,
-                               wikiTitle=wiki_title, category=category, expiresAt=expires_at)
+                               wikiTitle=wiki_title, category=category, expiresAt=expires_at,
+                               isAdmin=admin_flag)
 
     def authenticate_upload_session(self, raw_token: str) -> Optional[dict[str, Any]]:
         if not _UPLOAD_SESSION_RE.fullmatch(raw_token):
             return None
         with self._read() as db:
             row = db.execute(
-                "SELECT id, username, user_id, wiki_title, category, expires_at FROM studio_upload_sessions"
-                " WHERE token_hash=? AND expires_at>?",
+                "SELECT id, username, user_id, wiki_title, category, expires_at, is_admin"
+                " FROM studio_upload_sessions WHERE token_hash=? AND expires_at>?",
                 (_hash(raw_token), _iso(_now())),
             ).fetchone()
         if row is None:
             return None
-        return dict(zip(("sessionId", "username", "userId", "wikiTitle", "category", "expiresAt"), row))
+        session_id, username, user_id, wiki_title, category, expires_at, is_admin = row
+        return dict(
+            sessionId=session_id,
+            username=username,
+            userId=user_id,
+            wikiTitle=wiki_title,
+            category=category,
+            expiresAt=expires_at,
+            isAdmin=bool(is_admin),
+        )

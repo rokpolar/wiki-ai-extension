@@ -523,7 +523,7 @@ class SubmissionServices:
         Adding the missing half of an AIO changes the model that is already there, so it takes the
         owner of the other half.
         """
-        if actor.kind == "admin":
+        if actor.can_admin_publish:
             return True
         if actor.pending or not actor.verified:
             return False
@@ -789,6 +789,8 @@ class SubmissionServices:
             record = self.store.approve_submission(record.id, note, part_id=part_id, wiki_page_id=page.page_id)
         elif page.status == "missing":
             return record
+        elif actor.can_admin_publish:
+            record = self.store.approve_submission(record.id, note, part_id=part_id, wiki_page_id=page.page_id)
         else:
             slot = asset_slot_for(record.category)
             expected = self._active_revision_number(part_id, slot)

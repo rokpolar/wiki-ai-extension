@@ -39,13 +39,20 @@ export interface CableCombParameters {
   slots: number;
 }
 
-/** Merges parts into one indexed geometry with matching attributes and releases the parts. */
+/** Merges parts into one indexed geometry with matching attributes (preserving uv1 for baked AO) and releases the parts. */
 export function mergeParts(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const anyUv1 = parts.some(part => Boolean(part.getAttribute('uv1')));
   const plain = parts.map(part => {
+    const count = part.getAttribute('position').count;
     // ExtrudeGeometry comes without an index; give it a trivial one so everything merges as shared vertices.
-    if (!part.index) part.setIndex(Array.from({ length: part.getAttribute('position').count }, (_, i) => i));
+    if (!part.index) part.setIndex(Array.from({ length: count }, (_, i) => i));
     for (const name of Object.keys(part.attributes)) {
-      if (!['position', 'normal', 'uv'].includes(name)) part.deleteAttribute(name);
+      if (!['position', 'normal', 'uv', 'uv1'].includes(name)) part.deleteAttribute(name);
+    }
+    if (anyUv1 && !part.getAttribute('uv1')) {
+      const uv1 = new Float32Array(count * 2);
+      for (let i = 0; i < count; i++) uv1[i * 2] = 1; // unoccluded default (1.0)
+      part.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
     }
     part.clearGroups();
     return part;
@@ -204,6 +211,27 @@ export class CableCombGeometry extends THREE.BufferGeometry {
     plate.deleteAttribute('uv1');
     this.copy(plate as unknown as this);
     plate.dispose();
+    this.computeBoundingBox();
+  }
+}
+
+/**
+ * Slim matte Velcro / wrap strap that hugs a rounded/oval SFF silicone cable cluster cleanly.
+ */
+export class CableTieGeometry extends THREE.BufferGeometry {
+  override readonly type = 'CableTieGeometry' as unknown as 'BufferGeometry';
+
+  constructor(radiusX: number, radiusY: number, width = 0.0052, thickness = 0.0009) {
+    super();
+    const outer = new THREE.Shape();
+    outer.absellipse(0, 0, radiusX + thickness, radiusY + thickness, 0, Math.PI * 2, false, 0);
+    const hole = new THREE.Path();
+    hole.absellipse(0, 0, Math.max(0.0005, radiusX - 0.0001), Math.max(0.0005, radiusY - 0.0001), 0, Math.PI * 2, true, 0);
+    outer.holes.push(hole);
+    const band = extrude(outer, width, -width / 2);
+    band.deleteAttribute('uv1');
+    this.copy(band as unknown as this);
+    band.dispose();
     this.computeBoundingBox();
   }
 }

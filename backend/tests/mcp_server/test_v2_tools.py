@@ -717,8 +717,26 @@ def test_new_shape_options_are_documented():
 
 def test_craftsmanship_and_visual_fit_guidance_are_documented():
     upload_desc = tool_definition(mcp, "create_model_upload_session").description
-    for term in ("requiredReferenceViews", "visualFitCheck", "canonicalReferenceParts"):
-        assert term in upload_desc and term in INSTRUCTIONS
+    gen_desc = tool_definition(mcp, "generate_3d_model").description
+    for term in (
+        "requiredReferenceViews",
+        "visualFitCheck",
+        "canonicalReferenceParts",
+        "interiorSilhouettes",
+        "cadImportHygiene",
+        "excludeFromBodyBounds",
+    ):
+        assert term in upload_desc
+    for term in (
+        "requiredReferenceViews",
+        "visualFitCheck",
+        "canonicalReferenceParts",
+        "cadImportHygiene",
+        "excludeFromBodyBounds",
+    ):
+        assert term in INSTRUCTIONS
+    for term in ("shadow gaps", "border", "excludeFromBodyBounds", "brass standoffs"):
+        assert term in gen_desc
     assert "requiredReferenceViews" in tool_definition(mcp, "get_3d_model_info").description
     assert "craftsmanshipRules" in tool_definition(mcp, "get_3d_model_info").description
 

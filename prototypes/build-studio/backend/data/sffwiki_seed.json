@@ -106,7 +106,7 @@
     },
     {
       "id": "formd-t1",
-      "name": "FormD T1 V2.1 TwoTone",
+      "name": "Formd T1 v2.1",
       "brand": "FormD",
       "subtitle": "샌드위치 레이아웃 / 9.95L / 스파인 2.0~3.25슬롯",
       "layout": "sandwich",
@@ -135,7 +135,7 @@
         "cooler",
         "fan_top"
       ],
-      "defaultFinish": "two-tone",
+      "defaultFinish": "obsidian",
       "defaultSpineSlot": 3,
       "spineModes": [
         {
@@ -185,9 +185,10 @@
         "fan_rear": null
       },
       "glbUrl": "/models/T1.glb",
-      "wikiTitle": "FormD T1 V2.1",
+      "wikiTitle": "Formd T1 v2.1",
       "wikiAliases": [
         "FormD T1",
+        "FormD T1 V2.1",
         "FormD T1 v2.1",
         "FormD T1 V2.1 TwoTone",
         "NCASE T1"
@@ -196,67 +197,89 @@
         {
           "id": "obsidian",
           "label": "Black",
-          "swatchHex": "#232730",
-          "albedoHex": "#282d36",
-          "secondaryHex": "#1e2229",
-          "railHex": "#383e48",
-          "metalness": 0.78,
+          "swatchHex": "#282b30",
+          "albedoHex": "#282b30",
+          "secondaryHex": "#1f2022",
+          "railHex": "#282b30",
+          "metalness": 0.8,
           "roughness": 0.31,
+          "secondaryMetalness": 0.18,
+          "secondaryRoughness": 0.56,
           "isTwoTone": false
         },
         {
           "id": "silver",
           "label": "Silver",
-          "swatchHex": "#cfd4dc",
-          "albedoHex": "#d3d8e0",
-          "secondaryHex": "#bcc3cd",
-          "railHex": "#9fa8b5",
-          "metalness": 0.85,
-          "roughness": 0.26,
+          "swatchHex": "#d3d5d8",
+          "albedoHex": "#d3d5d8",
+          "secondaryHex": "#1f2022",
+          "railHex": "#d3d5d8",
+          "metalness": 0.8,
+          "roughness": 0.31,
+          "secondaryMetalness": 0.18,
+          "secondaryRoughness": 0.56,
           "isTwoTone": false
         },
         {
           "id": "titanium",
-          "label": "Titanium",
-          "swatchHex": "#7d828c",
-          "albedoHex": "#828791",
-          "secondaryHex": "#6d727c",
-          "railHex": "#595f6a",
-          "metalness": 0.83,
-          "roughness": 0.29,
+          "label": "Titanium/Black",
+          "swatchHex": "#898a8e",
+          "albedoHex": "#898a8e",
+          "secondaryHex": "#1f2022",
+          "railHex": "#898a8e",
+          "metalness": 0.8,
+          "roughness": 0.31,
+          "secondaryMetalness": 0.18,
+          "secondaryRoughness": 0.56,
           "isTwoTone": false
         },
         {
-          "id": "e-white",
-          "label": "E-White",
-          "swatchHex": "#eceef2",
-          "albedoHex": "#e7eaef",
-          "secondaryHex": "#d7dce3",
-          "railHex": "#b7bec8",
-          "metalness": 0.14,
-          "roughness": 0.36,
+          "id": "titanium-match",
+          "label": "Titanium",
+          "swatchHex": "#898a8e",
+          "albedoHex": "#898a8e",
+          "secondaryHex": "#898a8e",
+          "railHex": "#898a8e",
+          "metalness": 0.8,
+          "roughness": 0.31,
+          "secondaryMetalness": 0.7,
+          "secondaryRoughness": 0.32,
           "isTwoTone": false
         },
         {
           "id": "two-tone",
-          "label": "Two-Tone (Silver/Black)",
-          "swatchHex": "#dfe4eb",
-          "albedoHex": "#dfe4eb",
-          "secondaryHex": "#242931",
-          "railHex": "#373d47",
+          "label": "TwoTone",
+          "swatchHex": "#d5d6d9",
+          "albedoHex": "#d5d6d9",
+          "secondaryHex": "#1f2022",
+          "railHex": "#282b30",
           "metalness": 0.8,
-          "roughness": 0.29,
+          "roughness": 0.31,
+          "secondaryMetalness": 0.18,
+          "secondaryRoughness": 0.56,
           "isTwoTone": true
+        },
+        {
+          "id": "e-white",
+          "label": "E-White",
+          "swatchHex": "#eeefef",
+          "albedoHex": "#eeefef",
+          "secondaryHex": "#1f2022",
+          "railHex": "#eeefef",
+          "metalness": 0.16,
+          "roughness": 0.41,
+          "secondaryMetalness": 0.18,
+          "secondaryRoughness": 0.56,
+          "isTwoTone": false
         }
       ],
       "fixedParts": [
         {
-          "role": "side_mesh",
-          "label": "측면 블랙 메쉬 패널 (전 색상 고정)",
-          "hex": "#181b20",
+          "role": "feet",
+          "label": "고무 받침",
+          "hex": "#191a1c",
           "materialMatch": [
-            "T1 Perf Side",
-            "SFF_Case_Fixed_Mesh"
+            "SFF_Case_Fixed_Rubber"
           ]
         }
       ],

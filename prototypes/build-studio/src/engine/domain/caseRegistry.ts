@@ -311,7 +311,7 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
   },
   'formd-t1': {
     id: 'formd-t1',
-    name: 'FormD T1 V2.1 TwoTone',
+    name: formdT1Seed.name,
     glbUrl: '/models/T1.glb',
     fallbackGroupTravelMm: {
       1: [0, 0, 90],
@@ -343,7 +343,7 @@ export const CASE_REGISTRY: Record<CaseId, CaseDefinition> = {
     defaultSelection: formdT1Seed.defaultSelection,
     summary: {
       id: 'formd-t1',
-      name: 'FormD T1 V2.1 TwoTone',
+      name: formdT1Seed.name,
       glbUrl: '/models/T1.glb',
       dimensionsMm: formdT1Seed.dimensionsMm as [number, number, number],
       maxGpuLengthMm: FORMD_T1_LIMITS.maxGpuLengthMm,

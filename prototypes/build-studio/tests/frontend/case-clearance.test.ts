@@ -95,15 +95,17 @@ it.each(cases)('%s seats the button and LED on structural surfaces', async id =>
     const panels = meshes(caseRoot).filter(m=>!excluded.has(m));
     const bounds = new T.Box3().setFromObject(button,true);
     const base = bounds.getCenter(v());
-    const axis = id==='dan-a4-h2o' ? 'x' : 'z';
+    const axis = id==='formd-t1' || id==='dan-a4-h2o' ? 'x' : 'z';
     base[axis] = bounds.min[axis];
     const normalAxis = v().setComponent(axis==='x'?0:2,1);
     contact(panels,base,normalAxis);
     const radius = (bounds.max.y-bounds.min.y)*.48;
+    const lateral = axis==='x'?'z':'x';
+    const widthRadius = (bounds.max[lateral]-bounds.min[lateral])*.48;
     for (let i=0;i<12;i++) {
       const point = base.clone();
       point.y += radius*Math.sin((i+.5)*Math.PI/6);
-      point[axis==='x'?'z':'x'] += radius*Math.cos((i+.5)*Math.PI/6);
+      point[lateral] += widthRadius*Math.cos((i+.5)*Math.PI/6);
       contact(panels,point,normalAxis);
     }
     if (!cooler) expect(mounted.has('socket_fan_top_1')).toBe(true);

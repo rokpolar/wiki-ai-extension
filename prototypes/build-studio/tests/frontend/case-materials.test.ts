@@ -56,7 +56,7 @@ it('normalizes Studio and embed materials equally and restores the original role
   const baseline = appearance(studio);
   expect(baseline).toEqual(appearance(embed));
   expect(baseline).toMatchObject({
-    color: finish.secondaryHex.slice(1), metalness: 0.7, alphaTest: 0.48, normalScale: [1, 1], roughnessMap: shared,
+    color: finish.secondaryHex.slice(1), metalness: finish.secondaryMetalness, alphaTest: 0.48, normalScale: [1, 1], roughnessMap: shared,
   });
   configure(studioMaterials, delayedFixed);
   const fixed = appearance(studio);
@@ -247,4 +247,38 @@ it('keeps the variant name and an authored alpha-only mask after cloning', () =>
   expect(entries[0].source.name).toBe(name);
   expect(panel.material.userData.bakedOcclusion).toBeUndefined();
   expect(compile(panel.material).uniforms).toHaveProperty('perfSampleCoverage');
+});
+
+it('applies every T1 finish to the real fascia, base and both mesh panels', async () => {
+  const { loadModel } = await import('./datum-scene');
+  const def = getCaseDefinition('formd-t1');
+  const root = await loadModel(def.glbUrl);
+  expect(root.getObjectByName('mate_primary')?.userData.finishes).toEqual(def.finishes);
+  const surface = (prefix: string) => {
+    const node = root.children.find(o => o.name.startsWith(prefix)) as THREE.Mesh;
+    return node.material as THREE.MeshStandardMaterial;
+  };
+  const texture = new THREE.Texture();
+  const grain = { roughnessMap: texture, bumpMap: texture, dispose: vi.fn() };
+  const prepared = prepareCaseMaterials(
+    root.children.map(object => ({ object, partGroup: object.userData.part })), def.id,
+    () => ({ alphaMap: texture, normalMap: texture, roughnessMap: texture, dispose: vi.fn() }), new Set([texture]),
+  );
+  reclassifyCaseMaterials(prepared.entries, def.fixedParts, grain);
+  const combinations = new Set<string>();
+  for (const finish of def.finishes) {
+    applyCaseFinish(prepared.entries, finish);
+    const hex = (name: string) => '#' + surface(name).color.getHexString();
+    expect(hex('F01')).toBe(finish.albedoHex);
+    expect(hex('F02')).toBe(finish.railHex);
+    for (const side of ['P03_GPU_mesh', 'P04_ITX_mesh']) {
+      expect(hex(side)).toBe(finish.secondaryHex);
+      expect(surface(side).roughness).toBe(finish.secondaryRoughness);
+      expect(surface(side).map).toBeTruthy();
+    }
+    combinations.add([hex('F01'), hex('F02'), hex('P03_GPU_mesh')].join('/'));
+  }
+  expect(combinations.size).toBe(6);
+  disposeCaseModel(root, prepared, new Set([texture]));
+  texture.dispose();
 });

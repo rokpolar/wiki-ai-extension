@@ -20,7 +20,7 @@ function expectClear(scene: CableScene, riser: NonNullable<ReturnType<typeof bui
 }
 
 describe('PCIe riser ribbon', () => {
-  it('follows the FormD T1 spine through its slot modes and replaces the modelled-in cable', async () => {
+  it('follows the FormD T1 spine through its slot modes and replaces the rigid riser socket', async () => {
     const lengths: number[] = [];
     const spans: number[] = [];
     for (const spine of [2.25, 2.5, 2.75, 3, 3.25] as SpineSlotMode[]) {
@@ -28,10 +28,10 @@ describe('PCIe riser ribbon', () => {
       const riser = build(scene)!;
       expect(riser, `spine ${spine}`).not.toBeNull();
       expect(riser.layout.kind).toBe('sandwich');
-      // The modelled-in ribbon is hidden as a whole.
-      const placeholder = scene.caseParts.filter(isPlaceholderRiser);
-      expect(placeholder).toHaveLength(1);
-      expect([...riser.swaps]).toEqual(meshesOf(placeholder[0]).map(mesh => [mesh, null]));
+      // Only the socket is supplied by the chassis. Studio routes the ribbon.
+      expect(scene.caseParts.filter(isPlaceholderRiser)).toHaveLength(0);
+      const socket = scene.caseParts.find(part => part.name.startsWith('E01'))!;
+      expect([...riser.swaps]).toEqual(meshesOf(socket).map(mesh => [mesh, null]));
       expectClear(scene, riser);
       lengths.push(riser.route.curve.getLength());
       spans.push(riser.layout.board.position.distanceTo(riser.layout.gpu.position));

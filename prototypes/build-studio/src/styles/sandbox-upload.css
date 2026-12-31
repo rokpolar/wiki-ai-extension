@@ -1,6 +1,9 @@
 /* 3D 모델 올리기 - 작업 유형 / 업로드 방법 / 기존 모델 */
-.sandbox-mode-bar { padding: 12px 16px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.sandbox-methods { padding: 12px 16px; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.sandbox-mode-bar { flex-shrink: 0; padding: 12px 20px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.sandbox-methods-toggle { margin-left: auto; }
+.sandbox-methods-toggle .chevron { transition: transform var(--dur-fast) ease; }
+.sandbox-methods-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+.sandbox-methods { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
 .sandbox-method {
   display: grid;
   gap: 6px;
@@ -36,9 +39,9 @@
 }
 .sandbox-existing-model > div { display: grid; gap: 4px; font-size: var(--fs-sm); }
 .sandbox-existing-model .top-btn { justify-self: start; }
-[data-testid="submission-badges"] span.warn { color: var(--warning); border-color: var(--warning-border); }
 
 /* API 토큰 */
+.sandbox-panel article[data-token-id] { display: grid; gap: 6px; }
 .api-token-form { display: grid; gap: 10px; }
 .api-token-form > .top-btn { justify-self: start; }
 .api-token-scopes {
@@ -65,3 +68,12 @@
   white-space: pre-wrap;
 }
 .api-token-warning { color: var(--warning); }
+
+@media (max-width: 860px) {
+  .sandbox-mode-bar { padding: 12px 16px 0; }
+}
+
+@media (max-width: 540px) {
+  .sandbox-mode-bar { padding-inline: 12px; }
+  .sandbox-mode-bar .segmented, .sandbox-methods-toggle { width: 100%; }
+}

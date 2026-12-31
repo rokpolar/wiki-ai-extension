@@ -1,4 +1,4 @@
-import { AlertTriangle, Box, CheckCircle2, Copy, Eye, Info, XCircle } from 'lucide-react';
+import { AlertTriangle, Box, CheckCircle2, Copy, Eye, Info, LoaderCircle, XCircle } from 'lucide-react';
 import { SANDBOX_CATEGORY_BUDGETS, type GlbValidationReport, type SandboxAssetCategory } from '../../engine/domain/glbValidator';
 import type { PartCategory } from '../../engine/domain/types';
 import { translateSandboxCategory, useI18n } from '../../i18n';
@@ -21,9 +21,9 @@ export function ValidationReportPanel({
   const { locale, t } = useI18n();
   const mountableCategory = budget.targetPartCategory;
   return validating ? (
-        <div className="gallery-empty">{t('sandbox.report.validating')}</div>
+        <div className="sandbox-empty" role="status"><LoaderCircle size={22} className="sandbox-spin" />{t('sandbox.report.validating')}</div>
       ) : !report ? (
-        <div className="gallery-empty">
+        <div className="sandbox-empty">
           <Box size={26} />
           <p>
             <code>.glb</code>{t('sandbox.report.emptyPre')}<code>socket_*</code>/<code>mate_*</code>{t('sandbox.report.emptyPost')}

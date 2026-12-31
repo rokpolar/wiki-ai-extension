@@ -1,12 +1,18 @@
-import { SubmissionStatusPill } from './SubmissionStatusPill';
+import { Check, Inbox, LoaderCircle, RefreshCw, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
   REQUEST_TIMEOUT_CODE, StudioApiError, listModelSubmissions, reviewModelSubmission,
-  type ModelSubmission, type SubmissionStatus,
+  type ModelSubmission, type StudioAuthStatus, type SubmissionStatus,
 } from '../../api/studioApi';
 import { translateSandboxCategory, useI18n } from '../../i18n';
 import { WikiLink } from './ExistingModelSection';
-import { fmtBytes } from './sandboxUtils';
+import { SubmissionStatusPill } from './SubmissionStatusPill';
+import { fmtBytes, isAdminUrl } from './sandboxUtils';
+
+type Filter = SubmissionStatus | '';
+type ReviewAction = 'approve' | 'reject';
+
+const PAGE_SIZE = 20;
 
 /** True when the server may have finished the review even though no answer arrived. */
 function isUnconfirmed(err: unknown): boolean {
@@ -14,35 +20,60 @@ function isUnconfirmed(err: unknown): boolean {
     err.status === 502 || err.status === 504;
 }
 
-export function SubmissionQueue({ connected, refresh }: {
-  connected: boolean; refresh: () => void | Promise<void>;
+/** Public list of approved models, plus the review queue for administrators.
+ *
+ * A logged-in wiki administrator reviews with the browser session. `?admin=1` keeps the
+ * admin-token form for when no such session is available. */
+export function SubmissionQueue({ connected, refresh, auth, onRefreshAuth }: {
+  connected: boolean;
+  refresh: () => void | Promise<void>;
+  auth?: StudioAuthStatus | null;
+  onRefreshAuth?: () => void | Promise<void>;
 }) {
   const { locale, t } = useI18n();
-  const [filter, setFilter] = useState<SubmissionStatus | ''>('approved');
+  const sessionAdmin = !!auth?.isAdmin;
+  const tokenAdmin = isAdminUrl();
+  const canFilter = sessionAdmin || tokenAdmin;
+  /** Null until the user picks one, so an administrator recognized late still lands on the queue. */
+  const [picked, setPicked] = useState<Filter | null>(null);
+  const filter: Filter = canFilter && picked !== null ? picked : sessionAdmin ? 'pending' : 'approved';
   const [offset, setOffset] = useState(0);
   const [revision, setRevision] = useState(0);
   const [items, setItems] = useState<ModelSubmission[]>([]);
   const [total, setTotal] = useState(0);
-  const isAdminUrl = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('admin') === '1';
-  const [admin, setAdmin] = useState(isAdminUrl);
+  const [loading, setLoading] = useState(connected);
+  const [tokenFormOpen, setTokenFormOpen] = useState(!sessionAdmin);
   const [tokenInput, setTokenInput] = useState('');
   /** The applied token. Typing never sends anything; only applying does. */
   const [token, setToken] = useState('');
   const currentToken = useRef(token);
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<{ id: string; action: ReviewAction } | null>(null);
   const [error, setError] = useState('');
   /** Outcome of the last review. Unlike `error`, it stays while the list reloads. */
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<{ tone: 'warn' | 'success'; text: string } | null>(null);
   const [conflict, setConflict] = useState<{ id: string; message: string; candidates: readonly string[] } | null>(null);
-  const limit = 20;
   const reload = () => setRevision(n => n + 1);
   // The approved list is public, so the token neither goes with it nor reloads it.
   const listToken = filter === 'approved' ? '' : token;
+  const canReview = sessionAdmin || !!token;
+  const privateList = filter === 'pending' || filter === 'rejected';
+  const locked = privateList && !listToken && !sessionAdmin;
+  /** The part of the login state that decides what the server returns for this filter. */
+  const listAsSession = sessionAdmin && filter !== 'approved' && !listToken;
+  const refreshAuthRef = useRef(onRefreshAuth);
+  refreshAuthRef.current = onRefreshAuth;
 
   function clearReview() {
-    setNotice('');
+    setNotice(null);
     setConflict(null);
+  }
+
+  /** The session may have ended since the account was last checked. */
+  function recheckSession(err: unknown, usedToken: string) {
+    if (!usedToken && err instanceof StudioApiError && (err.status === 401 || err.status === 403)) {
+      void refreshAuthRef.current?.();
+    }
   }
 
   function applyToken(next: string) {
@@ -58,15 +89,17 @@ export function SubmissionQueue({ connected, refresh }: {
   useEffect(() => {
     if (!connected) return;
     setItems([]);
-    if ((filter === 'pending' || filter === 'rejected') && !listToken) {
+    if (locked) {
       setTotal(0);
+      setLoading(false);
       setError(t('sandbox.queue.adminTokenRequired'));
       return;
     }
     const controller = new AbortController();
     setError('');
+    setLoading(true);
     listModelSubmissions(
-      { status: filter || undefined, offset, limit },
+      { status: filter || undefined, offset, limit: PAGE_SIZE },
       controller.signal,
       listToken || undefined
     )
@@ -74,61 +107,79 @@ export function SubmissionQueue({ connected, refresh }: {
         if (controller.signal.aborted) return;
         setItems(result.items);
         setTotal(result.total);
+        setLoading(false);
         if (offset && !result.items.length) setOffset(0);
       })
-      .catch(err => { if (!controller.signal.aborted) setError(String(err)); });
+      .catch(err => {
+        if (controller.signal.aborted) return;
+        setTotal(0);
+        setLoading(false);
+        setError(String(err));
+        if (listAsSession) recheckSession(err, listToken);
+      });
     return () => controller.abort();
-  }, [connected, filter, revision, offset, listToken, t]);
+  }, [connected, filter, revision, offset, listToken, listAsSession, locked, t]);
 
-  async function review(item: ModelSubmission, action: 'approve' | 'reject', targetPartId?: string) {
+  async function review(item: ModelSubmission, action: ReviewAction, targetPartId?: string) {
     const usedToken = token;
+    const file = item.fileName;
     let published = action === 'approve';
-    setBusy(true);
+    setBusy({ id: item.id, action });
     setError('');
     clearReview();
     try {
-      await reviewModelSubmission(item.id, action, usedToken, note, targetPartId);
-      setNote('');
+      await reviewModelSubmission(item.id, action, usedToken, notes[item.id]?.trim() ?? '', targetPartId);
+      setNotes(({ [item.id]: _sent, ...rest }) => rest);
+      setNotice({
+        tone: 'success',
+        text: t(action === 'approve' ? 'sandbox.queue.approvedDone' : 'sandbox.queue.rejectedDone', { file }),
+      });
       reload();
     } catch (err) {
       const unconfirmed = isUnconfirmed(err);
       published &&= unconfirmed;
       if (currentToken.current !== usedToken) return;
-      const file = item.fileName;
       if (unconfirmed) {
-        setNotice(t('sandbox.queue.reviewUnconfirmed', { file }));
+        setNotice({ tone: 'warn', text: t('sandbox.queue.reviewUnconfirmed', { file }) });
         reload();
       } else if (err instanceof StudioApiError && err.candidates.length) {
         setConflict({ id: item.id, message: err.message, candidates: err.candidates });
       } else if (err instanceof StudioApiError && err.status === 409) {
-        setNotice(t('sandbox.queue.reviewConflict', { file, message: err.message }));
+        setNotice({ tone: 'warn', text: t('sandbox.queue.reviewConflict', { file, message: err.message }) });
         reload();
       } else {
         setError(String(err));
+        recheckSession(err, usedToken);
       }
     } finally {
       if (published) await refresh();
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   if (!connected) return <div className="gallery-empty">{t('sandbox.queue.apiRequired')}</div>;
+
+  const actionIcon = (item: ModelSubmission, action: ReviewAction) =>
+    busy?.id === item.id && busy.action === action ? <LoaderCircle size={14} className="sandbox-spin" />
+      : action === 'approve' ? <Check size={14} /> : <X size={14} />;
+
   return <div className="sandbox-col sandbox-panel">
-    <div className="sandbox-row">
-      <select className="text-input" aria-label={t('sandbox.queue.statusAria')} value={filter} onChange={e => {
-        setFilter(e.target.value as SubmissionStatus | '');
+    <div className="sandbox-queue-bar">
+      <select aria-label={t('sandbox.queue.statusAria')} value={filter} onChange={e => {
+        setPicked(e.target.value as Filter);
         setOffset(0);
         clearReview();
       }}>
+        {canFilter && <option value="pending">{t('sandbox.queue.filterPending')}</option>}
         <option value="approved">{t('sandbox.queue.status.approved')}</option>
-        {isAdminUrl && <option value="pending">{t('sandbox.queue.filterPending')}</option>}
-        {isAdminUrl && <option value="rejected">{t('sandbox.queue.status.rejected')}</option>}
-        {isAdminUrl && <option value="">{t('sandbox.queue.filterAll')}</option>}
+        {canFilter && <option value="rejected">{t('sandbox.queue.status.rejected')}</option>}
+        {canFilter && <option value="">{t('sandbox.queue.filterAll')}</option>}
       </select>
-      <button className="top-btn" onClick={() => { clearReview(); reload(); }}>{t('common.refresh')}</button>
-      <span>{t('sandbox.queue.totalCount', { total })}</span>
+      <span className="gallery-count">{t('sandbox.queue.totalCount', { total })}</span>
+      <button type="button" className="top-btn" onClick={() => { clearReview(); reload(); }}>
+        <RefreshCw size={13} className={loading ? 'sandbox-spin' : undefined} />{t('common.refresh')}</button>
     </div>
-    {isAdminUrl && <details open={admin} onToggle={e => setAdmin(e.currentTarget.open)}>
+    {tokenAdmin && <details open={tokenFormOpen} onToggle={e => setTokenFormOpen(e.currentTarget.open)}>
       <summary>{t('sandbox.queue.adminReview')}</summary>
       <form className="sandbox-row" onSubmit={e => {
         e.preventDefault();
@@ -137,49 +188,66 @@ export function SubmissionQueue({ connected, refresh }: {
         else applyToken(next);
       }}>
         <input className="text-input" type="password" autoComplete="off" placeholder={t('sandbox.queue.adminTokenPlaceholder')}
-          value={tokenInput} onChange={e => {
+          aria-label={t('sandbox.queue.adminTokenPlaceholder')} value={tokenInput} onChange={e => {
             setTokenInput(e.target.value);
             // Nothing loaded with the previous token stays on screen once it is being replaced.
             if (token && e.target.value.trim() !== token) applyToken('');
           }} />
         <button className="top-btn" type="submit">{t('sandbox.queue.adminTokenApply')}</button>
       </form>
-      <div className="sandbox-row">
-        <input className="text-input" placeholder={t('sandbox.queue.reviewNotePlaceholder')} maxLength={1000}
-          value={note} onChange={e => setNote(e.target.value)} />
-      </div>
     </details>}
-    {notice && <div className="sandbox-message warn" role="alert">{notice}</div>}
+    {notice && <div className={`sandbox-message ${notice.tone}`} role={notice.tone === 'warn' ? 'alert' : 'status'}>
+      {notice.text}</div>}
     {error && <div className="sandbox-message failure" role="alert">{error}</div>}
-    {items.map(item => <article key={item.id}>
-      <div className="sandbox-row">
-        <strong>{item.fileName}</strong>
-        <span>{translateSandboxCategory(item.category, locale)}</span>
+    {!error && !items.length && <div className="sandbox-empty" role="status">
+      {loading ? <LoaderCircle size={22} className="sandbox-spin" /> : <Inbox size={24} />}
+      {loading ? t('common.loading') : t(`sandbox.queue.empty.${filter === '' || filter === 'draft' ? 'all' : filter}`)}
+    </div>}
+    {items.map(item => <article className="submission-card" key={item.id}>
+      <header className="submission-head">
+        <strong className="sandbox-filename">{item.fileName}</strong>
+        <span className="submission-category">{translateSandboxCategory(item.category, locale)}</span>
         <SubmissionStatusPill status={item.status} />
         <span className={'verdict-pill ' + item.validation.verdict}>{item.validation.verdict.toUpperCase()}</span>
-      </div>
+        <span className="submission-id">{t('sandbox.queue.idLabel')} <code>{item.id}</code></span>
+      </header>
       <WikiLink title={item.wikiTitle} url={item.wikiUrl} />
-      <div className="gallery-parts-chips" data-testid="submission-badges">
-        <span>{item.submissionType === 'update' ? t('sandbox.queue.typeUpdate') : t('sandbox.queue.typeNew')}</span>
-        <span>{item.sourceChannel === 'gpt_plugin' ? t('sandbox.queue.channelGpt')
-          : item.sourceChannel === 'api_token' ? t('sandbox.queue.channelApiToken') : t('sandbox.queue.channelWeb')}</span>
-        {item.wikiPageMissing && <span className="warn">{t('sandbox.queue.pageMissing')}</span>}
+      <div className="submission-meta">
+        <div className="gallery-parts-chips" data-testid="submission-badges">
+          <span>{item.submissionType === 'update' ? t('sandbox.queue.typeUpdate') : t('sandbox.queue.typeNew')}</span>
+          <span>{item.sourceChannel === 'gpt_plugin' ? t('sandbox.queue.channelGpt')
+            : item.sourceChannel === 'api_token' ? t('sandbox.queue.channelApiToken') : t('sandbox.queue.channelWeb')}</span>
+          {item.wikiPageMissing && <span className="warn">{t('sandbox.queue.pageMissing')}</span>}
+        </div>
+        <div className="gallery-parts-chips">
+          <span>{item.author || t('sandbox.queue.anonymous')}{item.verifiedAuthor && t('sandbox.queue.verifiedSuffix')}</span>
+          <span>{new Date(item.createdAt).toLocaleString(locale === 'en' ? 'en-US' : 'ko-KR')}</span>
+          <span>{t('sandbox.queue.triangles', { count: item.validation.metrics.triangles.toLocaleString() })}</span>
+          <span>{fmtBytes(item.fileSizeBytes)}</span>
+        </div>
       </div>
-      <div>{item.author || t('sandbox.queue.anonymous')}{item.verifiedAuthor && t('sandbox.queue.verifiedSuffix')} / {new Date(item.createdAt).toLocaleString(locale === 'en' ? 'en-US' : 'ko-KR')} / {item.validation.metrics.triangles.toLocaleString()} tris / {fmtBytes(item.fileSizeBytes)}</div>
-      {item.reviewNote && <div>{t('sandbox.queue.reviewNote', { note: item.reviewNote })}</div>}
-      {admin && item.status === 'pending' && <div className="sandbox-row">
-        <button className="top-btn primary" disabled={!token || busy} onClick={() => review(item, 'approve')}>{t('sandbox.queue.approve')}</button>
-        <button className="top-btn" disabled={!token || busy} onClick={() => review(item, 'reject')}>{t('sandbox.queue.reject')}</button>
+      {item.reviewNote && <div className="sandbox-submeta">{t('sandbox.queue.reviewNote', { note: item.reviewNote })}</div>}
+      {canReview && item.status === 'pending' && <div className="submission-review">
+        <input className="text-input" placeholder={t('sandbox.queue.reviewNotePlaceholder')} maxLength={1000}
+          aria-label={t('sandbox.queue.reviewNoteAria', { file: item.fileName })} disabled={!!busy}
+          value={notes[item.id] ?? ''} onChange={e => setNotes(prev => ({ ...prev, [item.id]: e.target.value }))} />
+        <button type="button" className="top-btn approve" disabled={!!busy} onClick={() => review(item, 'approve')}>
+          {actionIcon(item, 'approve')}{t('sandbox.queue.approve')}</button>
+        <button type="button" className="top-btn danger" disabled={!!busy} onClick={() => review(item, 'reject')}>
+          {actionIcon(item, 'reject')}{t('sandbox.queue.reject')}</button>
       </div>}
-      {admin && conflict?.id === item.id && <div className="sandbox-message warn" role="alert">
+      {canReview && conflict?.id === item.id && <div className="sandbox-message warn" role="alert">
         <span>{conflict.message}</span>
-        {conflict.candidates.map(id => <button className="top-btn" key={id} disabled={!token || busy}
-          onClick={() => review(item, 'approve', id)}>{t('sandbox.queue.publishTo', { id })}</button>)}
+        <div className="sandbox-row">
+          {conflict.candidates.map(id => <button type="button" className="top-btn" key={id} disabled={!!busy}
+            onClick={() => review(item, 'approve', id)}>{t('sandbox.queue.publishTo', { id })}</button>)}
+        </div>
       </div>}
     </article>)}
-    {total > limit && <div className="sandbox-row">
-      <button className="top-btn" disabled={!offset} onClick={() => setOffset(offset - limit)}>{t('common.previous')}</button>
-      <button className="top-btn" disabled={offset + limit >= total} onClick={() => setOffset(offset + limit)}>{t('common.next')}</button>
+    {total > PAGE_SIZE && <div className="sandbox-row submission-pager">
+      <button type="button" className="top-btn" disabled={!offset} onClick={() => setOffset(offset - PAGE_SIZE)}>{t('common.previous')}</button>
+      <span>{Math.floor(offset / PAGE_SIZE) + 1} / {Math.ceil(total / PAGE_SIZE)}</span>
+      <button type="button" className="top-btn" disabled={offset + PAGE_SIZE >= total} onClick={() => setOffset(offset + PAGE_SIZE)}>{t('common.next')}</button>
     </div>}
   </div>;
 }

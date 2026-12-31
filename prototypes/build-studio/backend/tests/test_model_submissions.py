@@ -220,7 +220,15 @@ def test_rules(client):
     assert set(modeling["requiredReferenceViews"]["categories"]) == set(rules["categories"])
     assert all(len(v) >= 3 for v in modeling["requiredReferenceViews"]["categories"].values())
     assert set(modeling["craftsmanshipRules"]) >= {
-        "geometryFirst", "texturesAndLabels", "uvAndOrientation", "selfRefinement"
+        "geometryFirst",
+        "texturesAndLabels",
+        "portsAndSlots",
+        "surfaceAndMesh",
+        "interiorSilhouettes",
+        "protrusions",
+        "cadImportHygiene",
+        "uvAndOrientation",
+        "selfRefinement",
     }
     fit_check = modeling["visualFitCheck"]
     assert set(fit_check["appliesTo"]) == {"case", "mobo"}

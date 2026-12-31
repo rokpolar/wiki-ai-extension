@@ -133,7 +133,7 @@ describe('ApiTokensPanel', () => {
   };
   const secret = 'sff_pat_abcd_secret';
   const panel = (auth: StudioAuthStatus | null = AUTH) => <ApiTokensPanel connected auth={auth}
-    authLoading={false} authError="" onRefreshAuth={vi.fn()} />;
+    authLoading={false} onRefreshAuth={vi.fn()} />;
 
   it('shows guidance without calling the API when logged out or blocked', async () => {
     await render(panel({ ...AUTH, authenticated: false, username: null, canUpload: false }));

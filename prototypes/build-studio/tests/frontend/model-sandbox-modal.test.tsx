@@ -116,12 +116,12 @@ async function verified(page: Record<string, unknown> = {}) {
 
 it('switches tabs and lets an approved member publish a product whose wiki page is still missing', async () => {
   await render();
-  await click('부품 호환성 규칙');
+  await click('규격 안내');
   expect(host.textContent).toContain('socket_cooler_cpu');
   reply({ items: [], total: 0 });
-  await click('제출 현황');
+  await click('제출 대기열');
   expect(request.mock.calls[0][0]).toContain('/api/studio/submissions');
-  await click('검수 / 직접 업로드');
+  await click('업로드');
   await input('Test');
   reply({ exists: false, wikiTitle: 'Test', createUrl: url + '?action=edit', hasExistingModel: false });
   await click('문서 존재 확인');
@@ -314,7 +314,7 @@ it('matches offline cases and never enables server submission', async () => {
 it('shows the verified SFFWiki account instead of a free-form author field', async () => {
   await verified();
   expect(meRequest).toHaveBeenCalledOnce();
-  expect(meRequest.mock.calls[0][1].credentials).toBe('same-origin');
+  expect(meRequest.mock.calls[0][1].credentials).toBe('include');
   expect(host.querySelector('[data-testid="verified-author"]')?.textContent).toContain('Assembler (SFFWiki 인증 계정)');
   expect(host.textContent).not.toContain('작성자 (선택)');
   const banner = host.querySelector('[data-testid="studio-auth-banner"]')!.textContent;
@@ -458,7 +458,7 @@ it('labels submissions by work type, channel and missing wiki page', async () =>
     { ...submission, submissionType: 'update', sourceChannel: 'gpt_plugin', wikiPageMissing: true },
     { ...submission, id: 'sub456' },
   ], total: 2 });
-  await click('제출 현황');
+  await click('제출 대기열');
   const badges = Array.from(host.querySelectorAll('[data-testid="submission-badges"]')).map(b => b.textContent);
   expect(badges).toEqual(['기존 모델 수정MCP문서 미생성', '신규직접 업로드']);
 });
@@ -481,7 +481,7 @@ it('copies a v2 modeling prompt and builds the datum guide', async () => {
   await input('mobo', 'select');
   expect(nodes()).toContain('itx_outline');
   expect(nodes()).toContain('itx_hole');
-  await click('표준 모델링 프롬프트');
+  await click('AI 프롬프트');
   const preview = () => host.querySelector<HTMLTextAreaElement>('textarea[aria-label="표준 모델링 프롬프트"]');
   expect(preview()?.value).toContain('mate_primary');
   expect(preview()?.value).toContain('assetSpecVersion: "2.0"');
@@ -497,7 +497,7 @@ it('copies a v2 modeling prompt and builds the datum guide', async () => {
 it('hides admin review controls by default', async () => {
   await render();
   reply({ items: [], total: 0 });
-  await click('제출 현황');
+  await click('제출 대기열');
   expect(host.querySelector('details')).toBeNull();
 });
 
@@ -506,7 +506,7 @@ it('reviews pending submissions with a token when ?admin=1 and refreshes the cat
   try {
     await render();
     reply({ items: [submission], total: 1 });
-    await click('제출 현황');
+    await click('제출 대기열');
     expect(host.querySelector('details')).not.toBeNull();
     await input('temporary', 'input[type=password]');
     await click('토큰 적용');

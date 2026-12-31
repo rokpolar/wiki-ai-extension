@@ -47,7 +47,7 @@ export function useModelSandbox({
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState<ModelSubmission | null>(null);
   const [submitError, setSubmitError] = useState('');
-  const { auth, authLoading, authError, refreshAuth, authHint } = useSandboxAuth(open, apiConnected);
+  const { auth, authLoading, authRefreshing, authError, refreshAuth, authHint } = useSandboxAuth(open, apiConnected);
   const {
     authRequired, verifiedUploader, canPublish, pendingUploader, anonymousUploader, queueUploader,
     canConvert, accountState,
@@ -388,7 +388,7 @@ export function useModelSandbox({
     category, setCategory, tab, setTab, title, suggestions, page, wikiError, verifying,
     author, setAuthor, license, setLicense, mode, setMode, converting, convertInfo,
     submitting, submitted, setSubmitted, submitError, setSubmitError,
-    auth, authLoading, authError, showAll, setShowAll,
+    auth, authLoading, authRefreshing, authError, showAll, setShowAll, selectedFile,
     manualW, setManualW, manualH, setManualH, manualD, setManualD,
     dragOver, setDragOver, validating, error,
     promptName, setPromptName, promptW, setPromptW, promptD, setPromptD, promptH, setPromptH,

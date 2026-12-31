@@ -260,6 +260,8 @@ export interface StudioAuthStatus {
   canPublishImmediately?: boolean;
   /** Server-side non-GLB → GLB conversion (/convert); login-only when auth is required. */
   canConvert?: boolean;
+  /** Approved wiki sysop/bureaucrat: may review the submission queue from this browser session. */
+  isAdmin?: boolean;
   /** Logged-out browsers may submit .glb files to the pending review queue. */
   anonymousUploadAllowed?: boolean;
   /** Per-IP caps for logged-out submissions. */
@@ -288,7 +290,7 @@ function modelForm(file: File, category: SandboxAssetCategory) {
 }
 
 export function fetchStudioMe(signal?: AbortSignal) {
-  return fetchJson<StudioAuthStatus>('/api/studio/me', { signal, cache: 'no-store' });
+  return fetchJson<StudioAuthStatus>('/api/studio/me', { ...SESSION, signal, cache: 'no-store' });
 }
 
 export function searchWikiPages(q: string, category?: SandboxAssetCategory, limit = 15, signal?: AbortSignal) {
@@ -318,16 +320,18 @@ export function listModelSubmissions(params: {
   status?: SubmissionStatus; category?: SandboxAssetCategory; q?: string; limit?: number; offset?: number;
 } = {}, signal?: AbortSignal, adminToken?: string) {
   const headers = adminToken ? { 'X-Studio-Admin-Token': adminToken } : undefined;
-  return fetchJson<SubmissionListResponse>('/api/studio/submissions' + query(params), { signal, headers });
+  return fetchJson<SubmissionListResponse>('/api/studio/submissions' + query(params), { ...SESSION, signal, headers });
 }
 
-/** `targetPartId` picks the model when the server answers 409 `model_target_conflict`. */
+/** An empty `adminToken` reviews as the logged-in wiki administrator.
+ * `targetPartId` picks the model when the server answers 409 `model_target_conflict`. */
 export function reviewModelSubmission(
   id: string, action: 'approve' | 'reject', adminToken: string, reviewNote = '', targetPartId?: string,
 ) {
   return fetchJson<ModelSubmission>(`/api/studio/submissions/${encodeURIComponent(id)}/${action}`, {
     method: 'POST',
-    headers: { 'X-Studio-Admin-Token': adminToken },
+    ...SESSION,
+    headers: adminToken ? { 'X-Studio-Admin-Token': adminToken } : undefined,
     body: JSON.stringify({ reviewNote, targetPartId }),
   }, REVIEW_TIMEOUT_MS);
 }

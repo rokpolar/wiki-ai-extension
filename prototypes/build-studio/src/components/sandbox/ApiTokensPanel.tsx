@@ -6,7 +6,7 @@ import {
 } from '../../api/studioApi';
 import { assetUrl } from '../../engine/core/assetUrl';
 import { useI18n, type TranslationKey } from '../../i18n';
-import { AuthBanner } from './AuthBanner';
+import { SandboxCard } from './SandboxCard';
 
 const SCOPE_LABELS: Record<ApiTokenScope, TranslationKey> = {
   'models:read': 'sandbox.tokens.scope.read',
@@ -22,20 +22,22 @@ export interface ApiTokensPanelProps {
   connected: boolean;
   auth: StudioAuthStatus | null;
   authLoading: boolean;
-  authError: string;
   onRefreshAuth: () => void;
 }
 
-export function ApiTokensPanel({ connected, auth, authLoading, authError, onRefreshAuth }: ApiTokensPanelProps) {
+export function ApiTokensPanel({ connected, auth, authLoading, onRefreshAuth }: ApiTokensPanelProps) {
   const { t } = useI18n();
   if (!connected) return <div className="gallery-empty">{t('sandbox.queue.apiRequired')}</div>;
   if (!auth?.authenticated || auth.blocked) {
-    const reason = !auth || auth.authUnavailable ? 'sandbox.tokens.authUnknown'
+    // The account strip above the tabs already offers login and recheck.
+    const reason = !auth && authLoading ? 'sandbox.auth.checking' : !auth || auth.authUnavailable ? 'sandbox.tokens.authUnknown'
       : auth.blocked ? 'sandbox.tokens.blocked' : 'sandbox.tokens.loginRequired';
     return <div className="sandbox-col sandbox-panel">
-      <h3>{t('sandbox.tokens.title')}</h3>
-      <div>{t(reason)}</div>
-      <AuthBanner auth={auth} loading={authLoading} error={authError} onRefresh={onRefreshAuth} />
+      <div className="sandbox-empty" role="status">
+        <KeyRound size={24} />
+        <strong>{t('sandbox.tokens.title')}</strong>
+        {t(reason)}
+      </div>
     </div>;
   }
   // Keyed by account so a re-login never shows the previous user's tokens.
@@ -122,8 +124,8 @@ function TokenManager({ onRefreshAuth }: { onRefreshAuth: () => void }) {
     new URL(assetUrl('/api/studio/me'), window.location.origin).href}`;
 
   return <div className="sandbox-col sandbox-panel">
-    <h3><KeyRound size={13} /> {t('sandbox.tokens.title')}</h3>
-    <div>{t('sandbox.tokens.desc')}</div>
+    <SandboxCard title={t('sandbox.tokens.title')} icon={<KeyRound size={14} />}>
+    <div className="sandbox-submeta">{t('sandbox.tokens.desc')}</div>
 
     <form className="api-token-form" onSubmit={create}>
       <div className="sandbox-row">
@@ -153,6 +155,7 @@ function TokenManager({ onRefreshAuth }: { onRefreshAuth: () => void }) {
         {busy ? t('sandbox.tokens.creating') : t('sandbox.tokens.create')}
       </button>
     </form>
+    </SandboxCard>
 
     {error && <div className="sandbox-message failure" role="alert">{error}</div>}
 
@@ -172,7 +175,7 @@ function TokenManager({ onRefreshAuth }: { onRefreshAuth: () => void }) {
       <button type="button" className="top-btn" onClick={clearSecret}>{t('sandbox.tokens.dismiss')}</button>
     </div>}
 
-    <h3>{t('sandbox.tokens.listTitle')}</h3>
+    <SandboxCard title={t('sandbox.tokens.listTitle')}>
     {!tokens ? !error && <div role="status">{t('common.loading')}</div>
       : !tokens.length && <div>{t('sandbox.tokens.empty')}</div>}
     {tokens?.map(item => {
@@ -195,5 +198,6 @@ function TokenManager({ onRefreshAuth }: { onRefreshAuth: () => void }) {
         </div>
       </article>;
     })}
+    </SandboxCard>
   </div>;
 }

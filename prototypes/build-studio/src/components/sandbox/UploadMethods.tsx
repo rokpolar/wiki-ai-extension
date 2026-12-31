@@ -1,4 +1,5 @@
-import { Copy } from 'lucide-react';
+import { ChevronDown, Copy, Sparkles } from 'lucide-react';
+import { useState } from 'react';
 import type { SubmissionType } from '../../api/studioApi';
 import { useI18n } from '../../i18n';
 
@@ -18,8 +19,14 @@ export function UploadMethods({ mode, canPublish, gptPrompt, codexPrompt, onCopy
   onOpenPromptTab: () => void;
 }) {
   const { t } = useI18n();
+  const [open, setOpen] = useState(false);
   const action = mode === 'update' ? t('sandbox.methods.actionUpdate') : t('sandbox.methods.actionNew');
-  return <div className="sandbox-methods" data-testid="upload-methods">
+  return <>
+    <button type="button" className="top-btn sandbox-methods-toggle" aria-expanded={open} aria-controls="sandbox-methods"
+      onClick={() => setOpen(value => !value)}>
+      <Sparkles size={13} />{t('sandbox.methods.toggle')}<ChevronDown size={13} className="chevron" />
+    </button>
+    <div className="sandbox-methods" id="sandbox-methods" data-testid="upload-methods" hidden={!open}>
     <section className="sandbox-method">
       <strong>{canPublish ? t('sandbox.methods.m1TitlePublish') : t('sandbox.methods.m1TitleSubmit')}</strong>
       <ol>
@@ -47,5 +54,6 @@ export function UploadMethods({ mode, canPublish, gptPrompt, codexPrompt, onCopy
         <button type="button" className="top-btn" onClick={onOpenPromptTab}>{t('sandbox.methods.editPromptBtn')}</button>
       </div>
     </section>
-  </div>;
+    </div>
+  </>;
 }

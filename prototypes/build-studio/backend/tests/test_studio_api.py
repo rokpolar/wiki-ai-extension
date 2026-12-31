@@ -744,7 +744,7 @@ def test_aio_missing_specs_emits_info_not_false_warn():
 
 # ---------- Step 1: Official Case Finishes, Fixed Parts, Wiki Extractor & wikiTitle ----------
 
-def test_seed_cases_expose_official_finishes_and_t1_fixed_side_mesh(client):
+def test_seed_cases_expose_official_finishes_and_t1_mesh_options(client):
     cat = client.get("/api/studio/catalog").json()
     by_id = {c["id"]: c for c in cat["cases"]}
 
@@ -754,18 +754,24 @@ def test_seed_cases_expose_official_finishes_and_t1_fixed_side_mesh(client):
     assert lp["defaultLed"]["hex"] == "#ff5a2a"
 
     t1 = by_id["formd-t1"]
-    t1_finish_ids = [f["id"] for f in t1["finishes"]]
-    assert t1_finish_ids == ["obsidian", "silver", "titanium", "e-white", "two-tone"]
-    assert any(fp["role"] == "side_mesh" and fp["hex"] == "#181b20" for fp in t1["fixedParts"])
-    assert "T1 Perf Side" in t1["fixedParts"][0]["materialMatch"]
+    assert t1["name"] == t1["wikiTitle"] == "Formd T1 v2.1"
+    assert t1["defaultFinish"] == "obsidian"
+    finishes = {f["id"]: f for f in t1["finishes"]}
+    assert len(finishes) == len(t1["finishes"]) == 6
+    assert [f["label"] for f in t1["finishes"]] == [
+        "Black", "Silver", "Titanium/Black", "Titanium", "TwoTone", "E-White",
+    ]
+    assert finishes["titanium-match"]["secondaryHex"] == finishes["titanium"]["albedoHex"]
+    assert finishes["titanium"]["secondaryHex"] != finishes["titanium-match"]["secondaryHex"]
+    assert all(fp["role"] != "side_mesh" for fp in t1["fixedParts"])
 
     # Dedicated appearance endpoint
     app_res = client.get("/api/studio/cases/formd-t1/appearance")
     assert app_res.status_code == 200
     body = app_res.json()
     assert body["caseId"] == "formd-t1"
-    assert len(body["finishes"]) == 5
-    assert body["fixedParts"][0]["role"] == "side_mesh"
+    assert body["finishes"] == t1["finishes"]
+    assert body["fixedParts"] == t1["fixedParts"]
 
 
 def test_asset_by_page_lookup_for_cases_and_real_glb_parts(client):
@@ -948,9 +954,8 @@ def test_p0_substring_case_title_does_not_overwrite_seed_finishes(tmp_path):
 
     cat = _live_adapter(tmp_path, getter).get_catalog()
     t1 = next(c for c in cat.cases if c.id == "formd-t1")
-    # Seed 5 official finishes must remain intact
-    assert [f.id for f in t1.finishes] == ["obsidian", "silver", "titanium", "e-white", "two-tone"]
-    assert t1.wikiUrl == "https://sffwiki.org/index.php/FormD_T1_V2.1"
+    assert len(t1.finishes) == 6
+    assert t1.wikiUrl == "https://sffwiki.org/index.php/Formd_T1_v2.1"
 
 
 def test_p0_catalog_build_exception_falls_back_and_caches(tmp_path):
@@ -1268,7 +1273,7 @@ def test_resolve_parts_matches_case_part_aliases_and_reports_misses(client):
     assert response.status_code == 200
     data = response.json()
     assert data["resolved"][case_title] == {
-        "id": "formd-t1", "kind": "case", "category": "case", "wikiTitle": "FormD T1 V2.1",
+        "id": "formd-t1", "kind": "case", "category": "case", "wikiTitle": "Formd T1 v2.1",
     }
     assert data["resolved"]["FormD T1"] == data["resolved"][case_title]
     assert data["resolved"][part_title] == {

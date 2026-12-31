@@ -539,6 +539,7 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
     @router.get("/submissions")
     def submissions(
         request: Request,
+        response: Response,
         status: SubmissionStatus | None = None,
         category: AssetCategory | None = None,
         q: str = Query("", max_length=160),
@@ -549,9 +550,11 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         auth.enforce_read_limit(request)
         effective_status = status
         if effective_status in ("draft", "pending", "rejected"):
-            auth.check_admin(x_studio_admin_token, request)
-        elif effective_status is None and not auth.has_valid_admin(x_studio_admin_token):
+            auth.require_admin_reviewer(request, x_studio_admin_token, mutating=False)
+        elif effective_status is None and not auth.can_list_all_submissions(request, x_studio_admin_token):
             effective_status = "approved"
+        if effective_status != "approved":
+            response.headers["Cache-Control"] = "no-store"
         return store.list_submissions(effective_status, category, q, limit, offset)
 
     # Must be declared before /submissions/{submission_id}.
@@ -760,16 +763,16 @@ def studio_router(settings, adapter, store, verifier, wiki_limiter=None, client_
         submission_id: str, request: Request, body: SubmissionReview | None = None,
         x_studio_admin_token: str = Header(""),
     ) -> ModelSubmission:
-        auth.check_admin(x_studio_admin_token, request)
-        return services.review_submission(submission_id, x_studio_admin_token, body, True)
+        auth.require_admin_reviewer(request, x_studio_admin_token, mutating=True)
+        return services.review_submission(submission_id, x_studio_admin_token, body, True, authorized_admin=True)
 
     @router.post("/submissions/{submission_id}/reject")
     def reject(
         submission_id: str, request: Request, body: SubmissionReview | None = None,
         x_studio_admin_token: str = Header(""),
     ) -> ModelSubmission:
-        auth.check_admin(x_studio_admin_token, request)
-        return services.review_submission(submission_id, x_studio_admin_token, body, False)
+        auth.require_admin_reviewer(request, x_studio_admin_token, mutating=True)
+        return services.review_submission(submission_id, x_studio_admin_token, body, False, authorized_admin=True)
 
     @router.get("/assets/community/{filename}")
     def asset(filename: str):

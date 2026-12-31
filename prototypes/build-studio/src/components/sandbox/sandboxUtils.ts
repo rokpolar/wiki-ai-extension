@@ -21,3 +21,8 @@ export function fmtBytes(bytes: number): string {
 export function wikiLink(title: string) {
   return 'https://sffwiki.org/index.php/' + encodeURIComponent(title.replaceAll(' ', '_'));
 }
+
+/** `?admin=1` reveals the admin-token form for reviewing without a wiki administrator session. */
+export function isAdminUrl(): boolean {
+  return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('admin') === '1';
+}

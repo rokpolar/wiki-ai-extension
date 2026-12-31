@@ -36,7 +36,8 @@ class Actor:
         """May replace official or other members' models without review.
 
         Unlike ``kind == "admin"``, this never bypasses GLB validation, upload-session bindings,
-        rate limits, or access checks on other users' private drafts and admin-only routes.
+        rate limits, or access checks on other users' private drafts and admin-only routes. The one
+        exception is the review queue, which ``require_admin_reviewer`` opens to browser sessions.
         """
         return not self.pending and (self.kind == "admin" or self.admin)
 

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  REQUEST_TIMEOUT_CODE, REVIEW_TIMEOUT_MS, fetchSpecRules, reviewModelSubmission, type ModelSubmission,
+  REQUEST_TIMEOUT_CODE, REVIEW_TIMEOUT_MS, fetchSpecRules, reviewModelSubmission, type ModelSubmission, type StudioAuthStatus,
 } from '../../src/api/studioApi';
 import { SubmissionQueue } from '../../src/components/sandbox/SubmissionQueue';
 
@@ -168,4 +168,65 @@ it('waits 130 s for a review but 6 s for light reads', async () => {
   const cancelled = fetchSpecRules(caller.signal).catch((err) => err);
   caller.abort();
   expect((await cancelled).name).toBe('AbortError');
+});
+
+describe('with a wiki administrator session', () => {
+  const session = (isAdmin: boolean) => ({ authenticated: true, username: 'Boss', isAdmin }) as StudioAuthStatus;
+  const recheck = vi.fn();
+  const mount = (auth: StudioAuthStatus | null) => act(async () => root.render(
+    <SubmissionQueue connected refresh={refresh} auth={auth} onRefreshAuth={recheck} />));
+  const url = (call: number) => String(request.mock.calls[call][0]);
+  const options = () => [...host.querySelectorAll('option')].map(o => o.value);
+
+  beforeEach(async () => {
+    await act(async () => root.unmount());
+    window.history.replaceState(null, '', '/');
+    root = createRoot(host);
+    request.mockReset();
+    request.mockResolvedValue(page());
+  });
+
+  it('opens on the pending queue and reviews without ?admin=1 or a token', async () => {
+    request.mockResolvedValueOnce(page(item('0ADly8-abc'), item('other')));
+    await mount(session(true));
+    expect(url(0)).toContain('status=pending');
+    expect(options()).toEqual(['pending', 'approved', 'rejected', '']);
+    expect(host.querySelector('input[type="password"]')).toBeNull();
+    expect(host.querySelector('article .submission-id code')!.textContent).toBe('0ADly8-abc');
+
+    const note = host.querySelector<HTMLInputElement>('article input')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(note, '좋아요');
+      note.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(host.querySelectorAll<HTMLInputElement>('article input')[1].value).toBe('');
+    await click('승인');
+    expect(url(1)).toContain('/submissions/0ADly8-abc/approve');
+    const init = request.mock.calls[1][1] as RequestInit;
+    expect(init.credentials).toBe('include');
+    expect(headers(1)).not.toHaveProperty('X-Studio-Admin-Token');
+    expect(body(1)).toEqual({ reviewNote: '좋아요' });
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(host.textContent).toContain('검수 대기 중인 모델이 없습니다');
+  });
+
+  it('keeps members on the public list and upgrades once the account turns out to be an administrator', async () => {
+    request.mockResolvedValueOnce(page(item('public', 'approved'), item('odd')));
+    await mount(session(false));
+    expect(url(0)).toContain('status=approved');
+    expect(options()).toEqual(['approved']);
+    expect(host.querySelector('article input, .approve')).toBeNull();
+    await mount(session(true));
+    expect(url(1)).toContain('status=pending');
+    request.mockResolvedValueOnce(page(item('public', 'approved')));
+    await mount(null);
+    expect(url(2)).toContain('status=approved');
+  });
+
+  it('rechecks the login when the server refuses the session', async () => {
+    request.mockResolvedValueOnce(response({ detail: 'invalid admin token' }, 403));
+    await mount(session(true));
+    expect(recheck).toHaveBeenCalledOnce();
+    expect(host.querySelector('.sandbox-message.failure')).not.toBeNull();
+  });
 });

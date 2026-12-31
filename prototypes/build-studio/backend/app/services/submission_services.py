@@ -1118,8 +1118,11 @@ class SubmissionServices:
             return record
         raise ServiceError(403, _NOT_OWNER)
 
-    def review_submission(self, submission_id: str, token: str, body, approve: bool) -> ModelSubmission:
-        self.auth.check_admin(token)
+    def review_submission(self, submission_id: str, token: str, body, approve: bool, *,
+                          authorized_admin: bool = False) -> ModelSubmission:
+        """``authorized_admin`` is for callers that already ran ``require_admin_reviewer``."""
+        if not authorized_admin:
+            self.auth.check_admin(token)
         record = self.load_submission(submission_id)
         if record.status == "draft":
             raise ServiceError(409, "draft submissions must be published before review")

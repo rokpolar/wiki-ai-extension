@@ -1,5 +1,8 @@
 import { isSafeHttpUrl } from '../utils/studioConfig';
-import { AlertTriangle, Box, Copy, Upload, X } from 'lucide-react';
+import {
+  AlertTriangle, BookOpen, Box, CheckCircle2, Copy, FileBox, Info, KeyRound, ListChecks, LoaderCircle, Search,
+  ShieldCheck, Sparkles, Upload, X, type LucideIcon,
+} from 'lucide-react';
 import { ACCEPTED_MODEL_EXTENSIONS } from '../api/studioApi';
 import { getAiPromptTemplate, type SandboxAssetCategory } from '../engine/domain/glbValidator';
 import { buildGptPluginPrompt } from '../engine/domain/modelingPrompts';
@@ -8,7 +11,8 @@ import { AuthBanner } from './sandbox/AuthBanner';
 import { DatumGuideViewport } from './sandbox/DatumGuideViewport';
 import { ExistingModelCard, ExistingModelPicker, WikiLink } from './sandbox/ExistingModelSection';
 import { ModelingPromptPanel } from './sandbox/ModelingPromptPanel';
-import { CATEGORIES, MAX_CONVERT_BYTES, fmtBytes } from './sandbox/sandboxUtils';
+import { DimField, SandboxCard } from './sandbox/SandboxCard';
+import { CATEGORIES, MAX_CONVERT_BYTES, fmtBytes, isAdminUrl } from './sandbox/sandboxUtils';
 import { SpecRulesPanel } from './sandbox/SpecRulesPanel';
 import { SubmissionQueue } from './sandbox/SubmissionQueue';
 import type { ModelSandboxModalProps } from './sandbox/types';
@@ -19,12 +23,12 @@ import { translateSandboxCategory, useI18n, type TranslationKey } from '../i18n'
 
 export type { ModelSandboxModalProps } from './sandbox/types';
 
-const TABS: ReadonlyArray<{ id: SandboxTab; labelKey: TranslationKey }> = [
-  { id: 'upload', labelKey: 'sandbox.tab.upload' },
-  { id: 'prompt', labelKey: 'sandbox.tab.prompt' },
-  { id: 'rules', labelKey: 'sandbox.tab.rules' },
-  { id: 'queue', labelKey: 'sandbox.tab.queue' },
-  { id: 'tokens', labelKey: 'sandbox.tab.tokens' },
+const TABS: ReadonlyArray<{ id: SandboxTab; labelKey: TranslationKey; Icon: LucideIcon }> = [
+  { id: 'upload', labelKey: 'sandbox.tab.upload', Icon: Upload },
+  { id: 'queue', labelKey: 'sandbox.tab.queue', Icon: ListChecks },
+  { id: 'prompt', labelKey: 'sandbox.tab.prompt', Icon: Sparkles },
+  { id: 'rules', labelKey: 'sandbox.tab.rules', Icon: BookOpen },
+  { id: 'tokens', labelKey: 'sandbox.tab.tokens', Icon: KeyRound },
 ];
 
 export function ModelSandboxModal(props: ModelSandboxModalProps) {
@@ -38,7 +42,7 @@ export function ModelSandboxModal(props: ModelSandboxModalProps) {
     category, setCategory, tab, setTab, title, suggestions, page, wikiError, verifying,
     author, setAuthor, license, setLicense, mode, setMode, selectMode, converting, convertInfo,
     submitting, submitted, submitError,
-    auth, authLoading, authError, showAll, setShowAll,
+    auth, authLoading, authRefreshing, authError, showAll, setShowAll, selectedFile,
     manualW, setManualW, manualH, setManualH, manualD, setManualD,
     dragOver, setDragOver, validating, error,
     fileInputRef, budget, targetTitle, promptDims, promptIfaceValue, modelingPrompt, localItems,
@@ -48,6 +52,8 @@ export function ModelSandboxModal(props: ModelSandboxModalProps) {
   } = s;
 
   if (!open) return null;
+
+  const canReview = apiConnected && (!!auth?.isAdmin || isAdminUrl());
 
   const selector = <label className="field-group">
     <span>{t('sandbox.categoryLabel')}</span>
@@ -79,12 +85,17 @@ export function ModelSandboxModal(props: ModelSandboxModalProps) {
           </button>
         </div>
 
+        <AuthBanner connected={apiConnected} auth={auth} loading={authLoading} refreshing={authRefreshing}
+          error={authError} onRefresh={() => void refreshAuth()} onReconnect={onRefreshCatalog} />
+
         <nav className="sandbox-tabs">
-          <div className="segmented inline">
-            {TABS.map(({ id, labelKey }) =>
-              <button type="button" className={tab === id ? 'active' : ''} aria-pressed={tab === id} key={id}
-                onClick={() => setTab(id)}>{t(labelKey)}</button>)}
-          </div>
+          {TABS.map(({ id, labelKey, Icon }) =>
+            <button type="button" className={tab === id ? 'active' : ''} aria-pressed={tab === id} key={id}
+              onClick={() => setTab(id)}>
+              <Icon size={14} aria-hidden="true" />{t(labelKey)}
+              {id === 'queue' && canReview && <span className="sandbox-tab-admin" role="img"
+                title={t('sandbox.tab.adminHint')} aria-label={t('sandbox.tab.adminHint')}><ShieldCheck size={12} /></span>}
+            </button>)}
         </nav>
         {tab === 'prompt' ? (
           <ModelingPromptPanel
@@ -106,20 +117,20 @@ export function ModelSandboxModal(props: ModelSandboxModalProps) {
             copied={s.promptCopied}
             onCopy={s.copyModelingPrompt}
           />
-        ) : tab === 'queue' ? <SubmissionQueue connected={apiConnected} refresh={onRefreshCatalog} />
+        ) : tab === 'queue' ? <SubmissionQueue connected={apiConnected}
+          refresh={onRefreshCatalog} auth={auth} onRefreshAuth={refreshAuth} />
           : tab === 'tokens' ? (
-          <ApiTokensPanel connected={apiConnected} auth={auth} authLoading={authLoading} authError={authError}
+          <ApiTokensPanel connected={apiConnected} auth={auth} authLoading={authLoading}
             onRefreshAuth={() => void refreshAuth()} />
         )
           : tab === 'rules' ? (
           <div className="sandbox-col sandbox-panel">
             {selector}
             <SpecRulesPanel category={category} showAll={showAll} toggle={() => setShowAll(!showAll)} />
-            <div className="sandbox-prompt-content">
-              <strong>{t('sandbox.blenderTemplate')}</strong>
+            <SandboxCard title={t('sandbox.blenderTemplate')} aside={
+              <button type="button" className="top-btn sm" onClick={handleCopyPrompt}><Copy size={13} /> {t('sandbox.copyPrompt')}</button>}>
               <pre>{getAiPromptTemplate(category)}</pre>
-              <button className="top-btn" onClick={handleCopyPrompt}><Copy size={13} /> {t('sandbox.copyPrompt')}</button>
-            </div>
+            </SandboxCard>
           </div>
         ) : (
         <div className="sandbox-upload">
@@ -134,7 +145,6 @@ export function ModelSandboxModal(props: ModelSandboxModalProps) {
           <span className="save-hint">
             {mode === 'new' ? t('sandbox.modeHint.new') : t('sandbox.modeHint.update')}
           </span>
-        </div>
         <UploadMethods
           mode={mode}
           canPublish={canPublish}
@@ -147,26 +157,35 @@ export function ModelSandboxModal(props: ModelSandboxModalProps) {
           onCopyToast={onCopyToast}
           onOpenPromptTab={() => setTab('prompt')}
         />
+        </div>
         <div className="sandbox-body" inert={submitting}>
           <div className="sandbox-col left">
-            <h3>{t('sandbox.step1')}</h3>
+            <SandboxCard step={1} title={t('sandbox.step1')}>
             {selector}
             {mode === 'update' && <ExistingModelPicker
               items={localItems.filter(item => item.hasExistingModel)}
               onPick={wikiTitle => void verify(wikiTitle)}
             />}
-            <input className="text-input" aria-label={t('sandbox.wikiTitleAria')}
-              placeholder={mode === 'update' ? t('sandbox.wikiPlaceholderUpdate') : t('sandbox.wikiPlaceholderNew')}
-              maxLength={160} value={title} onChange={e => resetPage(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter' && title.trim()) void verify(title); }} />
-            {!!suggestions.length && <div className="sandbox-suggestions">
-              {suggestions.map(item => <button className="top-btn" key={item.wikiTitle + item.matchedId}
-                onClick={() => verify(item.wikiTitle)}>{item.wikiTitle}</button>)}
-            </div>}
-            <button className="top-btn" disabled={!title.trim() || verifying} onClick={() => verify(title)}>
-              {verifying ? t('sandbox.verifying') : t('sandbox.verifyPage')}
-            </button>
-            {wikiError && <span role="alert">{wikiError}</span>}
+            <div className="field-group">
+              <span>{t('sandbox.productLabel')}</span>
+              <div className="sandbox-search">
+                <div className="search-box">
+                  <Search size={14} aria-hidden="true" />
+                  <input aria-label={t('sandbox.wikiTitleAria')}
+                    placeholder={mode === 'update' ? t('sandbox.wikiPlaceholderUpdate') : t('sandbox.wikiPlaceholderNew')}
+                    maxLength={160} value={title} onChange={e => resetPage(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter' && title.trim()) void verify(title); }} />
+                </div>
+                <button type="button" className="top-btn" disabled={!title.trim() || verifying} onClick={() => verify(title)}>
+                  {verifying ? t('sandbox.verifying') : t('sandbox.verifyPage')}
+                </button>
+              </div>
+              {!!suggestions.length && <div className="sandbox-suggestions">
+                {suggestions.map(item => <button type="button" className="top-btn" key={item.wikiTitle + item.matchedId}
+                  onClick={() => verify(item.wikiTitle)}>{item.wikiTitle}</button>)}
+              </div>}
+            </div>
+            {wikiError && <div className="sandbox-message failure" role="alert">{wikiError}</div>}
             {page && (page.exists ? <div className="sandbox-message success">
               <span className="verdict-pill pass">{apiConnected ? t('sandbox.verified') : t('sandbox.localMatch')}</span>
               <WikiLink url={page.wikiUrl} title={page.wikiTitle} />
@@ -198,42 +217,26 @@ export function ModelSandboxModal(props: ModelSandboxModalProps) {
             </div>}
             {page && mode === 'update' && page.hasExistingModel && <ExistingModelCard page={page}
               dims={[manualW, manualH, manualD]} />}
-            <h3>{t('sandbox.step2')}</h3>
+            </SandboxCard>
+            <SandboxCard step={2} title={t('sandbox.step2')}>
             <div className="field-group">
               <span>{t('sandbox.targetDims')}</span>
               <div className="sandbox-dim-row">
-                <input
-                  type="number"
-                  className="text-input"
-                  placeholder="W"
-                  min={1}
-                  max={1000}
-                  value={manualW}
-                  onChange={(e) => setManualW(e.target.value)}
-                />
-                <input
-                  type="number"
-                  className="text-input"
-                  placeholder="H"
-                  min={1}
-                  max={1000}
-                  value={manualH}
-                  onChange={(e) => setManualH(e.target.value)}
-                />
-                <input
-                  type="number"
-                  className="text-input"
-                  placeholder="D"
-                  min={1}
-                  max={1000}
-                  value={manualD}
-                  onChange={(e) => setManualD(e.target.value)}
-                />
+                <DimField label={t('sandbox.dimWidth')} placeholder="W" max={1000} value={manualW} onChange={setManualW} />
+                <DimField label={t('sandbox.dimHeight')} placeholder="H" max={1000} value={manualH} onChange={setManualH} />
+                <DimField label={t('sandbox.dimDepth')} placeholder="D" max={1000} value={manualD} onChange={setManualD} />
               </div>
             </div>
 
             <div
-              className={`sandbox-dropzone ${dragOver ? 'drag-over' : ''}`}
+              className={`sandbox-dropzone ${dragOver ? 'drag-over' : ''} ${selectedFile ? 'loaded' : ''}`}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' && e.key !== ' ') return;
+                e.preventDefault();
+                fileInputRef.current?.click();
+              }}
               onDragOver={(e) => {
                 e.preventDefault();
                 setDragOver(true);
@@ -247,28 +250,35 @@ export function ModelSandboxModal(props: ModelSandboxModalProps) {
               }}
               onClick={() => fileInputRef.current?.click()}
             >
-              <Upload size={22} />
-              <strong>{converting ? t('sandbox.converting') : t('sandbox.dropzoneTitle')}</strong>
-              <span>
-                {t('sandbox.dropzoneDesc', {
-                  exts: ACCEPTED_MODEL_EXTENSIONS.join(', '),
-                  maxMb: MAX_CONVERT_BYTES / 1024 ** 2,
-                  recTris: budget.recTris.toLocaleString(),
-                  targetBytes: fmtBytes(budget.targetBytes),
-                })}
+              <span className="sandbox-dropzone-icon" aria-hidden="true">
+                {converting ? <LoaderCircle size={20} className="sandbox-spin" /> : selectedFile ? <FileBox size={20} /> : <Upload size={20} />}
               </span>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept={ACCEPTED_MODEL_EXTENSIONS.join(',')}
-                style={{ display: 'none' }}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) void handleFile(f);
-                  e.target.value = '';
-                }}
-              />
+              {!converting && selectedFile ? <>
+                <strong>{selectedFile.name}</strong>
+                <span>{fmtBytes(selectedFile.size)} / {t('sandbox.dropzoneReplace')}</span>
+              </> : <>
+                <strong>{converting ? t('sandbox.converting') : t('sandbox.dropzoneTitle')}</strong>
+                <span>{t('sandbox.dropzoneFormats', { exts: ACCEPTED_MODEL_EXTENSIONS.join(', ') })}</span>
+                <span>
+                  {t('sandbox.dropzoneDesc', {
+                    maxMb: MAX_CONVERT_BYTES / 1024 ** 2,
+                    recTris: budget.recTris.toLocaleString(),
+                    targetBytes: fmtBytes(budget.targetBytes),
+                  })}
+                </span>
+              </>}
             </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={ACCEPTED_MODEL_EXTENSIONS.join(',')}
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void handleFile(f);
+                e.target.value = '';
+              }}
+            />
 
             {convertInfo && (
               <div className="sandbox-message success" role="status" data-testid="convert-info">
@@ -277,16 +287,17 @@ export function ModelSandboxModal(props: ModelSandboxModalProps) {
               </div>
             )}
             {error && (
-              <div className="notice-item warn">
+              <div className="notice-item warn" role="alert">
                 <AlertTriangle size={14} />
                 <span>{error}</span>
               </div>
             )}
-
+            </SandboxCard>
           </div>
 
           {/* RIGHT COLUMN: Automated Checklist & Live Mount Preview */}
           <div className="sandbox-col right">
+            <SandboxCard title={t('sandbox.previewTitle')}>
             <DatumGuideViewport
               category={category}
               modelRoot={previewActive ? null : report?.sceneRoot ?? null}
@@ -294,9 +305,8 @@ export function ModelSandboxModal(props: ModelSandboxModalProps) {
             <ValidationReportPanel validating={validating} report={report} budget={budget} caseName={caseName}
               previewActive={previewActive} onMountPreview={onMountPreview} onClearPreview={onClearPreview}
               onClose={onClose} handleCopyReport={handleCopyReport} />
-            <h3>{canPublish ? t('sandbox.step3Publish') : t('sandbox.step3Submit')}</h3>
-            {apiConnected && <AuthBanner auth={auth} loading={authLoading} error={authError}
-              onRefresh={() => void refreshAuth()} />}
+            </SandboxCard>
+            <SandboxCard step={3} title={canPublish ? t('sandbox.step3Publish') : t('sandbox.step3Submit')}>
             <div className="sandbox-row">
               {verifiedUploader ? <div className="field-group">{t('sandbox.author')}
                 <output className="text-input" aria-label={t('sandbox.author')} data-testid="verified-author">
@@ -314,17 +324,18 @@ export function ModelSandboxModal(props: ModelSandboxModalProps) {
                 </select>
               </label>
             </div>
-            <div className="sandbox-row">
-              <button className="top-btn primary" disabled={!!hint} onClick={submit}>{submitLabel}</button>
-              <span aria-live="polite">{hint}</span>
-            </div>
+            <button type="button" className="top-btn primary sandbox-submit" disabled={!!hint} onClick={submit}>
+              {submitting && <LoaderCircle size={14} className="sandbox-spin" />}{submitLabel}</button>
+            <div className="sandbox-submit-hint" aria-live="polite">{hint && <><Info size={13} aria-hidden="true" />{hint}</>}</div>
             {submitError && <div className="sandbox-message failure" role="alert">{submitError}</div>}
-            {submitted && <div className="sandbox-message success" role="status">
-              {submitted.status === 'approved'
+            {submitted && <div className="sandbox-message success sandbox-submitted" role="status">
+              <CheckCircle2 size={18} aria-hidden="true" />
+              <span>{submitted.status === 'approved'
                 ? t('sandbox.publishedDone', { id: submitted.id })
-                : t('sandbox.submittedDone', { id: submitted.id })}
-              <button className="top-btn" onClick={() => setTab('queue')}>{t('sandbox.viewQueue')}</button>
+                : t('sandbox.submittedDone', { id: submitted.id })}</span>
+              <button type="button" className="top-btn" onClick={() => setTab('queue')}>{t('sandbox.viewQueue')}</button>
             </div>}
+            </SandboxCard>
           </div>
         </div>
         </div>)}

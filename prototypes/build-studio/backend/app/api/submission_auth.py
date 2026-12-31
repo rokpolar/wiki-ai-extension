@@ -202,6 +202,7 @@ class SubmissionAuthContext:
             canUpload=not require_auth,
             canPublishImmediately=not require_auth,
             canConvert=not require_auth,
+            isAdmin=False,
             pending=False,
             blocked=False,
             reason=None,
@@ -240,6 +241,7 @@ class SubmissionAuthContext:
             canUpload=not user.blocked or not require_auth,
             canPublishImmediately=user.can_upload or not require_auth,
             canConvert=not user.blocked or not require_auth,
+            isAdmin=user.is_admin,
         )
         return result
 
@@ -258,6 +260,7 @@ class SubmissionAuthContext:
             canUpload=True,
             canPublishImmediately=not actor.pending,
             canConvert=actor.has_scope("models:convert"),
+            isAdmin=actor.can_admin_publish,
             pending=actor.pending,
             blocked=False,
             reason="approval_pending" if actor.pending else None,
@@ -292,6 +295,35 @@ class SubmissionAuthContext:
             _check_limit(self.admin_failure_limiter, self.client_ip(request), dict(
                 code="admin_auth_rate_limited", message="관리자 인증 실패가 너무 많습니다. 잠시 후 다시 시도하세요."))
         raise HTTPException(403, "invalid admin token")
+
+    def _browser_admin(self, request: Request, *, mutating: bool) -> bool:
+        """True for a logged-in, approved wiki sysop/bureaucrat. Bearer tokens never count.
+
+        Raises when the account is blocked, the wiki cannot be asked, or a mutating request fails CSRF.
+        """
+        cookie_header = request.headers.get("cookie") or ""
+        if extract_bearer_token(request) is not None or not wiki_cookies(cookie_header):
+            return False
+        if mutating:
+            self.check_csrf(request)
+        self.enforce_auth_miss_limit(request, cookie_header)
+        actor = self.resolve_session_actor(request)
+        return actor is not None and actor.can_admin_publish
+
+    def require_admin_reviewer(self, request: Request, admin_token: str, *, mutating: bool) -> None:
+        """Allow the admin token or, when none is sent, a wiki administrator's browser session."""
+        if not admin_token and self._browser_admin(request, mutating=mutating):
+            return
+        self.check_admin(admin_token, request)
+
+    def can_list_all_submissions(self, request: Request, admin_token: str) -> bool:
+        """Like ``require_admin_reviewer`` for reads, but callers without access get the public list."""
+        if admin_token:
+            return self.has_valid_admin(admin_token)
+        try:
+            return self._browser_admin(request, mutating=False)
+        except HTTPException:
+            return False
 
     @staticmethod
     def on_behalf_name(raw: str) -> str:

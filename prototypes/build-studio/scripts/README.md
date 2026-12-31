@@ -10,6 +10,7 @@ Run every command from `prototypes/build-studio/`.
 | `lib/` | Shared helpers imported by builders and ops (datum, geometry, GPU rotor, case details, rear panel) |
 | `manifests/` | Generated JSON manifests (`datum-manifest.json`, `new-*-manifest.json`) |
 | `assets/` | Source Blender files (`Terra.blend`) |
+| `photoreal/` | Cross-platform headless Blender Cycles photorealistic studio renderer, hardware profiler, warm worker queue, and GLB lean optimizer |
 
 Key commands:
 

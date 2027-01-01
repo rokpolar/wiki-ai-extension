@@ -354,6 +354,8 @@ export const DEFAULT_STUDIO_CONFIG: StudioConfig = {
   showPowerCables: true,
   cableDensity: 'essential',
   cableStyle: 'carbon-black',
+  cableStudy: import.meta.env.VITE_CABLE_STUDY === '1',
+  cableLengthsMm: {},
   caseId: 'lp-p8',
   spineSlotMode: 3.0,
   partFinishes: {},

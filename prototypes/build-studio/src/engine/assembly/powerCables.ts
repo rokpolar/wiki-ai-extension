@@ -1,3 +1,9 @@
+import { compressAtPanel } from './cableContact';
+import { tieBundle } from './cableTie';
+import { flatFolds } from './cableTransition';
+import { tightenRoute } from './cableTension';
+import { foldCandidates, outletFold, type StorageRoute } from './cableStorage';
+import { dressBundle, supportRails } from './cableDressing';
 import { SAMPLE_STEP, createCableClearanceChecker, renderedRouteFits, caseLocalGeometryBounds, collectCableObstacles, routeCableAvoidingObstacles, type CableObstacle, type CablePort, type CableRoute, type PowerCableSceneContext } from './cableRouter3D';
 export * from './cableRouter3D';
 import { CABLE_STYLES, createCableMaterials, disposeUnusedCableMaterials, type CableMaterials } from './cableStyles';
@@ -5,7 +11,7 @@ export { CABLE_STYLES, type CableStyleDef } from './cableStyles';
 import { CableCombGeometry, MolexHousingGeometry } from './cableConnectors';
 import { getCatalogItem } from '../domain/hardwareCatalog';
 import * as THREE from 'three';
-import type { BuildSelection, CableDensity, CableStyleId, CaseId } from '../domain/types';
+import type { BuildSelection, CableDensity, CableStyleId, CaseId, PowerCableResult, PowerConnector } from '../domain/types';
 
 /**
  * Computes twist-free parallel-transport frames along a sampled 3D curve so a flat
@@ -79,6 +85,9 @@ interface RibbonBundleParams {
   strandRadius: number;
   strandPitch: number;
   combTs: number[];
+  /** Distance to the end of a flat-to-bundled transition, in metres. */
+  flatLead?: number;
+  flexible: boolean;
   primaryMat: THREE.Material;
   accentMat: THREE.Material;
   combMat: THREE.Material;
@@ -152,6 +161,15 @@ function buildCombedRibbonCable(params: RibbonBundleParams): THREE.Group {
   };
   const startPins = params.rows === 1 ? Array.from({length: half*2}, (_,i)=>i) : pinOrder(start, frames[0]);
   const endPins = pinOrder(end, frames[samples]);
+  if (params.flatLead) {
+    // Match the order across the flat strip to the transported grid at the
+    // end of the transition. Adjacent flat wires become adjacent lanes.
+    const frame = frames[Math.round(samples * params.flatLead / length)];
+    const projected = startPins.map((_, i) =>
+      i % params.cols * frame.widthAxis.dot(params.initialWidthAxis) +
+      Math.floor(i / params.cols) * frame.thickAxis.dot(params.initialWidthAxis));
+    projected.map((_, i) => i).sort((a, b) => projected[a] - projected[b]).forEach((index, i) => { startPins[index] = i; });
+  }
 
   const strandPath = (r: number, c: number, offset?: (sample: number, target: THREE.Vector3) => void) => {
       const rowOff = (r - (params.rows - 1) / 2) * params.strandPitch;
@@ -171,6 +189,11 @@ function buildCombedRibbonCable(params: RibbonBundleParams): THREE.Group {
         if (d < depth && i !== 0 && i !== samples) continue;
         const p = f.pos.clone().addScaledVector(params.rows === 1 ? params.initialWidthAxis : f.widthAxis, colOff)
           .addScaledVector(f.thickAxis, rowOff);
+        if (params.flatLead && i * length / samples < params.flatLead) {
+          const flat = f.pos.clone().addScaledVector(params.initialWidthAxis,
+            (startPins[index] - (half - .5)) * params.strandPitch);
+          p.lerp(flat, 1 - THREE.MathUtils.smoothstep(i * length / samples, params.flatLead - .024, params.flatLead));
+        }
         const run = Math.max(0, d - depth);
         const transition = half === 12 ? (fromStart ? .018 : .022) : half === 4 ? .007 : .009;
         // Preserve an axial takeoff even under a close panel. Beyond that
@@ -254,6 +277,8 @@ function buildCombedRibbonCable(params: RibbonBundleParams): THREE.Group {
     }
   }
 
+  if (!chosen.length) combGeo.dispose();
+
   // Let the free spans hang and the strands wander once the combs have fixed the bundle in place.
   const supports = [0, ...combSamples.map(i => length * i / samples).sort((a, b) => a - b), length];
   const held = supports.flatMap((s, i) => i === 0 ? [SAG_LEAD_M] : i === supports.length - 1 ? [length - SAG_LEAD_M]
@@ -268,20 +293,45 @@ function buildCombedRibbonCable(params: RibbonBundleParams): THREE.Group {
     const { tangent } = frames[sample];
     return gravity.clone().addScaledVector(tangent, -gravity.dot(tangent)).multiplyScalar(droop);
   };
-  const natural = (scale: number): CableDynamics => {
+  const natural = (scale: number, drape: boolean): CableDynamics => {
     const random = mulberry32(params.seed);
-    const sag = frames.map((_, i) => sagAt(i).multiplyScalar(scale));
+    const sag = frames.map((_, i) => sagAt(i).multiplyScalar(drape ? scale : 0));
+    // The bundle rolls as a unit between supports. Rotate the whole cross-section
+    // so the strands keep their spacing. A flat strip has no room to roll.
+    const roll = frames.map((_, i) => {
+      const s = length * i / samples;
+      if (!scale || params.rows === 1) return 0;
+      for (let j = 0; j < held.length; j += 2) {
+        const a = held[j], b = held[j + 1];
+        if (s <= a || s >= b) continue;
+        const u = (s - a) / (b - a);
+        const envelope = Math.sin(Math.PI * u) ** 2;
+        const sign = (params.seed + j / 2) % 2 ? 1 : -1;
+        const angle = params.flexible ? .74 : .24;
+        return sign * scale * angle * envelope * Math.min(1, (b - a) / .12) * Math.cos((u - .34) * Math.PI);
+      }
+      return 0;
+    });
     const geometries = strands.map((_, index) => {
+      const x = (index % params.cols - (params.cols - 1) / 2) * params.strandPitch;
+      const y = (Math.floor(index / params.cols) - (params.rows - 1) / 2) * params.strandPitch;
       const phase = [random(), random(), random(), random()].map(v => v * Math.PI * 2);
       const waves = 1.5 + random() * 1.5;
       const amplitude = STRAND_WANDER_M * (.45 + .55 * random());
       return tube(strandPath(Math.floor(index / params.cols), index % params.cols, (sample, target) => {
         const position = length * sample / samples;
+        if (params.flatLead && position <= params.flatLead) return;
         const fixed = Math.min(...supports.map((s, i) =>
           Math.abs(position - s) - (i === 0 || i === supports.length - 1 ? SAG_LEAD_M : combLen)));
         const free = THREE.MathUtils.smoothstep(fixed, 0, .012);
         target.copy(sag[sample]);
         if (!free) return;
+        const angle = roll[sample];
+        if (angle) {
+          const c = Math.cos(angle) - 1, s = Math.sin(angle);
+          target.addScaledVector(frames[sample].widthAxis, x * c - y * s)
+            .addScaledVector(frames[sample].thickAxis, x * s + y * c);
+        }
         const u = position / length * Math.PI * 2;
         // Two unit-bounded sines per axis, scaled so the combined offset never exceeds the amplitude.
         target.addScaledVector(frames[sample].widthAxis,
@@ -355,6 +405,8 @@ interface ResolvedCablePorts {
   atx?: [CablePort, CablePort];
   gpu?: [CablePort, CablePort];
   alternateGpu?: [CablePort, CablePort];
+  /** Remaining sockets in a shared PCIe/CPU bank, excluding dedicated EPS outlets. */
+  sharedPsu?: CablePort[];
   /** CPU header, and every PSU socket the lead may use in order of preference. */
   eps?: { board: CablePort; psu: CablePort[] };
 }
@@ -389,6 +441,7 @@ export function resolveCablePorts(
       }
     });
     // A modular panel can expose several banks in arbitrary traversal order.
+    if (host === 'gpu' && gpuType) marker = object.getObjectByName('port_' + gpuType + '_1') ?? marker;
     if (host === 'psu' && standard.test('portgpupwr') && gpuType) {
       marker = object.getObjectByName('port_' + gpuType)
         ?? object.getObjectByName('port_' + gpuType + '_1')
@@ -481,11 +534,14 @@ export function resolveCablePorts(
     };
   }
   const taken = [psuGpu, alternate].flatMap(p => p ? [p.position] : []);
-  const epsPsu = [
-    port('psu', /^port(?:eps8|cpu8|epspwr|cpupwr)\d*$/, /^(?!)/, true),
-    // Shared CPU/PCIe sockets of a modular bank, nearest the GPU leads last.
+  // Shared CPU/PCIe sockets of a modular bank, nearest the GPU leads last.
+  const sharedPsu = [
     ...['01', '04', '05', '06', '03'].map(n => port('psu', /^(?!)/, new RegExp('^d' + n + 'pciecpu8p$'), true)),
     ...(loki ? ['005', '004'].map(n => port('psu', /^(?!)/, new RegExp('^socket' + n + '$'), true)) : []),
+  ].filter((p): p is CablePort => Boolean(p) && !taken.some(q => q.distanceTo(p!.position) < .004));
+  const epsPsu = [
+    port('psu', /^port(?:eps8|cpu8|epspwr|cpupwr)\d*$/, /^(?!)/, true),
+    ...sharedPsu,
     port('psu', /^portpcie8\d*$/, /^(?!)/, true),
   ].filter((p): p is CablePort => Boolean(p) && !taken.some(q => q.distanceTo(p!.position) < .004));
   if (!epsPsu.length && psuGpu) {
@@ -504,7 +560,7 @@ export function resolveCablePorts(
     }
   }
   return {
-    split,
+    split, sharedPsu,
     eps: epsBoard && epsPsu.length ? { board: epsBoard, psu: epsPsu } : undefined,
     atx: board && psuAtx ? [board, psuAtx] : undefined,
     gpu: card && psuGpu ? [card, psuGpu] : undefined,
@@ -520,17 +576,25 @@ interface GpuPowerSpec {
   specs?: { tdpW?: number; recommendedPsuW?: number };
 }
 
-export function gpuPowerPlan(gpu: THREE.Object3D, spec?: GpuPowerSpec | null) {
+export function gpuPowerPlan(gpu: THREE.Object3D, spec?: GpuPowerSpec | null): { type: 'pcie8' | '12v2x6'; count: number } {
   let modern = false;
   let legacy = 0;
+  const numbered = new Set<number>();
   gpu.traverse(node => {
     modern ||= /^port_12v2x6/i.test(node.name);
     if (/^port_pcie8/i.test(node.name)) legacy++;
+    const index = /^port_pcie8_(\d+)$/i.exec(node.name);
+    if (index) numbered.add(Number(index[1]));
   });
   const watts = spec?.tdpW ?? spec?.specs?.tdpW;
   if (watts !== undefined && watts <= 70) return { type: 'pcie8', count: 0 };
   if (modern || (!legacy && /12v(?:hpwr|2[x×]6)|RTX\s*[45]0[89]0/i.test(spec?.name ?? gpu.name))) {
     return { type: '12v2x6', count: 1 };
+  }
+  // A complete numbered bank describes the physical sockets. An unnumbered
+  // marker is only a location hint, so keep the demand fallback for it.
+  if (numbered.size && numbered.size === legacy && Math.min(...numbered) === 1 && Math.max(...numbered) === legacy) {
+    return { type: 'pcie8', count: legacy };
   }
   const demand = watts ?? ((spec?.recommendedPsuW ?? spec?.specs?.recommendedPsuW ?? 0) >= 750 ? 250 : 150);
   return { type: 'pcie8', count: Math.max(legacy, demand < 75 ? 0 : demand <= 150 ? 1 : demand <= 300 ? 2 : 3) };
@@ -541,7 +605,7 @@ function reserveTerminations(group: THREE.Group, ribbon: THREE.Group, obstacles:
   // the wider backshells, combs and individual flared ends as well.
   group.traverse(node => {
     if (!(node instanceof THREE.Mesh)) return;
-    if (node.geometry instanceof MolexHousingGeometry || node.geometry instanceof CableCombGeometry) {
+    if (node.name === 'cable_tie' || node.geometry instanceof MolexHousingGeometry || node.geometry instanceof CableCombGeometry) {
       if (node.parent === group || node.parent === ribbon) {
         obstacles.push({ key: group.name, box: new THREE.Box3().setFromObject(node) });
       }
@@ -589,20 +653,77 @@ function buildScenePowerCables(
 
   const ports = resolveCablePorts(context, obstacles, plan?.type);
 
+  const study = context.cableStudy ?? (context.cableLengthsMm != null || import.meta.env.VITE_CABLE_STUDY === '1');
+  const stock = getCatalogItem(selection.psu)?.specs.cableLengthsMm;
+  const lengths = study ? { ...stock, ...context.cableLengthsMm } : {};
+  const psuBox = new THREE.Box3();
+  for (const o of obstacles) if (o.key === 'psu') psuBox.union(o.box);
+  const rails = supportRails(obstacles, context.caseBox);
+  const omitted: string[] = [];
+  const requested = new Map<string, PowerConnector>();
   /** Placed bundles (with their index in `previous`) that may still settle. */
-  const loose: { group: THREE.Group; ribbon: THREE.Group; slot: number }[] = [];
+  const loose: { group: THREE.Group; ribbon: THREE.Group; reservation: CableRoute; params: RibbonBundleParams }[] = [];
+  const tieSites: { group: THREE.Group; ribbon: THREE.Group; params: RibbonBundleParams; waist?: THREE.Matrix4 }[] = [];
 
-  function bundle(name: string, pairs: [CablePort, CablePort][], pins: number, splitAt?: number) {
-    // Fold the 24-wire ribbon into shorter rows in narrow SFF passages.
-    for (const [cols, pitch] of pins === 24 ? [[12, .00185], [8, .0025], [6, .0028], [6, .002], [6, .0018]]
-      : [[pins / 2, .0036], [pins / 2, .0032], [pins / 2, .0028], [pins / 2, .0022], [pins / 2, .0018], [4, .0018], [pins, .0018]]) {
-      const rows = pins / cols;
-      const width = cols * pitch;
-      const height = rows * pitch;
-      const radius = rows === 1 ? .0015 : Math.hypot(width + .0006, height + .0006, .002) / 2;
-      for (const pair of pairs) {
-        let route = routeCableAvoidingObstacles(pair, context.caseBox, obstacles, radius, previous, .012, true,
-          undefined, undefined, false, undefined, 0, solid ? { solid, passage: rows === 1 ? .003 : 0 } : undefined);
+  function bundle(name: string, pairs: [CablePort, CablePort][], connector: PowerConnector) {
+    if (study) requested.set(name, connector);
+    const pins = connector === 'atx24' ? 24 : connector === '12v2x6' ? 12 : 8;
+    const splitAt = connector === 'eps8' ? 2 : connector === 'pcie8' ? 3 : undefined;
+    const targetMm = lengths[connector];
+    const profiles = (pins === 24 ? [[12, .00185], [8, .0025], [6, .0028], [6, .002], [6, .0018]]
+      : [[pins / 2, .0036], [pins / 2, .0032], [pins / 2, .0028], [pins / 2, .0022], [pins / 2, .0018], [4, .0018], [pins, .0018]])
+      .map(([cols, pitch]) => {
+        const rows = pins / cols;
+        const width = cols * pitch;
+        const radius = rows === 1 ? .0015 : Math.hypot(width + .0006, rows * pitch + .0006, .002) / 2;
+        return { cols, pitch, rows, width, radius };
+      });
+    const search = ({ radius, rows }: typeof profiles[number], pair: [CablePort, CablePort]) =>
+      routeCableAvoidingObstacles(pair, context.caseBox, obstacles, radius, previous, .012, true,
+        undefined, undefined, false, undefined, 0, solid ? { solid, passage: rows === 1 ? .003 : 0 } : undefined);
+    const checked = new Map<typeof profiles[number], CableRoute | undefined>();
+    // Prefer the normal outlet, but check a nearer socket in the same
+    // shared bank if the stock CPU lead would have to stretch. Choose the
+    // sockets before dressing, independently of style and user overrides.
+    const initialPair = pairs[0];
+    const bank = ports.sharedPsu;
+    const closest = connector === 'eps8' && stock?.eps8 && bank?.includes(initialPair[1])
+      ? pairs.filter(pair => bank.includes(pair[1])).sort((a, b) =>
+        a[0].position.distanceTo(a[1].position) - b[0].position.distanceTo(b[1].position))[0]
+      : undefined;
+    // A wide 24-pin ribbon sometimes has to circle the whole PSU. Compare one folded
+    // alternative before committing, and keep the wide one available if its plugs fit better.
+    if (pins === 24) {
+      const pair = pairs[0];
+      const wide = search(profiles[0], pair);
+      checked.set(profiles[0], wide);
+      if (wide && wide.curve.getLength() > pair[0].position.distanceTo(pair[1].position) + .18) {
+        const compact = profiles[profiles.length - 1];
+        const folded = search(compact, pair);
+        checked.set(compact, folded);
+        if (folded && folded.curve.getLength() + .09 < wide.curve.getLength()) {
+          profiles.pop();
+          profiles.unshift(compact);
+        }
+      }
+    }
+    for (const profile of profiles) {
+      const { cols, pitch, rows, width, radius } = profile;
+      let order = pairs;
+      let nearer: CableRoute | undefined;
+      if (closest && closest !== initialPair && stock?.eps8) {
+        const first = search(profile, initialPair);
+        checked.set(profile, first);
+        if (first && first.curve.getLength() > stock.eps8 / 1000 + .003) {
+          nearer = search(profile, closest);
+          if (nearer && nearer.curve.getLength() < first.curve.getLength() - .003) {
+            order = [closest, ...pairs.filter(pair => pair !== closest)];
+          }
+        }
+      }
+      for (const pair of order) {
+        let route = pair === initialPair && checked.has(profile) ? checked.get(profile)
+          : pair === closest && nearer ? nearer : search(profile, pair);
         if (!route) continue;
         const widthAxis = rows === 1
           ? pair[0].normal.clone().cross(route.curve.getPointAt(.08).sub(pair[0].position)).normalize()
@@ -626,6 +747,7 @@ function buildScenePowerCables(
         }
         const group = new THREE.Group();
         group.name = name;
+        if (targetMm !== undefined && Number.isFinite(targetMm) && targetMm > 0) group.userData.targetMm = targetMm;
         group.userData.route = route;
         const terminals: Terminal[] = [];
         const split = pins === 24 && ports.split;
@@ -668,20 +790,24 @@ function buildScenePowerCables(
         }
         if (terminals.length !== (split ? 3 : 2)) { disposeAttempt(group); continue; }
         const validatedRoute = route;
-        const ribbon = buildCombedRibbonCable({
+        const params: RibbonBundleParams = {
           fitsComb: comb => fits(comb, validatedRoute, obstacles, previous),
           terminals, curve: route.curve, initialWidthAxis: widthAxis,
           cols, rows, strandRadius: (pitch / 2 - .000025) * (style.strandScale ?? 1), strandPitch: pitch,
           seed: [...name].reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619), 2166136261),
           gravity,
-          combTs: rows === 1 ? [.24, .48] : [.24, .72], primaryMat: materials.sleeve, accentMat: materials.accent,
+          flexible: style.finish === 'silicon',
+          combTs: style.finish === 'silicon' ? [] : rows === 1 ? [.24, .48] : [.24, .72],
+          primaryMat: materials.sleeve, accentMat: materials.accent,
           combMat: materials.plastic, accentCols: styleId === 'black-vermilion' ? new Set([cols / 2 - 1, cols / 2]) : undefined,
-        });
+        };
+        const ribbon = buildCombedRibbonCable(params);
         group.add(ribbon);
-        if (ribbon.children.length !== pins + 2 || !fits(group, route, obstacles, previous)) {
+        if (!fits(group, route, obstacles, previous)) {
           disposeAttempt(group);
           continue;
         }
+        const slot = previous.length;
         if (rows === 1) {
           // Reserve the entire strip for subsequent leads.
           for (let i = 0; i < cols; i++) {
@@ -689,37 +815,133 @@ function buildScenePowerCables(
             previous.push({ ...route, samples: validatedRoute.samples.map(p => p.clone().addScaledVector(widthAxis, offset)) });
           }
         } else {
-          loose.push({ group, ribbon, slot: previous.length });
           previous.push(route);
+        }
+        if (rows !== 1 || (targetMm && targetMm / 1000 > route.curve.getLength() + .003)) {
+          loose.push({ group, ribbon, params, reservation: previous[slot] });
         }
         reserveTerminations(group, ribbon, obstacles);
         root.add(group);
         return;
       }
     }
+    omitted.push(name);
   }
 
   /**
    * Hangs the free spans and loosens the strands, keeping the result only where it still clears everything.
    * Runs after every bundle is placed, so slack never takes the room another lead needs.
    */
-  function settle({ group, ribbon, slot }: typeof loose[number]) {
-    const route = previous[slot];
-    const others = previous.filter((_, i) => i !== slot);
+  function settle({ group, ribbon, params, reservation }: typeof loose[number]) {
+    const flat = params.rows === 1;
+    const slot = previous.indexOf(reservation);
+    const reserved = flat ? params.cols : 1;
+    let route: CableRoute = group.userData.route;
+    const others = previous.filter((_, i) => i < slot || i >= slot + reserved);
     const surroundings = obstacles.filter(obstacle => obstacle.key !== group.name);
+    const clearance = (radius: number) => createCableClearanceChecker(route.ports, context.caseBox, surroundings,
+      radius, others, .00025, true, undefined, undefined, chassis);
+    let checker = clearance(route.radius);
+    const dressed = flat ? undefined : checker && dressBundle(route, rails, others, checker.clear,
+      study && group.name !== 'cable_atx_24pin');
+    let base = dressed ?? route;
+    const target = (group.userData.targetMm ?? 0) / 1000;
+    let shorter: CableRoute | undefined;
+    let tensioned: CableRoute | undefined;
+    let folds: Generator<StorageRoute> | undefined;
+    let alternate: (() => StorageRoute | undefined) | undefined;
+    let waist: THREE.Matrix4 | undefined;
+    let foldedParams = params;
+    let tight: typeof checker;
+    if (target > 0 && Math.abs(target - base.curve.getLength()) > .003 && !psuBox.isEmpty()) {
+      // Pack the original wire count into the most nearly square even-width grid.
+      const pins = params.cols * params.rows;
+      const cols = [4, 6].find(n => n * n >= pins && pins % n === 0) ?? pins;
+      foldedParams = { ...params, cols, rows: pins / cols, strandPitch: .0018,
+        strandRadius: .000875 * (style.strandScale ?? 1),
+        accentCols: params.accentCols && new Set([cols / 2 - 1, cols / 2]) };
+      // Keep each lane at the pitch of the pin grid. A thinner jacket leaves
+      // a little play in the bundle without changing its reserved passage.
+      const radius = Math.hypot(cols - 1, foldedParams.rows - 1) * foldedParams.strandPitch / 2
+        + Math.max(.000875, foldedParams.strandRadius) + STRAND_WANDER_M;
+      tight = clearance(radius);
+      if (tight && base.curve.getLength() > target + .003 && radius < base.radius) {
+        const compact = routeCableAvoidingObstacles(route.ports, context.caseBox, surroundings, radius,
+          others, .012, true, undefined, undefined, false, undefined, 0, chassis, target);
+        if (compact && compact.curve.getLength() < base.curve.getLength()) {
+          base = shorter = compact;
+        }
+      }
+      if (tight && base.curve.getLength() > target + .003) {
+        tensioned = tightenRoute({ ...base, radius }, tight.bounds, target, tight.clear);
+      }
+      if (tight && flat) {
+        folds = flatFolds(route, target, params.cols * params.strandPitch / 2 + route.radius, radius,
+          psuBox, context.caseBox, surroundings, others, tight, chassis);
+      } else if (tight && target > base.curve.getLength() + .003) {
+        folds = foldCandidates({ ...base, radius }, target, psuBox, context.caseBox, others, tight);
+        if (base === dressed && route.curve.getLength() < target - .003) {
+          const { clear } = tight;
+          alternate = () => outletFold({ ...route, radius }, psuBox, context.caseBox, target, clear, others);
+        }
+      }
+    }
+    function* candidates(): Generator<CableRoute | StorageRoute | undefined> {
+      if (folds) yield* folds;
+      if (alternate) yield alternate();
+      yield tensioned;
+      yield shorter;
+      yield dressed;
+    }
+    for (const candidate of candidates()) {
+      if (!candidate) continue;
+      const replacementParams = {
+        ...(candidate === dressed ? params : foldedParams),
+        ...('storage' in candidate && candidate.flatLead ? { flatLead: candidate.flatLead,
+          combTs: params.flexible ? [] : [.42, .72] } : {}),
+        curve: candidate.curve, fitsComb: (comb: THREE.Mesh) => fits(comb, candidate, surroundings, others),
+      };
+      const replacement = buildCombedRibbonCable(replacementParams);
+      if (replacement.children.length >= ribbon.children.length && fits(replacement, candidate, surroundings, others)) {
+        group.remove(ribbon);
+        disposeAttempt(ribbon);
+        group.add(replacement);
+        ribbon = replacement;
+        params = replacementParams;
+        if (candidate !== dressed) checker = tight;
+        if ('storage' in candidate) {
+          waist = candidate.waist;
+          group.userData.folded = true;
+          group.userData.storage = candidate.storage;
+        }
+        previous.splice(slot, reserved, candidate);
+        group.userData.route = route = candidate;
+        obstacles.splice(0, obstacles.length, ...surroundings);
+        reserveTerminations(group, ribbon, obstacles);
+        break;
+      } else disposeAttempt(replacement);
+    }
+    if (flat && !group.userData.folded) return;
     const strands = ribbon.userData.strands as THREE.Mesh<THREE.TubeGeometry>[];
-    const natural = ribbon.userData.natural as (scale: number) => CableDynamics;
+    const natural = ribbon.userData.natural as (scale: number, drape: boolean) => CableDynamics;
     const original = strands.map(strand => strand.geometry);
-    const checker = createCableClearanceChecker(route.ports, context.caseBox, surroundings, route.radius, others, .00025, true,
-      undefined, undefined, chassis);
     ribbon.userData.sagM = 0;
-    for (const scale of [1, .5, 0]) {
-      const dynamics = natural(scale);
-      const sagged = scale ? routeThrough(dynamics.center, route) : route;
-      const clear = !scale || sagged.samples.every((p, i) => checker?.clear(sagged.samples[Math.max(0, i - 1)], p));
+    // A blocked drop still allows the bundle to roll inside its reserved envelope.
+    for (const [scale, drape] of [[1, true], [.5, true], [1, false]] as const) {
+      const dynamics = natural(scale, drape);
+      const sagged = drape ? routeThrough(dynamics.center, route) : route;
+      const error = Math.abs(route.curve.getLength() - target);
+      if (drape && target > 0 && Math.abs(sagged.curve.getLength() - target) > Math.max(.001, error)) {
+        dynamics.geometries.forEach(geometry => geometry.dispose());
+        continue;
+      }
+      const clear = !drape || sagged.samples.every((p, i) => checker?.clear(sagged.samples[Math.max(0, i - 1)], p));
       strands.forEach((strand, i) => { strand.geometry = dynamics.geometries[i]; });
       if (clear && fits(group, sagged, surroundings, others)) {
         original.forEach(geometry => geometry.dispose());
+        if (study && solid) group.userData.panelVertices = compressAtPanel(ribbon, sagged, solid,
+          trial => fits(trial, sagged, surroundings, others));
+        if (study) tieSites.push({ group, ribbon, params, waist });
         ribbon.userData.sagM = dynamics.maxSag;
         group.userData.route = previous[slot] = sagged;
         obstacles.splice(0, obstacles.length, ...surroundings);
@@ -731,7 +953,7 @@ function buildScenePowerCables(
     }
   }
 
-  if (ports.atx) bundle('cable_atx_24pin', [ports.atx], 24);
+  if (ports.atx) bundle('cable_atx_24pin', [ports.atx], 'atx24');
   if (ports.gpu && plan) {
     const inverse = context.caseRoot.matrixWorld.clone().invert();
     const connector = (base: CablePort, index: number) => {
@@ -740,31 +962,90 @@ function buildScenePowerCables(
       const marker = host.getObjectByName('port_pcie8_' + (index + 1)) ?? host.getObjectByName('port_gpu_pwr_' + (index + 1));
       if (marker) {
         const normal = marker.getWorldDirection(new THREE.Vector3()).transformDirection(inverse);
-        if (Math.abs(marker.quaternion.w) > .999999 && normal.dot(base.normal) < 0) normal.negate();
+        if (normal.dot(base.normal) < 0) normal.negate();
         return { host: base.host, widthAxis: new THREE.Vector3(1,0,0).transformDirection(marker.matrixWorld).transformDirection(inverse), position: marker.getWorldPosition(new THREE.Vector3()).applyMatrix4(inverse), normal };
       }
-      const side = axisNormal(Math.abs(base.normal.x) < .8 ? 'x' : 'z', 1);
+      if (base.host === 'psu' && plan.type === 'pcie8') {
+        const bank = [ports.alternateGpu?.[1], ...(ports.sharedPsu ?? [])].filter((p): p is CablePort => !!p);
+        if (bank.length) return bank[Math.min(index - 1, bank.length - 1)];
+      }
+      const side = base.widthAxis?.clone() ?? axisNormal(Math.abs(base.normal.x) < .8 ? 'x' : 'z', 1);
       side.addScaledVector(base.normal, -side.dot(base.normal)).normalize();
       return { ...base, position: base.position.clone().addScaledVector(side, index * .019) };
     };
     for (let i = 0; i < plan.count; i++) {
       const pair: [CablePort, CablePort] = [connector(ports.gpu[0], i), connector(ports.gpu[1], i)];
-      bundle('cable_gpu_' + plan.type + (i ? '_' + (i + 1) : ''),
-        !i && ports.alternateGpu ? [pair, ports.alternateGpu] : [pair], plan.type === '12v2x6' ? 12 : 8,
-        plan.type === 'pcie8' ? 3 : undefined);
+      const pairs: [CablePort, CablePort][] = [pair];
+      if (!i && ports.alternateGpu) pairs.push(ports.alternateGpu);
+      if (i && plan.type === 'pcie8') {
+        for (const outlet of [ports.gpu[1], ports.alternateGpu?.[1], ...(ports.sharedPsu ?? [])]) {
+          if (outlet && !pairs.some(p => p[1].position.distanceTo(outlet.position) < .004)) {
+            pairs.push([pair[0], outlet]);
+          }
+        }
+      }
+      // The first lead can otherwise turn across the neighbouring GPU header.
+      // Reserve the plug and a short straight exit while placing its siblings.
+      const pending: CableObstacle[] = [];
+      for (let n = i + 1; n < plan.count; n++) {
+        const { position, normal, widthAxis } = connector(ports.gpu[0], n);
+        const up = normal.clone().cross(widthAxis!);
+        const matrix = new THREE.Matrix4().makeBasis(widthAxis!, up, normal).setPosition(position);
+        const box = new THREE.Box3(new THREE.Vector3(-.0092, -.0051, 0), new THREE.Vector3(.0092, .0051, .020));
+        pending.push({ key: 'reserved_gpu_' + n, box: box.applyMatrix4(matrix) });
+      }
+      const first = obstacles.length;
+      obstacles.push(...pending);
+      bundle('cable_gpu_' + plan.type + (i ? '_' + (i + 1) : ''), pairs, plan.type);
+      obstacles.splice(first, pending.length);
     }
   }
   if (density === 'full' && ports.eps) {
     const { board, psu } = ports.eps;
-    bundle('cable_eps_8pin', psu.map((outlet): [CablePort, CablePort] => [board, outlet]), 8, 2);
+    bundle('cable_eps_8pin', psu.map((outlet): [CablePort, CablePort] => [board, outlet]), 'eps8');
   }
-  loose.forEach(settle);
+  // Reserve the gathered tails of low-profile strips before looking for adjacent pockets.
+  loose.sort((a, b) => Number(b.params.rows === 1) - Number(a.params.rows === 1)).forEach(settle);
+  // A latch can occupy the only passage that lets a later lead reach its
+  // target. Place ties against the final routes and reserve them for the
+  // following ties and auxiliary leads.
+  for (const { group, ribbon, params, waist } of tieSites) {
+    const route: CableRoute = group.userData.route;
+    const others = previous.filter(other => other !== route);
+    const surroundings = obstacles.filter(obstacle => obstacle.key !== group.name);
+    if (!tieBundle(ribbon, trial => fits(trial, route, surroundings, others), waist, params.flexible ? params : undefined)) continue;
+    group.userData.tied = true;
+    obstacles.splice(0, obstacles.length, ...surroundings);
+    reserveTerminations(group, ribbon, obstacles);
+  }
+  // Compare the final centre lines, including any dressing. Keep failures and
+  // unknown lengths distinct so the UI never counts an omitted wire as a fit.
+  const report: PowerCableResult[] = [];
+  for (const [name, connector] of requested) {
+    const lead = root.children.find(child => child.name === name);
+    if (!lead) {
+      report.push({ name, connector, status: 'omitted', targetMm: lengths[connector] });
+      continue;
+    }
+    const { targetMm, route } = lead.userData;
+    const routedMm = Math.round(route.curve.getLength() * 1000);
+    if (!targetMm) {
+      report.push({ name, connector, status: 'unknown', routedMm });
+      continue;
+    }
+    const delta = routedMm - targetMm;
+    const status = Math.abs(delta) <= 3 ? 'matched' : delta > 0 ? 'overrun' : 'unstored';
+    lead.userData.lengthReport = { targetMm, routedMm, status };
+    report.push({ name, connector, targetMm, routedMm, status });
+  }
+  root.userData.powerReport = report;
   root.traverse(node => {
     delete node.userData.natural;
     delete node.userData.strands;
   });
   if (!sharedMaterials) disposeUnusedCableMaterials(materials, root);
   // Leads built later must route around everything placed here.
+  root.userData.omitted = omitted;
   root.userData.obstacles = obstacles;
   root.userData.routes = previous;
   return root;

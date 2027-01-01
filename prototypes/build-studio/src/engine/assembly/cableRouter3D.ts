@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { PowerCableLengths } from '../domain/types';
 import type { ChassisSolid } from './chassisSolid';
 export interface CableObstacle {
   key: string;
@@ -14,6 +15,10 @@ export interface PowerCableSceneContext {
   previous?: readonly CableRoute[];
   /** Exact chassis surfaces; power leads and their connectors stay clear of them. */
   chassis?: ChassisSolid | null;
+  /** Optional custom set. Unspecified connectors retain their catalog lengths. */
+  cableLengthsMm?: PowerCableLengths;
+  /** Opt-in experiment. Use stock lengths where known and model nylon ties. */
+  cableStudy?: boolean;
 }
 
 export interface CablePort {
@@ -427,6 +432,9 @@ export function createCableClearanceChecker(
   const bounds = caseBox.clone().expandByScalar(-radius - 0.0002);
   if (bounds.isEmpty() || ports.some(port => !bounds.containsPoint(port.position))) return undefined;
 
+  // Re-sampling a curve on the inset face can move a point by a few ulps.
+  // Keep the routing grid and the 0.2 mm inset independent of that round-off.
+  const probeBounds = bounds.clone().expandByScalar(1e-12);
   const cellSize = Math.max(0.012, bounds.getSize(new THREE.Vector3()).length() / 90);
   const cell = (value: number) => Math.floor(value / cellSize);
   const cellKey = (x: number, y: number, z: number) => (x * 73856093) ^ (y * 19349663) ^ (z * 83492791);
@@ -493,7 +501,7 @@ export function createCableClearanceChecker(
     let bucket: ReturnType<typeof reservations.get>;
     for (let i = 0; i <= steps; i++) {
       probe.lerpVectors(a, b, steps ? i / steps : 0);
-      if (!bounds.containsPoint(probe)) return false;
+      if (!probeBounds.containsPoint(probe)) return false;
       const hash = cellKey(cell(probe.x), cell(probe.y), cell(probe.z));
       if (hash !== filtered) {
         const candidates = buckets.get(hash) ?? [];
@@ -555,14 +563,19 @@ export function measureClearRay(
  * chord window so 0.4 mm discretization noise is avoided.
  */
 export function minBendRadiusOk(samples: readonly THREE.Vector3[], minRadius: number): boolean {
-  if (!(minRadius > 0) || samples.length < 3) return true;
+  return checkBendRadius(samples.length, i => samples[i], minRadius);
+}
+
+/** Read lazily so rejected splices only need to evaluate their bend stations. */
+export function checkBendRadius(count: number, pointAt: (i: number) => THREE.Vector3, minRadius: number): boolean {
   const stride = Math.max(1, Math.round(0.004 / SAMPLE_STEP));
-  if (samples.length <= stride * 2) return true;
+  if (!(minRadius > 0) || count <= stride * 2) return true;
   const v1 = new THREE.Vector3();
   const v2 = new THREE.Vector3();
-  for (let i = stride; i < samples.length - stride; i += Math.max(1, stride >> 1)) {
-    v1.subVectors(samples[i], samples[i - stride]);
-    v2.subVectors(samples[i + stride], samples[i]);
+  for (let i = stride; i < count - stride; i += Math.max(1, stride >> 1)) {
+    const center = pointAt(i);
+    v1.subVectors(center, pointAt(i - stride));
+    v2.subVectors(pointAt(i + stride), center);
     const l1 = v1.length();
     const l2 = v2.length();
     if (l1 < 1e-6 || l2 < 1e-6) continue;
@@ -781,6 +794,8 @@ export function routeCableAvoidingObstacles(
   /** > 0 keeps the run along the chassis edges instead of cutting across the interior. */
   hugWalls = 0,
   chassis?: ChassisClearance,
+  /** Retry with the tighter service margin if the first path exceeds this length. */
+  maxLength = Infinity,
 ): CableRoute | undefined {
   if (!Number.isFinite(bendRadius) || bendRadius <= 0) return undefined;
   const adaptiveFillet = Boolean(maxBendRadius && maxBendRadius > bendRadius);
@@ -798,12 +813,13 @@ export function routeCableAvoidingObstacles(
     : (smoothSpline || undefined);
   const minSplineBendR = splineOpts?.minBendRadius ?? Math.max(radius * 2.5, 0.014);
 
+  let fallback: CableRoute | undefined;
   // Tight installations can trade service clearance for fit. The swept bundle
   // envelope and sampling allowance are mandatory in both passes.
   for (const margin of radiusAt ? [.00035] : [0.0025, 0.00025]) {
-    if (effort?.spent) return undefined;
+    if (effort?.spent) break;
     const checker = createCableClearanceChecker(ports, caseBox, obstacles, radius, previous, margin, verifyPlugMesh, radiusAt, effort, chassis);
-    if (!checker) return undefined;
+    if (!checker) break;
     const { bounds, clear } = checker;
     const lead = (port: CablePort) => {
       if (!clear(port.position, port.position)) return undefined;
@@ -836,7 +852,9 @@ export function routeCableAvoidingObstacles(
         const splineSamples = spline.getSpacedPoints(Math.ceil(spline.getLength() / SAMPLE_STEP));
         if (minBendRadiusOk(splineSamples, minSplineBendR)
           && splineSamples.every((point, index) => clear(splineSamples[Math.max(0, index - 1)], point))) {
-          return { curve: spline, samples: splineSamples, radius, ports, radiusAt };
+          const route = { curve: spline, samples: splineSamples, radius, ports, radiusAt };
+          if (spline.getLength() <= maxLength) return route;
+          if (!fallback || spline.getLength() < fallback.curve.getLength()) fallback = route;
         }
       }
     }
@@ -901,10 +919,12 @@ export function routeCableAvoidingObstacles(
     curve.add(new THREE.LineCurve3(last, anchors[anchors.length - 1]));
     const samples = curve.getSpacedPoints(Math.ceil(curve.getLength() / SAMPLE_STEP));
     if (samples.every((point, index) => clear(samples[Math.max(0, index - 1)], point))) {
-      return { curve, samples, radius, ports, radiusAt };
+      const route = { curve, samples, radius, ports, radiusAt };
+      if (curve.getLength() <= maxLength) return route;
+      if (!fallback || curve.getLength() < fallback.curve.getLength()) fallback = route;
     }
   }
-  return undefined;
+  return fallback;
 }
 
 /** Final check for offset strands, combs and molded ends in case-local space. */
@@ -915,12 +935,23 @@ export function renderedRouteFits(
   group.updateMatrixWorld(true);
   const point = new THREE.Vector3();
   let fits = true;
-  const prior = previous.map(other => ({
-    samples: other.samples,
-    radiusAt: other.radiusAt,
-    radius: other.radius + SAMPLE_STEP / 2,
-    box: new THREE.Box3().setFromPoints(other.samples).expandByScalar(other.radius + SAMPLE_STEP / 2),
-  }));
+  // A folded lead can fill most of the case in aggregate. Keep short spans
+  // together so a nearby vertex only needs to test the local samples.
+  const prior: { box: THREE.Box3; samples: THREE.Vector3[]; radiiSq: number[] }[] = [];
+  for (const other of previous) {
+    for (let start = 0; start < other.samples.length; start += 32) {
+      const samples = other.samples.slice(start, start + 32);
+      let maxRadius = 0;
+      const radiiSq = samples.map(p => {
+        const r = (other.radiusAt?.(p) ?? other.radius) + SAMPLE_STEP / 2;
+        maxRadius = Math.max(maxRadius, r);
+        return r * r;
+      });
+      prior.push({ samples, radiiSq, box: new THREE.Box3().setFromPoints(samples).expandByScalar(maxRadius) });
+    }
+  }
+  const block = Array.from({ length: 64 }, () => new THREE.Vector3());
+  const blockBox = new THREE.Box3();
   group.traverse(node => {
     if (!fits || !(node instanceof THREE.Mesh)) return;
     if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
@@ -942,16 +973,31 @@ export function renderedRouteFits(
         }
       }
     }
-    const leads = prior.filter(o => o.box.intersectsBox(box)).map(o => ({
-      ...o, samples: o.samples.filter(p => box.distanceToPoint(p) <= o.radius),
-    }));
+    const leads = prior.filter(o => o.box.intersectsBox(box));
+    if (!strict.length && !leads.length && bounds.containsBox(box)) return;
     const positions = node.geometry.getAttribute('position');
-    for (let i = 0; i < positions.count; i++) {
-      point.fromBufferAttribute(positions, i).applyMatrix4(node.matrixWorld);
-      if (!bounds.containsPoint(point) || strict.some(o => blocked(point, o))
-        || leads.some(o => o.box.containsPoint(point) && o.samples.some(p => point.distanceToSquared(p) <= (o.radiusAt ? o.radiusAt(p) + SAMPLE_STEP / 2 : o.radius) ** 2))) {
-        fits = false;
-        return;
+    for (let offset = 0; offset < positions.count; offset += block.length) {
+      const count = Math.min(block.length, positions.count - offset);
+      blockBox.makeEmpty();
+      for (let i = 0; i < count; i++) {
+        blockBox.expandByPoint(block[i].fromBufferAttribute(positions, offset + i).applyMatrix4(node.matrixWorld));
+      }
+      if (!bounds.containsBox(blockBox)) { fits = false; return; }
+      for (const obstacle of strict) {
+        if (!obstacle.box.intersectsBox(blockBox)) continue;
+        for (let i = 0; i < count; i++) {
+          if (blocked(block[i], obstacle)) { fits = false; return; }
+        }
+      }
+      for (const lead of leads) {
+        if (!lead.box.intersectsBox(blockBox)) continue;
+        for (let i = 0; i < count; i++) {
+          const p = block[i];
+          if (!lead.box.containsPoint(p)) continue;
+          for (let j = 0; j < lead.samples.length; j++) {
+            if (p.distanceToSquared(lead.samples[j]) <= lead.radiiSq[j]) { fits = false; return; }
+          }
+        }
       }
     }
   });

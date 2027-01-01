@@ -183,6 +183,9 @@ export interface StudioConfig {
   showPowerCables: boolean;
   cableDensity: CableDensity;
   cableStyle: CableStyleId;
+  cableStudy?: boolean;
+  /** Explicit lengths follow this build. Missing values use the currently installed PSU. */
+  cableLengthsMm?: PowerCableLengths;
   caseId: CaseId;
   spineSlotMode: SpineSlotMode;
   /**
@@ -287,6 +290,16 @@ export type PartCategory =
   | 'fan_top'
   | 'fan_rear';
 
+export const POWER_CONNECTORS = ['atx24', 'eps8', '12v2x6', 'pcie8'] as const;
+export type PowerConnector = typeof POWER_CONNECTORS[number];
+export type PowerCableLengths = Partial<Record<PowerConnector, number>>;
+
+export type PowerCableResult = { name: string; connector: PowerConnector } & (
+  | { status: 'omitted'; targetMm?: number }
+  | { status: 'unknown'; routedMm: number }
+  | { status: 'matched' | 'overrun' | 'unstored'; routedMm: number; targetMm: number }
+);
+
 export interface HardwareCatalogItem {
   id: string;
   category: PartCategory;
@@ -332,6 +345,8 @@ export interface HardwareCatalogItem {
     radiatorSizeMm?: number;
     radiatorThicknessMm?: number;
     tubeLengthMm?: number;
+    /** Nominal stock cable lengths by destination connector, in millimetres. */
+    cableLengthsMm?: PowerCableLengths;
     tdpW?: number;
     recommendedPsuW?: number;
     formFactor?: string;

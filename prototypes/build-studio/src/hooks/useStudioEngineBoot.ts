@@ -18,6 +18,7 @@ import type {
   CasePartInfo,
   MountOptions,
   PartCategory,
+  PowerCableResult,
   QualityTier,
   SocketMarkerInfo,
   StudioConfig,
@@ -39,6 +40,7 @@ export interface StudioEngineBootOptions {
   unmountedRef: MutableRefObject<boolean>;
   setLoading: Dispatch<SetStateAction<boolean>>;
   setMountWarnings: Dispatch<SetStateAction<string[]>>;
+  setPowerReport?: Dispatch<SetStateAction<PowerCableResult[] | null>>;
   setSocketTick: Dispatch<SetStateAction<number>>;
   setSocketInfo: Dispatch<SetStateAction<SocketMarkerInfo | null>>;
   setHoveredSocket: Dispatch<SetStateAction<SocketMarkerInfo | null>>;
@@ -69,7 +71,7 @@ export interface StudioEngineBootOptions {
 export function useStudioEngineBoot({
   viewportRef, engineRef, activeTier, initialUrlRef, initialSearch, caseIdRef, selectionRef,
   untouchedDefaultSlotsRef, latestCatalogRef, sandboxReportRef, unmountedRef,
-  setLoading, setMountWarnings, setSocketTick, setSocketInfo, setHoveredSocket, setSelectedPart,
+  setLoading, setMountWarnings, setPowerReport, setSocketTick, setSocketInfo, setHoveredSocket, setSelectedPart,
   setSandboxPreviewActive, setContextLost, setError, setConfig, setSelection, setFilterTemplate,
   setSavedBuildId, setShareUrl, refreshCatalog, applySavedBuildRecord, showToast, addRestoreNotices,
   setAirflowAnalysis, setThermalSnapshot, setInteractiveSnapshot, onInteractiveMountOptionsPatch,
@@ -103,6 +105,9 @@ export function useStudioEngineBoot({
       },
       onMountWarnings: warnings => {
         if (!cancelled) setMountWarnings(warnings);
+      },
+      onPowerReport: report => {
+        if (!cancelled) setPowerReport?.(report);
       },
       onHardwareLoadingChange: () => {
         if (!cancelled) setSocketTick(tick => tick + 1);

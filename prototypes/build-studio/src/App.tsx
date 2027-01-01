@@ -19,7 +19,7 @@ import { isAioCooler } from './engine/assembly/aioBuilder';
 import { fanZoneOfSocket, patchFanSlot } from './engine/assembly/fanSlotLayout';
 import type { FanZoneId, SocketMarkerInfo } from './engine/domain/types';
 import { getPartFinishes } from './engine/domain/partFinishes';
-import { parseInitialStateFromUrl, syncMountOptionsParam, syncPartFinishesParam } from './utils/studioConfig';
+import { parseInitialStateFromUrl, syncCableParams, syncMountOptionsParam, syncPartFinishesParam } from './utils/studioConfig';
 import { fitCustomFinishToCase, syncPaintParam } from './hooks/customFinishSync';
 import { StudioEngine } from './engine/StudioEngine';
 import { assetUrl } from './engine/core/assetUrl';
@@ -54,6 +54,7 @@ import type {
   BuildSelection,
   MountOptions,
   PartCategory,
+  PowerCableResult,
   QualityTier,
   SocketId,
   StudioConfig,
@@ -105,6 +106,7 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
   const loadSeqRef = useRef(0);
   // Applying the first catalog remounts the build (clearing any preview), so drafts & deferred `?compare=` wait for it.
   const [catalogSettled, setCatalogSettled] = useState(false);
+  const [powerReport, setPowerReport] = useState<PowerCableResult[] | null>(null);
 
   const { config, selection, primaryWarnings, showParticles, galleryOpen, sandboxOpen, mobileDrawer,
     leftSidebarCollapsed, selectedPart, loading } = useStudioState();
@@ -160,13 +162,14 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
   const configRef = useRef(config);
   configRef.current = config;
   /** Points the link at what is on screen: a saved build that was changed no longer describes it. */
-  const syncEditedUrl = (next: StudioConfig, multiSlots: boolean) => {
+  const syncEditedUrl = (next: StudioConfig, multiSlots: boolean, editCables = false) => {
     const url = new URL(window.location.href);
     // The build's link also carried the case.
     if (url.searchParams.has('build')) {
       url.searchParams.delete('build');
       if (!multiSlots) url.searchParams.set('case', next.caseId);
     }
+    if (editCables) syncCableParams(url, next);
     if (!multiSlots) {
       syncPaintParam(url, next.customFinish);
       syncPartFinishesParam(url, next.partFinishes);
@@ -183,10 +186,12 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
     }
     configRef.current = { ...configRef.current, ...patch };
     const repainted = 'customFinish' in patch || patch.caseFinish !== undefined || patch.partFinishes !== undefined;
-    if (patch.mountOptions || repainted) {
+    const editCables = patch.cableStudy !== undefined || patch.cableLengthsMm !== undefined ||
+      patch.cableDensity !== undefined || patch.cableStyle !== undefined;
+    if (patch.mountOptions || repainted || editCables) {
       setSavedBuildId(null);
       setShareUrl(null);
-      syncEditedUrl(configRef.current, hasMultiSlots);
+      syncEditedUrl(configRef.current, hasMultiSlots, editCables);
     }
     setConfig((prev) => ({ ...prev, ...patch }));
     if (hasMultiSlots) {
@@ -292,7 +297,7 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
   useStudioEngineBoot({
     viewportRef, engineRef, activeTier, initialUrlRef, initialSearch,
     caseIdRef, selectionRef, untouchedDefaultSlotsRef, latestCatalogRef, sandboxReportRef, unmountedRef,
-    setLoading, setMountWarnings, setSocketTick, setSocketInfo, setHoveredSocket, setSelectedPart,
+    setLoading, setMountWarnings, setPowerReport, setSocketTick, setSocketInfo, setHoveredSocket, setSelectedPart,
     setSandboxPreviewActive, setContextLost, setError, setConfig, setSelection, setFilterTemplate,
     setSavedBuildId, setShareUrl, applySavedBuildRecord, showToast, addRestoreNotices,
     refreshCatalog: async (cancelled) => {
@@ -600,6 +605,7 @@ function StudioShell({ boot }: { boot: StudioBoot }) {
         {/* RIGHT PANEL: Studio Lighting, Camera and Case Controls */}
         <StudioControlsSidebar
           activeCaseDef={activeCaseDef} patchConfig={patchConfig} onChooseTier={chooseTier}
+          powerReport={loading ? null : powerReport} comparing={hasMultiSlots}
         />
       </main>
 

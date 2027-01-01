@@ -51,6 +51,7 @@ import {
 import { buildExternalDeskCables } from './assembly/externalDeskCables';
 import type { ChassisSwaps } from './assembly/riserCableBuilder';
 import { resolveCableDensity, syncCablePatch } from './domain/cableDensity';
+import { sameCableLengths } from './domain/cableLengths';
 import { addGroup, createContactShadow, createRoomRoot, createStudioScene } from './core/sceneSetup';
 import { objectIsPowerButton } from './simulation/systemPowerAndRgb';
 import {
@@ -132,6 +133,7 @@ import type {
   HardwareCatalogItem,
   MountOptions,
   PartCategory,
+  PowerCableResult,
   QualityTier,
   SceneMetrics,
   SnapshotOptions,
@@ -149,6 +151,7 @@ export interface StudioEngineCallbacks {
   onHardwareLoadingChange?: (loadingCount: number) => void;
   /** Parts that could not be mounted because no socket accepts their `mountInterface` (empty = all mounted) */
   onMountWarnings?: (warnings: string[]) => void;
+  onPowerReport?: (report: PowerCableResult[] | null) => void;
   onMetricsUpdate?: (metrics: SceneMetrics) => void;
   onPartSelected?: (part: CasePartInfo | null) => void;
   onSandboxPreviewCleared?: () => void;
@@ -1224,10 +1227,13 @@ export class StudioEngine {
     const preview = this.hardwarePending > 0;
     this.cableRoot.userData.preview = preview && this.showPowerCables;
     this.cableRoot.userData.routesPending = this.showPowerCables && moving;
+    let report: PowerCableResult[] | null = null;
     if (!moving && this.caseNodes.length && (this.showPowerCables || isAioCooler(getCatalogItem(this.selection.cooler)))) {
       // Open or detached panels must not move the chassis the cables are routed against.
       withSettledCaseNodes(this.caseRoot, this.caseNodes, this.currentSpineDeltaX, () => {
         const context = buildCableSceneContext(this.caseRoot, this.caseNodes, this.currentSpineDeltaX, this.mountedHardware);
+        context.cableStudy = this.config.cableStudy;
+        if (context.cableStudy) context.cableLengthsMm = this.config.cableLengthsMm;
         this.rebuildAioTubes(context);
         if (!this.showPowerCables) return;
         const cables = buildInternalCables({
@@ -1240,12 +1246,14 @@ export class StudioEngine {
           caseParts: this.caseNodes.map(node => node.object),
         });
         this.riserSwaps = cables.userData.swaps;
+        if (context.cableStudy && !preview) report = cables.userData.powerReport;
         this.cableRoot.add(cables);
       });
     } else {
       this.clearAioTubes();
       this.aioTubesDirty = moving && isAioCooler(getCatalogItem(this.selection.cooler));
     }
+    this.callbacks?.onPowerReport?.(report);
     this.syncCableVisibility();
   }
 
@@ -1681,6 +1689,8 @@ export class StudioEngine {
     }
     if (
       (patch.cableDensity !== undefined && patch.cableDensity !== resolveCableDensity(prev)) ||
+      (patch.cableStudy !== undefined && patch.cableStudy !== prev.cableStudy) ||
+      (this.config.cableStudy && !sameCableLengths(this.config.cableLengthsMm, prev.cableLengthsMm)) ||
       (patch.cableStyle !== undefined && patch.cableStyle !== prev.cableStyle)
     ) {
       this.rebuildPowerCables();

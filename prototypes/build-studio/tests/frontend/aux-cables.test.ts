@@ -42,6 +42,14 @@ describe('fan, pump and front-panel leads', () => {
     expectClear(scene, aux);
   }, 30_000);
 
+  it('takes a PWM lead from the mounted air cooler frame to the board', async () => {
+    const scene = await cableScene('fractal-design-terra');
+    const aux = build(scene);
+    const lead = aux.group.getObjectByName('aux_cpu_fan')!;
+    expect(lead.userData.route.ports.map((p: {host: string}) => p.host)).toEqual(['cooler', 'mobo']);
+    expectClear(scene, aux);
+  }, 30_000);
+
   it('connects the pump head and radiator fan of an AIO', async () => {
     const scene = await cableScene('dan-a4-h2o');
     const aux = build(scene);

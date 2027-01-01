@@ -245,6 +245,41 @@ function frameExits(context: PowerCableSceneContext, host: string, object: THREE
     .sort((a, b) => a.position.distanceTo(toward) - b.position.distanceTo(toward)).slice(0, 5);
 }
 
+/** Probe the sides of an air cooler's fan frame. The thin axis may be horizontal
+ * (tower cooler) or vertical (down-draft). Never start on a rotor or heatsink fin. */
+function coolerFanExits(context: PowerCableSceneContext, cooler: THREE.Object3D, host: string, goal: THREE.Vector3) {
+  const ports: CablePort[] = [];
+  const inverse = context.caseRoot.matrixWorld.clone().invert();
+  const ray = new THREE.Raycaster();
+  cooler.traverse(node => {
+    if (!/frame|fan[ _-]?housing/i.test(String(node.userData.name ?? node.name))) return;
+    const box = caseLocalGeometryBounds(node, inverse);
+    const size = box.getSize(new THREE.Vector3());
+    const [thin, u, v] = (['x', 'y', 'z'] as const).slice().sort((a, b) => size[a] - size[b]);
+    if (size[thin] < .008 || size[thin] > .04 || size[u] < .06 || size[v] > .16 || size[u] < size[v] * .82) return;
+    const widthAxis = new THREE.Vector3();
+    widthAxis[thin] = 1;
+    for (const [out, side] of [[u, v], [v, u]]) {
+      for (const sign of [-1, 1]) for (const fraction of [-.16, .16, 0]) {
+        const position = box.getCenter(new THREE.Vector3());
+        position[out] += sign * (.5 * size[out] + .004);
+        position[side] += fraction * size[side];
+        const normal = new THREE.Vector3();
+        normal[out] = sign;
+        ray.set(position.clone().applyMatrix4(context.caseRoot.matrixWorld),
+          normal.clone().negate().transformDirection(context.caseRoot.matrixWorld));
+        const hit = ray.intersectObject(node, true)[0];
+        if (!hit) continue;
+        const surface = hit.point.applyMatrix4(inverse);
+        if (surface.distanceTo(position) > .007 || !context.caseBox.containsPoint(surface)) continue;
+        ports.push({ host, position: surface, normal, widthAxis });
+      }
+    }
+  });
+  const sorted = ports.sort((a, b) => a.position.distanceTo(goal) - b.position.distanceTo(goal));
+  return sorted.filter((p, i) => sorted.findIndex(q => q.normal.equals(p.normal)) === i);
+}
+
 /** Middle of the front button / I/O cluster, just inside the panel it sits in. */
 function frontPanelPorts(
   context: PowerCableSceneContext, parts: readonly THREE.Object3D[], pattern: RegExp, obstacles: readonly CableObstacle[],
@@ -336,6 +371,7 @@ export function buildAuxCables(input: AuxCableInput, materials: CableMaterials):
       }
       group.children.forEach(child => { child.castShadow = child.receiveShadow = true; });
       group.userData.route = route;
+      group.userData.inferredExit = true;
       previous.push(route);
       if (plug) obstacles.push({ key: name, box: new THREE.Box3().setFromObject(plug) });
       root.add(group);
@@ -358,6 +394,11 @@ export function buildAuxCables(input: AuxCableInput, materials: CableMaterials):
   const cooler = [...mounted].find(([socket]) => socket.startsWith('socket_cooler_'))?.[1];
   if (aio && cooler) {
     lay('aux_pump_lead', frameExits(context, hostOf(cooler), cooler, boardPoint(...cpuFan)), seats(...cpuFan, true));
+  }
+
+  if (!aio && cooler) {
+    const exits = coolerFanExits(context, cooler, hostOf(cooler), boardPoint(...cpuFan));
+    if (exits.length) lay('aux_cpu_fan', exits, [...seats(...cpuFan, true), ...seats(...cpuFan, false)]);
   }
 
   const zones = new Map<string, THREE.Object3D[]>();

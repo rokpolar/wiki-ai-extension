@@ -1,6 +1,7 @@
 import { Eye, EyeOff, PanelRightClose } from 'lucide-react';
 import { PowerRgbControls } from '../PowerRgbControls';
 import { SheetHandle } from './SheetHandle';
+import { CableLengthControls } from './CableLengthControls';
 import { useStudioActions, useStudioState } from '../../state/studioStore';
 import { STUDIO_PRESETS } from '../../engine/domain/presets';
 import { CABLE_STYLES } from '../../engine/assembly/cableStyles';
@@ -12,7 +13,7 @@ import {
   useI18n,
 } from '../../i18n';
 import type { getCaseDefinition } from '../../engine/domain/caseRegistry';
-import type { CableStyleId, FocalLengthMm, QualityTier, StudioConfig, StudioPresetId } from '../../engine/domain/types';
+import type { CableStyleId, FocalLengthMm, PowerCableResult, QualityTier, StudioConfig, StudioPresetId } from '../../engine/domain/types';
 
 const FOCAL_LENGTHS: FocalLengthMm[] = [35, 50, 85, 135];
 
@@ -20,14 +21,18 @@ export interface StudioControlsSidebarProps {
   activeCaseDef: ReturnType<typeof getCaseDefinition>;
   patchConfig: (patch: Partial<StudioConfig>) => void;
   onChooseTier: (tier: QualityTier) => void;
+  powerReport?: PowerCableResult[] | null;
+  comparing?: boolean;
 }
 
 export function StudioControlsSidebar({
   activeCaseDef,
   patchConfig,
   onChooseTier,
+  powerReport = null,
+  comparing = false,
 }: StudioControlsSidebarProps) {
-  const { config, mobileDrawer, rightSidebarCollapsed: collapsed } = useStudioState();
+  const { config, selection, mobileDrawer, rightSidebarCollapsed: collapsed } = useStudioState();
   const { closeMobileDrawer: onCloseMobile, collapseSidebar } = useStudioActions();
   const { locale, t } = useI18n();
   const mobileOpen = mobileDrawer === 'studio';
@@ -205,6 +210,26 @@ export function StudioControlsSidebar({
               ))}
             </div>
 
+            {cableDensity !== 'off' && (
+              <label className="toggle-row" title={t('studio.cableStudyHint')}>
+                <span>{t('studio.cableStudy')}</span>
+                <input
+                  type="checkbox"
+                  checked={!!config.cableStudy}
+                  onChange={event => patchConfig({ cableStudy: event.target.checked })}
+                />
+              </label>
+            )}
+            {cableDensity !== 'off' && config.cableStudy && (
+              <CableLengthControls
+                psu={selection.psu}
+                overrides={config.cableLengthsMm}
+                report={powerReport}
+                comparing={comparing}
+                full={cableDensity === 'full'}
+                onApply={cableLengthsMm => patchConfig({ cableLengthsMm })}
+              />
+            )}
             {cableDensity !== 'off' && (
               <div className="segmented cols-3 cable-style-grid">
                 {(Object.keys(CABLE_STYLES) as CableStyleId[]).map((id) => (

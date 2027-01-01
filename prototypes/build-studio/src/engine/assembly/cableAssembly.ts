@@ -11,7 +11,7 @@ import { buildRiserCable, type ChassisSwaps } from './riserCableBuilder';
 import type { CableRoute } from './cableRouter3D';
 import { buildPowerCables, caseLocalGeometryBounds, collectCableObstacles, type PowerCableSceneContext } from './powerCables';
 import type { MountedHardwareEntry, TrackedNode } from '../core/engineInternals';
-import type { BuildSelection, CableDensity, HardwareCatalogItem, SocketId, StudioConfig } from '../domain/types';
+import type { BuildSelection, CableDensity, HardwareCatalogItem, PowerCableResult, SocketId, StudioConfig } from '../domain/types';
 
 /** Removes and disposes every child of `root` (shared engine textures are preserved). */
 export function disposeChildren(root: THREE.Object3D, sharedTextures: ReadonlySet<THREE.Texture> | undefined): void {
@@ -101,6 +101,7 @@ interface CableLeads {
   materials: CableMaterials;
   swaps: ChassisSwaps;
   omitted: string[];
+  powerReport: PowerCableResult[];
 }
 
 /**
@@ -112,15 +113,25 @@ export function buildInternalCables(input: CableAssemblyInput): THREE.Group {
   const root = new THREE.Group();
   root.name = 'cable_assembly';
   if (input.density === 'off') return root;
-  const { built, materials, swaps, omitted } = routeInternalCables(input);
+  const { built, materials, swaps, omitted, powerReport } = routeInternalCables(input);
+  root.userData.powerReport = powerReport;
   root.userData.leads = built.children.map(child => child.name);
   root.userData.omitted = omitted;
+  root.userData.cableLengths = powerLengthReport(built);
+  root.userData.storage = Object.fromEntries(built.children.filter(lead => lead.userData.storage).map(lead => [lead.name, lead.userData.storage]));
+  root.userData.tied = built.children.filter(lead => lead.userData.tied).map(lead => lead.name);
+  root.userData.folded = built.children.filter(lead => lead.userData.folded).map(lead => lead.name);
   root.userData.terminals = Object.fromEntries(built.children.map(child =>
     [child.name, (child.userData.route as CableRoute).ports.map(port => port.position.clone())]));
   root.userData.swaps = swaps;
   mergeByMaterial(built, root);
   disposeUnusedCableMaterials(materials, root);
   return root;
+}
+
+export function powerLengthReport(built: THREE.Group) {
+  return Object.fromEntries(built.children.filter(lead => lead.userData.lengthReport)
+    .map(lead => [lead.name, lead.userData.lengthReport]));
 }
 
 /** The routing half of `buildInternalCables`: every lead as its own group. */
@@ -137,11 +148,13 @@ export function routeInternalCables({
   const riser = preview ? null : buildRiserCable({ context, gpuPlate, caseParts }, materials);
   const scene: PowerCableSceneContext = {
     ...context,
+    cableStudy: preview ? false : context.cableStudy,
     obstacles: [...(context.obstacles ?? collectCableObstacles(context)), ...(riser?.obstacles ?? [])],
     chassis: ChassisSolid.from(context.caseRoot, context.caseBox, caseParts, riser?.swaps),
   };
   if (riser) built.add(riser.group);
   const power = buildPowerCables(selection, cableStyle, undefined, undefined, 0, scene, preview ? 'essential' : density, materials);
+  omitted.push(...power.userData.omitted);
   for (const lead of [...power.children]) built.add(lead);
   if (density === 'full' && !preview) {
     const mounted = new Map([...mountedHardware].map(([socket, entry]) => [socket, entry.group]));
@@ -155,7 +168,7 @@ export function routeInternalCables({
     for (const lead of [...aux.group.children]) built.add(lead);
     omitted.push(...aux.omitted);
   }
-  return { built, materials, swaps: riser?.swaps ?? new Map(), omitted };
+  return { built, materials, swaps: riser?.swaps ?? new Map(), omitted, powerReport: power.userData.powerReport ?? [] };
 }
 
 /** Bakes every mesh under `source` into one shadow-casting mesh per material on `target`, freeing the originals. */

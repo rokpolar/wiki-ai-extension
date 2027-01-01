@@ -92,7 +92,7 @@ export function findAcInlet(input: ExternalCableInput): Outlet | null {
     return { position: position.setZ(shell.min.z), bezel: false };
   }
   for (const part of input.caseParts) part.traverse(node => {
-    if (inlet || !/inlet|인렛/i.test(`${node.name} ${String(node.userData.label ?? '')}`)) return;
+    if (inlet || !/inlet|인렛|iec[ _-]?(?:surround|sleeve|recess)|c14[ _-]?socket/i.test(`${node.name} ${String(node.userData.label ?? '')}`)) return;
     const box = caseLocalGeometryBounds(node, toDesk);
     const size = box.getSize(new THREE.Vector3());
     if (!box.isEmpty() && box.min.z < shell.min.z + .025 && size.x < .08 && size.y < .08) inlet = box;

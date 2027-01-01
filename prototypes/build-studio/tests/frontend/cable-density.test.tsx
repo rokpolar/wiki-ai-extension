@@ -12,7 +12,7 @@ import type { StudioConfig } from '../../src/engine/domain/types';
 import { StudioProvider, createStudioState } from '../../src/state/studioStore';
 import { en } from '../../src/i18n/en';
 import { ko } from '../../src/i18n/ko';
-import { parseInitialStateFromUrl, sanitizeRestoredStudioConfig } from '../../src/utils/studioConfig';
+import { parseInitialStateFromUrl, sanitizeRestoredStudioConfig, syncCableParams } from '../../src/utils/studioConfig';
 import { createHeadlessStudioEngine } from './studioEngineFixture';
 
 describe('cable density', () => {
@@ -64,6 +64,30 @@ describe('cable density', () => {
 });
 
 describe('cable settings in a link', () => {
+  it('round trips only explicit millimetres, leaving unknown and malformed values out', () => {
+    const url = new URL('https://example.org/?showPowerCables=false&lang=en');
+    const cableLengthsMm = { atx24: 312, '12v2x6': 430 };
+    const config = { ...DEFAULT_STUDIO_CONFIG, cableStudy: true, cableLengthsMm };
+    syncCableParams(url, config);
+    expect(url.searchParams.has('showPowerCables')).toBe(false);
+    expect(url.searchParams.get('lang')).toBe('en');
+    expect(parseInitialStateFromUrl(url.search).config).toMatchObject({ cableStudy: true, cableLengthsMm, cableDensity: 'essential' });
+    syncCableParams(url, { ...config, cableLengthsMm: {} });
+    expect(url.searchParams.has('cableLengthsMm')).toBe(false);
+    expect(parseInitialStateFromUrl('?cableLengthsMm=oops').config.cableLengthsMm).toEqual({});
+    expect(sanitizeRestoredStudioConfig({ cableLengthsMm: {
+      eps8: 420, atx24: Infinity, pcie8: '500', '12v2x6': -1, unknown: 500,
+    } }, 'lp-p8')).toEqual({ cableLengthsMm: { eps8: 420 } });
+    url.search = '?build=saved';
+    syncCableParams(url, config);
+    expect(url.search).toEqual('?build=saved');
+  });
+  it('restores the stock cable option independently of density and ignores malformed flags', () => {
+    expect(parseInitialStateFromUrl('?cableStudy=1', () => false).config.cableStudy).toBe(true);
+    expect(parseInitialStateFromUrl('?cableStudy=0', () => false).config.cableStudy).toBe(false);
+    expect(sanitizeRestoredStudioConfig({ cableStudy: true }, 'lp-p8')).toEqual({ cableStudy: true });
+    expect(sanitizeRestoredStudioConfig({ cableStudy: 'false' }, 'lp-p8')).toEqual({});
+  });
   const open = (search: string) => {
     const { cableDensity, showPowerCables, cableStyle } = parseInitialStateFromUrl(search, () => false).config;
     return [cableDensity, showPowerCables, cableStyle];
@@ -79,7 +103,10 @@ describe('cable settings in a link', () => {
     ['?cableDensity=off&showPowerCables=1', ['off', false, 'carbon-black']],
     ['?cableDensity=dense&cableStyle=constructor&showPowerCables=maybe', ['essential', true, 'carbon-black']],
     ['?cableDensity=dense&showPowerCables=0', ['off', false, 'carbon-black']],
-    ['', ['essential', true, 'carbon-black']],
+    ['', ['full', true, 'carbon-black']],
+    ['?tier=mobile', ['essential', true, 'carbon-black']],
+    ['?build=saved', ['essential', true, 'carbon-black']],
+    ['?cableDensity=essential', ['essential', true, 'carbon-black']],
   ])('%s', (search, expected) => expect(open(search)).toEqual(expected));
 });
 
@@ -99,6 +126,22 @@ describe('density in the engine', () => {
     engine.updateConfig({ cableDensity: 'full' });
     expect(config()).toMatchObject({ cableDensity: 'full', showPowerCables: true });
     engine.updateConfig({ cableStyle: 'pure-white' });
+    expect(rebuildPowerCables).toHaveBeenCalledTimes(3);
+    const cableStudy = !config().cableStudy;
+    engine.updateConfig({ cableStudy });
+    engine.updateConfig({ cableStudy });
+    expect(rebuildPowerCables).toHaveBeenCalledTimes(4);
+  });
+
+  it('routes only once per committed override, and drops overrides when loading an older build', () => {
+    const { engine, rebuildPowerCables } = engineWith({ cableStudy: false });
+    engine.updateConfig({ cableLengthsMm: { atx24: 310 } });
+    expect(rebuildPowerCables).not.toHaveBeenCalled();
+    engine.updateConfig({ cableStudy: true });
+    engine.updateConfig({ cableLengthsMm: { eps8: 475, atx24: 315 } });
+    engine.updateConfig({ cableLengthsMm: { atx24: 315, eps8: 475 } });
+    expect(rebuildPowerCables).toHaveBeenCalledTimes(2);
+    engine.updateConfig({ cableLengthsMm: DEFAULT_STUDIO_CONFIG.cableLengthsMm });
     expect(rebuildPowerCables).toHaveBeenCalledTimes(3);
   });
 
@@ -170,5 +213,57 @@ describe('sidebar control', () => {
       [{ cableDensity: 'full', showPowerCables: true }], [{ cableDensity: 'off', showPowerCables: false }],
     ]);
     expect(host.querySelectorAll('.cable-style-grid button')).toHaveLength(6);
+    const toggle = Array.from(host.querySelectorAll('label'))
+      .find(label => [ko, en].some(dict => label.title === dict['studio.cableStudyHint']))!;
+    act(() => toggle.querySelector('input')!.click());
+    expect(patchConfig).toHaveBeenLastCalledWith({ cableStudy: !DEFAULT_STUDIO_CONFIG.cableStudy });
+  });
+
+  it('separates the committed report from edits and rejects invalid lengths without rerouting', () => {
+    const patchConfig = vi.fn();
+    const config = { ...DEFAULT_STUDIO_CONFIG, cableStudy: true, cableLengthsMm: { eps8: 425 } };
+    const def = getCaseDefinition('lp-p8');
+    const selection = { ...def.defaultSelection, psu: 'sf1000' };
+    const render = (comparing = false) => act(() => root.render(
+      <StudioProvider initialState={createStudioState({ config, selection })}>
+        <StudioControlsSidebar activeCaseDef={def} patchConfig={patchConfig} onChooseTier={vi.fn()} comparing={comparing}
+          powerReport={[
+            { name: 'a', connector: 'atx24', status: 'matched', targetMm: 300, routedMm: 299 },
+            { name: 'b', connector: 'pcie8', status: 'overrun', targetMm: 400, routedMm: 426 },
+            { name: 'c', connector: 'pcie8', status: 'unstored', targetMm: 400, routedMm: 250 },
+            { name: 'd', connector: 'eps8', status: 'omitted', targetMm: 425 },
+          ]} />
+      </StudioProvider>,
+    ));
+    render();
+    const panel = host.querySelector('.cable-lengths')!;
+    expect(panel.querySelector('summary')!.textContent).toContain('1/4');
+    expect(panel.querySelector('[data-status="overrun"]')!.textContent).toContain('26 mm');
+    expect(panel.querySelector('[data-status="unstored"]')!.textContent).toContain('150 mm');
+    expect(panel.querySelector('[data-status="omitted"]')!.textContent).toContain('EPS');
+    expect(panel.textContent).toContain('#2');
+    const input = panel.querySelector<HTMLInputElement>('input[name="atx24"]')!;
+    expect(input.placeholder).toBe('300');
+    const change = (value: string) => act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const apply = panel.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    for (const bad of ['-2', '1.2', '10001', 'one', '0']) {
+      change(bad);
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(apply.disabled).toBe(true);
+    }
+    change('320');
+    expect(apply.disabled).toBe(false);
+    expect(panel.textContent).toContain('299 / 300');
+    expect(patchConfig).not.toHaveBeenCalled();
+    act(() => apply.click());
+    expect(patchConfig).toHaveBeenCalledWith({ cableLengthsMm: { atx24: 320, eps8: 425 } });
+    act(() => panel.querySelector<HTMLButtonElement>('button[type="button"]')!.click());
+    expect(patchConfig).toHaveBeenLastCalledWith({ cableLengthsMm: {} });
+    render(true);
+    expect(panel.querySelector('form')).toBeNull();
+    expect(panel.textContent).not.toContain('1/4');
   });
 });

@@ -71,6 +71,10 @@ def test_catalog_full_and_glb_bindings(client):
     assert gpu["modelTier"] == "glb" and gpu["glbUrl"] == "/models/RTX5090FE.glb"
     assert "glbTransform" not in gpu and "radiatorGlbTransform" not in gpu  # datum v2: GLB origin == mate_primary
     assert gpu["mountInterface"] == "pcie.x16.v1"
+    assert parts["sf1000"]["specs"]["cableLengthsMm"] == {"atx24": 300, "eps8": 400, "12v2x6": 400, "pcie8": 400}
+    assert parts["loki-1000-sfxl"]["specs"]["cableLengthsMm"]["eps8"] == 550
+    assert parts["seasonic-focus-gx-1000"]["specs"]["cableLengthsMm"]["atx24"] == 610
+    assert not parts["enhance-enp-7660l"]["specs"].get("cableLengthsMm")
     assert parts["seasonic-focus-gx-1000"]["mountInterface"] == "psu.atx.v1"
     assert parts["sf1000"]["mountInterface"] == "psu.sfx.v1" and parts["loki-1000-sfxl"]["mountInterface"] == "psu.sfx.v1"
     assert parts["enhance-enp-7660l"]["mountInterface"] == "psu.flex_atx.v1"
@@ -1397,6 +1401,17 @@ def test_build_cable_density_and_styles(client):
         assert res.status_code == 201, res.text
         stored = client.get(f"/api/studio/builds/{res.json()['id']}").json()["payload"]["studioConfig"]
         assert stored == {"cableDensity": density, "showPowerCables": shown}
+
+    assert save(cableStudy=True).json()["payload"]["studioConfig"] == {"cableStudy": True}
+    assert save(cableStudy="false").status_code == 422
+    for lengths in ({}, {"atx24": 315, "eps8": 480, "12v2x6": 500, "pcie8": 420}):
+        res = save(cableStudy=True, cableLengthsMm=lengths)
+        assert res.status_code == 201, res.text
+        stored = client.get(f"/api/studio/builds/{res.json()['id']}").json()["payload"]["studioConfig"]
+        assert stored == {"cableStudy": True, "cableLengthsMm": lengths}
+    for invalid in (None, [], {"gpu": 400}, {"eps8": 0}, {"pcie8": "400"}, {"atx24": True},
+                    {"12v2x6": 3.1}, {"atx24": -5}, {"atx24": 10001}):
+        assert save(cableLengthsMm=invalid).status_code == 422
 
     # Builds saved by older clients keep only the boolean.
     legacy = save(showPowerCables=False)

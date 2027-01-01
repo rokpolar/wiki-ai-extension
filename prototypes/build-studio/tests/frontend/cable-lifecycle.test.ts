@@ -47,6 +47,29 @@ async function liveEngine(caseId: CaseId, config: Partial<StudioConfig>) {
 
 afterEach(() => { vi.useRealTimers(); });
 
+it('publishes final lengths, clears incomplete previews and restores stock values', async () => {
+  const { engine, e, cableRoot } = await liveEngine('formd-t1', {
+    cableDensity: 'essential', preset: 'white-studio', cableStudy: true, cableLengthsMm: { atx24: 40 },
+  });
+  const onPowerReport = vi.fn();
+  e.callbacks = { ...e.callbacks, onPowerReport };
+  e.rebuildPowerCables();
+  expect(onPowerReport).toHaveBeenLastCalledWith(expect.arrayContaining([
+    expect.objectContaining({ connector: 'atx24', targetMm: 40, status: 'overrun' }),
+  ]));
+  expect(onPowerReport.mock.lastCall![0]).toEqual(cableRoot.children[0].userData.powerReport);
+  e.hardwarePending = 1;
+  e.rebuildPowerCables();
+  expect(onPowerReport).toHaveBeenLastCalledWith(null);
+  e.hardwarePending = 0;
+  engine.updateConfig({ cableLengthsMm: {} });
+  expect(onPowerReport).toHaveBeenLastCalledWith(expect.arrayContaining([
+    expect.objectContaining({ connector: 'atx24', targetMm: 300, status: 'matched' }),
+  ]));
+  engine.updateConfig({ cableDensity: 'off' });
+  expect(onPowerReport).toHaveBeenLastCalledWith(null);
+}, 40_000);
+
 describe('fan rail changes', () => {
   const fanSocket = 'socket_fan_top_1';
   const leadGap = (cableRoot: THREE.Group, fan: THREE.Object3D) => {

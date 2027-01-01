@@ -14,6 +14,7 @@ SeedCaseId = Literal["lp-p8", "formd-t1", "ncase-m2-round", "dan-a4-h2o", "fract
 SpineSlotMode = Literal[2.0, 2.25, 2.5, 2.75, 3.0, 3.25]  # type: ignore[valid-type]
 PartCategory = Literal["mobo", "ram", "gpu", "psu", "cooler", "fan_top", "fan_rear"]
 GallerySort = Literal["latest", "popular"]
+PowerConnector = Literal["atx24", "eps8", "12v2x6", "pcie8"]
 
 _THUMBNAIL_RE = re.compile(r"^data:image/(webp|jpeg);base64,([A-Za-z0-9+/]+=*)$")
 MAX_THUMBNAIL_CHARS = 36_000
@@ -279,6 +280,7 @@ class PartSpecs(BaseModel):
     radiatorSizeMm: Optional[float] = None
     radiatorThicknessMm: Optional[float] = None
     tubeLengthMm: Optional[float] = Field(default=None, ge=0)
+    cableLengthsMm: dict[PowerConnector, Annotated[FiniteFloat, Field(gt=0)]] | None = None
     tdpW: Optional[float] = None
     recommendedPsuW: Optional[float] = None
     formFactor: Optional[str] = None
@@ -681,6 +683,15 @@ class SavedBuildPayload(BaseModel):
         if "viewMode" in cleaned:
             if not isinstance(cleaned["viewMode"], str) or cleaned["viewMode"] not in _ALLOWED_VIEW_MODES:
                 raise ValueError("invalid studioConfig.viewMode")
+        if "cableStudy" in cleaned and not isinstance(cleaned["cableStudy"], bool):
+            raise ValueError("invalid studioConfig.cableStudy")
+        if "cableLengthsMm" in cleaned:
+            lengths = cleaned["cableLengthsMm"]
+            if not isinstance(lengths, dict) or any(
+                key not in get_args(PowerConnector) or type(mm) is not int or not 1 <= mm <= 10_000
+                for key, mm in lengths.items()
+            ):
+                raise ValueError("invalid studioConfig.cableLengthsMm")
         if "cableStyle" in cleaned:
             if not isinstance(cleaned["cableStyle"], str) or cleaned["cableStyle"] not in _ALLOWED_CABLE_STYLES:
                 raise ValueError("invalid studioConfig.cableStyle")

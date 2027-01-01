@@ -73,6 +73,13 @@ export class ChassisSolid {
     return solid;
   }
 
+  /** Closest real panel or rail, in case space. The BVH scratch target is reused. */
+  nearest(point: THREE.Vector3, limit: number, result: THREE.Vector3): boolean {
+    if (!this.bvh.closestPointToPoint(point, this.target, 0, limit)) return false;
+    result.copy(this.target.point);
+    return true;
+  }
+
   /** Distance to the nearest surface, or `limit` when nothing is closer. */
   distance(point: THREE.Vector3, limit: number): number {
     return this.bvh.closestPointToPoint(point, this.target, 0, limit)?.distance ?? limit;

@@ -2432,6 +2432,7 @@
         "widthMm": 125,
         "heightMm": 63.5,
         "wattage": 1000,
+        "cableLengthsMm": {"atx24": 300, "eps8": 400, "12v2x6": 400, "pcie8": 400},
         "formFactor": "SFX"
       },
       "accentColor": "#facc15",
@@ -2478,6 +2479,7 @@
         "widthMm": 150,
         "heightMm": 86,
         "wattage": 750,
+        "cableLengthsMm": {"atx24": 610, "eps8": 700, "12v2x6": 700, "pcie8": 750},
         "formFactor": "ATX"
       },
       "accentColor": "#919398",
@@ -2498,6 +2500,7 @@
         "widthMm": 150,
         "heightMm": 86,
         "wattage": 850,
+        "cableLengthsMm": {"atx24": 610, "eps8": 700, "12v2x6": 700, "pcie8": 750},
         "formFactor": "ATX"
       },
       "accentColor": "#919398",
@@ -2518,6 +2521,7 @@
         "widthMm": 150,
         "heightMm": 86,
         "wattage": 1000,
+        "cableLengthsMm": {"atx24": 610, "eps8": 700, "12v2x6": 700, "pcie8": 750},
         "formFactor": "ATX"
       },
       "accentColor": "#919398",
@@ -2537,6 +2541,7 @@
         "widthMm": 125,
         "heightMm": 63.5,
         "wattage": 1000,
+        "cableLengthsMm": {"atx24": 450, "eps8": 550, "12v2x6": 450, "pcie8": 450},
         "formFactor": "SFX-L"
       },
       "accentColor": "#12eafb",

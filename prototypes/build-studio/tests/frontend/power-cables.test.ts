@@ -252,6 +252,18 @@ test('GPU markers and high-power names select the connector', () => {
   expect(gpuPowerPlan(gpu,{tdpW:320})).toEqual({ type:'12v2x6', count:1 });
 });
 
+test('a complete numbered bank overrides nominal demand, but incomplete markers retain the fallback', () => {
+  const gpu = new THREE.Group();
+  for (const name of ['port_pcie8_2', 'port_pcie8_1']) {
+    const port = new THREE.Object3D();
+    port.name = name;
+    gpu.add(port);
+  }
+  expect(gpuPowerPlan(gpu, { tdpW: 320 })).toEqual({ type: 'pcie8', count: 2 });
+  gpu.children[0].name = 'port_pcie8_3';
+  expect(gpuPowerPlan(gpu, { tdpW: 320 })).toEqual({ type: 'pcie8', count: 3 });
+});
+
 test('routes three distinct 8-pin leads to numbered GPU and PSU connectors', () => {
   const caseRoot = new THREE.Group();
   const mountedHardware = new Map<string, THREE.Object3D>();

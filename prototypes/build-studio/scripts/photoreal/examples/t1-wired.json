@@ -1,0 +1,21 @@
+{
+  "base": "models/T1.glb",
+  "mounts": [
+    {"glb": "models/B850-I.glb", "socket": "socket_mobo_itx"},
+    {"glb": "models/TCreate-Black.glb", "socket": "socket_dimm_1", "from": "B850-I"},
+    {"glb": "models/TCreate-Black.glb", "socket": "socket_dimm_2", "from": "B850-I"},
+    {"glb": "models/AXP90-X47.glb", "socket": "socket_cooler_cpu", "from": "B850-I"},
+    {"glb": "models/MSI-RTX-5080-INSPIRE-3X-OC.glb", "socket": "socket_gpu_pcie", "from": "T1"},
+    {"glb": "models/SF1000.glb", "socket": "socket_psu_sfx"}
+  ],
+  "open": ["right"],
+  "cableStyle": "titanium-grey",
+  "finish": {"primary": "#c07fdc", "secondary": "#c07fdc", "rail": "#c07fdc"},
+  "paint": {
+    "^F01 Upper fascia": "#f7f7f8,0.0,0.5",
+    "^SFF_Alu_Anodized_Graphite$": "#1b1c20,0.4,0.5",
+    "ChampagneEdge": "#1b1c20,0.4,0.4",
+    "^SFF_LED_ARGB$": "#141518,0,0.42"
+  },
+  "cables": "auto"
+}

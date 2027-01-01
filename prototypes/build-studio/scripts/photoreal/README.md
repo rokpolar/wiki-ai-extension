@@ -2,6 +2,12 @@
 
 Cross-platform headless Blender 5.3+ Cycles studio rendering pipeline for SFFWiki Build Studio assemblies and standalone `.glb` hardware assets (macOS Apple Silicon, Windows, Ubuntu Linux).
 
+[Terra and T1 setup and render commands](../../../../docs/photoreal-studio/README.md)
+
+## Automatic wiring
+
+Set `"cables": "auto"` in a single-chassis GLB assembly. Install Build Studio dependencies with `npm ci` in the Studio root before installing this folder's optimizer. Blender invokes Node once per assembly and imports the cable meshes before posing the case. The renderer still accepts manual waypoint arrays. See the [wiring guide](../../../../docs/photoreal-studio/wiring.md) for options, example builds and limitations.
+
 ## Components
 
 | File | Purpose |
@@ -18,7 +24,12 @@ Cross-platform headless Blender 5.3+ Cycles studio rendering pipeline for SFFWik
 
 ## Quickstart
 
+Run from the repository root. The model preparation step installs its own pinned meshoptimizer version in this tooling directory.
+
 ```bash
+npm ci --prefix prototypes/build-studio/scripts/photoreal
+npm run models --prefix prototypes/build-studio/scripts/photoreal
+
 # Dry-run detected hardware profile on macOS / Ubuntu
 python3 prototypes/build-studio/scripts/photoreal/render_xplat.py --print-profile
 
@@ -26,7 +37,7 @@ python3 prototypes/build-studio/scripts/photoreal/render_xplat.py --print-profil
 python3 prototypes/build-studio/scripts/photoreal/render_xplat.py \
   --device auto --view hero-34 --preset fast-photo \
   --cache-dir /tmp/sff-perf-cache --out /tmp/preview.png \
-  prototypes/build-studio/public/models/T1.glb
+  prototypes/build-studio/scripts/photoreal/examples/models/T1.glb
 ```
 
 ```powershell

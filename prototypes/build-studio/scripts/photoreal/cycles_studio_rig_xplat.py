@@ -26,6 +26,7 @@ Blender imports them as (x, -z, y).
 from __future__ import annotations
 
 import argparse
+import subprocess
 import json
 import math
 import os
@@ -197,6 +198,17 @@ def load_manifest(args: argparse.Namespace) -> dict:
         build["hide"] += data.get("hide", [])
         build["cables"] = data.get("cables", [])
         build["open"] = data.get("open")
+        if build["cables"] == "auto":
+            build["cableStyle"] = data.get("cableStyle", "carbon-black")
+            if "cableStudy" in data:
+                if not isinstance(data["cableStudy"], bool):
+                    raise ValueError("Expected a boolean cableStudy")
+                build["cableStudy"] = data["cableStudy"]
+            if "cableLengthsMm" in data:
+                build["cableLengthsMm"] = data["cableLengthsMm"]
+            build["cableDensity"] = data.get("cableDensity", "full")
+            if build["cableDensity"] not in ("essential", "full", "off"):
+                raise ValueError("Unknown cableDensity")
     for spec in args.mount:
         glb, _, socket = spec.rpartition("@")
         owner, _, socket = socket.rpartition("/")
@@ -346,6 +358,33 @@ def world_points(objects=None, limit: int = 4000) -> np.ndarray:
     if not chunks:
         raise SystemExit("the scene has no meshes")
     return np.concatenate(chunks)
+
+
+def route_cables(build: dict) -> None:
+    """Use the web router before stripping panels. Keep the imported GLB in case space."""
+    if build["cableDensity"] == "off":
+        return
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "wiring.glb"
+        cmd = ["node", str(Path(__file__).with_name("route-cables.mjs")), str(path)]
+        result = subprocess.run(cmd, input=json.dumps(build), text=True, stdout=subprocess.PIPE, check=True)
+        report = json.loads(result.stdout.strip().splitlines()[-1])
+        log(f"cable runs (mm) {report['leads']}, omitted {report['omitted']}")
+        if report.get("powerReport"):
+            log(f"power cable routes {report['powerReport']}")
+        if report.get("folded") or report.get("tied"):
+            log(f"storage folds {report.get('storage', report['folded'])}, ties {report['tied']}")
+        if not path.exists():
+            return
+        chassis = Path(build["base"][0]).stem
+        for name in report["replace"]:
+            matches = [o for o in meshes() if o.get("rig_model") == chassis and o.name == name]
+            if len(matches) != 1:
+                raise ValueError(f"Cannot identify riser placeholder {name}")
+            remove_objects(matches)
+        for ob in import_model(str(path)):
+            del ob["rig_path"]
+            ob["rig_model"] = "wiring"
 
 
 def add_cables(specs: list, root) -> None:
@@ -1606,6 +1645,9 @@ def main() -> None:
     configure_cycles(args)
     build = load_manifest(args)
     category = assemble(build)
+    if build["cables"] == "auto":
+        route_cables(build)
+        build["cables"] = []
     names = args.view.split(",")
     angles = [None] * len(names)
     if args.azimuths:

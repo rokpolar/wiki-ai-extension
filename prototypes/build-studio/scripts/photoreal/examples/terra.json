@@ -1,0 +1,15 @@
+{
+  "base": "models/Terra.glb",
+  "mounts": [
+    {"glb": "models/B850-I.glb", "socket": "socket_mobo_itx"},
+    {"glb": "models/AXP90-X47.glb", "socket": "socket_cooler_cpu", "from": "B850-I"},
+    {"glb": "models/TCreate-Black.glb", "socket": "socket_dimm_1", "from": "B850-I"},
+    {"glb": "models/TCreate-Black.glb", "socket": "socket_dimm_2", "from": "B850-I"},
+    {"glb": "models/RTX5090FE.glb", "socket": "socket_gpu_pcie", "from": "Terra"},
+    {"glb": "models/SF1000.glb", "socket": "socket_psu_sfx"},
+    {"glb": "models/NF-A12x15-chromax-black.glb", "socket": "socket_fan_bottom_1"}
+  ],
+  "hide": ["^P04_SidePanel_Left$", "^left_"],
+  "finish": {"primary": "#899888", "secondary": "#778774", "rail": "#37393c"},
+  "cables": "auto"
+}

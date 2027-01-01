@@ -1,0 +1,18 @@
+{
+  "base": "models/T1.glb",
+  "mounts": [
+    {"glb": "models/B850-I.glb", "socket": "socket_mobo_itx"},
+    {"glb": "models/MSI-RTX-5080-INSPIRE-3X-OC.glb", "socket": "socket_gpu_pcie", "from": "T1"},
+    {"glb": "models/SF1000.glb", "socket": "socket_psu_sfx"},
+    {"glb": "models/Atmos240-Black-Rad.glb", "socket": "socket_rad_top"}
+  ],
+  "open": ["left"],
+  "finish": {"primary": "#c07fdc", "secondary": "#c07fdc", "rail": "#c07fdc"},
+  "paint": {
+    "^F01 Upper fascia": "#f7f7f8,0.0,0.5",
+    "^SFF_Alu_Anodized_Graphite$": "#1b1c20,0.4,0.5",
+    "ChampagneEdge": "#1b1c20,0.4,0.4",
+    "^SFF_LED_ARGB$": "#141518,0,0.42"
+  },
+  "cables": "auto"
+}

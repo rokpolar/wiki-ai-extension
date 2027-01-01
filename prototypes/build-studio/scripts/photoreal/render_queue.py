@@ -157,6 +157,13 @@ def job_key(job):
         if path.suffix in {".glb", ".gltf", ".blend", ".json"} and path.is_file():
             parts.append(file_hash(path))
             if path.suffix == ".json":
+                if re.search(r'"cables"\s*:\s*"auto"', path.read_text()):
+                    parts.append(os.getenv("VITE_CABLE_STUDY", "0"))
+                    studio = HERE.parents[1]
+                    for source in [HERE / "route-cables.mjs", studio / "package-lock.json",
+                                   studio / "backend/data/sffwiki_seed.json",
+                                   *sorted((studio / "src/engine").rglob("*.ts"))]:
+                        parts.append(file_hash(source))
                 for name in sorted(set(re.findall(r'"([^"]+\.(?:glb|gltf|blend))"', path.read_text()))):
                     parts.append(file_hash(path.parent / name))
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()

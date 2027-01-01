@@ -1,0 +1,8 @@
+{
+  "name": "sffwiki-static-photo",
+  "private": true,
+  "scripts": { "models": "node examples/prepare.mjs" },
+  "dependencies": {
+    "meshoptimizer": "1.3.0"
+  }
+}

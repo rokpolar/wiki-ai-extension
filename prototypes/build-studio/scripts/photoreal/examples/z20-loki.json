@@ -1,0 +1,32 @@
+{
+  "base": "models/Z20.glb",
+  "mounts": [
+    {
+      "glb": "models/B850-I.glb",
+      "socket": "socket_mobo_itx"
+    },
+    {
+      "glb": "models/TridentZ5.glb",
+      "socket": "socket_dimm_1"
+    },
+    {
+      "glb": "models/TridentZ5.glb",
+      "socket": "socket_dimm_2"
+    },
+    {
+      "glb": "models/PA120.glb",
+      "socket": "socket_cooler_cpu"
+    },
+    {
+      "glb": "models/MSI-RTX-5080-INSPIRE-3X-OC.glb",
+      "socket": "socket_gpu_pcie",
+      "from": "Z20"
+    },
+    {
+      "glb": "models/ROG-Loki-1000W.glb",
+      "socket": "socket_psu_sfx"
+    }
+  ],
+  "cables": "auto",
+  "cableStyle": "titanium-grey"
+}

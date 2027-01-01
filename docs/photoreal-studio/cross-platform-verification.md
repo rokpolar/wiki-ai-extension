@@ -116,4 +116,3 @@ python3 render_xplat.py --device auto --assembly ../terra-jade-copper-lean.json 
 ```
 
 Replace `--device auto` with `--device cpu --guiding off --samples 40` for the CPU control or `--device cpu --guiding on --samples 24` for OpenPGL. Other backend choices are metal, optix, cuda, hip and oneapi. Run `python3 -m unittest -v` in this directory for the pure Python suite.
-

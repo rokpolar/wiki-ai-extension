@@ -10,7 +10,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { MeshoptDecoder, MeshoptSimplifier } from './vendor/meshoptimizer/index.js'; // 1.3.0, MIT; 0.18 lacks Permissive
+import { MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer'; // Local dependency, Studio's 0.18 lacks Permissive.
 await Promise.all([MeshoptDecoder.ready, MeshoptSimplifier.ready]);
 
 // T-junctions of CAD exports look like open borders and non-manifold edges; locking them would freeze most vertices.

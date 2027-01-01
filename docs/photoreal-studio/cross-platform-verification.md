@@ -88,31 +88,14 @@ All 58 Python tests passed. See `tests.log` and the [source audit](opus56-cross-
 | macOS | Radeon Pro 5500M | 16 | cpu | No | 0 | default |
 | Ubuntu | RX 7800 XT without KFD access | unknown | cpu | No | 0 | default |
 
-## Reproduce
+## Run the current verification
 
-Run from the repository root with Python 3.10+ and Blender 5.3.1. The lean manifest resolves its GLBs relative to its own location. The launcher prints a plan before Blender checks actual device support. Use `--print-profile` alone for a dry run. Set `BLENDER` to an executable path to override discovery.
-
-### macOS (zsh or bash)
+Follow [model preparation](README.md#모델-준비), then run these commands from `prototypes/build-studio/scripts/photoreal` with Blender 5.3.1. On Windows PowerShell, use `py -3` in place of `python3`. The current Terra manifest uses the bundled models and automatic wiring, which can change timings from the historical measurements above.
 
 ```bash
-cd outputs/photoreal-study/opt/xplat
 python3 render_xplat.py --print-profile
-bash bench.sh metal off40 on24 on32
-/Applications/Blender.app/Contents/Resources/5.3/python/bin/python3.13 metrics.py off40 on24 on32
+python3 render_xplat.py --device auto --assembly examples/terra.json --view hero-34 --azimuth -40 --elevation 17 --lens 58 --fstop 7.1 --fill 0.80 --tint neutral --exposure 0.25 --led 0 --size 1920x1080 --cache-dir ../../../../outputs/photoreal-stills/cache --out ../../../../outputs/photoreal-stills/terra-verification.png
+python3 -m unittest -v test_hw_profile.py test_render_queue.py
 ```
 
-### Windows (PowerShell)
-
-```powershell
-Set-Location outputs/photoreal-study/opt/xplat
-py -3 render_xplat.py --device auto --assembly ../terra-jade-copper-lean.json --view hero-34 --azimuth -40 --elevation 17 --lens 58 --fstop 7.1 --fill 0.80 --tint neutral --exposure 0.25 --led 0 --size 1920x1080 --cache-dir cache --out windows.png
-```
-
-### Ubuntu (bash)
-
-```bash
-cd outputs/photoreal-study/opt/xplat
-python3 render_xplat.py --device auto --assembly ../terra-jade-copper-lean.json --view hero-34 --azimuth -40 --elevation 17 --lens 58 --fstop 7.1 --fill 0.80 --tint neutral --exposure 0.25 --led 0 --size 1920x1080 --cache-dir cache --out ubuntu.png
-```
-
-Replace `--device auto` with `--device cpu --guiding off --samples 40` for the CPU control or `--device cpu --guiding on --samples 24` for OpenPGL. Other backend choices are metal, optix, cuda, hip and oneapi. Run `python3 -m unittest -v` in this directory for the pure Python suite.
+Set `BLENDER` to an executable path to override discovery. Replace `--device auto` with `--device cpu --guiding off --samples 40` for the CPU control or `--device cpu --guiding on --samples 24` for OpenPGL. Use a different output filename for each run.

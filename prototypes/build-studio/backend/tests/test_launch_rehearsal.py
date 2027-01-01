@@ -29,7 +29,7 @@ DOCUMENTS = {
         "Fractal Design North",
         "Fractal Design North XL",
         "DEEPCOOL CH170 DIGITAL",
-        "LAOPENG LP-P8", "FormD T1 V2.1", "NCASE M2 Round", "DAN A4-H2O"),
+        "LAOPENG LP-P8", "Formd T1 v2.1", "NCASE M2 Round", "DAN A4-H2O"),
     "Motherboard": ("ASUS ROG STRIX B850-I GAMING WIFI",),
     "DRAM": ("G.SKILL Trident Z5 RGB DDR5", "G.SKILL Trident Z5 Royal DDR5", RAM_TITLE),
     "GPU": (
@@ -139,6 +139,7 @@ def test_public_documents_and_assets(rehearsal):
         assert asset["wikiTitle"] == title and asset["wikiUrl"] == live_row(title)["url"]
         assert asset["glbUrl"] and asset["previewUrl"] and asset["fileSizeBytes"] > 0
     legacy_titles = {
+        "FormD T1 V2.1": "formd-t1",
         "NH-L9a-AM5 chromax.black": "nh-l9a-am5",
         "AXP90-X53 Black": "axp90-x53-black",
         "NF-A12x15 PWM chromax.black": "nf-a12x15-slim",

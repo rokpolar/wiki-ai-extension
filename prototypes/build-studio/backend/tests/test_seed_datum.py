@@ -18,7 +18,7 @@ FIXED = {
 }
 # Known problems of the models themselves; the rules must keep reporting them.
 STILL_FAILING = {
-    **dict.fromkeys(("CH170-DIGITAL", "Dan-A4-H2O", "LP-P8", "M2-Round", "Mood", "Ridge", "T1", "Terra", "Z20"),
+    **dict.fromkeys(("CH170-DIGITAL", "Dan-A4-H2O", "LP-P8", "M2-Round", "Mood", "Ridge", "Terra", "Z20"),
                     {"case-extras"}),
     **dict.fromkeys(("NF-A12x25", "PA120", "SF1000"), {"tris"}),
 }
@@ -48,7 +48,7 @@ def check_all():
 def test_seven_bundled_models_are_fixed_and_none_breaks(monkeypatch):
     assert len(bundled_models()) == 56
     failures, interfaces = check_all()
-    assert failures == {f"{name}.glb": ids for name, ids in STILL_FAILING.items()} and len(failures) == 12
+    assert failures == {f"{name}.glb": ids for name, ids in STILL_FAILING.items()} and len(failures) == 11
     assert {name: interfaces[name] for name in FIXED} == FIXED
 
     # The same models under the previous rules: the seven above failed for their datum alone.
@@ -59,7 +59,7 @@ def test_seven_bundled_models_are_fixed_and_none_breaks(monkeypatch):
     monkeypatch.setitem(RULES, "categories", old)
     monkeypatch.setattr(glb_validator, "MOUNT_INTERFACE_ALIASES", {})
     before, _ = check_all()
-    assert len(before) == 19
+    assert len(before) == 18
     assert {name: ids for name, ids in before.items() if name not in failures} == dict.fromkeys(FIXED, {"datum"})
 
 
